@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.24
+- "Abre o Roblox" (e qualquer programa que se atualiza e muda de pasta): a lista de programas se atualiza sozinha a cada 10 minutos e na hora em que o atalho guardado não existe mais. Antes ele dizia "Abrindo" e nada abria.
+- Valorant: a Riot desligou a abertura automática do jogo pelo atalho. O Jarvis abre o Riot Client na página do jogo e avisa pra clicar em Jogar (não fecha mais o Riot Client à toa).
+
 ## 1.0.23
 - "Abre o Valorant" com o Riot Client já aberto: antes só trazia o cliente pra frente (o Riot não abre o jogo se o cliente já está aberto); agora ele reinicia o Riot Client e o jogo abre sozinho. Vale pro LoL também.
 - Configurações: "Pronúncia" com "Misto" (nomes em inglês com voz inglesa) ou "Tudo em português".
