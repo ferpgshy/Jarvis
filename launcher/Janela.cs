@@ -505,8 +505,9 @@ class Janela : Form
 
     void MontaConfig()
     {
-        pConfig = Pagina(); var W = pConfig.Width; int y = S(56), lw = W - S(170), bw = S(160), h = S(40);
-        Rotulo(pConfig, "Configurações", 22, true, Cor.Texto, 0, S(2), W, S(46));
+        pConfig = Pagina(); var W = pConfig.Width; int y = S(56), lw = W - S(170), bw = S(160), h = S(38);
+        Rotulo(pConfig, "Configurações", 22, true, Cor.Texto, 0, S(2), S(230), S(46));
+        Rotulo(pConfig, "Muda na hora: o Jarvis aberto percebe sozinho.", 8.5f, false, Cor.Sub, S(236), S(22), W - S(236), S(20)).TextAlign = ContentAlignment.MiddleRight;
         Action<string, string, Func<bool>, Action<bool>> chave = (texto, dica, ler, gravar) =>
         {
             var l = Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(2), lw, S(20));
@@ -522,6 +523,18 @@ class Janela : Form
         chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
         chave("Abrir com o Windows", "Liga o Jarvis quando você entra no PC", () => N.AbreComWindows(), v => { N.DefineAbrirComWindows(v); AtualizaAbrirWin(); });
+
+        // atalhos: Iniciar e Área de Trabalho (liga/desliga) e o "Fixar…" (o Windows só deixa a própria pessoa fixar)
+        Rotulo(pConfig, "Atalhos", 10, false, Cor.Texto, S(2), y + S(8), S(120), S(22));
+        int tw3 = (W - S(130) - S(16)) / 3;
+        var bIni = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(130), y + S(4), tw3, S(30), 9);
+        var bArea = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(130) + tw3 + S(8), y + S(4), tw3, S(30), 9);
+        var bFixar = NovoBotao(pConfig, "Fixar no Iniciar…", Botao.Estilo.Normal, S(130) + 2 * (tw3 + S(8)), y + S(4), tw3, S(30), 9);
+        Action mostraAt = () => { bIni.Text = (N.AtalhoNoIniciar() ? "✓ " : "") + "Menu Iniciar"; bArea.Text = (N.AtalhoNaArea() ? "✓ " : "") + "Área de Trab."; bIni.Invalidate(); bArea.Invalidate(); };
+        bIni.Click += (s, e) => { N.DefineAtalhoIniciar(!N.AtalhoNoIniciar()); mostraAt(); };
+        bArea.Click += (s, e) => { N.DefineAtalhoArea(!N.AtalhoNaArea()); mostraAt(); };
+        bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
+        atualizaConfig.Add(mostraAt); y += h;
 
         Rotulo(pConfig, "Microfone", 10, false, Cor.Texto, S(2), y + S(8), S(160), S(22));
         var bMic = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(170), y + S(4), W - S(170), S(30), 9);
@@ -548,8 +561,7 @@ class Janela : Form
         foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
         atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
 
-        Rotulo(pConfig, "Muda na hora: o Jarvis aberto percebe e reinicia sozinho.", 9, false, Cor.Sub, S(2), S(412), W, S(20));
-        var voltar = NovoBotao(pConfig, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        var voltar = NovoBotao(pConfig, "Voltar", Botao.Estilo.Normal, 0, S(444), W, S(34), 9.5f);
         voltar.Click += (s, e) => { pConfig.Focus(); Mostra(pPrincipal); };
     }
 

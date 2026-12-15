@@ -371,8 +371,30 @@ static class N
         Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh);
     }
 
+    public static bool AtalhoNoIniciar() { return File.Exists(AtalhoMenu) || File.Exists(AtalhoLauncher); }
+    public static bool AtalhoNaArea() { return File.Exists(AtalhoArea); }
+    public static void DefineAtalhoIniciar(bool sim)
+    {
+        if (sim) { CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); CriaAtalho(AtalhoLauncher, ExeInstalado, ""); }
+        else foreach (var a in new[] { AtalhoMenu, AtalhoLauncher }) try { if (File.Exists(a)) File.Delete(a); } catch { }
+        SalvarConfig("atalho_iniciar", sim);
+    }
+    public static void DefineAtalhoArea(bool sim)
+    {
+        if (sim) CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); else try { if (File.Exists(AtalhoArea)) File.Delete(AtalhoArea); } catch { }
+        SalvarConfig("atalho_area", sim);
+    }
+    /// O Windows não deixa programa nenhum fixar no Iniciar (dá "acesso negado"). Abre a pasta com o atalho selecionado: botão direito > Fixar em Iniciar.
+    public static void MostraAtalhoPraFixar()
+    {
+        if (!File.Exists(AtalhoLauncher)) CriaAtalho(AtalhoLauncher, ExeInstalado, "");
+        Process.Start("explorer.exe", "/select,\"" + AtalhoLauncher + "\"");
+    }
+
     static void Atalhos()
     {
+        bool iniciar = !(ConfigEfetiva("atalho_iniciar") is bool) || (bool)ConfigEfetiva("atalho_iniciar"), area = !(ConfigEfetiva("atalho_area") is bool) || (bool)ConfigEfetiva("atalho_area");
+        if (!iniciar || !area) { if (area) CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); if (iniciar) { CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); CriaAtalho(AtalhoLauncher, ExeInstalado, ""); } return; }  // respeita o que a pessoa desligou nas Configurações
         CriaAtalho(AtalhoArea, ExeInstalado, "/abrir");
         CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir");
         CriaAtalho(AtalhoLauncher, ExeInstalado, "");

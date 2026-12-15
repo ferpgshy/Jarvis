@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.7
+- Ilha redesenhada: a largura acompanha o texto e o conteúdo fica centralizado, com o mesmo respiro dos dois lados.
+- Configurações: atalhos no Menu Iniciar e na Área de Trabalho (liga e desliga) e "Fixar no Iniciar…".
+
 ## 1.0.6
 - Tela de Configurações no launcher: ilha (no topo, por cima de jogos, música), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA.
 

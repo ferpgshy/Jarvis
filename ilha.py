@@ -41,7 +41,7 @@ def _dib(hdc, w, h):
 class Ilha:
     def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True):
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
-        s.nivel_mic = 0.0; s.musica = None; s.pronta = threading.Event(); s.fontes = {}
+        s.nivel_mic = 0.0; s.musica = None; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
         if info_musica: threading.Thread(target=s._vigia_musica, daemon=True, name="ilha-musica").start()
 
@@ -110,13 +110,41 @@ class Ilha:
             u32.SetWindowPos(s.hwnd, W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); s._topo = time.time()  # HWND_TOPMOST; NOSIZE|NOMOVE|NOACTIVATE
 
     # ---------- estados ----------
+    # medidas em px lógicos (x k): respiro lateral, ponto de status, espaço ponto-texto, limites de largura
+    PAD, PONTO, VAO, MIN, MAX = 20, 8, 10, 150, 450
+
+    def _mede(s, txt, tam, neg, largura=0):
+        """(largura, altura) reais do texto com a fonte da ilha. largura>0: quebra em linhas nessa largura."""
+        chave = (txt, tam, neg, int(largura))
+        if chave not in s._medidas:
+            g32.SelectObject(s.dct, s._fonte(tam, neg)); rc = W.RECT(0, 0, int(largura) or 4000, 0)
+            u32.DrawTextW(s.dct, txt, -1, ctypes.byref(rc), 0x400 | (0x10 if largura else 0x20))  # CALCRECT | (WORDBREAK ou SINGLELINE)
+            s._medidas[chave] = (rc.right - rc.left, rc.bottom - rc.top)
+        return s._medidas[chave]
+
+    def _layout(s):
+        """Largura, altura e caixas de texto do estado atual. O conteúdo (ponto + texto) fica sempre centralizado."""
+        k, e = s.k, s.estado; P, D, V = s.PAD * k, s.PONTO * k, s.VAO * k; MAXW = s.MAX * k
+        if e == "online":
+            sub = " · ".join(s.dado) if s.dado else ""; t1 = s._mede("Jarvis online", 10.5, True); t2 = s._mede(sub, 8.5, False) if sub else (0, 0)
+            tw = min(max(t1[0], t2[0]), MAXW - 2 * P - D - V); w = max(s.MIN * k, 2 * P + D + V + tw)
+            return w, (56 if sub else 34) * k, tw
+        if e in ("resposta", "erro"):
+            lv = MAXW - 2 * P - D - V; tw, th = s._mede(s.dado, 10.5, False)
+            if tw <= lv: return max(s.MIN * k, 2 * P + D + V + tw), 38 * k, tw
+            th2 = min(s._mede(s.dado, 10.5, False, lv)[1], th * 2)  # no máximo 2 linhas
+            return MAXW, th2 + 22 * k, lv
+        if e == "entendi":
+            lv = MAXW - 2 * P; tw, th = s._mede(s.dado, 10.5, False); lw = s._mede("Você disse", 8.5, False)[0]
+            if max(tw, lw) <= lv: return max(s.MIN * k, 2 * P + max(tw, lw)), 56 * k, max(tw, lw)
+            th2 = min(s._mede(s.dado, 10.5, False, lv)[1], th * 2)
+            return MAXW, th2 + 38 * k, lv
+        return 0.0, 0.0, 0.0
+
     def _alvo(s):
         k, e = s.k, s.estado
-        if e == "online": return (300 if s.dado else 190) * k, (58 if s.dado else 34) * k
+        if e in ("online", "resposta", "erro", "entendi"): return s._layout()[:2]
         if e == "ouvindo": return 240 * k, 36 * k
-        if e in ("entendi", "resposta", "erro"):
-            largura = min(450, max(280, len(s.dado) * 7.3 + 76)); duas = len(s.dado) * 7.3 > largura - 76
-            return largura * k, ((76 if duas else 58) if e == "entendi" else (60 if duas else 40)) * k
         if e == "musica_expandida": return 380 * k, 112 * k
         if e == "musica": return 260 * k, 32 * k
         return 0.0, 0.0
@@ -218,26 +246,30 @@ class Ilha:
     def _conteudo(s, x0, x1, h):
         k = s.k; t = time.time() - s.t0; meio = h / 2; e = s.estado
         UMA, MEIO_V, DIR, QUEBRA, RET = 0x20 | 0x8000, 0x04, 0x02, 0x10, 0x8000 | 0x2000  # SINGLELINE|END_ELLIPSIS, VCENTER, RIGHT, WORDBREAK, END_ELLIPSIS|EDITCONTROL
+        P, D, V = s.PAD * k, s.PONTO * k, s.VAO * k; CENTRO = 0x01
+        if e in ("online", "resposta", "erro"):
+            _, _, tw = s._layout(); esq = (x0 + x1) / 2 - (D + V + tw) / 2  # grupo ponto + texto centralizado
+            tx0, tx1 = esq + D + V, esq + D + V + tw + 2
         if e == "online":
-            cor = VERDE if not s.dado else AMARELO; s._circ(x0 + 22 * k, 17 * k, 4.5 * k, cor)
-            itens = [("Jarvis online", x0 + 34 * k, 6 * k, x1 - 16 * k, 28 * k, 10.5, True, BRANCO, UMA | MEIO_V)]
-            if s.dado: itens.append((" · ".join(s.dado), x0 + 34 * k, 30 * k, x1 - 16 * k, 50 * k, 8.5, False, CINZA, UMA | MEIO_V))
+            cor = VERDE if not s.dado else AMARELO; y1 = 17 * k if s.dado else meio
+            s._circ(esq + D / 2, y1, D / 2 + 0.5 * k, cor)
+            itens = [("Jarvis online", tx0, y1 - 11 * k, tx1, y1 + 11 * k, 10.5, True, BRANCO, UMA | MEIO_V)]
+            if s.dado: itens.append((" · ".join(s.dado), tx0, 29 * k, tx1, 47 * k, 8.5, False, CINZA, UMA | MEIO_V))
             s._texto(itens)
         elif e == "ouvindo":
-            raio = (5.5 + 1.8 * math.sin(t * 6)) * k; s._circ(x0 + 24 * k, meio, raio, CIANO)
+            raio = (5.5 + 1.8 * math.sin(t * 6)) * k; s._circ(x0 + 25 * k, meio, raio, CIANO)
             s._texto([("Ouvindo", x0, 0, x1, h, 10.5, True, BRANCO, UMA | MEIO_V | 0x01)])  # 0x01 = centro
             alvo = min(1.0, s.nivel_mic * 14)
             for i in range(5):
                 s.barras[i] += ((alvo * (0.55 + 0.45 * math.sin(t * 9 + i * 1.3))) - s.barras[i]) * 0.5
-                bx = x1 - (26 + (4 - i) * 6) * k; bh = (5 + 15 * s.barras[i]) * k
+                bx = x1 - (21 + (4 - i) * 6) * k; bh = (5 + 15 * s.barras[i]) * k  # mesmo respiro dos dois lados
                 s._ret(bx, meio - bh / 2, bx + 3 * k, meio + bh / 2, 1.5 * k, CIANO)
         elif e == "entendi":
-            s._texto([("Você disse", x0 + 20 * k, 8 * k, x1 - 20 * k, 24 * k, 8.5, False, CINZA, UMA),
-                      (s.dado, x0 + 20 * k, 26 * k, x1 - 20 * k, h - 6 * k, 10.5, False, BRANCO, QUEBRA | RET)])
+            s._texto([("Você disse", x0 + P, 10 * k, x1 - P, 26 * k, 8.5, False, CINZA, UMA | CENTRO),
+                      (s.dado, x0 + P, 28 * k, x1 - P, h - 6 * k, 10.5, False, BRANCO, QUEBRA | RET | CENTRO)])
         elif e in ("resposta", "erro"):
-            s._circ(x0 + 22 * k, meio, 4 * k, VERDE if e == "resposta" else VERMELHO)
-            uma = h < 50 * k
-            s._texto([(s.dado, x0 + 36 * k, 0 if uma else 8 * k, x1 - 18 * k, h if uma else h - 6 * k, 10.5, False, BRANCO, (UMA | MEIO_V) if uma else (QUEBRA | RET))])
+            uma = h < 50 * k; s._circ(esq + D / 2, meio if uma else 21 * k, D / 2, VERDE if e == "resposta" else VERMELHO)
+            s._texto([(s.dado, tx0, 0 if uma else 11 * k, tx1, h if uma else h - 9 * k, 10.5, False, BRANCO, (UMA | MEIO_V) if uma else (QUEBRA | RET))])
         elif e == "musica" and s.musica:
             lado = 20 * k; cor = s._capa(x0 + 12 * k, meio - lado / 2, lado, s.musica.get("titulo"))
             s._texto([("♪", x0 + 12 * k, meio - lado / 2, x0 + 12 * k + lado, meio + lado / 2, 8, True, BRANCO, UMA | MEIO_V | 0x01)])
