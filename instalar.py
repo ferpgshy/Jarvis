@@ -4,7 +4,9 @@ import pathlib, shutil, sys, tarfile, tempfile, urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from caminhos import MODELOS as M
 SH = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"; OW = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
-SOLTOS = {M / "wake" / n: OW + n for n in ("hey_jarvis_v0.1.onnx", "melspectrogram.onnx", "embedding_model.onnx")} | {M / "vad" / "silero_vad.onnx": SH + "asr-models/silero_vad.onnx"}
+HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/"  # voz inglesa (oficial do Piper): nomes e títulos em inglês
+SOLTOS = {M / "wake" / n: OW + n for n in ("hey_jarvis_v0.1.onnx", "melspectrogram.onnx", "embedding_model.onnx")} | {M / "vad" / "silero_vad.onnx": SH + "asr-models/silero_vad.onnx"} \
+       | {M / "voz_en" / n: HF + n for n in ("en_US-ryan-medium.onnx", "en_US-ryan-medium.onnx.json")}
 PACOTES = {M / "parakeet": (SH + "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2", (".int8.onnx", "tokens.txt")),
            M / "voz": (SH + "tts-models/vits-piper-pt_BR-faber-medium.tar.bz2", ("faber-medium.onnx", "faber-medium.onnx.json"))}
 

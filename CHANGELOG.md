@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.10
+- Nomes e títulos em inglês com pronúncia de inglês ("Shape of You", "Counter Strike", "Ed Sheeran"): esses trechos saem com uma voz inglesa e o resto continua com a voz brasileira. Medido: acerto de 58% para 90%.
+- Dá pra desligar em Configurações, "Voz em inglês nos nomes".
+
 ## 1.0.9
 - Ilha mais fluida: 60 quadros por segundo enquanto anima (antes 30) e sem o engasgo de até 100 ms no começo de cada animação. Parada, continua sem redesenhar nada.
 

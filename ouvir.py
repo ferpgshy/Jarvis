@@ -75,8 +75,29 @@ def _trabalhador(tubo):
                     from piper_tts import PiperVoice
                     escolhida = M / "voz" / os.environ.get("JARVIS_VOZ", "")  # config.json "voz"; vazio = a primeira da pasta
                     voz = PiperVoice.load(str(escolhida if escolhida.suffix == ".onnx" and escolhida.exists() else next((M / "voz").glob("*.onnx"))))
-                p = list(voz.synthesize(dado)); tubo.send(("audio", (np.concatenate([x.audio_float_array for x in p]), p[0].sample_rate) if p else None))
+                    ing = next((M / "voz_en").glob("*.onnx"), None) if os.environ.get("JARVIS_VOZ_INGLES", "1") == "1" else None
+                    voz_en = PiperVoice.load(str(ing)) if ing else None  # trechos em inglês com voz inglesa (a brasileira não sabe os sons)
+                tubo.send(("audio", _sintetiza(voz, voz_en, dado)))
         except Exception as e: tubo.send(("erro", repr(e)))
+
+def _sintetiza(voz, voz_en, texto):
+    """Fala o texto; com a voz inglesa disponível, os trechos em inglês ("Shape of You") saem com ela. Devolve (áudio, taxa) ou None."""
+    import pronuncia
+    partes = pronuncia.separa(texto) if voz_en else [("pt", texto)]
+    if not any(l == "en" for l, _ in partes): partes = [("pt", texto)]
+    pedacos, taxa = [], voz.config.sample_rate
+    for lado, t in partes:
+        if not any(c.isalnum() for c in t): continue
+        p = list((voz_en if lado == "en" else voz).synthesize(t))
+        if not p: continue
+        a = np.concatenate([x.audio_float_array for x in p])
+        if p[0].sample_rate != taxa: a = np.interp(np.arange(0, len(a), p[0].sample_rate / taxa), np.arange(len(a)), a).astype(np.float32)
+        if len(partes) > 1:  # tira o silêncio que o Piper põe nas pontas de cada trecho: a emenda soa como uma frase só
+            alto = np.nonzero(np.abs(a) > 0.02)[0]
+            if len(alto): a = a[max(0, alto[0] - int(taxa * 0.02)): alto[-1] + int(taxa * 0.04)]
+        if pedacos: pedacos.append(np.zeros(int(taxa * 0.07), np.float32))  # respiro curto entre os trechos
+        pedacos.append(a)
+    return (np.concatenate(pedacos), taxa) if pedacos else None
 
 class Voz:
     def __init__(s): s.proc = None; s.usado = 0; s.trava = threading.RLock()

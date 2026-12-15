@@ -522,7 +522,7 @@ class Janela : Form
         chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
         chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
-        chave("Abrir com o Windows", "Liga o Jarvis quando você entra no PC", () => N.AbreComWindows(), v => { N.DefineAbrirComWindows(v); AtualizaAbrirWin(); });
+        chave("Voz em inglês nos nomes", "Títulos e nomes em inglês com pronúncia de inglês", () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); }, v => N.SalvarConfig("voz_ingles", v));
 
         // atalhos: Iniciar e Área de Trabalho (liga/desliga) e o "Fixar…" (o Windows só deixa a própria pessoa fixar)
         Rotulo(pConfig, "Atalhos", 10, false, Cor.Texto, S(2), y + S(8), S(120), S(22));
