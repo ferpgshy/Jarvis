@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.9
+- Ilha mais fluida: 60 quadros por segundo enquanto anima (antes 30) e sem o engasgo de até 100 ms no começo de cada animação. Parada, continua sem redesenhar nada.
+
 ## 1.0.8
 - Um atalho só, "Jarvis": dormindo, acorda; acordado, abre o launcher.
 - Atalhos com o ícone do Jarvis (antes aparecia um ícone genérico no Iniciar).

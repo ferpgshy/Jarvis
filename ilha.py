@@ -21,6 +21,7 @@ class MSG(ctypes.Structure): _fields_ = [("hwnd", W.HWND), ("message", W.UINT), 
 u32.DefWindowProcW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]; u32.DefWindowProcW.restype = LRESULT
 u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.HWND, W.HMENU, W.HINSTANCE, W.LPVOID]; u32.CreateWindowExW.restype = W.HWND
 u32.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
+u32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 u32.UpdateLayeredWindow.argtypes = [W.HWND, W.HDC, ctypes.POINTER(W.POINT), ctypes.POINTER(W.SIZE), W.HDC, ctypes.POINTER(W.POINT), W.DWORD, ctypes.POINTER(BLENDFUNCTION), W.DWORD]
 u32.GetDC.restype = W.HDC; u32.GetDC.argtypes = [W.HWND]; u32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]; u32.SetTimer.argtypes = [W.HWND, ctypes.c_size_t, W.UINT, ctypes.c_void_p]
 u32.GetMessageW.argtypes = [ctypes.POINTER(MSG), W.HWND, W.UINT, W.UINT]; u32.DispatchMessageW.argtypes = [ctypes.POINTER(MSG)]; u32.TranslateMessage.argtypes = [ctypes.POINTER(MSG)]
@@ -41,19 +42,22 @@ def _dib(hdc, w, h):
 class Ilha:
     def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True):
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
-        s.nivel_mic = 0.0; s.musica = None; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}
+        s.nivel_mic = 0.0; s.musica = None; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
         if info_musica: threading.Thread(target=s._vigia_musica, daemon=True, name="ilha-musica").start()
 
     # ---------- chamadas de qualquer thread ----------
-    def online(s, avisos=()): s.q.put(("online", list(avisos)))
-    def ouvindo(s): s.q.put(("ouvindo", ""))
+    def _poe(s, ev, dado):
+        """Põe o evento na fila e acorda a janela NA HORA (antes esperava a próxima batida: até 100 ms de engasgo no começo da animação)."""
+        s.q.put((ev, dado)); s._acorda.set()
+    def online(s, avisos=()): s._poe("online", list(avisos))
+    def ouvindo(s): s._poe("ouvindo", "")
     def nivel(s, v): s.nivel_mic = v
-    def entendi(s, texto): s.q.put(("entendi", texto))
+    def entendi(s, texto): s._poe("entendi", texto)
     def resposta(s, texto):
-        if texto: s.q.put(("resposta", texto))
-    def erro(s, texto): s.q.put(("erro", texto))
-    def ocioso(s, depois=2.5): s.q.put(("ocioso", depois))
+        if texto: s._poe("resposta", texto)
+    def erro(s, texto): s._poe("erro", texto)
+    def ocioso(s, depois=2.5): s._poe("ocioso", depois)
 
     def _vigia_musica(s):
         ultimo = None
@@ -93,15 +97,21 @@ class Ilha:
         if m == 0x0021: return 3  # WM_MOUSEACTIVATE -> MA_NOACTIVATE
         return u32.DefWindowProcW(hwnd, m, wp, lp)
 
-    def _timer(s, ms): s.ritmo = ms
+    def _timer(s, ms):
+        if ms < s.ritmo: s._acorda.set()  # vai começar a mexer: não espera o fim da batida lenta
+        s.ritmo = ms
 
     def _relogio(s):
         """O timer do Windows só tem ~15,6 ms de precisão (dá uns 37 quadros/s). Esta thread usa o sleep de alta resolução e avisa a janela no ritmo pedido."""
-        u32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]; prox = time.perf_counter()
+        prox = time.perf_counter()
         while True:
-            u32.PostMessageW(s.hwnd, 0x8001, 0, 0); prox += s.ritmo / 1000
+            u32.PostMessageW(s.hwnd, 0x8001, 0, 0)
+            if s.ritmo >= 100:  # parada: espera a batida lenta, mas acorda na hora se chegar evento
+                if s._acorda.wait(s.ritmo / 1000): s._acorda.clear()
+                prox = time.perf_counter(); continue
+            s._acorda.clear(); prox += s.ritmo / 1000
             espera = prox - time.perf_counter()
-            if espera > 0: time.sleep(espera)
+            if espera > 0: time.sleep(espera)  # sleep de alta resolução: 60 quadros/s certinhos
             else: prox = time.perf_counter()
 
     def _mostra(s, sim):
@@ -166,16 +176,21 @@ class Ilha:
         if s.estado == "musica" and not s.musica: s.estado = "oculto"
         if s.estado == "oculto" and s.musica and s.musica_sempre and not s.em_jogo(): s.estado = "musica"
         tw, th = s._alvo()
-        s.vw = (s.vw + (tw - s.w) * 0.16) * 0.70; s.vh = (s.vh + (th - s.h) * 0.16) * 0.70  # mola com leve passar do ponto
-        s.w += s.vw; s.h += s.vh
-        if s.estado == "oculto" and s.w < 6 and abs(s.vw) < 1:
+        # mola com leve passar do ponto, em passos fixos de 1/60 s: o movimento não depende de quantas batidas chegaram
+        p = time.perf_counter(); dt = p - getattr(s, "_ultimo_passo", p); s._ultimo_passo = p
+        s._acum = (getattr(s, "_acum", 0.0) + dt) if dt < 0.2 else 1 / 60
+        passos = 0
+        while s._acum >= 1 / 60 and passos < 6:
+            s.vw = (s.vw + (tw - s.w) * 0.04) * 0.8367; s.vh = (s.vh + (th - s.h) * 0.04) * 0.8367  # = 0.16 / 0.70 a 30 passos/s
+            s.w += s.vw; s.h += s.vh; s._acum -= 1 / 60; passos += 1
+        if s.estado == "oculto" and s.w < 6 and abs(s.vw) < 0.5:
             s.w = s.h = s.vw = s.vh = 0.0; s._mostra(False); s._timer(100); return
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
         anima = s.estado in ("ouvindo", "musica", "musica_expandida")
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
-        s._timer(33 if (not parado or anima) else 100)  # 30 quadros/s enquanto mexe; parado (texto): não redesenha
+        s._timer(1000 / 60 if (not parado or anima) else 100)  # 60 quadros/s enquanto mexe; parado (texto): não redesenha
 
     # ---------- desenho (bordas lisas) ----------
     def _fonte(s, tam, negrito=False):
