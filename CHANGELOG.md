@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.3
+- Atualização em segundo plano: quando sai versão nova, o Jarvis se atualiza sozinho, sem abrir janela e nunca durante um jogo em tela cheia.
+- Dá pra desligar com "atualizar_sozinho": false na config.
+
 ## 1.0.2
 - Atalho "Jarvis" com o Jarvis já acordado abre o launcher (com o botão de fazer dormir).
 - Novo atalho "Jarvis Launcher" no Menu Iniciar, que sempre abre a janela.

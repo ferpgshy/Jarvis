@@ -501,13 +501,34 @@ static class Programa
         try { SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);
-        if (!criado && !args.Contains("/atualizar"))  // só um launcher por vez: traz pra frente o que já está aberto
+        if (!criado && !args.Contains("/atualizar") && !args.Contains("/silencioso"))  // só um launcher por vez: traz pra frente o que já está aberto
         {
             var eu = Process.GetCurrentProcess();
             foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero) { ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
             return;
         }
         N.Log("launcher " + VERSAO + " aberto com: " + string.Join(" ", args) + " | em " + Application.ExecutablePath);
+
+        // /silencioso: atualização em segundo plano, sem janela nenhuma (o Jarvis chama sozinho quando sai versão nova, fora de jogo)
+        if (args.Contains("/silencioso"))
+        {
+            if (!N.Instalado()) return;
+            try
+            {
+                var v = N.VersaoMaisNova();
+                if (N.AutoAtualizar(v, args, VERSAO)) return;  // o launcher novo continua o trabalho, também sem janela
+                if (v != null && N.Compara(v, N.VersaoInstalada()) > 0)
+                {
+                    bool acordado = N.JarvisRodando();
+                    N.InstalarOuAtualizar(v, m => N.Log("  " + m), p => { });
+                    if (acordado) N.AbrirJarvis(null);
+                    N.Log("atualizado em segundo plano para " + v);
+                }
+                else N.Log("silencioso: nada pra atualizar (" + (v ?? "sem internet") + ")");
+            }
+            catch (Exception e) { N.Log("ERRO na atualização em segundo plano: " + e); }
+            return;
+        }
 
         // atalho "Jarvis" (/abrir): com o Jarvis dormindo, só acorda ele (sem janela); com ele já acordado, abre a janela
         // (onde dá pra fazer ele dormir). Também abre a janela se tiver atualização ou faltar instalar.

@@ -126,6 +126,12 @@ def vigia_atualizacao():
             r = requests.get(caminhos.REPO + "/releases/latest", allow_redirects=False, timeout=8)
             m = re.search(r"/tag/v?([\d.]+)", r.headers.get("Location", ""))
             if m and versao_maior(m.group(1), VERSAO) and m.group(1) != avisada:
+                lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
+                if CFG.get("atualizar_sozinho", True) and lanc.exists():
+                    while acoes.em_jogo(): time.sleep(60)  # nunca no meio de um jogo em tela cheia
+                    print(f"Versão nova: {m.group(1)}. Atualizando em segundo plano.")
+                    subprocess.Popen([str(lanc), "/atualizar", "/silencioso"], creationflags=0x00000008 | 0x00000200)  # o launcher fecha este Jarvis e abre o novo
+                    return
                 avisada = m.group(1); print(f"Versão nova disponível: {avisada}")
                 if ilha: ilha.online([f"Versão {avisada} disponível. Fale: Ei Jarvis, atualiza"])
         except Exception: pass

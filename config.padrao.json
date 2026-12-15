@@ -107,6 +107,7 @@
     "steam": "https://store.steampowered.com",
     "epic games": "https://store.epicgames.com"
   },
+  "atualizar_sozinho": true,
   "ilha": true,
   "ilha_musica": false,
   "ilha_em_jogo": false
