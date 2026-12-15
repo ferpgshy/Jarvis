@@ -109,6 +109,8 @@
   },
   "atualizar_sozinho": true,
   "voz_ingles": true,
+  "voz_estilo": "calmo",
+  "voz_efeito": false,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,
   "mutar_chamada_teclas": "",

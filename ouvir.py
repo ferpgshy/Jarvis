@@ -80,15 +80,36 @@ def _trabalhador(tubo):
                 tubo.send(("audio", _sintetiza(voz, voz_en, dado)))
         except Exception as e: tubo.send(("erro", repr(e)))
 
+def _estilo():
+    """Estilo da voz (config "voz_estilo"): "calmo" = no jeito de um mordomo digital: mais devagar, ritmo regular, um pouco mais grave
+    e com pausa entre as frases (medido: 9,4 -> ~6 sílabas/s). "natural" = como o modelo fala."""
+    from piper_tts import SynthesisConfig
+    if os.environ.get("JARVIS_VOZ_ESTILO", "calmo") == "natural": return None, 0.0, 1.0
+    return SynthesisConfig(length_scale=1.3, noise_scale=0.55, noise_w_scale=0.6, sentence_silence=0.35), 0.35, 0.9
+
+def _efeito(a, taxa):
+    """Ambiência leve ("IA"): reflexões curtas que decaem, misturadas bem baixo."""
+    n = int(taxa * 0.28); ir = np.random.default_rng(7).standard_normal(n) * np.exp(-np.linspace(0, 7, n)); ir[0] = 0
+    mol = np.convolve(a, ir)[:len(a)]; pico = np.abs(a).max() + 1e-9
+    return (a + 0.13 * pico * mol / (np.abs(mol).max() + 1e-9)).astype(np.float32)
+
 def _sintetiza(voz, voz_en, texto):
     """Fala o texto; com a voz inglesa disponível, os trechos em inglês ("Shape of You") saem com ela. Devolve (áudio, taxa) ou None."""
+    r = _sintetiza_cru(voz, voz_en, texto)
+    if not r: return r
+    a, taxa = r; _, _, grave = _estilo()
+    if grave != 1.0: a = np.interp(np.arange(0, len(a), grave), np.arange(len(a)), a).astype(np.float32)  # tocar mais devagar = mais grave e calmo
+    if os.environ.get("JARVIS_VOZ_EFEITO") == "1": a = _efeito(a, taxa)
+    return a, taxa
+
+def _sintetiza_cru(voz, voz_en, texto):
     import pronuncia
     partes = pronuncia.separa(texto) if voz_en else [("pt", texto)]
     if not any(l == "en" for l, _ in partes): partes = [("pt", texto)]
     pedacos, taxa = [], voz.config.sample_rate
     for lado, t in partes:
         if not any(c.isalnum() for c in t): continue
-        p = list((voz_en if lado == "en" else voz).synthesize(t))
+        p = list((voz_en if lado == "en" else voz).synthesize(t, _estilo()[0]))
         if not p: continue
         a = np.concatenate([x.audio_float_array for x in p])
         if p[0].sample_rate != taxa: a = np.interp(np.arange(0, len(a), p[0].sample_rate / taxa), np.arange(len(a)), a).astype(np.float32)

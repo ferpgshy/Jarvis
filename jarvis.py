@@ -10,7 +10,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     LOG = DADOS / "jarvis.log"
     sys.stdout = sys.stderr = open(LOG, "w" if LOG.exists() and LOG.stat().st_size > 2_000_000 else "a", encoding="utf-8", buffering=1)
     print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")
-import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", ""); os.environ["JARVIS_VOZ_INGLES"] = "1" if CFG.get("voz_ingles", True) else "0"  # o processo de voz herda isso
+import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", ""); os.environ["JARVIS_VOZ_INGLES"] = "1" if CFG.get("voz_ingles", True) else "0"; os.environ["JARVIS_VOZ_ESTILO"] = str(CFG.get("voz_estilo", "calmo")); os.environ["JARVIS_VOZ_EFEITO"] = "1" if CFG.get("voz_efeito") else "0"  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
 import acoes, agente, cerebro, tela
 from comandos import interpretar, nivel, norm, tira_wake
@@ -94,6 +94,10 @@ def atender(frase):
     at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
     if at: executar(*at); return
     cmds = interpretar(frase, CFG["correcoes_de_fala"])
+    if cmds is None:  # "Música. Parar música.": palavra solta atrapalha a regra; tenta cada frase antes de chamar a IA (bem mais lenta)
+        for parte in reversed([p for p in re.split(r"[.!?;]+", frase) if p.strip()]):
+            c = interpretar(parte, CFG["correcoes_de_fala"])
+            if c: cmds = c; break
     if cmds == []: falar("Não entendi."); return
     if cmds: [executar(a, g) for a, g in cmds]; return
     cerebro.pensar(frase, nivel(frase), CFG, executar, falar)

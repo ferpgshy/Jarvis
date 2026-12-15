@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.25
+- Voz mais calma: estilo "Calmo" (padrão) fala mais devagar, com ritmo regular, um pouco mais grave e pausa entre as frases. Em Configurações > Voz dá pra voltar pro "Natural" e ligar um efeito leve de "IA".
+- "Música. Parar música." (palavra solta antes do comando) não vai mais pra IA, que demora: ele tenta cada frase e pausa na hora.
+
 ## 1.0.24
 - "Abre o Roblox" (e qualquer programa que se atualiza e muda de pasta): a lista de programas se atualiza sozinha a cada 10 minutos e na hora em que o atalho guardado não existe mais. Antes ele dizia "Abrindo" e nada abria.
 - Valorant: a Riot desligou a abertura automática do jogo pelo atalho. O Jarvis abre o Riot Client na página do jogo e avisa pra clicar em Jogar (não fecha mais o Riot Client à toa).

@@ -576,7 +576,21 @@ class Janela : Form
         chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
         chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
-        escolha("Pronúncia", "Misto: nomes em inglês com voz inglesa.", () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); }, v => N.SalvarConfig("voz_ingles", v), "Misto", "Tudo em português");
+        {   // voz: estilo (calmo/natural), efeito "IA" e pronúncia dos nomes em inglês, numa linha só
+            Rotulo(pConfig, "Voz", 10, false, Cor.Texto, S(2), y + S(2), S(120), S(20));
+            Rotulo(pConfig, "Estilo, efeito, inglês", 8.5f, false, Cor.Sub, S(2), y + S(21), S(160), S(18));
+            int bw3 = (W - S(170) - S(12)) / 3; int x0 = S(170);
+            var bEst = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0, y + S(4), bw3, S(30), 9);
+            var bEf = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + bw3 + S(6), y + S(4), bw3, S(30), 9);
+            var bPron = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + 2 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
+            Func<bool> calmo = () => Convert.ToString(N.ConfigEfetiva("voz_estilo") ?? "calmo") != "natural";
+            Func<bool> misto = () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); };
+            Action mostraVoz = () => { bEst.Text = calmo() ? "Calmo" : "Natural"; bEf.Text = liga("voz_efeito") ? "✓ Efeito IA" : "Sem efeito"; bPron.Text = misto() ? "Misto" : "Tudo PT"; bEst.Invalidate(); bEf.Invalidate(); bPron.Invalidate(); };
+            bEst.Click += (s, e) => { N.SalvarConfig("voz_estilo", calmo() ? "natural" : "calmo"); mostraVoz(); };
+            bEf.Click += (s, e) => { N.SalvarConfig("voz_efeito", !liga("voz_efeito")); mostraVoz(); };
+            bPron.Click += (s, e) => { N.SalvarConfig("voz_ingles", !misto()); mostraVoz(); };
+            atualizaConfig.Add(mostraVoz); y += h;
+        }
 
         // atalhos: Iniciar e Área de Trabalho (liga/desliga) e o "Fixar…" (o Windows só deixa a própria pessoa fixar)
         Rotulo(pConfig, "Atalhos", 10, false, Cor.Texto, S(2), y + S(8), S(120), S(22));
