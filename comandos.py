@@ -213,7 +213,27 @@ def atalho_de_voz(texto, atalhos):
             if f and (t == f or (len(f) >= 4 and fuzz.ratio(t, f) >= 88)): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
     return None
 
+CAMPOS_FALADOS = ("nome", "texto", "busca", "cidade")  # o que pode voltar na resposta falada ("Abrindo área de trabalho")
+def _com_acento(trecho, original):
+    """O trecho veio do texto normalizado (sem acento); devolve as mesmas palavras como a pessoa falou, com acento (minúsculas).
+    Sem achar a sequência igual (ex.: passou por correção de fala), fica como está."""
+    alvo = trecho.split()
+    if not alvo: return trecho
+    pals = [p for p in re.findall(r"[^\s,.;:!?]+(?:\.[^\s,.;:!?]+)*", original) if norm(p)]
+    normed = [norm(p) for p in pals]
+    for i in range(len(normed) - len(alvo) + 1):
+        if normed[i:i + len(alvo)] == alvo: return " ".join(pals[i:i + len(alvo)]).lower()
+    return trecho
+
 def interpretar(texto, correcoes=None):
+    r = _interpretar(texto, correcoes)
+    if not r: return r
+    for _, args in r:
+        for k in CAMPOS_FALADOS:
+            if isinstance(args.get(k), str) and args[k]: args[k] = _com_acento(args[k], texto)
+    return r
+
+def _interpretar(texto, correcoes=None):
     ag = agente(texto)
     if ag: return [ag]
     t = norm(texto)

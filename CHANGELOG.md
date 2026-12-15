@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.19
+- Acentos na fala: quando ele repete o que você disse ("Abrindo área de trabalho", "Lembrete: ligar pra mãe", "Clima em São Paulo"), agora fala com acento. Antes lia "area", "mae", "sao paulo".
+- A busca no Spotify e no YouTube também vai com acento ("matuê", "joão gomes").
+
 ## 1.0.18
 - Launcher com reparo ("/reparar"): refaz atalhos com ícone, registro em Programas e abrir com o Windows, apontando pro lugar certo.
 

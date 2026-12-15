@@ -23,11 +23,11 @@ CASOS = {
     "fecha essa janela": [("janela", {"cmd": "fechar"})],
     # combinados
     "abre o youtube e pesquisa receita de bolo": [("pesquisar", {"onde": "youtube", "texto": "receita de bolo"})],
-    "abre o spotify e toca matuê": [("tocar", {"busca": "matue", "tipo": "track"})],
+    "abre o spotify e toca matuê": [("tocar", {"busca": "matuê", "tipo": "track"})],
     "abre o valorant e aumenta o volume": [("abrir", {"nome": "valorant"}), ("volume", {"delta": 10, "app": None})],
     # música
     "toca ai eu tenho a senha do joao gomes": [("tocar", {"busca": "eu tenho a senha do joao gomes", "tipo": "track"})],  # Parakeet costuma pôr "aí"
-    "toca eu tenho a senha do joão gomes": [("tocar", {"busca": "eu tenho a senha do joao gomes", "tipo": "track"})],
+    "toca eu tenho a senha do joão gomes": [("tocar", {"busca": "eu tenho a senha do joão gomes", "tipo": "track"})],
     "bota pra tocar numb do linkin park": [("tocar", {"busca": "numb do linkin park", "tipo": "track"})],
     "toca a playlist de rock": [("tocar", {"busca": "rock", "tipo": "playlist"})],
     "coloca o álbum nevermind": [("tocar", {"busca": "nevermind", "tipo": "album"})],
@@ -88,7 +88,7 @@ CASOS = {
     "deixa o discord em 20%": [("volume", {"valor": 20, "app": "discord"})],
     "pesquisa desconto de 50%": [("pesquisar", {"onde": "google", "texto": "desconto de 50%"})],  # porcentagem em busca continua busca
     # busca
-    "pesquisa preço da rtx 5070": [("pesquisar", {"onde": "google", "texto": "preco da rtx 5070"})],
+    "pesquisa preço da rtx 5070": [("pesquisar", {"onde": "google", "texto": "preço da rtx 5070"})],
     "pesquisa no youtube gameplay de valorant": [("pesquisar", {"onde": "youtube", "texto": "gameplay de valorant"})],
     "procura elden ring na steam": [("pesquisar", {"onde": "steam", "texto": "elden ring"})],
     "pesquisa sobre buracos negros": [("pesquisar", {"onde": "google", "texto": "buracos negros"})],
@@ -100,7 +100,7 @@ CASOS = {
     "quantos tokens eu gastei hoje": [("gasto", {})],
     "Qual a previsão do tempo hoje?": [("clima", {"quando": "hoje", "cidade": ""})],
     "vai chover amanhã?": [("clima", {"quando": "amanha", "cidade": ""})],
-    "como tá o tempo em São Paulo": [("clima", {"quando": "hoje", "cidade": "sao paulo"})],
+    "como tá o tempo em São Paulo": [("clima", {"quando": "hoje", "cidade": "são paulo"})],
     "previsão do tempo para curitiba amanhã": [("clima", {"quando": "amanha", "cidade": "curitiba"})],
     "quantos graus tá fazendo": [("clima", {"quando": "hoje", "cidade": ""})],
     "Verifique o clima para mim.": [("clima", {"quando": "hoje", "cidade": ""})],  # "mim" não é cidade
@@ -145,6 +145,7 @@ FALHAS_CONHECIDAS = {
 
 def _como_lista(r): return None if r is None else [(a, dict(g)) for a, g in r]
 
+# os argumentos voltam com o acento falado (a resposta lê "Abrindo área de trabalho", não "area")
 class Interpretar(unittest.TestCase):
     def test_casos(self):
         for frase, quer in CASOS.items():
@@ -183,3 +184,10 @@ class Nivel(unittest.TestCase):
         self.assertEqual(nivel(longo), 3)
 
 if __name__ == "__main__": unittest.main()
+
+class Acentos(unittest.TestCase):
+    def test_argumentos_com_acento(self):
+        from comandos import interpretar
+        for f, k, v in [("abre a área de trabalho", "nome", "área de trabalho"), ("me lembra de ligar pra mãe em 10 minutos", "texto", "ligar pra mãe"),
+                        ("toca Pássaro de Fogo", "busca", "pássaro de fogo"), ("abre o Discord", "nome", "discord")]:
+            self.assertEqual(interpretar(f)[0][1][k], v, f)
