@@ -302,6 +302,32 @@ def tecla(combo):
     for v in vk: u32.keybd_event(v, 0, 0, 0)
     for v in reversed(vk): u32.keybd_event(v, 0, 2, 0)
     return ""
+_MUDO = {"teclas": [], "timer": None}
+def mudo_chamada(ligar):
+    """Segura a tecla de "pressionar para silenciar" do app de chamada (ex.: Discord) enquanto a pessoa fala com o Jarvis.
+    É segurar, não liga/desliga: soltou, a call volta como estava. Trava: solta sozinho em 60 s."""
+    import atexit
+    vk = []
+    if ligar:
+        teclas = str(CFG.get("mutar_chamada_teclas") or "").strip()
+        if not teclas or _MUDO["teclas"]: return
+        vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()]
+        if not vk or None in vk: return
+        for v in vk: _manda_tecla(v, False)
+        _MUDO["teclas"] = vk
+        t = threading.Timer(60, lambda: mudo_chamada(False)); t.daemon = True; t.start(); _MUDO["timer"] = t
+        if not _MUDO.get("atexit"): atexit.register(lambda: mudo_chamada(False)); _MUDO["atexit"] = True
+    else:
+        if _MUDO["timer"]: _MUDO["timer"].cancel(); _MUDO["timer"] = None
+        for v in reversed(_MUDO["teclas"]): _manda_tecla(v, True)
+        _MUDO["teclas"] = []
+
+def _manda_tecla(v, solta):
+    class KI(ctypes.Structure): _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("f", wintypes.DWORD), ("t", wintypes.DWORD), ("x", ctypes.c_size_t)]
+    class IN(ctypes.Structure): _fields_ = [("type", wintypes.DWORD), ("ki", KI), ("pad", ctypes.c_ubyte * 8)]
+    f = (2 if solta else 0) | (1 if v in {91, 92, 37, 38, 39, 40, 45, 46, 36, 35, 33, 34} else 0)
+    e = IN(1, KI(v, u32.MapVirtualKeyW(v, 0), f, 0, 0)); u32.SendInput(1, ctypes.byref(e), ctypes.sizeof(IN))
+
 def atalho(teclas, nome=""):
     """Atalho de voz que a PRÓPRIA pessoa cadastrou no launcher (ex.: "clipa" = Alt+F8 do Medal).
     Funciona em jogo (é pra isso que serve: clipe). Quem não quiser desliga "Funcionar durante jogos" no launcher.

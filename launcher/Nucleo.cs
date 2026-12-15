@@ -569,6 +569,25 @@ static class N
         File.WriteAllText(ArqLG, js.Serialize(c), new UTF8Encoding(false)); Log("token da LG salvo");
     }
 
+    // ---------- apertar uma combinação (pra gravar a tecla de mutar no Discord) ----------
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr x);
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
+    public static void ApertaTeclas(string combo)
+    {
+        var vks = new List<byte>();
+        foreach (var p in combo.ToLower().Split(new[] { '+', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            byte v = 0; int n;
+            if (p == "ctrl") v = 0x11; else if (p == "alt") v = 0x12; else if (p == "shift") v = 0x10; else if (p == "win") v = 0x5B;
+            else if (p.Length > 1 && p[0] == 'f' && int.TryParse(p.Substring(1), out n) && n >= 1 && n <= 24) v = (byte)(0x6F + n);
+            else if (p.Length == 1 && char.IsLetterOrDigit(p[0])) v = (byte)char.ToUpper(p[0]);
+            if (v == 0) return; vks.Add(v);
+        }
+        foreach (var v in vks) keybd_event(v, (byte)MapVirtualKey(v, 0), 0, UIntPtr.Zero);
+        Thread.Sleep(150);
+        for (int i = vks.Count - 1; i >= 0; i--) keybd_event(vks[i], (byte)MapVirtualKey(vks[i], 0), 2, UIntPtr.Zero);
+    }
+
     // ---------- microfones (nomes do waveIn: até 31 letras, o Jarvis procura por pedaço do nome) ----------
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WAVEINCAPS { public ushort mid, pid; public uint ver; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string nome; public uint formatos; public ushort canais, r; }
     [DllImport("winmm.dll")] static extern uint waveInGetNumDevs();

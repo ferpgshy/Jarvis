@@ -262,7 +262,7 @@ def main():
                 voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
                 if codigo_mudou(): reiniciar_jarvis()
                 continue
-            quase = 0.0; bip(); pre = list(recentes); recentes.clear()
+            quase = 0.0; acoes.mudo_chamada(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele terminar de responder
             if ilha: ilha.ouvindo()
             try:
                 f = escutar(pre); print("Você:", f)
@@ -271,6 +271,7 @@ def main():
                     atender(f)
             except SystemExit: raise
             except Exception as e: print("[erro]", repr(e)); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
+            finally: acoes.mudo_chamada(False)
             if ilha: ilha.ocioso(3)
             esvaziar(); wake.reset()
 

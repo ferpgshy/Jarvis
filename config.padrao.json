@@ -111,6 +111,7 @@
   "voz_ingles": true,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,
+  "mutar_chamada_teclas": "",
   "agente": "",
   "agente_modelos": {},
   "ilha": true,

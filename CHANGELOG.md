@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.21
+- Mutar a call enquanto fala com o Jarvis: no "Ei Jarvis" ele segura a tecla de "Pressionar para silenciar" do Discord (ou outro app de chamada) e solta quando termina de responder. Se travar, solta sozinho em 60 s.
+- No launcher, em Atalhos de voz: escolha a tecla (sugestão: F13) e o botão "Apertar em 3 s" pra gravar ela no Discord.
+
 ## 1.0.20
 - Ar LG: "a temperatura do ar-condicionado em 20" (com hífen) caía no clima; agora muda a temperatura. Também entende "muda/altera/troca a temperatura do ar".
 - Ar LG: usa a chave de temperatura que o seu modelo informa e os limites dele; com o ar desligado, avisa pra ligar antes (a LG recusa).
