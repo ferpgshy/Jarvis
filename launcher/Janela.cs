@@ -562,13 +562,21 @@ class Janela : Form
             Action mostra = () => { var v = ler(); b.Text = v ? "✓ Ligado" : "Desligado"; b.Invalidate(); };
             b.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
         };
+        Action<string, string, Func<bool>, Action<bool>, string, string> escolha = (texto, dica, ler, gravar, sim, nao) =>
+        {
+            Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(2), lw, S(20));
+            Rotulo(pConfig, dica, 8.5f, false, Cor.Sub, S(2), y + S(21), lw, S(18));
+            var b = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - bw, y + S(4), bw, S(30), 9);
+            Action mostra = () => { b.Text = ler() ? sim : nao; b.Invalidate(); };
+            b.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
+        };
         Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
         chave("Ilha no topo da tela", "Mostra o que ele ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
         chave("Ilha por cima de jogos", "Aparece mesmo com jogo em tela cheia", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
         chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
         chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
-        chave("Voz em inglês nos nomes", "Títulos e nomes em inglês com pronúncia de inglês", () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); }, v => N.SalvarConfig("voz_ingles", v));
+        escolha("Pronúncia", "Misto: nomes em inglês com voz inglesa.", () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); }, v => N.SalvarConfig("voz_ingles", v), "Misto", "Tudo em português");
 
         // atalhos: Iniciar e Área de Trabalho (liga/desliga) e o "Fixar…" (o Windows só deixa a própria pessoa fixar)
         Rotulo(pConfig, "Atalhos", 10, false, Cor.Texto, S(2), y + S(8), S(120), S(22));

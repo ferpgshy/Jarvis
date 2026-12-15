@@ -119,8 +119,28 @@ def abrir(nome):
     app = acha_app(n, inteiro=n in CFG["sites"])  # com site conhecido, só um programa de nome igual ganha do site. programa instalado vem antes do site: "battle.net" é o app, não o domínio; "outlook" instalado abre o app
     if not app and n in CFG["sites"]: webbrowser.open(CFG["sites"][n]); return f"Abrindo {nome}."
     if not app: return site(n)  # não é programa: abre o site oficial (1º resultado), nunca a página de pesquisa
+    riot = _jogo_riot(app[0])
+    if riot and _riot_aberto_sem_jogo(riot): _fecha_riot_client()  # com o cliente aberto, o atalho do jogo só foca o cliente
     subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]])
-    return f"Abrindo {app[0]}."
+    return f"Abrindo {app[0]}." + (" Pode levar uns 20 segundos." if riot else "")
+
+# Jogos da Riot: o atalho passa --launch-product pro Riot Client. Com o cliente JÁ aberto ele só se foca e não abre o jogo
+# (log do Riot: "Client is already running. Explicitly request focus instead of launching"). Fechado, ele abre o jogo sozinho.
+JOGOS_RIOT = {"valorant": ("VALORANT-Win64-Shipping.exe", "VALORANT.exe"), "league of legends": ("LeagueClient.exe", "League of Legends.exe")}
+RIOT_CLIENT = ("riotclientservices.exe", "riot client.exe", "riotclientcrashhandler.exe", "riotclientux.exe", "riotclientuxrender.exe")
+def _jogo_riot(nome):
+    n = norm(nome)
+    return next((v for k, v in JOGOS_RIOT.items() if k in n), None)
+def _riot_aberto_sem_jogo(exes):
+    nomes = {(p.info["name"] or "").lower() for p in psutil.process_iter(["name"])}
+    return any(c in nomes for c in RIOT_CLIENT) and not any(e.lower() in nomes for e in exes)
+def _fecha_riot_client():
+    procs = [p for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() in RIOT_CLIENT]
+    for p in procs:
+        try: p.terminate()
+        except psutil.Error: pass
+    psutil.wait_procs(procs, timeout=8)
+    time.sleep(1)
 
 def site(nome):
     """Abre o SITE de X direto (não a pesquisa): site do config, endereço falado, senão o 1º resultado do DuckDuckGo (!ducky).

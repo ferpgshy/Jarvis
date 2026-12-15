@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.23
+- "Abre o Valorant" com o Riot Client já aberto: antes só trazia o cliente pra frente (o Riot não abre o jogo se o cliente já está aberto); agora ele reinicia o Riot Client e o jogo abre sozinho. Vale pro LoL também.
+- Configurações: "Pronúncia" com "Misto" (nomes em inglês com voz inglesa) ou "Tudo em português".
+
 ## 1.0.22
 - Mutar a call: modo "Alternar" (padrão), pro atalho "Ativar/desativar microfone" do Discord: aperta uma vez no "Ei Jarvis" e outra quando ele entende o pedido. O modo "Segurar" continua pra "Pressionar para silenciar".
 - Agora desmuta assim que ele entende o pedido (antes esperava a resposta) e também muta enquanto ele espera o seu "sim" numa confirmação.
