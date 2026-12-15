@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.0.1
+- Botão "Fazer o Jarvis dormir" no launcher, que também mostra se ele está acordado.
+- "Abrir" mais esperto: não confunde nomes parecidos e abre o site quando o programa não está instalado.
+- Telas do Windows por voz: bluetooth, wifi, som, lixeira, Windows Update e mais.
+- Mais sites conhecidos (TikTok, Instagram, Pinterest, Drive, Mapas...).
+
 ## 1.0.0
 - Primeira versão pública: fale "Ei Jarvis" e controle o PC pela voz.
 - Abre programas, organiza janelas, procura vídeos e sites, cuida do volume e da música.
