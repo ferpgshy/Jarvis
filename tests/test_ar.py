@@ -31,5 +31,13 @@ class Pedidos(unittest.TestCase):
     def test_mais_um_grau(s): lg.controle("mais"); s.assertEqual(s.enviados[0]["temperature"]["coolTargetTemperature"], 25)
     def test_limite(s): s.assertIn("16 a 30", lg.controle("temp", 12)); s.assertEqual(s.enviados, [])
     def test_status(s): s.assertIn("24 graus", lg.controle("status"))
+    def test_chave_do_estado(s):  # modelo que informa só targetTemperature (como o do usuário)
+        s.estado["temperatureInUnits"] = [{"unit": "C", "currentTemperature": 27, "targetTemperature": 23, "minTargetTemperature": 18, "maxTargetTemperature": 30}]
+        lg.controle("temp", 20); s.assertEqual(s.enviados, [{"temperature": {"targetTemperature": 20, "unit": "C"}}])
+    def test_desligado(s):
+        s.estado["operation"]["airConOperationMode"] = "POWER_OFF"
+        s.assertIn("desligado", lg.controle("temp", 20)); s.assertEqual(s.enviados, [])
+    def test_frase_com_hifen(s):
+        s.assertEqual(comandos.interpretar("a temperatura do ar-condicionado em 20."), [("ar", {"cmd": "temp", "valor": 20})])
 
 if __name__ == "__main__": unittest.main()

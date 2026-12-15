@@ -10,7 +10,7 @@ API_KEY = "v6GFvkweNo7DK7yD3ylIZ9w52aKBU0eJ7wLXkSR3"  # chave pública fixa do S
 REGIAO = {"BR": "aic", "US": "aic", "CA": "aic", "MX": "aic", "AR": "aic", "CL": "aic", "CO": "aic", "PE": "aic", "PT": "eic", "ES": "eic", "KR": "kic"}
 MODOS = {"COOL": "frio", "HEAT": "quente", "FAN": "ventilar", "AIR_DRY": "secar", "AUTO": "automático", "AIR_CLEAN": "purificar"}
 VENTOS = {"LOW": "baixa", "MID": "média", "HIGH": "alta", "AUTO": "automática"}
-ERROS = {"1222": "O ar-condicionado não está conectado no wi-fi.", "1306": "A LG limitou os pedidos por agora. Tenta de novo daqui a pouco.",
+ERROS = {"2304": "O ar está desligado, e desligado ele não aceita esse comando. Fala 'liga o ar' antes.", "1222": "O ar-condicionado não está conectado no wi-fi.", "1306": "A LG limitou os pedidos por agora. Tenta de novo daqui a pouco.",
          "1218": "O token da LG não vale mais. Gere outro no site da LG e cole no Jarvis-Launcher.", "1219": "O token da LG não vale mais. Gere outro no site da LG e cole no Jarvis-Launcher."}
 
 class ErroLG(Exception): pass
@@ -58,8 +58,12 @@ def _perfil(dev):
 
 def _manda(dev, corpo): return _pede("POST", f"devices/{dev}/control", corpo, controle=True)
 
-def _chave_temperatura(dev, modo):
-    """Qual chave de temperatura esse modelo aceita no modo atual (o perfil diz; muda de modelo pra modelo)."""
+def _chave_temperatura(dev, modo, atual=None):
+    """Qual chave de temperatura esse modelo aceita. Primeiro a que o próprio ar informa no estado (ex.: targetTemperature);
+    senão, a do perfil pro modo atual (muda de modelo pra modelo)."""
+    if atual:
+        for k in ({"COOL": "coolTargetTemperature", "HEAT": "heatTargetTemperature", "AUTO": "autoTargetTemperature"}.get(modo), "targetTemperature"):
+            if k and k in atual: return k
     p = _perfil(dev); t = p.get("temperatureInUnits") or p.get("temperature") or {}
     if isinstance(t, list): t = t[0] if t else {}
     chaves = set(t) if isinstance(t, dict) else set()
@@ -90,9 +94,11 @@ def controle(cmd, valor=None):
             return f"O ar está ligado no modo {MODOS.get(modo, 'atual')}, em {alvo:.0f} graus" + (f", e o ambiente está em {t['currentTemperature']:.0f}." if t.get("currentTemperature") else ".")
         if cmd in ("temp", "mais", "menos"):
             novo = int(valor) if cmd == "temp" else int(round((alvo or 23) + (1 if cmd == "mais" else -1)))
-            if not 16 <= novo <= 30: return "Essa temperatura não dá. O ar aceita de 16 a 30 graus."
-            _manda(dev, {"temperature": {_chave_temperatura(dev, modo): novo, "unit": "C"}})
-            return f"Ar em {novo} graus." + ("" if ligado else " Ele está desligado; fala 'liga o ar' pra ligar.")
+            minimo, maximo = int(t.get("minTargetTemperature") or 16), int(t.get("maxTargetTemperature") or 30)
+            if not minimo <= novo <= maximo: return f"Essa temperatura não dá. O seu ar aceita de {minimo} a {maximo} graus."
+            if not ligado: return f"O ar está desligado. Fala 'liga o ar' e depois a temperatura que eu mudo pra {novo}."
+            _manda(dev, {"temperature": {_chave_temperatura(dev, modo, t): novo, "unit": "C"}})
+            return f"Ar em {novo} graus."
         return "Não sei fazer isso com o ar."
     except ErroLG as e: return str(e)
 

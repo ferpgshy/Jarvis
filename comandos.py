@@ -52,10 +52,11 @@ def um(t):
     AR = r"(?:o\s+)?ar(?:\s*-?\s*condicionado)?"
     if f(rf"(?:liga|ligar|ligue|acende|acenda)\s+{AR}", t): return ("ar", {"cmd": "ligar"})
     if f(rf"(?:desliga|desligar|desligue|apaga|apague)\s+{AR}", t): return ("ar", {"cmd": "desligar"})
-    m = f(rf"(?:(?:coloca|coloque|bota|poe|deixa|muda|ajusta|seta|liga)\s+)?(?:{AR}|(?:a\s+)?temperatura do ar(?:\s*condicionado)?)\s+(?:em|pra|para|no|na|a)?\s*(.+?)(?:\s*graus?)?", t)
+    TEMP_AR = rf"(?:a\s+)?temperatura\s+d[oa]\s+ar(?:\s*-?\s*condicionado)?"  # "a temperatura do ar-condicionado" (o reconhecimento escreve com hífen)
+    m = f(rf"(?:(?:coloca|coloque|bota|poe|deixa|muda|mude|altera|altere|troca|troque|ajusta|ajuste|seta|configura|liga)\s+)?(?:{TEMP_AR}|{AR})\s+(?:em|pra|para|no|na|a)?\s*(.+?)(?:\s*graus?)?", t)
     if m and numero(m.group(1)) is not None and 10 <= numero(m.group(1)) <= 35: return ("ar", {"cmd": "temp", "valor": numero(m.group(1))})
-    if f(rf"(?:aumenta|sobe|esquenta)\s+(?:a\s+temperatura\s+d)?{AR}(?:\s+um pouco)?|(?:aumenta|sobe)\s+a\s+temperatura\s+do\s+ar(?:\s*condicionado)?", t): return ("ar", {"cmd": "mais"})
-    if f(rf"(?:abaixa|diminui|baixa|esfria|gela)\s+(?:mais\s+)?(?:a\s+temperatura\s+d)?{AR}(?:\s+(?:um pouco|mais))?|(?:abaixa|diminui|baixa)\s+a\s+temperatura\s+do\s+ar(?:\s*condicionado)?", t): return ("ar", {"cmd": "menos"})
+    if f(rf"(?:aumenta|sobe|esquenta)\s+(?:a\s+temperatura\s+d)?{AR}(?:\s+um pouco)?|(?:aumenta|sobe)\s+{TEMP_AR}", t): return ("ar", {"cmd": "mais"})
+    if f(rf"(?:abaixa|diminui|baixa|esfria|gela)\s+(?:mais\s+)?(?:a\s+temperatura\s+d)?{AR}(?:\s+(?:um pouco|mais))?|(?:abaixa|diminui|baixa)\s+{TEMP_AR}", t): return ("ar", {"cmd": "menos"})
     m = f(rf"(?:(?:coloca|coloque|bota|poe|deixa|muda|liga)\s+)?{AR}\s+(?:no|em|pra|para)\s+(?:o\s+)?(?:modo\s+)?(\w+)", t)
     if m:
         modo = next((v for k, v in (("fri|gel|resfri|esfri|cool", "COOL"), ("vent", "FAN"), ("sec|desumid|seco|dry", "AIR_DRY"), ("auto", "AUTO"), ("quent|aquec|calor|heat", "HEAT")) if re.match(k, m.group(1))), None)

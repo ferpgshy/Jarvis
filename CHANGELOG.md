@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.20
+- Ar LG: "a temperatura do ar-condicionado em 20" (com hífen) caía no clima; agora muda a temperatura. Também entende "muda/altera/troca a temperatura do ar".
+- Ar LG: usa a chave de temperatura que o seu modelo informa e os limites dele; com o ar desligado, avisa pra ligar antes (a LG recusa).
+
 ## 1.0.19
 - Acentos na fala: quando ele repete o que você disse ("Abrindo área de trabalho", "Lembrete: ligar pra mãe", "Clima em São Paulo"), agora fala com acento. Antes lia "area", "mae", "sao paulo".
 - A busca no Spotify e no YouTube também vai com acento ("matuê", "joão gomes").
