@@ -441,7 +441,7 @@ class Janela : Form
     {
         pSpotify = Pagina(); var W = pSpotify.Width;
         Rotulo(pSpotify, "Spotify (opcional)", 24, true, Cor.Texto, 0, S(6), W, S(48));
-        Rotulo(pSpotify, "Sem configurar nada, o Jarvis já pausa, pula, mexe no volume e diz que música está tocando. Pra ele tocar a música exata que você pedir, cole aqui o Client ID do seu app do Spotify (precisa de Premium).", 10.5f, false, Cor.Sub, S(2), S(60), W, S(70));
+        Rotulo(pSpotify, "Sem configurar nada, o Jarvis já pausa, pula, mexe no volume e diz que música está tocando. Pra ele tocar a música exata que você pedir, cole aqui o Client ID do seu app do Spotify. Funciona com conta grátis; com Premium fica mais rápido.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(70));
         var link = NovoBotao(pSpotify, "Como pegar o Client ID (2 minutos)", Botao.Estilo.Normal, 0, S(140), W, S(36), 9.5f);
         link.Click += (s, e) => Process.Start(new ProcessStartInfo("https://ei-jarvis.vercel.app/#spotify") { UseShellExecute = true });
         tCid = new TextBox { Location = new Point(0, S(196)), Size = new Size(W, S(34)), Font = Desenho.Fonte(12, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };

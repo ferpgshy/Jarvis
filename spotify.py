@@ -88,7 +88,47 @@ def _procura(cid, q, tipo):
     r = _api(cid, "GET", "/search", params={"q": q, "type": tipo, "limit": 10}); r.raise_for_status()  # sem market: vale o país da conta
     return [i for i in r.json()[tipo + "s"]["items"] if i]
 
+SEM_PREMIUM = False  # vira True no primeiro "precisa de Premium": daí em diante vai direto pelo app do PC
+
+def _no_app(uri):
+    """Sem Premium: abre a música no Spotify do PC (no computador a conta grátis escolhe qualquer música) e espera tocar.
+    O Spotify pula pra frente ao abrir o link; o foco volta pra janela que estava na frente (ex.: o jogo). Devolve True se tocou."""
+    import asyncio, ctypes, acoes
+    u32 = ctypes.windll.user32; antes = u32.GetForegroundWindow()
+    os.startfile(uri)
+    async def tocando():
+        sess = await acoes._sessao()
+        return sess is not None and int(sess.get_playback_info().playback_status) == 4
+    ok = False
+    for _ in range(16):
+        time.sleep(0.5)
+        try: ok = asyncio.run(tocando())
+        except Exception: ok = False
+        if ok: break
+    import psutil
+    def e_spotify(h):
+        pid = ctypes.c_ulong(); u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        try: return psutil.Process(pid.value).name().lower() == "spotify.exe"
+        except psutil.Error: return False
+    fim = time.time() + 2.5  # o Spotify se puxa pra frente de novo logo depois de começar a tocar: vigia um pouco e devolve sempre
+    while antes and time.time() < fim:
+        h = u32.GetForegroundWindow()
+        if h != antes and e_spotify(h):
+            u32.SetForegroundWindow(antes)
+            if u32.GetForegroundWindow() != antes: u32.ShowWindow(h, 6)  # o Windows nem sempre deixa devolver o foco: minimizar devolve pra janela de trás
+        time.sleep(0.1)
+    return ok
+
+def _retomar_sem_premium():
+    import asyncio, acoes
+    async def go():
+        sess = await acoes._sessao()
+        if not sess: os.startfile("spotify:"); return False
+        await sess.try_play_async(); return True
+    return asyncio.run(go())
+
 def tocar(busca, tipo, cid):
+    global SEM_PREMIUM
     if not cid:
         if tipo == "curtidas": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Pra eu dar o play sozinho falta configurar o client id."
         if tipo == "retomar": os.startfile("spotify:"); return "Abri o Spotify. Pra eu dar o play sozinho falta configurar o client id."
@@ -96,7 +136,9 @@ def tocar(busca, tipo, cid):
     if tipo == "retomar":  # "toca spotify", "bota um som": continua de onde parou; sem nada pra continuar, toca as curtidas
         d = _dispositivo(cid)
         if not d: return "O Spotify demorou pra abrir. Pede de novo."
-        r = _api(cid, "PUT", "/me/player/play", params={"device_id": d})  # tenta continuar o que estava tocando, mesmo com o Spotify parado há tempo
+        r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}) if not SEM_PREMIUM else None  # tenta continuar o que estava tocando, mesmo com o Spotify parado há tempo
+        if r is None or r.status_code == 403:
+            SEM_PREMIUM = True; return "" if _retomar_sem_premium() else "Abri o Spotify. Dá o play nele e eu cuido do resto."
         if r.ok:
             time.sleep(0.8); estado = _api(cid, "GET", "/me/player")
             if estado.status_code == 200 and estado.content and estado.json().get("item"): return ""
@@ -109,8 +151,17 @@ def tocar(busca, tipo, cid):
     if not it: return f"Não achei {busca} no Spotify."
     d = _dispositivo(cid)
     if not d: return "O Spotify demorou pra abrir. Pede de novo."
-    r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]} if tipo == "track" else {"context_uri": it["uri"]})
-    return _erro(r) or f"Tocando {it['name']}" + (f", de {it['artists'][0]['name']}." if tipo == "track" else ".")
+    nome = f"{it['name']}" + (f", de {it['artists'][0]['name']}" if tipo == "track" else "")
+    if not SEM_PREMIUM:
+        r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]} if tipo == "track" else {"context_uri": it["uri"]})
+        if r.status_code != 403: return _erro(r) or f"Tocando {nome}."
+        SEM_PREMIUM = True; print("[spotify] conta sem Premium: tocando pelo app do PC")
+    uri = it["uri"]
+    try:  # pelo link, só música toca sozinha (álbum e artista só abrem a página): toca a 1ª do álbum / a mais tocada do artista
+        if tipo == "album": uri = _api(cid, "GET", f"/albums/{it['id']}/tracks", params={"limit": 1}).json()["items"][0]["uri"]
+        elif tipo == "artist": uri = _api(cid, "GET", f"/artists/{it['id']}/top-tracks").json()["tracks"][0]["uri"]
+    except (KeyError, IndexError, ValueError): pass
+    return f"Tocando {nome}." if _no_app(uri) else f"Abri {nome} no Spotify. Dá o play nele."
 
 def volume(cid, valor=None, delta=None):
     """Mexe no slider do próprio Spotify (não no mixer do Windows)."""

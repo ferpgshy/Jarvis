@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.17
+- Spotify sem Premium: "toca tal música" agora funciona com conta grátis, abrindo a música no Spotify do PC. A janela que você estava usando (até o jogo) volta pra frente sozinha.
+- Álbum e artista sem Premium: toca a primeira faixa do álbum ou a mais tocada do artista.
+
 ## 1.0.16
 - Abrir o launcher no meio de uma atualização em segundo plano mostra "Atualizando em segundo plano…" (antes aparecia "Instalada: nenhuma") e a tela se atualiza sozinha quando termina.
 
