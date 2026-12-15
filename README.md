@@ -31,7 +31,13 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - Publicar: `python ferramentas/publicar.py` (compila, testa, procura segredos, cria o release só com o launcher e confere o zip da tag).
 - Testar o launcher sem publicar: `python ferramentas/github_falso.py` e abrir o launcher com `JARVIS_LAUNCHER_BASE=http://127.0.0.1:8765`.
 - Testes: `.venv\Scripts\python -m unittest discover -s tests` · voz sintética ponta a ponta: `.venv\Scripts\python tests\voz_sintetica.py`.
-- Rodar da pasta do projeto com console: `jarvis.bat` (modo texto: `jarvis.bat --texto`). A config padrão é `config.padrao.json`; a sua fica em `config.json` (não vai pro GitHub).
+- Rodar da pasta do projeto com console: `jarvis.bat` (modo texto: `jarvis.bat --texto`). A config padrão é `config.padrao.json`; a sua, o token do Spotify, o log e os modelos ficam em `dados/` (não vai pro GitHub). Ex.: `dados/config.json` (não vai pro GitHub).
+
+## Dicas
+
+- **Não ativa ou ativa sozinho:** no launcher, **Calibrar voz**. Música alta por cima é o que mais atrapalha.
+- **Ei Jarvis, dormir** fecha só o Jarvis, nunca o PC. Pra abrir de novo, o atalho "Jarvis".
+- **Cérebro** (pedidos fora dos comandos prontos), campo `cerebro` da config: `local` (IA no próprio PC, só processador, instalada pelo launcher), `claude` (usa o seu plano do Claude Code, depois de `npm install -g @anthropic-ai/claude-code` e login) ou `nenhum` (só os comandos prontos). `limite_chamadas_dia` trava o gasto.
 
 ## Achou um problema ou tem uma ideia?
 

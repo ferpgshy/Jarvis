@@ -1,10 +1,10 @@
 """Onde ficam código, dados do usuário e modelos.
 Instalado pelo Jarvis-Launcher: código em %LOCALAPPDATA%\\Jarvis\\app e dados em %LOCALAPPDATA%\\Jarvis\\dados (JARVIS_DADOS).
-Rodando da pasta do projeto (desenvolvimento): tudo na própria pasta.
+Rodando da pasta do projeto (desenvolvimento): dados e modelos em ./dados (fora do git).
 A config é a padrão (config.padrao.json, vai no GitHub) com as mudanças do usuário por cima (dados/config.json, nunca vai)."""
 import json, os, pathlib
 CODIGO = pathlib.Path(__file__).resolve().parent
-DADOS = pathlib.Path(os.environ.get("JARVIS_DADOS") or CODIGO)
+DADOS = pathlib.Path(os.environ.get("JARVIS_DADOS") or (CODIGO / "dados"))
 MODELOS = pathlib.Path(os.environ.get("JARVIS_MODELOS") or (DADOS / "modelos"))
 DADOS.mkdir(parents=True, exist_ok=True)
 CONFIG_USUARIO = DADOS / "config.json"

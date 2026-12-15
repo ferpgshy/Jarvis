@@ -26,3 +26,5 @@ config.json
 launcher/Versao.cs
 launcher/app.manifest
 launcher/icone_256.png
+# dados pessoais e modelos quando roda da pasta do projeto
+dados/

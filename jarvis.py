@@ -193,13 +193,13 @@ def calibrar(wake):
                 print(f"  tentativa {len(notas):2}: {tela.c(f'{pico:.2f}', 46 if pico >= CFG['sensibilidade'] else 214, True)} {tela.c(barra, 39)}")
                 pico = 0.0; wake.reset()
     except KeyboardInterrupt: pass
-    if not notas: print("\n  Não ouvi nada parecido com \"Ei Jarvis\". Confere se o microfone certo está no config.json."); return
+    if not notas: print("\n  Não ouvi nada parecido com \"Ei Jarvis\". Confere se o microfone certo está no dados/config.json."); return
     boas = [n for n in notas if n >= 0.15]; fracas = len(notas) - len(boas)  # abaixo de 0.15 quase sempre é outro som, não um "Ei Jarvis"
     print(f"\n  Ouvi {len(boas)} \"Ei Jarvis\"" + (f" e {fracas} som(ns) parecido(s) que não contei" if fracas else "") + ". Se você falou mais vezes, as outras eu nem percebi: chega mais perto ou baixa a música.")
     if not boas: return
     q = sorted(boas)[len(boas) // 4]  # a nota que 75% das tentativas passam
     sugerido = 0.3 if q >= 0.45 else max(0.25, round(q * 0.7, 2))
-    print(f"  Notas de {min(boas):.2f} a {max(boas):.2f}  |  limite atual: {CFG['sensibilidade']}  |  sugiro: {sugerido} (config.json, campo \"sensibilidade\")")
+    print(f"  Notas de {min(boas):.2f} a {max(boas):.2f}  |  limite atual: {CFG['sensibilidade']}  |  sugiro: {sugerido} (dados/config.json, campo \"sensibilidade\")")
     print("  Em teste com mais de 1600 frases que não eram \"Ei Jarvis\", nenhuma passou de 0.21; abaixo de 0.25 pode começar a ativar sozinho.")
 
 def main():
