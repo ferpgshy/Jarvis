@@ -109,6 +109,8 @@
   },
   "atualizar_sozinho": true,
   "voz_ingles": true,
+  "atalhos_voz": [],
+  "atalhos_em_jogo": true,
   "agente": "",
   "agente_modelos": {},
   "ilha": true,

@@ -71,6 +71,40 @@ class Barra : Control
     }
 }
 
+/// Caixa que grava a combinação apertada ("Alt + F8") em vez de texto. Pega até Alt+F4 sem fechar a janela.
+class CapturaTecla : TextBox
+{
+    public event Action Mudou; string combo = "";
+    public CapturaTecla() { ReadOnly = true; ShortcutsEnabled = false; Cursor = Cursors.Hand; TextAlign = HorizontalAlignment.Center; }
+    public string Combo { get { return combo; } set { combo = value ?? ""; Text = Bonito(combo); } }
+    static string Bonito(string c) { return string.Join(" + ", c.Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Length <= 3 ? p.ToUpper() : char.ToUpper(p[0]) + p.Substring(1))); }
+    static string Nome(Keys k)
+    {
+        if (k >= Keys.F1 && k <= Keys.F24) return "f" + (k - Keys.F1 + 1);
+        if (k >= Keys.D0 && k <= Keys.D9) return ((char)('0' + (k - Keys.D0))).ToString();
+        if (k >= Keys.A && k <= Keys.Z) return k.ToString().ToLower();
+        switch (k)
+        {
+            case Keys.Return: return "enter"; case Keys.Escape: return "esc"; case Keys.Tab: return "tab"; case Keys.Space: return "espaco";
+            case Keys.Up: return "cima"; case Keys.Down: return "baixo"; case Keys.Left: return "esquerda"; case Keys.Right: return "direita";
+            case Keys.Home: return "home"; case Keys.End: return "end"; case Keys.Delete: return "delete"; case Keys.Insert: return "insert";
+            case Keys.PageUp: return "pageup"; case Keys.PageDown: return "pagedown"; case Keys.PrintScreen: return "printscreen";
+        }
+        return null;
+    }
+    protected override bool ProcessCmdKey(ref Message msg, Keys dados)
+    {
+        if (msg.Msg != 0x100 && msg.Msg != 0x104) return base.ProcessCmdKey(ref msg, dados);  // só KEYDOWN / SYSKEYDOWN
+        var k = dados & Keys.KeyCode;
+        if (k == Keys.ControlKey || k == Keys.ShiftKey || k == Keys.Menu || k == Keys.LWin || k == Keys.RWin) return true;  // espera a tecla principal
+        if (k == Keys.Back && (dados & Keys.Modifiers) == 0) { Combo = ""; if (Mudou != null) Mudou(); return true; }
+        var n = Nome(k); if (n == null) return true;
+        var partes = new List<string>();
+        if ((dados & Keys.Control) != 0) partes.Add("ctrl"); if ((dados & Keys.Alt) != 0) partes.Add("alt"); if ((dados & Keys.Shift) != 0) partes.Add("shift");
+        partes.Add(n); Combo = string.Join("+", partes); if (Mudou != null) Mudou(); return true;
+    }
+}
+
 /// Orbe animado do Jarvis (só anima com a janela aberta).
 class Orbe : Control
 {
@@ -144,7 +178,7 @@ class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(860), S(580)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConfig(); MontaAr(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -185,7 +219,7 @@ class Janela : Form
         Controls.Add(p); return p;
     }
 
-    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pDesinstalar }) if (x != null) x.Visible = x == p; }
+    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar }) if (x != null) x.Visible = x == p; }
 
     void MontaPrincipal()
     {
@@ -292,6 +326,7 @@ class Janela : Form
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
+        else if (args.Contains("/atalhos") && N.Instalado()) AbreAtalhos();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
     }
 
@@ -509,7 +544,8 @@ class Janela : Form
     {
         pConfig = Pagina(); var W = pConfig.Width; int y = S(56), lw = W - S(170), bw = S(160), h = S(38);
         Rotulo(pConfig, "Configurações", 22, true, Cor.Texto, 0, S(2), S(230), S(46));
-        Rotulo(pConfig, "Muda na hora: o Jarvis aberto percebe sozinho.", 8.5f, false, Cor.Sub, S(236), S(22), W - S(236), S(20)).TextAlign = ContentAlignment.MiddleRight;
+        var bAtalhos = NovoBotao(pConfig, "Atalhos de voz (clipe)…", Botao.Estilo.Principal, W - S(230), S(12), S(230), S(34), 9.5f);
+        bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); };
         Action<string, string, Func<bool>, Action<bool>> chave = (texto, dica, ler, gravar) =>
         {
             var l = Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(2), lw, S(20));
@@ -617,6 +653,67 @@ class Janela : Form
         tToken.Text = ""; lAr.ForeColor = N.LGConfigurado() ? Cor.Verde : Cor.Sub;
         lAr.Text = N.LGConfigurado() ? "Já configurado. Pra trocar de conta, cole um token novo." : "";
         Mostra(pAr);
+    }
+
+    // ---------- atalhos de voz: "clipa" = Alt+F8 (Medal) etc. A pessoa cadastra; vale em jogo (é a escolha dela) ----------
+    Panel pAtalhos; readonly List<TextBox> aFrase = new List<TextBox>(); readonly List<CapturaTecla> aTecla = new List<CapturaTecla>(); Botao bEmJogo;
+    static readonly Dictionary<string, string[][]> PRONTOS = new Dictionary<string, string[][]> {
+        { "Medal", new[] { new[] { "clipa|clipe|salva o clipe", "alt+f8" }, new[] { "marca|marcador", "f8" }, new[] { "grava|começa a gravar|para de gravar", "alt+f7" } } },
+        { "NVIDIA", new[] { new[] { "clipa|clipe|salva o replay", "alt+f10" }, new[] { "grava|começa a gravar|para de gravar", "alt+f9" }, new[] { "print|tira um print", "alt+f1" } } },
+        { "Xbox Game Bar", new[] { new[] { "clipa|clipe|grava isso", "win+alt+g" }, new[] { "grava|começa a gravar|para de gravar", "win+alt+r" }, new[] { "print|tira um print", "win+alt+printscreen" } } } };
+
+    void MontaAtalhos()
+    {
+        pAtalhos = Pagina(); var W = pAtalhos.Width;
+        Rotulo(pAtalhos, "Atalhos de voz", 22, true, Cor.Texto, 0, S(2), W, S(46));
+        Rotulo(pAtalhos, "Fale a frase depois do \"Ei Jarvis\" e ele aperta as teclas. Use | pra variações.\nPra marcar a tecla: clique no campo e aperte a combinação. Iguais às do seu app de clipe.", 9, false, Cor.Sub, S(2), S(48), W, S(38));
+        Rotulo(pAtalhos, "Prontos:", 9.5f, false, Cor.Texto, S(2), S(98), S(70), S(24));
+        int px = S(76);
+        foreach (var nome in new[] { "Medal", "NVIDIA", "Xbox Game Bar" })
+        {
+            var n = nome; var b = NovoBotao(pAtalhos, n, Botao.Estilo.Normal, px, S(92), n.Length > 6 ? S(130) : S(90), S(30), 9); px += (n.Length > 6 ? S(130) : S(90)) + S(8);
+            b.Click += (s, e) => { var p = PRONTOS[n]; for (int i = 0; i < aFrase.Count; i++) { aFrase[i].Text = i < p.Length ? p[i][0] : ""; aTecla[i].Combo = i < p.Length ? p[i][1] : ""; } SalvaAtalhos(); };
+        }
+        Rotulo(pAtalhos, "Frase", 8.5f, false, Cor.Sub, S(2), S(130), S(200), S(18)); Rotulo(pAtalhos, "Teclas", 8.5f, false, Cor.Sub, W - S(232), S(130), S(150), S(18));
+        for (int i = 0; i < 6; i++)
+        {
+            int y = S(150) + i * S(36);
+            var f = new TextBox { Location = new Point(0, y), Size = new Size(W - S(244), S(28)), Font = Desenho.Fonte(10, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+            var t = new CapturaTecla { Location = new Point(W - S(232), y), Size = new Size(S(186), S(28)), Font = Desenho.Fonte(10, true), BackColor = Cor.Cartao, ForeColor = Cor.Ciano, BorderStyle = BorderStyle.FixedSingle };
+            var x = NovoBotao(pAtalhos, "✕", Botao.Estilo.Normal, W - S(38), y, S(38), S(28), 9);
+            pAtalhos.Controls.Add(f); pAtalhos.Controls.Add(t); aFrase.Add(f); aTecla.Add(t);
+            f.Leave += (s, e) => SalvaAtalhos(); t.Mudou += SalvaAtalhos;
+            x.Click += (s, e) => { f.Text = ""; t.Combo = ""; SalvaAtalhos(); };
+        }
+        bEmJogo = NovoBotao(pAtalhos, "", Botao.Estilo.Normal, W - S(160), S(374), S(160), S(30), 9);
+        Rotulo(pAtalhos, "Funcionar durante jogos", 10, false, Cor.Texto, S(2), S(370), W - S(170), S(20));
+        Rotulo(pAtalhos, "Tecla simulada em jogo pode ser notada pelo anti-cheat.", 8.5f, false, Cor.Sub, S(2), S(390), W - S(170), S(18));
+        bEmJogo.Click += (s, e) => { N.SalvarConfig("atalhos_em_jogo", !EmJogoLigado()); MostraEmJogo(); };
+        var voltar = NovoBotao(pAtalhos, "Voltar", Botao.Estilo.Normal, 0, S(444), W, S(34), 9.5f);
+        voltar.Click += (s, e) => { SalvaAtalhos(); pAtalhos.Focus(); AbreConfig(); };
+    }
+
+    bool EmJogoLigado() { var v = N.ConfigEfetiva("atalhos_em_jogo"); return !(v is bool) || (bool)v; }
+    void MostraEmJogo() { bEmJogo.Text = EmJogoLigado() ? "✓ Ligado" : "Desligado"; bEmJogo.Invalidate(); }
+
+    void SalvaAtalhos()
+    {
+        var lista = new List<Dictionary<string, object>>();
+        for (int i = 0; i < aFrase.Count; i++)
+            if (aFrase[i].Text.Trim().Length > 0 && aTecla[i].Combo.Length > 0) lista.Add(new Dictionary<string, object> { { "frase", aFrase[i].Text.Trim() }, { "teclas", aTecla[i].Combo } });
+        N.SalvarConfig("atalhos_voz", lista);
+    }
+
+    void AbreAtalhos()
+    {
+        var lido = N.ConfigEfetiva("atalhos_voz") as System.Collections.IEnumerable; int i = 0;
+        foreach (var f in aFrase) f.Text = ""; foreach (var t in aTecla) t.Combo = "";
+        if (lido != null) foreach (var item in lido)
+        {
+            var d = item as IDictionary<string, object>; if (d == null || i >= aFrase.Count) continue;
+            aFrase[i].Text = Convert.ToString(d.ContainsKey("frase") ? d["frase"] : ""); aTecla[i].Combo = Convert.ToString(d.ContainsKey("teclas") ? d["teclas"] : ""); i++;
+        }
+        MostraEmJogo(); Mostra(pAtalhos);
     }
 
     // ---------- desinstalar ----------

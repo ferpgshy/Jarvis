@@ -294,7 +294,7 @@ def status_pc():
 
 # ---------- teclado (travado com jogo aberto, por causa de anti-cheat) ----------
 TECLAS = {"enter": 13, "esc": 27, "escape": 27, "tab": 9, "espaco": 32, "ctrl": 17, "control": 17, "shift": 16, "alt": 18, "win": 91, "windows": 91, "delete": 46, "backspace": 8, "apagar": 8, "home": 36, "end": 35,
-          "cima": 38, "baixo": 40, "esquerda": 37, "direita": 39, "printscreen": 44, **{f"f{i}": 111 + i for i in range(1, 13)}}
+          "cima": 38, "baixo": 40, "esquerda": 37, "direita": 39, "printscreen": 44, "insert": 45, "pageup": 33, "pagedown": 34, **{f"f{i}": 111 + i for i in range(1, 25)}}
 def tecla(combo):
     if em_jogo(): return "Tem jogo na tela, não mexo no teclado por causa do anti-cheat."
     vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(combo.replace("+", " ")).split()]
@@ -302,6 +302,25 @@ def tecla(combo):
     for v in vk: u32.keybd_event(v, 0, 0, 0)
     for v in reversed(vk): u32.keybd_event(v, 0, 2, 0)
     return ""
+def atalho(teclas, nome=""):
+    """Atalho de voz que a PRÓPRIA pessoa cadastrou no launcher (ex.: "clipa" = Alt+F8 do Medal).
+    Funciona em jogo (é pra isso que serve: clipe). Quem não quiser desliga "Funcionar durante jogos" no launcher.
+    O que a IA pedir pra apertar continua bloqueado em jogo (função tecla), porque não foi a pessoa quem cadastrou."""
+    if em_jogo() and not CFG.get("atalhos_em_jogo", True):
+        return "Tem jogo na tela e os atalhos em jogo estão desligados no launcher."
+    vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()]
+    if not vk or None in vk: return f"Não conheço a tecla do atalho {nome or teclas}."
+    class KI(ctypes.Structure): _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("f", wintypes.DWORD), ("t", wintypes.DWORD), ("x", ctypes.c_size_t)]
+    class IN(ctypes.Structure): _fields_ = [("type", wintypes.DWORD), ("ki", KI), ("pad", ctypes.c_ubyte * 8)]
+    ESTENDIDA = {91, 92, 37, 38, 39, 40, 45, 46, 36, 35, 33, 34}  # win, setas, insert/delete, home/end, page up/down
+    def manda(v, solta):
+        f = (2 if solta else 0) | (1 if v in ESTENDIDA else 0)
+        e = IN(1, KI(v, u32.MapVirtualKeyW(v, 0), f, 0, 0)); u32.SendInput(1, ctypes.byref(e), ctypes.sizeof(IN))
+    for v in vk: manda(v, False); time.sleep(0.02)
+    time.sleep(0.05)  # segura um instante: alguns apps de clipe ignoram toque rápido demais
+    for v in reversed(vk): manda(v, True); time.sleep(0.02)
+    return ""
+
 def digitar(texto):
     if em_jogo(): return "Tem jogo na tela, não mexo no teclado por causa do anti-cheat."
     class KI(ctypes.Structure): _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("f", wintypes.DWORD), ("t", wintypes.DWORD), ("x", ctypes.c_size_t)]
@@ -326,7 +345,7 @@ def ar(cmd, valor=None):
     import lg
     return lg.controle(cmd, valor)
 
-FUNCOES = {"ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
+FUNCOES = {"atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
            "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 

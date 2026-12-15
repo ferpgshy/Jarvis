@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.13
+- Atalhos de voz: "Ei Jarvis, clipa" aperta o atalho do seu app de clipe (Medal, NVIDIA, Xbox Game Bar ou o que você cadastrar), também durante o jogo.
+- No launcher: Configurações > Atalhos de voz. Botões prontos e a tecla você marca apertando a combinação.
+
 ## 1.0.12
 - Só uma instalação por vez: se o Jarvis estiver se atualizando sozinho e você clicar em Atualizar, uma espera a outra em vez de brigar pelos arquivos.
 

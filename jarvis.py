@@ -14,6 +14,7 @@ import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", ""); os.environ["JARVIS_VOZ
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
 import acoes, agente, cerebro, tela
 from comandos import interpretar, nivel, norm, tira_wake
+import comandos
 
 fila, trava, voz, ilha = queue.Queue(), threading.RLock(), None, None
 ERRO = ("Deu erro", "Deu ruim", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "Não achei", "Não tem nada", "Não conheço", "Não entendi")
@@ -88,6 +89,8 @@ FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anteri
          "pular_segundos": "Pulei", "bloquear": "Bloqueado", "digitar": "Digitado", "tecla": "Feito", "janela": "Feito"}
 
 def atender(frase):
+    at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
+    if at: executar(*at); return
     cmds = interpretar(frase, CFG["correcoes_de_fala"])
     if cmds == []: falar("Não entendi."); return
     if cmds: [executar(a, g) for a, g in cmds]; return

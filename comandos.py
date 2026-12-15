@@ -202,6 +202,17 @@ def agente(texto):
             return ("agente", {"tarefa": tarefa, "ia": ia})
     return None
 
+def atalho_de_voz(texto, atalhos):
+    """("atalho", {...}) se a frase é um atalho cadastrado no launcher. Frase pode ter variações separadas por | ("clipa|clipe|salva o clipe")."""
+    from rapidfuzz import fuzz
+    t = re.sub(r"^(?:(?:ei|hey|ok)\s+)?jarvis\s+", "", norm(texto)).strip(" .,!?")
+    t = re.sub(r"\s+(?:por favor|ai|agora)$", "", t)
+    for a in atalhos or []:
+        for f in str(a.get("frase", "")).split("|"):
+            f = norm(f).strip()
+            if f and (t == f or (len(f) >= 4 and fuzz.ratio(t, f) >= 88)): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
+    return None
+
 def interpretar(texto, correcoes=None):
     ag = agente(texto)
     if ag: return [ag]
