@@ -394,6 +394,9 @@ static class N
         dynamic sh = Activator.CreateInstance(tipo);
         dynamic l = sh.CreateShortcut(arq);
         EscreveIcone();
+        var icone = (File.Exists(IconeArq) ? IconeArq : alvo) + ",0";
+        if (File.Exists(arq) && string.Equals((string)l.TargetPath, alvo, StringComparison.OrdinalIgnoreCase) && (string)l.Arguments == args && string.Equals((string)l.IconLocation, icone, StringComparison.OrdinalIgnoreCase))
+        { Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh); return; }  // já está certo: não mexe (regravar a cada atualização fazia a pesquisa do Iniciar guardar ícone em branco)
         l.TargetPath = alvo; l.Arguments = args; l.WorkingDirectory = Raiz; l.IconLocation = (File.Exists(IconeArq) ? IconeArq : alvo) + ",0";
         l.Description = args == "/abrir" ? "Acorda o Jarvis. Se ele já estiver acordado, abre o launcher." : "Abre o launcher: atualizar, calibrar a voz, IA e configurações.";
         l.Save();
