@@ -509,8 +509,9 @@ static class Programa
         }
         N.Log("launcher " + VERSAO + " aberto com: " + string.Join(" ", args) + " | em " + Application.ExecutablePath);
 
-        // atalho "Jarvis" (/abrir): sem janela, a não ser que tenha atualização ou falte instalar
-        if (args.Contains("/abrir") && N.Instalado())
+        // atalho "Jarvis" (/abrir): com o Jarvis dormindo, só acorda ele (sem janela); com ele já acordado, abre a janela
+        // (onde dá pra fazer ele dormir). Também abre a janela se tiver atualização ou faltar instalar.
+        if (args.Contains("/abrir") && N.Instalado() && !N.JarvisRodando())
         {
             var v = N.VersaoMaisNova();
             if (N.AutoAtualizar(v, args, VERSAO)) return;

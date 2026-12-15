@@ -359,6 +359,7 @@ static class N
 
     static string AtalhoArea { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Jarvis.lnk"); } }
     static string AtalhoMenu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis.lnk"); } }
+    static string AtalhoLauncher { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis Launcher.lnk"); } }  // sempre abre a janela
 
     static void CriaAtalho(string arq, string alvo, string args)
     {
@@ -374,6 +375,7 @@ static class N
     {
         CriaAtalho(AtalhoArea, ExeInstalado, "/abrir");
         CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir");
+        CriaAtalho(AtalhoLauncher, ExeInstalado, "");
     }
 
     const string CHAVE_DESINSTALAR = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis";
@@ -409,7 +411,7 @@ static class N
         Log("===== desinstalar =====");
         msg("Fechando o Jarvis"); FecharJarvis();
         msg("Removendo atalhos");
-        foreach (var a in new[] { AtalhoArea, AtalhoMenu }) try { if (File.Exists(a)) File.Delete(a); } catch { }
+        foreach (var a in new[] { AtalhoArea, AtalhoMenu, AtalhoLauncher }) try { if (File.Exists(a)) File.Delete(a); } catch { }
         DefineAbrirComWindows(false);
         try { Registry.CurrentUser.DeleteSubKeyTree(CHAVE_DESINSTALAR, false); } catch { }
         msg("Removendo os arquivos");
