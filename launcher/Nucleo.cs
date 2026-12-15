@@ -447,6 +447,52 @@ static class N
         catch (Exception e) { Log("autoatualizar: " + e.Message); try { File.Delete(novo); } catch { } return false; }
     }
 
+    // ---------- IA que executa tarefas (CLI de cada IA, com a conta do usuário) ----------
+    public static readonly string[] Agentes = { "claude", "codex", "gemini", "copilot" };
+    public static string NomeAgente(string ia) { return ia == "claude" ? "Claude" : ia == "codex" ? "Codex" : ia == "gemini" ? "Antigravity" : "Copilot"; }
+    static string NoPath(string nome)
+    {
+        var pastas = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Concat(new[] {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin") });
+        foreach (var d in pastas) foreach (var ext in new[] { ".exe", ".cmd" })
+            try { var f = Path.Combine(d.Trim(), nome + ext); if (d.Trim().Length > 0 && File.Exists(f)) return f; } catch { }
+        return null;
+    }
+    public static string AgenteExe(string ia)
+    {
+        if (ia == "gemini") return NoPath("agy") ?? NoPath("gemini");
+        var e = NoPath(ia); if (e != null || ia != "claude") return e;
+        try  // o Claude Code que vem junto do app Claude (pasta com versão): o mais novo
+        {
+            var raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
+            return Directory.Exists(raiz) ? Directory.GetFiles(raiz, "claude.exe", SearchOption.AllDirectories).OrderBy(f => File.GetLastWriteTime(f)).LastOrDefault() : null;
+        }
+        catch { return null; }
+    }
+    /// Instala pelo instalador oficial. Antigravity não tem instalador de linha de comando: abre a página de download.
+    public static void InstalarAgente(string ia, Action<string> msg)
+    {
+        Log("instalar agente " + ia);
+        if (ia == "gemini") { Process.Start("https://antigravity.google/download"); msg("Abri a página do Antigravity. Instale e volte aqui."); return; }
+        string exe, args;
+        if (ia == "codex" && NoPath("npm") != null) { exe = NoPath("npm"); args = "install -g @openai/codex"; }
+        else if (ia == "codex") { exe = "powershell.exe"; args = "-NoProfile -ExecutionPolicy Bypass -Command \"irm https://chatgpt.com/codex/install.ps1 | iex\""; }
+        else { exe = "winget.exe"; args = "install -e --id " + (ia == "claude" ? "Anthropic.ClaudeCode" : "GitHub.Copilot") + " --silent --accept-source-agreements --accept-package-agreements"; }
+        msg("Instalando o " + NomeAgente(ia) + "… pode levar uns minutos.");
+        var cod = Rodar(exe, args, Raiz, l => Log("  " + l));
+        if (AgenteExe(ia) == null) throw new Exception("o instalador terminou (código " + cod + "), mas não achei o " + NomeAgente(ia) + ". Veja o log.");
+    }
+    /// Abre um terminal visível com o login da IA (o usuário entra na conta dele pelo navegador).
+    public static void LoginAgente(string ia)
+    {
+        var exe = AgenteExe(ia); if (exe == null) return;
+        var cmd = ia == "claude" ? "auth login" : ia == "gemini" && Path.GetFileNameWithoutExtension(exe).ToLower() == "agy" ? "login" : ia == "gemini" ? "" : "login";
+        Log("login agente " + ia);
+        Process.Start(new ProcessStartInfo("cmd.exe", "/k \"title Entrar no " + NomeAgente(ia) + " & \"" + exe + "\" " + cmd + "\"") { UseShellExecute = true, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) });
+    }
+
     // ---------- IA local (opcional) ----------
     static string OllamaExe { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama.exe"); } }
     public static bool OllamaInstalado() { return File.Exists(OllamaExe); }

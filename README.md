@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`A8E972F42D79AEBD07E3C7A07A21FAD2DDBA98B4575467A16E9729CFA7B5B976` (versão 1.0.3)<!--/sha-->
+<!--sha-->`BAF29AD532D55D798626EDA21ED5878E40F30354993461F207419FCAD7126EF6` (versão 1.0.4)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -20,6 +20,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Calibrar voz**: você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (opcional)**: instala uma IA que roda só no processador, pra perguntas e pedidos fora do comum.
+- **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 
 Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), atalhos na Área de Trabalho e no Menu Iniciar e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.

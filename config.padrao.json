@@ -108,6 +108,8 @@
     "epic games": "https://store.epicgames.com"
   },
   "atualizar_sozinho": true,
+  "agente": "",
+  "agente_modelos": {},
   "ilha": true,
   "ilha_musica": false,
   "ilha_em_jogo": false

@@ -285,6 +285,7 @@ class Janela : Form
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
         if (modoDesinstalar && N.Instalado()) { Mostra(pDesinstalar); if (args.Contains("/sim")) bSim.Clicar(); }
         else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(); bComecar.Clicar(); }
+        else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
     }
 
@@ -417,13 +418,24 @@ class Janela : Form
     void AbreSpotify() { var c = N.ConfigEfetiva("spotify_client_id"); tCid.Text = c != null ? c.ToString() : ""; lSpot.Text = File.Exists(Path.Combine(N.Dados, "spotify_token.json")) ? "Já conectado." : ""; lSpot.ForeColor = Cor.Verde; Mostra(pSpotify); }
 
     // ---------- IA local ----------
-    Label lIA; Botao bIAacao; Barra barraIA;
+    Label lIA, lAgente; Botao bIAacao, bLogin; Barra barraIA; readonly Dictionary<string, Botao> bAgente = new Dictionary<string, Botao>();
     void MontaIA()
     {
         pIA = Pagina(); var W = pIA.Width;
-        Rotulo(pIA, "IA local (opcional)", 24, true, Cor.Texto, 0, S(6), W, S(48));
-        Rotulo(pIA, "Pra pedidos fora do comum e perguntas, uma IA roda no seu PC, só no processador e sem placa de vídeo. Ocupa uns 4 GB e só liga quando um pedido precisa dela.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(70));
-        lIA = Rotulo(pIA, "", 10.5f, false, Cor.Texto, S(2), S(150), W, S(60));
+        Rotulo(pIA, "IA local (opcional)", 18, true, Cor.Texto, 0, S(2), W, S(36));
+        Rotulo(pIA, "Pra pedidos fora do comum e perguntas: roda no seu PC, só no processador, sem placa de vídeo. Uns 4 GB.", 10, false, Cor.Sub, S(2), S(40), W, S(44));
+        lIA = Rotulo(pIA, "", 10, false, Cor.Texto, S(2), S(86), W, S(24));
+        Rotulo(pIA, "IA que executa tarefas", 18, true, Cor.Texto, 0, S(122), W, S(36));
+        Rotulo(pIA, "Fale \"Ei Jarvis, pede pro Claude organizar os Downloads\".\nEla mostra o plano e só age depois do seu sim. Usa a sua conta, sem API paga.", 10, false, Cor.Sub, S(2), S(160), W, S(44));
+        int aw = (W - S(30)) / 4;
+        for (int i = 0; i < N.Agentes.Length; i++)
+        {
+            var ia = N.Agentes[i]; var b = NovoBotao(pIA, N.NomeAgente(ia), Botao.Estilo.Normal, i * (aw + S(10)), S(210), aw, S(40), 9.5f); bAgente[ia] = b;
+            b.Click += (s, e) => ClicaAgente(ia);
+        }
+        lAgente = Rotulo(pIA, "", 9.5f, false, Cor.Sub, S(2), S(258), W - S(190), S(44));
+        bLogin = NovoBotao(pIA, "Entrar na conta", Botao.Estilo.Normal, W - S(180), S(260), S(180), S(36), 9.5f);
+        bLogin.Click += (s, e) => { var ia = Convert.ToString(N.ConfigEfetiva("agente")); if (N.AgenteExe(ia) != null) N.LoginAgente(ia); };
         barraIA = new Barra { Location = new Point(0, S(350)), Size = new Size(W, S(8)), Visible = false }; pIA.Controls.Add(barraIA);
         bIAacao = NovoBotao(pIA, "", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
         var voltar = NovoBotao(pIA, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
@@ -446,11 +458,43 @@ class Janela : Form
     {
         var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var ligada = string.Equals(Convert.ToString(N.ConfigEfetiva("cerebro")), "local");
         lIA.ForeColor = pronta && ligada ? Cor.Verde : Cor.Texto;
-        lIA.Text = pronta ? (ligada ? "Instalada e ligada." : "Instalada, mas desligada.") : "Não instalada.";
+        lIA.Text = pronta ? (ligada ? "IA local instalada e ligada." : "IA local instalada, mas desligada.") : "IA local não instalada.";
         bIAacao.Text = pronta ? (ligada ? "Desligar a IA local" : "Ligar a IA local") : "Instalar a IA local (≈ 4 GB)";
     }
 
-    void AbreIA() { AtualizaIA(); Mostra(pIA); }
+    void AbreIA() { AtualizaIA(); AtualizaAgentes(); Mostra(pIA); }
+
+    void AtualizaAgentes()
+    {
+        var escolhida = Convert.ToString(N.ConfigEfetiva("agente") ?? "");
+        foreach (var ia in N.Agentes)
+        {
+            var tem = N.AgenteExe(ia) != null;
+            bAgente[ia].Text = (ia == escolhida && tem ? "✓ " : tem ? "" : "+ ") + N.NomeAgente(ia);
+            bAgente[ia].Enabled = !ocupado; bAgente[ia].Invalidate();
+        }
+        var ok = escolhida.Length > 0 && N.AgenteExe(escolhida) != null;
+        lAgente.ForeColor = ok ? Cor.Verde : Cor.Sub;
+        lAgente.Text = ok ? N.NomeAgente(escolhida) + " escolhida. Se for a primeira vez, entre na sua conta." : "Escolha uma. As com + o launcher instala (a do Antigravity abre a página de download).";
+        bLogin.Visible = ok;
+    }
+
+    void ClicaAgente(string ia)
+    {
+        if (ocupado) return;
+        if (N.AgenteExe(ia) != null) { N.SalvarConfig("agente", ia); AtualizaAgentes(); return; }
+        ocupado = true; foreach (var b in bAgente.Values) b.Enabled = false; lAgente.ForeColor = Cor.Sub;
+        Action<string> msg = m => BeginInvoke((Action)(() => lAgente.Text = m));
+        Task.Factory.StartNew(() =>
+        {
+            try
+            {
+                N.InstalarAgente(ia, msg);
+                BeginInvoke((Action)(() => { ocupado = false; if (N.AgenteExe(ia) != null) { N.SalvarConfig("agente", ia); AtualizaAgentes(); N.LoginAgente(ia); } else AtualizaAgentes(); }));
+            }
+            catch (Exception ex) { N.Log("ERRO agente: " + ex); BeginInvoke((Action)(() => { ocupado = false; AtualizaAgentes(); lAgente.ForeColor = Cor.Vermelho; lAgente.Text = "Deu erro: " + ex.Message + "  Log: " + N.LogPath; })); }
+        }, TaskCreationOptions.LongRunning);
+    }
 
     // ---------- desinstalar ----------
     Botao bSim;

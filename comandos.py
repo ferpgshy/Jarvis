@@ -167,7 +167,28 @@ def parecido(t):
     if m and nega(t) != nega(m[0]): return None  # nunca troca "desliga" por "liga" (ou o contrário) por semelhança
     return um(m[0]) if m else None
 
+# "pede pro Claude ...", "IA, faz ...", "faz com o Codex ...": a IA configurada EXECUTA a tarefa no PC (com confirmação por voz).
+_IA = r"(?P<ia>claude|cl[aá]udio|clou?d[ei]?|codex|c[oó]dex|codecs|gemini|g[eê]mini|jeminai|copilot|co-?pilot|a\s+ia|ia|a\s+intelig[eê]ncia(?:\s+artificial)?|o\s+agente|agente)"
+_AGENTE = [re.compile(r, re.I) for r in (
+    rf"^(?:pede|pe[çc]a|pedir|manda|mande|fala|fale|diga|diz)\s+(?:pr[oa]|para\s+(?:o|a)|pro|ao|[àa]|o)?\s*{_IA}\b[,:]?\s+(?:que\s+|pra\s+|para\s+)?(?P<t>.{{3,}})",
+    rf"^(?:o\s+|a\s+)?{_IA}\b[,:]?\s+(?P<t>(?:faz|fa[çc]a|fazer|executa|resolve|cria|crie|organiza|limpa|v[eê]|descobre)\b.{{3,}})",
+    rf"^(?P<v>faz|fa[çc]a|resolve|executa)\s+(?:isso\s+)?(?:com|usando|pelo|pela|no|na)\s+(?:o\s+|a\s+)?{_IA}\b[,:]?\s+(?P<t>.{{3,}})")]
+NOMES_IA = {"cla": "claude", "clo": "claude", "cod": "codex", "cód": "codex", "gem": "gemini", "gêm": "gemini", "jem": "gemini", "cop": "copilot", "co-": "copilot"}
+def agente(texto):
+    """("agente", {"tarefa", "ia"}) se o pedido é pra IA executar algo; ia vazia = a configurada. Tira o "Ei Jarvis" antes."""
+    t = re.sub(r"(?i)^\s*(?:(?:ei|hey|ok)\s+)?(?:jarvis[,.!]?\s+)?(?:por favor[,]?\s+)?", "", texto.strip())
+    for r in _AGENTE:
+        m = r.match(t)
+        if m:
+            nome = re.sub(r"(?i)^(?:o|a)\s+", "", m.group("ia")).lower()
+            ia = next((v for k, v in NOMES_IA.items() if nome.startswith(k)), "")
+            tarefa = ((m.group("v") + " ") if "v" in m.groupdict() and m.group("v") else "") + m.group("t").strip(" ,.")
+            return ("agente", {"tarefa": tarefa, "ia": ia})
+    return None
+
 def interpretar(texto, correcoes=None):
+    ag = agente(texto)
+    if ag: return [ag]
     t = norm(texto)
     for a, b in (correcoes or {}).items(): t = re.sub(rf"\b{re.escape(norm(a))}\b", norm(b), t)
     musica.PROTEGIDOS = {norm(b) for b in (correcoes or {}).values()}

@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")
 import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", "")  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, cerebro, tela
+import acoes, agente, cerebro, tela
 from comandos import interpretar, nivel, norm, tira_wake
 
 fila, trava, voz, ilha = queue.Queue(), threading.RLock(), None, None
@@ -66,6 +66,11 @@ def executar(acao, args, quieto=False):
         lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
         if not lanc.exists(): falar("A atualização é feita pelo Jarvis-Launcher, e não achei ele aqui."); return "sem launcher"
         falar("Abrindo o atualizador."); subprocess.Popen([str(lanc), "/atualizar"], creationflags=0x00000008); return ""
+    if acao == "agente":  # a IA configurada executa a tarefa (plano -> confirmação por voz -> execução em segundo plano)
+        if quieto: return "mandar a IA executar só vale por pedido de voz"
+        return agente.fazer(args.get("tarefa", ""), args.get("ia", ""), CFG, falar, confirmar, lambda t: ilha.entendi(t) if ilha else None)
+    if acao == "cancelar" and agente.ocupado():
+        agente.cancelar(); falar("Parei a IA."); return "parei"
     if acao == "gasto": g = cerebro.gasto(); r = f"Hoje foram {g['chamadas']} chamadas e {g['tokens']} tokens."
     elif acao not in acoes.FUNCOES: r = f"ação desconhecida: {acao}"
     else:

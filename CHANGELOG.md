@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.4
+- Mande a IA fazer: "Ei Jarvis, pede pro Claude organizar os Downloads". Funciona com Claude, Codex, Antigravity e Copilot, usando a sua conta.
+- A IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
+- No launcher, na parte de IA: escolher, instalar e entrar na conta de cada uma.
+
 ## 1.0.3
 - Atualização em segundo plano: quando sai versão nova, o Jarvis se atualiza sozinho, sem abrir janela e nunca durante um jogo em tela cheia.
 - Dá pra desligar com "atualizar_sozinho": false na config.
