@@ -447,6 +447,21 @@ static class N
         catch (Exception e) { Log("autoatualizar: " + e.Message); try { File.Delete(novo); } catch { } return false; }
     }
 
+    // ---------- microfones (nomes do waveIn: até 31 letras, o Jarvis procura por pedaço do nome) ----------
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WAVEINCAPS { public ushort mid, pid; public uint ver; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string nome; public uint formatos; public ushort canais, r; }
+    [DllImport("winmm.dll")] static extern uint waveInGetNumDevs();
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern uint waveInGetDevCapsW(UIntPtr id, ref WAVEINCAPS c, uint tam);
+    public static List<string> Microfones()
+    {
+        var l = new List<string>();
+        for (uint i = 0; i < waveInGetNumDevs(); i++)
+        {
+            var c = new WAVEINCAPS();
+            if (waveInGetDevCapsW((UIntPtr)i, ref c, (uint)Marshal.SizeOf(c)) == 0 && !string.IsNullOrEmpty(c.nome) && !l.Contains(c.nome.Trim())) l.Add(c.nome.Trim());
+        }
+        return l;
+    }
+
     // ---------- IA que executa tarefas (CLI de cada IA, com a conta do usuário) ----------
     public static readonly string[] Agentes = { "claude", "codex", "gemini", "copilot" };
     public static string NomeAgente(string ia) { return ia == "claude" ? "Claude" : ia == "codex" ? "Codex" : ia == "gemini" ? "Antigravity" : "Copilot"; }

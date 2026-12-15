@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.6
+- Tela de Configurações no launcher: ilha (no topo, por cima de jogos, música), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA.
+
 ## 1.0.5
 - A ilha volta pra frente sempre que aparece: não fica mais escondida atrás de jogo ou app "sempre no topo".
 - Pra ela aparecer por cima de jogo em tela cheia, ligue "ilha_em_jogo": true na config.

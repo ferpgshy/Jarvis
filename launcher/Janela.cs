@@ -129,7 +129,7 @@ class Janela : Form
 
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
-    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bDesinstalar, bAbrirWin, bDormir; Label lFale; bool? acordado; bool dormindo;
+    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bDesinstalar, bAbrirWin, bDormir, bConfig; Label lFale; bool? acordado; bool dormindo;
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
 
@@ -144,7 +144,7 @@ class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(860), S(580)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConfig(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -185,7 +185,7 @@ class Janela : Form
         Controls.Add(p); return p;
     }
 
-    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar }) if (x != null) x.Visible = x == p; }
+    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pDesinstalar }) if (x != null) x.Visible = x == p; }
 
     void MontaPrincipal()
     {
@@ -195,6 +195,8 @@ class Janela : Form
         bAbrirWin.Click += (s, e) => { N.DefineAbrirComWindows(!N.AbreComWindows()); AtualizaAbrirWin(); };
         bDormir = NovoBotao(this, "Fazer o Jarvis dormir", Botao.Estilo.Normal, S(64), S(474), S(208), S(34), 9); bDormir.Visible = false;
         bDormir.Click += (s, e) => Dormir();
+        bConfig = NovoBotao(this, "Configurações", Botao.Estilo.Normal, S(64), S(518), S(208), S(34), 9); bConfig.Visible = false;
+        bConfig.Click += (s, e) => { if (!ocupado) AbreConfig(); };
         vigia.Tick += (s, e) => VeSeAcordado(); vigia.Start();
 
         pPrincipal = Pagina(); var W = pPrincipal.Width;
@@ -250,6 +252,7 @@ class Janela : Form
     {
         foreach (var b in new[] { bCalibrar, bSpotify, bIA, bDesinstalar }) b.Enabled = instalado && !ocupado;
         bAbrirWin.Visible = instalado; if (instalado) AtualizaAbrirWin();
+        bConfig.Visible = instalado; bConfig.Enabled = !ocupado;
     }
 
     // ---------- estado e botão principal ----------
@@ -286,6 +289,7 @@ class Janela : Form
         if (modoDesinstalar && N.Instalado()) { Mostra(pDesinstalar); if (args.Contains("/sim")) bSim.Clicar(); }
         else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(); bComecar.Clicar(); }
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
+        else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
     }
 
@@ -495,6 +499,61 @@ class Janela : Form
             catch (Exception ex) { N.Log("ERRO agente: " + ex); BeginInvoke((Action)(() => { ocupado = false; AtualizaAgentes(); lAgente.ForeColor = Cor.Vermelho; lAgente.Text = "Deu erro: " + ex.Message + "  Log: " + N.LogPath; })); }
         }, TaskCreationOptions.LongRunning);
     }
+
+    // ---------- configurações (tudo vai pro dados/config.json; o Jarvis aberto percebe e reinicia sozinho) ----------
+    Panel pConfig; readonly List<Action> atualizaConfig = new List<Action>(); List<string> mics;
+
+    void MontaConfig()
+    {
+        pConfig = Pagina(); var W = pConfig.Width; int y = S(56), lw = W - S(170), bw = S(160), h = S(40);
+        Rotulo(pConfig, "Configurações", 22, true, Cor.Texto, 0, S(2), W, S(46));
+        Action<string, string, Func<bool>, Action<bool>> chave = (texto, dica, ler, gravar) =>
+        {
+            var l = Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(2), lw, S(20));
+            Rotulo(pConfig, dica, 8.5f, false, Cor.Sub, S(2), y + S(21), lw, S(18));
+            var b = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - bw, y + S(4), bw, S(30), 9);
+            Action mostra = () => { var v = ler(); b.Text = v ? "✓ Ligado" : "Desligado"; b.Invalidate(); };
+            b.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
+        };
+        Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
+        chave("Ilha no topo da tela", "Mostra o que ele ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
+        chave("Ilha por cima de jogos", "Aparece mesmo com jogo em tela cheia", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
+        chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
+        chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
+        chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
+        chave("Abrir com o Windows", "Liga o Jarvis quando você entra no PC", () => N.AbreComWindows(), v => { N.DefineAbrirComWindows(v); AtualizaAbrirWin(); });
+
+        Rotulo(pConfig, "Microfone", 10, false, Cor.Texto, S(2), y + S(8), S(160), S(22));
+        var bMic = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(170), y + S(4), W - S(170), S(30), 9);
+        Action mostraMic = () => { var m = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); bMic.Text = m.Length == 0 ? "Padrão do Windows" : m; bMic.Invalidate(); };
+        bMic.Click += (s, e) =>  // cada clique passa pro próximo microfone da lista
+        {
+            if (mics == null || mics.Count == 0) mics = N.Microfones();
+            var opcoes = new List<string> { "" }; opcoes.AddRange(mics);
+            var atual = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); var i = opcoes.FindIndex(o => o.Length > 0 && atual.Length > 0 && (o.StartsWith(atual) || atual.StartsWith(o)));
+            N.SalvarConfig("microfone", opcoes[(Math.Max(i, 0) + 1) % opcoes.Count]); mostraMic();
+        };
+        atualizaConfig.Add(mostraMic); y += h;
+
+        Func<string, int, TextBox> campo = (texto, largura) =>
+        {
+            Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(8), W - largura - S(12), S(22));
+            var t = new TextBox { Location = new Point(W - largura, y + S(5)), Size = new Size(largura, S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+            pConfig.Controls.Add(t); y += h; return t;
+        };
+        var tCidade = campo("Cidade do clima (vazio = onde você está)", S(200));
+        var tLimite = campo("Limite de chamadas de IA por dia", S(80));
+        tCidade.Leave += (s, e) => N.SalvarConfig("cidade", tCidade.Text.Trim());
+        tLimite.Leave += (s, e) => { int n; if (int.TryParse(tLimite.Text.Trim(), out n) && n >= 0 && n <= 10000) N.SalvarConfig("limite_chamadas_dia", n); else tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia")); };
+        foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
+        atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
+
+        Rotulo(pConfig, "Muda na hora: o Jarvis aberto percebe e reinicia sozinho.", 9, false, Cor.Sub, S(2), S(412), W, S(20));
+        var voltar = NovoBotao(pConfig, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        voltar.Click += (s, e) => { pConfig.Focus(); Mostra(pPrincipal); };
+    }
+
+    void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); }
 
     // ---------- desinstalar ----------
     Botao bSim;
