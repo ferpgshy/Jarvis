@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`E9A8CC28072EAAFBF7B5FA0719A3514CF6837F7D598926576DF60AAD3DEF91F5` (versão 1.0.7)<!--/sha-->
+<!--sha-->`A52C515E28B4078D9CFE2EA01475FDFE0DF3BF69393D0546DC64425DCCFB65D0` (versão 1.0.8)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -24,7 +24,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Configurações**: ilha (no topo, por cima de jogos, música), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 
-Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), atalhos na Área de Trabalho e no Menu Iniciar e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.
+Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), um atalho "Jarvis" na Área de Trabalho e no Menu Iniciar (dormindo, acorda; acordado, abre o launcher) e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.
 
 ## Para quem desenvolve
 

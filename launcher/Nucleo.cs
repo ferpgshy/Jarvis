@@ -359,45 +359,68 @@ static class N
 
     static string AtalhoArea { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Jarvis.lnk"); } }
     static string AtalhoMenu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis.lnk"); } }
-    static string AtalhoLauncher { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis Launcher.lnk"); } }  // sempre abre a janela
+    // Um atalho só ("Jarvis"): dormindo, acorda; acordado, abre o launcher. O segundo atalho (até a 1.0.7) confundia e é apagado.
+    static string AtalhoAntigo { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis Launcher.lnk"); } }
+    public static string IconeArq { get { return Path.Combine(Raiz, "Jarvis.ico"); } }  // fora do .exe: o .exe é trocado a cada atualização e o Windows guardava ícone vazio
+    static void EscreveIcone()
+    {
+        try
+        {
+            using (var r = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("Jarvis.ico"))
+            using (var ms = new MemoryStream()) { r.CopyTo(ms); var b = ms.ToArray(); if (!File.Exists(IconeArq) || !File.ReadAllBytes(IconeArq).SequenceEqual(b)) File.WriteAllBytes(IconeArq, b); }
+        }
+        catch (Exception e) { Log("ícone: " + e.Message); }
+    }
+    [DllImport("shell32.dll")] static extern void SHChangeNotify(int ev, uint f, IntPtr a, IntPtr b);
+    static void RenovaIcones()  // avisa o Explorer/Iniciar que os ícones mudaram
+    {
+        try { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); Process.Start(new ProcessStartInfo("ie4uinit.exe", "-show") { UseShellExecute = false, CreateNoWindow = true }); } catch { }
+    }
 
     static void CriaAtalho(string arq, string alvo, string args)
     {
         var tipo = Type.GetTypeFromProgID("WScript.Shell");
         dynamic sh = Activator.CreateInstance(tipo);
         dynamic l = sh.CreateShortcut(arq);
-        l.TargetPath = alvo; l.Arguments = args; l.WorkingDirectory = Raiz; l.IconLocation = alvo + ",0"; l.Description = "Jarvis, assistente de voz";
+        EscreveIcone();
+        l.TargetPath = alvo; l.Arguments = args; l.WorkingDirectory = Raiz; l.IconLocation = (File.Exists(IconeArq) ? IconeArq : alvo) + ",0";
+        l.Description = args == "/abrir" ? "Acorda o Jarvis. Se ele já estiver acordado, abre o launcher." : "Abre o launcher: atualizar, calibrar a voz, IA e configurações.";
         l.Save();
         Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh);
     }
 
-    public static bool AtalhoNoIniciar() { return File.Exists(AtalhoMenu) || File.Exists(AtalhoLauncher); }
+    public static bool AtalhoNoIniciar() { return File.Exists(AtalhoMenu); }
     public static bool AtalhoNaArea() { return File.Exists(AtalhoArea); }
     public static void DefineAtalhoIniciar(bool sim)
     {
-        if (sim) { CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); CriaAtalho(AtalhoLauncher, ExeInstalado, ""); }
-        else foreach (var a in new[] { AtalhoMenu, AtalhoLauncher }) try { if (File.Exists(a)) File.Delete(a); } catch { }
+        try { if (File.Exists(AtalhoAntigo)) File.Delete(AtalhoAntigo); } catch { }
+        if (sim) { CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); RenovaIcones(); }
+        else try { if (File.Exists(AtalhoMenu)) File.Delete(AtalhoMenu); } catch { }
         SalvarConfig("atalho_iniciar", sim);
     }
     public static void DefineAtalhoArea(bool sim)
     {
-        if (sim) CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); else try { if (File.Exists(AtalhoArea)) File.Delete(AtalhoArea); } catch { }
+        if (sim) { CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); RenovaIcones(); } else try { if (File.Exists(AtalhoArea)) File.Delete(AtalhoArea); } catch { }
         SalvarConfig("atalho_area", sim);
     }
     /// O Windows não deixa programa nenhum fixar no Iniciar (dá "acesso negado"). Abre a pasta com o atalho selecionado: botão direito > Fixar em Iniciar.
     public static void MostraAtalhoPraFixar()
     {
-        if (!File.Exists(AtalhoLauncher)) CriaAtalho(AtalhoLauncher, ExeInstalado, "");
-        Process.Start("explorer.exe", "/select,\"" + AtalhoLauncher + "\"");
+        if (!File.Exists(AtalhoMenu)) CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir");
+        Process.Start("explorer.exe", "/select,\"" + AtalhoMenu + "\"");
     }
 
     static void Atalhos()
     {
+        try { if (File.Exists(AtalhoAntigo)) File.Delete(AtalhoAntigo); } catch { }
+        try { AtalhosSemRenovar(); } finally { RenovaIcones(); }
+    }
+    static void AtalhosSemRenovar()
+    {
         bool iniciar = !(ConfigEfetiva("atalho_iniciar") is bool) || (bool)ConfigEfetiva("atalho_iniciar"), area = !(ConfigEfetiva("atalho_area") is bool) || (bool)ConfigEfetiva("atalho_area");
-        if (!iniciar || !area) { if (area) CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); if (iniciar) { CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); CriaAtalho(AtalhoLauncher, ExeInstalado, ""); } return; }  // respeita o que a pessoa desligou nas Configurações
+        if (!iniciar || !area) { if (area) CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); if (iniciar) CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); return; }  // respeita o que a pessoa desligou nas Configurações
         CriaAtalho(AtalhoArea, ExeInstalado, "/abrir");
         CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir");
-        CriaAtalho(AtalhoLauncher, ExeInstalado, "");
     }
 
     const string CHAVE_DESINSTALAR = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis";
@@ -433,7 +456,7 @@ static class N
         Log("===== desinstalar =====");
         msg("Fechando o Jarvis"); FecharJarvis();
         msg("Removendo atalhos");
-        foreach (var a in new[] { AtalhoArea, AtalhoMenu, AtalhoLauncher }) try { if (File.Exists(a)) File.Delete(a); } catch { }
+        foreach (var a in new[] { AtalhoArea, AtalhoMenu, AtalhoAntigo, IconeArq }) try { if (File.Exists(a)) File.Delete(a); } catch { }
         DefineAbrirComWindows(false);
         try { Registry.CurrentUser.DeleteSubKeyTree(CHAVE_DESINSTALAR, false); } catch { }
         msg("Removendo os arquivos");

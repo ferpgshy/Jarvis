@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.8
+- Um atalho só, "Jarvis": dormindo, acorda; acordado, abre o launcher.
+- Atalhos com o ícone do Jarvis (antes aparecia um ícone genérico no Iniciar).
+
 ## 1.0.7
 - Ilha redesenhada: a largura acompanha o texto e o conteúdo fica centralizado, com o mesmo respiro dos dois lados.
 - Configurações: atalhos no Menu Iniciar e na Área de Trabalho (liga e desliga) e "Fixar no Iniciar…".
