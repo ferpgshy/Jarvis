@@ -1,0 +1,145 @@
+"""Controla o Spotify pelo Web API (precisa de Premium). Sem client_id, só abre a busca no app.
+Termos do Spotify: nada daqui vai pra IA (ver cerebro.SO_LOCAL)."""
+import base64, hashlib, http.server, json, os, pathlib, re, secrets, time, urllib.parse, webbrowser
+import requests
+from rapidfuzz import fuzz
+from comandos import norm
+ARQ = pathlib.Path(__file__).with_name("spotify_token.json"); VOLTA = "http://127.0.0.1:8888/callback"; API = "https://api.spotify.com/v1"
+ESCOPOS = "user-modify-playback-state user-read-playback-state user-library-modify playlist-read-private"
+
+def login(cid):
+    v = secrets.token_urlsafe(64); st = secrets.token_urlsafe(16); pego = {}
+    ch = base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).decode().rstrip("=")
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(s):
+            q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(s.path).query))
+            if q.get("state") == st: pego.update(q)
+            s.send_response(200); s.send_header("Content-Type", "text/html; charset=utf-8"); s.end_headers(); s.wfile.write("Pronto, pode fechar essa aba.".encode())
+        def log_message(s, *a): pass
+    srv = http.server.HTTPServer(("127.0.0.1", 8888), H); srv.timeout = 5
+    webbrowser.open("https://accounts.spotify.com/authorize?" + urllib.parse.urlencode({"client_id": cid, "response_type": "code", "redirect_uri": VOLTA, "state": st, "code_challenge_method": "S256", "code_challenge": ch, "scope": ESCOPOS}))
+    fim = time.time() + 180
+    while "code" not in pego and "error" not in pego and time.time() < fim: srv.handle_request()
+    srv.server_close()
+    if "code" not in pego: raise RuntimeError("login do Spotify não concluído")
+    return _salva(requests.post("https://accounts.spotify.com/api/token", data={"client_id": cid, "grant_type": "authorization_code", "code": pego["code"], "redirect_uri": VOLTA, "code_verifier": v}, timeout=15))
+def _salva(r, velho=None):
+    r.raise_for_status(); t = r.json(); t.setdefault("refresh_token", (velho or {}).get("refresh_token")); t.setdefault("scope", (velho or {}).get("scope", "")); t["exp"] = time.time() + t["expires_in"] - 60
+    ARQ.write_text(json.dumps(t)); return t["access_token"]
+def token(cid, renovar=False):
+    if not ARQ.exists(): return login(cid)
+    t = json.loads(ARQ.read_text())
+    if set(ESCOPOS.split()) - set(t.get("scope", "").split()): return login(cid)  # permissão nova: pede autorização uma vez
+    if t["exp"] > time.time() and not renovar: return t["access_token"]
+    r = requests.post("https://accounts.spotify.com/api/token", data={"client_id": cid, "grant_type": "refresh_token", "refresh_token": t["refresh_token"]}, timeout=15)
+    return _salva(r, t) if r.ok else login(cid)
+
+def _api(cid, metodo, caminho, **kw):
+    """Chama a API com nova tentativa em token vencido (401), limite (429) e falha do Spotify (5xx)."""
+    for tentativa in range(3):
+        r = requests.request(metodo, API + caminho, headers={"Authorization": "Bearer " + token(cid, renovar=tentativa > 0 and r.status_code == 401)}, timeout=10, **kw)
+        if r.status_code not in (401, 429, 500, 502, 503): return r
+        time.sleep(min(float(r.headers.get("Retry-After", 1)), 3))
+    return r
+
+def _dispositivo(cid):
+    """Id do Spotify deste PC. Se o app estiver fechado, abre e espera ele aparecer."""
+    def acha():
+        ds = _api(cid, "GET", "/me/player/devices").json().get("devices", [])
+        return next((d["id"] for d in ds if d["type"] == "Computer" and d["name"].lower() == os.environ.get("COMPUTERNAME", "").lower()), None) or next((d["id"] for d in ds if d["type"] == "Computer"), None)
+    d = acha()
+    if d: return d
+    os.startfile("spotify:")
+    for _ in range(15):
+        time.sleep(1); d = acha()
+        if d: return d
+
+def _tocando(cid):
+    r = _api(cid, "GET", "/me/player/currently-playing")
+    return r.json().get("item") if r.status_code == 200 and r.content else None
+
+def _erro(r):
+    if r.status_code == 403: return "O Spotify recusou. Esse comando precisa de conta Premium."
+    if r.status_code == 404: return "O Spotify não achou um aparelho tocando. Abre o Spotify e pede de novo."
+    return None if r.ok else f"O Spotify deu erro {r.status_code}."
+
+def _buscar(cid, busca, tipo):
+    """Melhor resultado: nas suas playlists primeiro, depois na busca do Spotify (que já ordena por popularidade)."""
+    if tipo == "curtidas": return {"uri": f"spotify:user:{_api(cid, 'GET', '/me').json()['id']}:collection", "name": "suas músicas curtidas"}
+    if tipo == "playlist":
+        minhas = _api(cid, "GET", "/me/playlists", params={"limit": 50}).json().get("items", [])
+        nota = lambda p: fuzz.WRatio(busca.lower(), p["name"].lower())
+        melhor = max((p for p in minhas if p), key=nota, default=None)
+        if melhor and nota(melhor) >= 85: return melhor
+    itens = _procura(cid, busca, tipo)
+    if tipo != "track" or not itens: return itens[0] if itens else None
+    q = norm(busca); titulo = lambda i: norm(re.split(r" - | \(", i["name"])[0])
+    exato = next((i for i in itens if titulo(i) == q), None)  # "ai calica": prefere quem se chama exatamente assim
+    if exato: return exato
+    m = re.match(r"(.+) (?:de|do|da|dos|das) (.+)$", q)  # "ai calica de jhow": música + artista
+    if m:
+        nome, art = m.groups(); bate_art = lambda i: any(art in norm(a["name"]) or fuzz.ratio(art, norm(a["name"])) >= 85 for a in i["artists"])
+        for i in _procura(cid, f'track:"{nome}" artist:"{art}"', "track") + itens:
+            if fuzz.ratio(nome, titulo(i)) >= 85 and bate_art(i): return i
+    return next((i for i in itens if titulo(i).startswith(q)), itens[0])
+
+def _procura(cid, q, tipo):
+    r = _api(cid, "GET", "/search", params={"q": q, "type": tipo, "limit": 10}); r.raise_for_status()  # sem market: vale o país da conta
+    return [i for i in r.json()[tipo + "s"]["items"] if i]
+
+def tocar(busca, tipo, cid):
+    if not cid:
+        if tipo == "curtidas": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Pra eu dar o play sozinho falta configurar o client id."
+        if tipo == "retomar": os.startfile("spotify:"); return "Abri o Spotify. Pra eu dar o play sozinho falta configurar o client id."
+        os.startfile("spotify:search:" + urllib.parse.quote(busca)); return "Abri a busca no Spotify. Pra eu dar o play sozinho falta configurar o client id."
+    if tipo == "retomar":  # "toca spotify", "bota um som": continua de onde parou; sem nada pra continuar, toca as curtidas
+        d = _dispositivo(cid)
+        if not d: return "O Spotify demorou pra abrir. Pede de novo."
+        r = _api(cid, "PUT", "/me/player/play", params={"device_id": d})  # tenta continuar o que estava tocando, mesmo com o Spotify parado há tempo
+        if r.ok:
+            time.sleep(0.8); estado = _api(cid, "GET", "/me/player")
+            if estado.status_code == 200 and estado.content and estado.json().get("item"): return ""
+        return tocar("", "curtidas", cid)
+    if tipo in ("artista_atual", "album_atual"):  # "toca mais desse artista", "toca o álbum dessa música"
+        atual = _tocando(cid)
+        if not atual: return "Não tem nada tocando no Spotify pra eu saber de quem é."
+        it = atual["artists"][0] if tipo == "artista_atual" else atual["album"]; tipo = "artist" if tipo == "artista_atual" else "album"
+    else: it = _buscar(cid, busca, tipo)
+    if not it: return f"Não achei {busca} no Spotify."
+    d = _dispositivo(cid)
+    if not d: return "O Spotify demorou pra abrir. Pede de novo."
+    r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]} if tipo == "track" else {"context_uri": it["uri"]})
+    return _erro(r) or f"Tocando {it['name']}" + (f", de {it['artists'][0]['name']}." if tipo == "track" else ".")
+
+def volume(cid, valor=None, delta=None):
+    """Mexe no slider do próprio Spotify (não no mixer do Windows)."""
+    estado = _api(cid, "GET", "/me/player")
+    if estado.status_code != 200 or not estado.content: return None  # nada ativo: quem chamou usa o mixer do Windows
+    atual = (estado.json().get("device") or {}).get("volume_percent")
+    if atual is None: return None
+    novo = max(0, min(100, round(valor if valor is not None else atual + delta)))
+    return _erro(_api(cid, "PUT", "/me/player/volume", params={"volume_percent": novo})) or f"Spotify em {novo}."
+
+def controle(cmd, busca, cid):
+    """fila, aleatorio, sem_aleatorio, repetir, sem_repetir, curtir."""
+    if not cid: return "Pra isso falta configurar o client id do Spotify."
+    if cmd == "fila":
+        it = _buscar(cid, busca, "track")
+        if not it: return f"Não achei {busca} no Spotify."
+        return _erro(_api(cid, "POST", "/me/player/queue", params={"uri": it["uri"]})) or f"{it['name']} entrou na fila."
+    if cmd in ("aleatorio", "sem_aleatorio"):
+        return _erro(_api(cid, "PUT", "/me/player/shuffle", params={"state": "true" if cmd == "aleatorio" else "false"})) or ("Modo aleatório ligado." if cmd == "aleatorio" else "Modo aleatório desligado.")
+    if cmd in ("repetir", "repetir_tudo", "sem_repetir"):
+        estado = {"repetir": "track", "repetir_tudo": "context", "sem_repetir": "off"}[cmd]
+        return _erro(_api(cid, "PUT", "/me/player/repeat", params={"state": estado})) or {"track": "Repetindo essa música.", "context": "Repetindo a playlist.", "off": "Repetição desligada."}[estado]
+    if cmd in ("curtir", "descurtir"):
+        item = _tocando(cid)
+        if not item: return "Não tem nada tocando no Spotify."
+        r = _api(cid, "PUT" if cmd == "curtir" else "DELETE", "/me/library", params={"uris": item["uri"]})
+        return _erro(r) or (f"Curti {item['name']}." if cmd == "curtir" else f"Tirei {item['name']} das curtidas.")
+    if cmd in ("inicio", "pular_segundos"):
+        r = _api(cid, "GET", "/me/player")
+        if r.status_code != 200 or not r.content: return "Não tem nada tocando no Spotify."
+        pos = 0 if cmd == "inicio" else max(0, r.json().get("progress_ms", 0) + int(float(busca or 0) * 1000))
+        return _erro(_api(cid, "PUT", "/me/player/seek", params={"position_ms": pos})) or ""
+    return "Não conheço esse comando do Spotify."

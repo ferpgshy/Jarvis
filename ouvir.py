@@ -1,0 +1,107 @@
+"""Ouvido: wake word sempre ligada (bem leve) e fala->texto carregada só quando chamado. Tudo na CPU."""
+import os, pathlib, re, threading, time
+import numpy as np, onnxruntime as ort
+M = pathlib.Path(__file__).parent / "modelos"; BLOCO = 1280  # 80 ms a 16 kHz
+
+class Wake:
+    def __init__(s):
+        o = ort.SessionOptions(); o.intra_op_num_threads = o.inter_op_num_threads = 1; o.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        f = lambda n: ort.InferenceSession(str(M / "wake" / n), o, providers=["CPUExecutionProvider"])
+        s.m, s.e, s.k = f("melspectrogram.onnx"), f("embedding_model.onnx"), f("hey_jarvis_v0.1.onnx"); s.n = s.k.get_inputs()[0].name; s.reset()
+    def reset(s): s.raw = np.zeros(480, np.float32); s.mel = np.ones((76, 32), np.float32); s.emb = np.zeros((16, 96), np.float32)
+    def passo(s, bloco):
+        x = np.concatenate([s.raw, bloco.astype(np.float32)]); s.raw = x[-480:]
+        s.mel = np.concatenate([s.mel, s.m.run(None, {"input": x[None]})[0].reshape(-1, 32) / 10 + 2])[-76:]
+        s.emb = np.concatenate([s.emb, s.e.run(None, {"input_1": s.mel[None, :, :, None]})[0].reshape(1, 96)])[-16:]
+        return float(s.k.run(None, {s.n: s.emb[None]})[0].ravel()[0])
+
+class Ouvido:
+    """Fala -> texto (Parakeet v3 int8) e detecção de fim de frase (Silero VAD)."""
+    def __init__(s): s.rec = None; s.usado = 0; s.trava = threading.Lock(); s.prefixo = None
+    def carregar(s):
+        with s.trava:
+            if s.rec is None:
+                import sherpa_onnx as so
+                d = M / "parakeet"; s.rec = so.OfflineRecognizer.from_transducer(encoder=str(d / "encoder.int8.onnx"), decoder=str(d / "decoder.int8.onnx"), joiner=str(d / "joiner.int8.onnx"), tokens=str(d / "tokens.txt"), num_threads=2, model_type="nemo_transducer")
+            if s.prefixo is None: s.prefixo = _prefixo_pt()
+            s.usado = time.time()
+    def gravar(s, ler, espera=5.0, silencio=0.9, maximo=15.0):
+        """Grava até a pessoa parar de falar. `ler()` devolve um bloco int16 de 80 ms."""
+        import sherpa_onnx as so
+        c = so.VadModelConfig(); c.silero_vad.model = str(M / "vad" / "silero_vad.onnx"); c.silero_vad.threshold = 0.4; c.silero_vad.min_silence_duration = 0.1; c.sample_rate = 16000
+        vad = so.VoiceActivityDetector(c, buffer_size_in_seconds=30); tudo = []; falou = False; quieto = 0.0
+        while len(tudo) * 0.08 < maximo + (0 if falou else espera):
+            b = ler().astype(np.float32) / 32768; tudo.append(b); vad.accept_waveform(b)
+            if vad.is_speech_detected(): falou = True; quieto = 0.0
+            elif falou: quieto += 0.08
+            if falou and quieto >= silencio: break
+            if not falou and len(tudo) * 0.08 >= espera: return None
+        return np.concatenate(tudo)
+    def texto(s, audio):
+        """O Parakeet v3 adivinha o idioma; em comando curto ele erra ("pausa" vira "Thousand"). Um "por favor" falado antes puxa pro português e depois é tirado do texto."""
+        s.carregar(); st = s.rec.create_stream()
+        st.accept_waveform(16000, np.concatenate([np.zeros(3200, np.float32), s.prefixo, audio, np.zeros(4800, np.float32)])); s.rec.decode_stream(st)
+        return re.sub(r"^\W*p\w{0,2}r?\W*f[ao]vou?r\W*", "", st.result.text.strip(), flags=re.I).strip()
+
+def _prefixo_pt():
+    """Áudio de "Por favor," em português (gerado uma vez com a voz do Piper e guardado em modelos/prefixo_pt.npy)."""
+    arq = M / "prefixo_pt.npy"
+    if not arq.exists():
+        from piper_tts import PiperVoice
+        voz = PiperVoice.load(str(next((M / "voz").glob("pt_BR-cadu*.onnx"), None) or next((M / "voz").glob("*.onnx"))))
+        ch = list(voz.synthesize("Por favor,")); a = np.concatenate([c.audio_float_array for c in ch]); sr = ch[0].sample_rate
+        a = np.interp(np.linspace(0, len(a) - 1, int(len(a) * 16000 / sr)), np.arange(len(a)), a).astype(np.float32)
+        np.save(arq, np.concatenate([a * 0.8, np.zeros(4000, np.float32)]))
+    return np.load(arq)
+
+def _trabalhador(tubo):
+    """Processo separado com os modelos pesados. Quando fica parado ele é encerrado e devolve toda a RAM."""
+    o, voz = Ouvido(), None
+    while True:
+        try: ordem, dado = tubo.recv()
+        except (EOFError, KeyboardInterrupt): return
+        try:
+            if ordem == "ouvir":
+                threading.Thread(target=o.carregar, daemon=True).start()  # carrega enquanto a pessoa fala
+                dado = dado if isinstance(dado, dict) else {"silencio": dado}
+                a = o.gravar(lambda: np.frombuffer(tubo.recv_bytes(), np.int16), silencio=dado.get("silencio") or 0.9); tubo.send(("parou", None)); fim = None
+                while fim != b"fim": fim = tubo.recv_bytes()
+                pre = np.frombuffer(dado.get("pre") or b"", np.int16).astype(np.float32) / 32768
+                # duas versões: sem e com o áudio de antes do disparo (o começo do comando às vezes sai junto com o "Jarvis")
+                tubo.send(("texto", [o.texto(a), o.texto(np.concatenate([pre, a]))] if a is not None and len(pre) else (o.texto(a) if a is not None else "")))
+            elif ordem == "falar":
+                if voz is None:
+                    from piper_tts import PiperVoice
+                    escolhida = M / "voz" / os.environ.get("JARVIS_VOZ", "")  # config.json "voz"; vazio = a primeira da pasta
+                    voz = PiperVoice.load(str(escolhida if escolhida.suffix == ".onnx" and escolhida.exists() else next((M / "voz").glob("*.onnx"))))
+                p = list(voz.synthesize(dado)); tubo.send(("audio", (np.concatenate([x.audio_float_array for x in p]), p[0].sample_rate) if p else None))
+        except Exception as e: tubo.send(("erro", repr(e)))
+
+class Voz:
+    def __init__(s): s.proc = None; s.usado = 0; s.trava = threading.RLock()
+    def _liga(s):
+        s.usado = time.time()
+        if s.proc is None or not s.proc.is_alive():
+            import multiprocessing as mp
+            c = mp.get_context("spawn"); s.tubo, filho = c.Pipe(); s.proc = c.Process(target=_trabalhador, args=(filho,), daemon=True); s.proc.start(); filho.close()
+    def ouvir(s, ler, silencio=None, pre=None):
+        """pre: blocos int16 de logo antes do "Ei Jarvis" disparar. Devolve texto, ou [sem_pre, com_pre] quando há pre."""
+        with s.trava:
+            s._liga(); s.tubo.send(("ouvir", {"silencio": silencio, "pre": np.concatenate(pre).tobytes() if pre else b""}))
+            while not s.tubo.poll(): s.tubo.send_bytes(ler().tobytes())
+            r = s.tubo.recv()
+            if r[0] == "parou": s.tubo.send_bytes(b"fim"); r = s.tubo.recv()
+            s.usado = time.time()
+            if r[0] == "erro": s.desligar(); raise RuntimeError(r[1])
+            return r[1]
+    def audio(s, texto):
+        with s.trava:
+            s._liga(); s.tubo.send(("falar", texto)); r = s.tubo.recv(); s.usado = time.time()
+            if r[0] == "erro": raise RuntimeError(r[1])
+            return r[1]
+    def desligar(s):
+        if s.proc: s.proc.kill(); s.proc.join(); s.tubo.close(); s.proc = None
+    def descarregar_se_parado(s, minutos):
+        if s.proc and time.time() - s.usado > minutos * 60 and s.trava.acquire(blocking=False):
+            try: s.desligar()
+            finally: s.trava.release()

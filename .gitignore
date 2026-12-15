@@ -1,0 +1,14 @@
+# ambiente e modelos (o instalador baixa)
+.venv/
+modelos/
+__pycache__/
+*.pyc
+
+# dados do usuário e coisas locais
+spotify_token.json
+gasto.json
+jarvis.log
+Jarvis.lnk
+amostras_voz/
+tests/voz_sintetica_falhas.txt
+*.old

@@ -1,0 +1,14 @@
+onnxruntime
+sherpa-onnx==2.0.4
+piper-tts==1.9.1
+numpy
+sounddevice
+psutil
+rapidfuzz
+requests
+pycaw
+winrt-runtime
+winrt-Windows.Media.Control
+winrt-Windows.Foundation
+winrt-Windows.Foundation.Collections
+winrt-Windows.Storage.Streams

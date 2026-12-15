@@ -1,0 +1,185 @@
+"""Testes do comandos.py (só regra, sem microfone e sem executar nada).
+Rodar na pasta do Jarvis:  .venv\\Scripts\\python -m unittest discover -s tests -v
+Casos em FALHAS_CONHECIDAS são erros de verdade ainda não corrigidos: aparecem como "expected failure".
+Quando um deles for corrigido, o unittest avisa "unexpected success" e é só mover pra CASOS."""
+import json, pathlib, sys, unittest
+AQUI = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(AQUI))
+from comandos import interpretar, nivel, norm, numero, segundos
+
+CORRECOES = json.loads((AQUI / "config.json").read_text(encoding="utf-8"))["correcoes_de_fala"]
+
+# frase -> lista de (acao, args) esperada. None = vai pro cérebro. [] = ignora (ruído).
+CASOS = {
+    # apps e pastas
+    "abre o spotify": [("abrir", {"nome": "spotify"})],
+    "abrir o steam": [("abrir", {"nome": "steam"})],
+    "abre o vs code por favor": [("abrir", {"nome": "vs code"})],
+    "abre o diabo 4": [("abrir", {"nome": "diablo 4"})],  # correcoes_de_fala
+    "abre a pasta downloads": [("abrir", {"nome": "downloads"})],
+    "ei jarvis abre o steam": [("abrir", {"nome": "steam"})],
+    "jarvis abre o steam": [("abrir", {"nome": "steam"})],
+    "fecha o discord": [("fechar", {"nome": "discord", "forcar": False})],
+    "força o fechamento do chrome": [("fechar", {"nome": "chrome", "forcar": True})],
+    "fecha essa janela": [("janela", {"cmd": "fechar"})],
+    # combinados
+    "abre o youtube e pesquisa receita de bolo": [("pesquisar", {"onde": "youtube", "texto": "receita de bolo"})],
+    "abre o spotify e toca matuê": [("tocar", {"busca": "matue", "tipo": "track"})],
+    "abre o valorant e aumenta o volume": [("abrir", {"nome": "valorant"}), ("volume", {"delta": 10, "app": None})],
+    # música
+    "toca ai eu tenho a senha do joao gomes": [("tocar", {"busca": "eu tenho a senha do joao gomes", "tipo": "track"})],  # Parakeet costuma pôr "aí"
+    "toca eu tenho a senha do joão gomes": [("tocar", {"busca": "eu tenho a senha do joao gomes", "tipo": "track"})],
+    "bota pra tocar numb do linkin park": [("tocar", {"busca": "numb do linkin park", "tipo": "track"})],
+    "toca a playlist de rock": [("tocar", {"busca": "rock", "tipo": "playlist"})],
+    "coloca o álbum nevermind": [("tocar", {"busca": "nevermind", "tipo": "album"})],
+    "toca o artista linkin park": [("tocar", {"busca": "linkin park", "tipo": "artist"})],
+    "pausa": [("midia", {"cmd": "pausar"})],
+    "pausa a música": [("midia", {"cmd": "pausar"})],
+    "continua a música": [("tocar", {"busca": "", "tipo": "retomar"})],  # retomar pelo Spotify funciona até com ele fechado
+    "próxima música": [("midia", {"cmd": "proxima"})],
+    "pula essa": [("midia", {"cmd": "proxima"})],
+    "música anterior": [("midia", {"cmd": "anterior"})],
+    "volta a música": [("midia", {"cmd": "anterior"})],
+    "que música é essa": [("tocando_agora", {})],
+    # spotify
+    "Minhas músicas curtidas.": [("tocar", {"busca": "", "tipo": "curtidas"})],
+    "toca minhas curtidas": [("tocar", {"busca": "", "tipo": "curtidas"})],
+    "toca minhas músicas": [("tocar", {"busca": "", "tipo": "curtidas"})],
+    "toca as músicas que eu curti": [("tocar", {"busca": "", "tipo": "curtidas"})],
+    "modo aleatório": [("spotify", {"cmd": "aleatorio"})],
+    "embaralha as músicas": [("spotify", {"cmd": "aleatorio"})],
+    "desliga o aleatório": [("spotify", {"cmd": "sem_aleatorio"})],
+    "repete essa música": [("spotify", {"cmd": "repetir"})],
+    "para de repetir": [("spotify", {"cmd": "sem_repetir"})],
+    "curte essa música": [("spotify", {"cmd": "curtir"})],
+    "dá like nessa música": [("spotify", {"cmd": "curtir"})],
+    "coloca numb do linkin park na fila": [("spotify", {"cmd": "fila", "busca": "numb do linkin park"})],
+    "adiciona na fila cabelo de sol": [("spotify", {"cmd": "fila", "busca": "cabelo de sol"})],
+    # pedido vago continua de onde parou, em vez de buscar a palavra "spotify"
+    "Tocar Spotify.": [("tocar", {"busca": "", "tipo": "retomar"})],
+    "toca uma música": [("tocar", {"busca": "", "tipo": "retomar"})],
+    "bota um som": [("tocar", {"busca": "", "tipo": "retomar"})],  # antes virava volume 1
+    "toca": [("tocar", {"busca": "", "tipo": "retomar"})],
+    "abre o spotify e toca": [("tocar", {"busca": "", "tipo": "retomar"})],
+    "volume do som em 20": [("volume", {"valor": 20, "app": None})],
+    "Deixar o Spotify em 10% de som.": [("volume", {"valor": 10, "app": "spotify"})],  # antes mexia no volume do Windows
+    "abaixa o spotify": [("volume", {"delta": -10, "app": "spotify"})],
+    "aumenta o discord em 20": [("volume", {"delta": 20, "app": "discord"})],
+    "abaixa o spotify pra 30": [("volume", {"valor": 30, "app": "spotify"})],
+    "salva esse arquivo": None,  # "salva" sem ser música não vira curtir
+    # volume
+    "aumenta o volume": [("volume", {"delta": 10, "app": None})],
+    "abaixa o volume um pouco": [("volume", {"delta": -10, "app": None})],
+    "volume em 30": [("volume", {"valor": 30, "app": None})],
+    "volume pra cinquenta": [("volume", {"valor": 50, "app": None})],
+    "volume no máximo": [("volume", {"valor": 100, "app": None})],
+    "volume do spotify em 40": [("volume", {"valor": 40, "app": "spotify"})],
+    "abaixa o volume do discord": [("volume", {"delta": -10, "app": "discord"})],
+    "muta o som": [("mudo", {"ligar": True})],
+    "coloca no mudo": [("mudo", {"ligar": True})],
+    "tira o mudo": [("mudo", {"ligar": False})],
+    "aumenta o volume em 20": [("volume", {"delta": 20, "app": None})],
+    "abaixa o volume em 5": [("volume", {"delta": -5, "app": None})],
+    "aumenta o volume pra 80": [("volume", {"valor": 80, "app": None})],
+    "Abaixa o volume do Spotify para 30%.": [("volume", {"valor": 30, "app": "spotify"})],
+    # verbo mal reconhecido, mas sobrou app + porcentagem: resolve por regra, sem IA
+    "A produção do Spotify para 30%.": [("volume", {"valor": 30, "app": "spotify"})],
+    "spotify em 30%": [("volume", {"valor": 30, "app": "spotify"})],
+    "abaixa o spotify pra 30 por cento": [("volume", {"valor": 30, "app": "spotify"})],
+    "deixa o discord em 20%": [("volume", {"valor": 20, "app": "discord"})],
+    "pesquisa desconto de 50%": [("pesquisar", {"onde": "google", "texto": "desconto de 50%"})],  # porcentagem em busca continua busca
+    # busca
+    "pesquisa preço da rtx 5070": [("pesquisar", {"onde": "google", "texto": "preco da rtx 5070"})],
+    "pesquisa no youtube gameplay de valorant": [("pesquisar", {"onde": "youtube", "texto": "gameplay de valorant"})],
+    "procura elden ring na steam": [("pesquisar", {"onde": "steam", "texto": "elden ring"})],
+    "pesquisa sobre buracos negros": [("pesquisar", {"onde": "google", "texto": "buracos negros"})],
+    # perguntas rápidas
+    "que horas são": [("hora", {})],
+    "que dia é hoje": [("data", {})],
+    "como tá o pc": [("status_pc", {})],
+    "temperatura da gpu": [("status_pc", {})],
+    "quantos tokens eu gastei hoje": [("gasto", {})],
+    "Qual a previsão do tempo hoje?": [("clima", {"quando": "hoje", "cidade": ""})],
+    "vai chover amanhã?": [("clima", {"quando": "amanha", "cidade": ""})],
+    "como tá o tempo em São Paulo": [("clima", {"quando": "hoje", "cidade": "sao paulo"})],
+    "previsão do tempo para curitiba amanhã": [("clima", {"quando": "amanha", "cidade": "curitiba"})],
+    "quantos graus tá fazendo": [("clima", {"quando": "hoje", "cidade": ""})],
+    "Verifique o clima para mim.": [("clima", {"quando": "hoje", "cidade": ""})],  # "mim" não é cidade
+    "como tá o tempo pra mim amanhã": [("clima", {"quando": "amanha", "cidade": ""})],
+    "previsão do tempo aqui": [("clima", {"quando": "hoje", "cidade": ""})],
+    "abre o spotify para mim": [("abrir", {"nome": "spotify"})],
+    # janelas e tela
+    "minimiza tudo": [("janela", {"cmd": "minimizar_tudo"})],
+    "mostra a área de trabalho": [("janela", {"cmd": "minimizar_tudo"})],
+    "maximiza essa janela": [("janela", {"cmd": "maximizar"})],
+    "tira um print": [("print", {})],
+    # timer
+    "me lembra de tirar a pizza em 15 minutos": [("lembrete", {"segundos": 900, "texto": "tirar a pizza"})],
+    "timer de 5 minutos": [("lembrete", {"segundos": 300, "texto": "tempo esgotado"})],
+    "coloca um timer de meia hora": [("lembrete", {"segundos": 1800, "texto": "tempo esgotado"})],
+    # sistema (só a interpretação; a confirmação é testada no acoes.pergunta_antes)
+    "desliga o pc": [("desligar", {"segundos": None})],
+    "desliga o computador daqui a 30 minutos": [("desligar", {"segundos": 1800})],
+    "reinicia o pc": [("reiniciar", {"segundos": None})],
+    "reinicia o compudador": [("reiniciar", {"segundos": None})],  # erro de reconhecimento, cai no parecido()
+    "cancela o desligamento": [("cancelar", {})],
+    "não desliga": [("cancelar", {})],
+    "bloqueia o pc": [("bloquear", {})],
+    "coloca o pc pra dormir": [("suspender", {})],
+    "sai da conta": [("sair_da_conta", {})],
+    "esvazia a lixeira": [("esvaziar_lixeira", {})],
+    # teclado
+    "digita Olá Mundo": [("digitar", {"texto": "Olá Mundo"})],  # mantém maiúscula e acento
+    "aperta ctrl c": [("tecla", {"combo": "ctrl+c"})],
+    "aperta alt f4": [("tecla", {"combo": "alt+f4"})],
+    # cérebro e ruído
+    "qual a capital da frança": None,
+    "me explica o que é um buraco negro": None,
+    "desliga": None,  # sem dizer o quê, não desliga nada por regra
+    "": [],
+    "?": [],
+}
+
+FALHAS_CONHECIDAS = {
+    "mata o processo do discord": [("fechar", {"nome": "discord", "forcar": True})],  # hoje o nome fica "processo do discord"
+}
+
+def _como_lista(r): return None if r is None else [(a, dict(g)) for a, g in r]
+
+class Interpretar(unittest.TestCase):
+    def test_casos(self):
+        for frase, quer in CASOS.items():
+            with self.subTest(frase=frase): self.assertEqual(_como_lista(interpretar(frase, CORRECOES)), quer)
+
+    def test_regra_nunca_desliga_sem_alvo(self):
+        for frase in ["desliga a luz", "desliga o som do discord", "reinicia a música"]:
+            with self.subTest(frase=frase):
+                r = interpretar(frase, CORRECOES) or []
+                self.assertNotIn("desligar", [a for a, _ in r]); self.assertNotIn("reiniciar", [a for a, _ in r])
+
+def _falha_conhecida(frase, quer):
+    @unittest.expectedFailure
+    def t(self): self.assertEqual(_como_lista(interpretar(frase, CORRECOES)), quer)
+    return t
+for i, (f, q) in enumerate(FALHAS_CONHECIDAS.items()): setattr(Interpretar, f"test_falha_conhecida_{i}", _falha_conhecida(f, q))
+
+class Auxiliares(unittest.TestCase):
+    def test_norm(self):
+        self.assertEqual(norm("Ei, Jarvis! Abre o Spotify."), "ei jarvis abre o spotify")
+        self.assertEqual(norm("Ação  É   ÓTIMA"), "acao e otima")
+        self.assertEqual(norm("1.000 reais"), "1000 reais")
+    def test_numero(self):
+        self.assertEqual(numero("volume 35"), 35); self.assertEqual(numero("vinte e cinco"), 25); self.assertIsNone(numero("nada"))
+    def test_segundos(self):
+        self.assertEqual(segundos("10 minutos"), 600); self.assertEqual(segundos("meia hora"), 1800)
+        self.assertEqual(segundos("uma hora e meia"), 5400); self.assertEqual(segundos("30 segundos"), 30)
+
+class Nivel(unittest.TestCase):
+    def test_niveis(self):
+        self.assertEqual(nivel("qual a capital da frança"), 1)
+        self.assertEqual(nivel("rapidinho, analisa esse código e compara com o outro"), 1)
+        self.assertEqual(nivel("pensa bem e me diz qual a capital da frança"), 3)
+        self.assertEqual(nivel("cria um script que organiza minha pasta de downloads"), 2)
+        longo = "analisa e compara " + "palavra " * 30
+        self.assertEqual(nivel(longo), 3)
+
+if __name__ == "__main__": unittest.main()

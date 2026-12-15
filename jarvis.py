@@ -1,0 +1,220 @@
+"""Jarvis: fala "Ei Jarvis" e o comando. Modo texto, sem microfone: python jarvis.py --texto"""
+import ctypes, json, pathlib, queue, re, subprocess, sys, threading, time
+import psutil
+AQUI = pathlib.Path(__file__).parent; CFG = json.loads((AQUI / "config.json").read_text(encoding="utf-8"))
+TEXTO = "--texto" in sys.argv; CALIBRAR = "--calibrar" in sys.argv
+SEM_JANELA = sys.stdout is None or "--sem-janela" in sys.argv  # aberto pelo pythonw (atalho Jarvis): sem console, só a ilha
+if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB)
+    LOG = AQUI / "jarvis.log"
+    sys.stdout = sys.stderr = open(LOG, "w" if LOG.exists() and LOG.stat().st_size > 2_000_000 else "a", encoding="utf-8", buffering=1)
+    print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")
+import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", "")  # o processo de voz herda isso
+psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
+import acoes, cerebro, tela
+from comandos import interpretar, nivel, norm, tira_wake
+
+fila, trava, voz, ilha = queue.Queue(), threading.RLock(), None, None
+ERRO = ("Deu erro", "Deu ruim", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "Não achei", "Não tem nada", "Não conheço", "Não entendi")
+
+def falar(t):
+    if not t: return
+    print("Jarvis:", t)
+    if ilha: (ilha.erro if t.startswith(ERRO) else ilha.resposta)(t)
+    if TEXTO: return
+    import sounddevice as sd
+    with trava:
+        a = voz.audio(t)
+        if a: sd.play(*a); sd.wait()
+        esvaziar()
+
+def esvaziar():
+    while not fila.empty(): fila.get_nowait()
+def bip(f=880):
+    import numpy as np, sounddevice as sd
+    sd.play(0.15 * np.sin(2 * np.pi * f * np.arange(1600) / 16000).astype("float32"), 16000)
+def escutar(pre=None):
+    if TEXTO: return input("Você: ")
+    import numpy as np
+    def ler():  # passa o áudio pro reconhecimento e o volume pras barrinhas da ilha
+        b = fila.get()
+        if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
+        return b
+    r = voz.ouvir(ler, CFG.get("segundos_silencio_fim_da_fala", 0.6), pre)
+    if not isinstance(r, list): return r
+    sem, com = r[0], tira_wake(r[1])  # fica com a versão que a regra entende; empate: a sem áudio de antes
+    for t in (sem, com, tira_wake(sem)):
+        if t and interpretar(t, CFG["correcoes_de_fala"]): return t
+    return sem or com
+
+def confirmar(pergunta):
+    falar(pergunta)
+    if not TEXTO: esvaziar(); bip()
+    r = norm(escutar()); print("Você:", r)
+    return bool(re.search(r"\b(?:sim|confirm\w*|pode|manda|isso|claro|com certeza|vai)\b", r)) and not re.search(r"\b(?:nao|cancel\w*|para|deixa)\b", r)
+
+def executar(acao, args, quieto=False):
+    if acao == "dormir":  # encerra só o Jarvis; o jarvis.bat fecha a janela (saída 4)
+        if quieto: return "dormir só vale por regra"  # a IA não põe o Jarvis pra dormir sozinha
+        falar("Indo dormir. Até mais.")
+        if voz: voz.desligar()
+        if ilha: time.sleep(1.2)  # dá tempo da ilha mostrar
+        sys.exit(4)
+    if acao == "gasto": g = cerebro.gasto(); r = f"Hoje foram {g['chamadas']} chamadas e {g['tokens']} tokens."
+    elif acao not in acoes.FUNCOES: r = f"ação desconhecida: {acao}"
+    else:
+        p = acoes.pergunta_antes(acao, args, do_cerebro=quieto)
+        if p:
+            if acao == "powershell": print("\n>>> COMANDO:", args.get("comando"), "\n")
+            if not confirmar(p): falar("Beleza, não fiz nada."); return "o usuário recusou"
+        try: r = acoes.FUNCOES[acao](**args)
+        except Exception as e: print(f"[erro] {acao}: {e!r}"); r = f"Deu erro em {acao}."
+    if not quieto or (r and r.startswith(("Não", "Deu erro", "Tem jogo"))): falar(r)
+    if not r and not quieto and ilha: ilha.resposta(FEITO.get(args.get("cmd") or args.get("tipo") or acao, "Feito"))  # comando silencioso: só mostra
+    return r
+
+FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anterior": "Anterior", "retomar": "Tocando", "mudo": "Mudo", "inicio": "Do começo",
+         "pular_segundos": "Pulei", "bloquear": "Bloqueado", "digitar": "Digitado", "tecla": "Feito", "janela": "Feito"}
+
+def atender(frase):
+    cmds = interpretar(frase, CFG["correcoes_de_fala"])
+    if cmds == []: falar("Não entendi."); return
+    if cmds: [executar(a, g) for a, g in cmds]; return
+    cerebro.pensar(frase, nivel(frase), CFG, executar, falar)
+
+# ---------- um Jarvis só ----------
+_MUTEX = None
+def um_jarvis_so():
+    """Só pode existir UM Jarvis de voz. Se já tem um, avisa ele (a ilha mostra "Já estou rodando") e esta cópia sai."""
+    global _MUTEX
+    k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateMutexW.restype = k.CreateEventW.restype = k.OpenEventW.restype = ctypes.c_void_p
+    for _ in range(60 if "--reiniciando" in sys.argv else 1):  # reiniciando: espera a cópia antiga largar
+        h = k.CreateMutexW(None, True, "Local\\JarvisAssistenteVoz")
+        if ctypes.get_last_error() != 183: _MUTEX = h; break  # 183 = já existe
+        k.CloseHandle(ctypes.c_void_p(h)); time.sleep(0.25)
+    else:
+        ev = k.OpenEventW(0x0002, False, "Local\\JarvisAssistenteMostrar")
+        if ev: k.SetEvent(ctypes.c_void_p(ev))
+        print("Já tem um Jarvis rodando. Esta cópia vai fechar."); sys.exit(0)
+    ev = k.CreateEventW(None, False, False, "Local\\JarvisAssistenteMostrar")
+    def espera():
+        while True:
+            k.WaitForSingleObject(ctypes.c_void_p(ev), 0xFFFFFFFF)
+            if ilha: ilha.online(["Já estou rodando"])
+    threading.Thread(target=espera, daemon=True).start()
+
+def reiniciar_jarvis():
+    """Código mudou. No cmd, o jarvis.bat reabre (saída 3). Sem janela, ele mesmo sobe a cópia nova e sai."""
+    if voz: voz.desligar()
+    if not SEM_JANELA: tela.aviso("Código ou config mudou, reiniciando o Jarvis..."); sys.exit(3)
+    print("Código ou config mudou, reiniciando o Jarvis...")
+    if _MUTEX: ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(_MUTEX))
+    args = [a for a in sys.argv if a != "--reiniciando"] + ["--reiniciando"]
+    subprocess.Popen([sys.executable, *args], cwd=AQUI, creationflags=0x00000008 | 0x00000200)  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+    sys.exit(0)
+
+_versao, _visto = None, 0.0
+def codigo_mudou():
+    """Confere a cada 3 s se algum .py ou o config.json mudou desde que o Jarvis abriu."""
+    global _versao, _visto
+    if time.time() - _visto < 3: return False
+    _visto = time.time(); v = max(p.stat().st_mtime for p in [*AQUI.glob("*.py"), AQUI / "config.json"])
+    if _versao is None: _versao = v
+    return v != _versao
+
+def status(n_apps, mic_nome):
+    """Linhas do painel de abertura: (rótulo, valor, ok)."""
+    import shutil
+    c = CFG["cerebro"]; exe_ollama = shutil.which("ollama") or (pathlib.Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")).exists())
+    cerebro_ok = (c == "local" and bool(exe_ollama)) or (c == "claude" and bool(shutil.which("claude")))
+    cid = CFG.get("spotify_client_id"); token = (AQUI / "spotify_token.json").exists()
+    return [("Programas indexados", n_apps, n_apps > 0),
+            ("Microfone", mic_nome, mic_nome != "não achei"),
+            ("Wake word", f'"Ei Jarvis" · sensib. {CFG["sensibilidade"]}', True),
+            ("Cérebro", {"local": f"local · {CFG['modelo_local']}", "claude": "Claude Code", "nenhum": "desligado"}.get(c, c), cerebro_ok),
+            ("Spotify", "conectado" if cid and token else "falta login" if cid else "só abre a busca", bool(cid and token)),
+            ("Voz", CFG.get("voz", "").replace(".onnx", "") or "padrão", True),
+            ("Prioridade", "abaixo do normal", psutil.Process().nice() == psutil.BELOW_NORMAL_PRIORITY_CLASS)]
+
+def calibrar(wake):
+    """--calibrar: mostra a nota de cada "Ei Jarvis" e sugere o limite pra sua voz. Não executa nada."""
+    print(); print(tela.c('  CALIBRAR: fala "Ei Jarvis" umas 6 vezes, com uma pausa entre elas. Testa também com música tocando.', 51, True))
+    print(tela.c("  Ctrl+C quando terminar.", 244)); print()
+    notas, pico, ultimo = [], 0.0, 0.0
+    try:
+        while True:
+            try: n = wake.passo(fila.get(timeout=1))
+            except queue.Empty: continue
+            if n > 0.05: pico = max(pico, n); ultimo = time.time()
+            elif pico and time.time() - ultimo > 0.6:
+                notas.append(pico); barra = "█" * round(pico * 30)
+                print(f"  tentativa {len(notas):2}: {tela.c(f'{pico:.2f}', 46 if pico >= CFG['sensibilidade'] else 214, True)} {tela.c(barra, 39)}")
+                pico = 0.0; wake.reset()
+    except KeyboardInterrupt: pass
+    if not notas: print("\n  Não ouvi nada parecido com \"Ei Jarvis\". Confere se o microfone certo está no config.json."); return
+    boas = [n for n in notas if n >= 0.15]; fracas = len(notas) - len(boas)  # abaixo de 0.15 quase sempre é outro som, não um "Ei Jarvis"
+    print(f"\n  Ouvi {len(boas)} \"Ei Jarvis\"" + (f" e {fracas} som(ns) parecido(s) que não contei" if fracas else "") + ". Se você falou mais vezes, as outras eu nem percebi: chega mais perto ou baixa a música.")
+    if not boas: return
+    q = sorted(boas)[len(boas) // 4]  # a nota que 75% das tentativas passam
+    sugerido = 0.3 if q >= 0.45 else max(0.25, round(q * 0.7, 2))
+    print(f"  Notas de {min(boas):.2f} a {max(boas):.2f}  |  limite atual: {CFG['sensibilidade']}  |  sugiro: {sugerido} (config.json, campo \"sensibilidade\")")
+    print("  Em teste com mais de 1600 frases que não eram \"Ei Jarvis\", nenhuma passou de 0.21; abaixo de 0.25 pode começar a ativar sozinho.")
+
+def main():
+    global voz, ilha
+    codigo_mudou()  # marca a versão do código que está rodando
+    if not TEXTO: um_jarvis_so()
+    n_apps = acoes.iniciar(CFG, falar)
+    if CFG.get("ilha", True) and not CALIBRAR:
+        from ilha import Ilha
+        # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
+        musica = CFG.get("ilha_musica", False)
+        ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica)
+    if TEXTO:
+        tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
+        if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
+        while True:
+            try: f = input("Você: ")
+            except (EOFError, KeyboardInterrupt): return
+            if f.strip():
+                if ilha: ilha.entendi(f)
+                atender(f)
+                if ilha: ilha.ocioso(3)
+    import sounddevice as sd
+    from ouvir import Wake, Voz, BLOCO
+    wake, voz = Wake(), Voz()
+    mic = next((i for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] and CFG["microfone"].lower() in d["name"].lower()), None) if CFG["microfone"] else None
+    if mic is None: mic_nome = "não achei" if CFG["microfone"] else sd.query_devices(kind="input")["name"]
+    else:  # o MME corta o nome em 31 letras; pega o nome inteiro de outra API e mostra só o que está entre parênteses
+        cheio = max((d["name"] for d in sd.query_devices() if d["max_input_channels"] and CFG["microfone"].lower() in d["name"].lower()), key=len)
+        m = re.search(r"\((?:\d+- )?([^)]+)\)?$", cheio); mic_nome = m.group(1) if m else cheio
+    with sd.InputStream(samplerate=16000, channels=1, dtype="int16", blocksize=BLOCO, device=mic, callback=lambda d, *_: fila.put(d[:, 0].copy())):
+        if CALIBRAR: return calibrar(wake)
+        itens = status(n_apps, mic_nome[:30]); tela.banner(itens)
+        if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
+        quase, quase_hora = 0.0, 0.0
+        import collections; recentes = collections.deque(maxlen=8)  # 0,64 s de áudio antes do disparo
+        while True:
+            try: b = fila.get(timeout=1)
+            except queue.Empty: continue
+            recentes.append(b); nota = wake.passo(b)
+            if nota < CFG["sensibilidade"]:
+                if nota > 0.12: quase, quase_hora = max(quase, nota), time.time()  # chegou perto do "Ei Jarvis"
+                elif quase and time.time() - quase_hora > 0.6: tela.quase(quase, CFG["sensibilidade"]); quase = 0.0  # mostra uma vez, quando a fala acaba
+                voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
+                if codigo_mudou(): reiniciar_jarvis()
+                continue
+            quase = 0.0; bip(); pre = list(recentes); recentes.clear()
+            if ilha: ilha.ouvindo()
+            try:
+                f = escutar(pre); print("Você:", f)
+                if f:
+                    if ilha: ilha.entendi(f)
+                    atender(f)
+            except SystemExit: raise
+            except Exception as e: print("[erro]", repr(e)); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
+            if ilha: ilha.ocioso(3)
+            esvaziar(); wake.reset()
+
+if __name__ == "__main__":
+    try: main()
+    except KeyboardInterrupt: pass

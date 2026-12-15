@@ -1,0 +1,196 @@
+"""Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
+import re, unicodedata
+import musica
+
+NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
+       "dez":10,"quinze":15,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
+       "oitenta":80,"noventa":90,"cem":100,"meia":30}
+
+def norm(t):
+    t = unicodedata.normalize("NFD", t.lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    t = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", t)
+    return re.sub(r"\s+", " ", re.sub(r"[^\w%\s.+#-]|\.(?=\s|$)", " ", t)).strip()
+
+def numero(t):
+    m = re.search(r"\d+", t)
+    if m: return int(m.group())
+    achados = [NUM[p] for p in t.split() if p in NUM]
+    return sum(achados) if achados else None
+
+def segundos(t):
+    if re.search(r"\bmeia hora\b", t): return 1800
+    meia = bool(re.search(r"\be meia\b", t)); t = re.sub(r"\be meia\b", "", t)
+    n = numero(t)
+    if n is None: return None
+    u = 3600 if "hora" in t else 1 if "segundo" in t else 60
+    return n * u + (u // 2 if meia else 0)
+
+ABRE = r"(?:abr\w*|inici(?:a|e|ar)|execut\w*|roda|rode|rodar|entra(?: n[oa])?|lig(?:a|ue|ar))"
+TOCA = r"(?:toc(?:a|ar|o)|toque|(?:coloc\w+|bot[ae]|poe|ponha)(?: pra tocar)?(?: a musica)?)"
+BUSCA = r"(?:pesquis\w*|procur\w*|busc\w*|googl\w*)"
+PC = r"(?:(?:o |meu )*(?:pc|computador|maquina|windows|sistema))"
+VERBO = rf"(?:{ABRE}|{TOCA}|{BUSCA}|fech\w+|paus\w+|aument\w+|abaix\w+|diminu\w+|minimiz\w+|maximiz\w+|deslig\w+|reinici\w+|bloque\w+|trav[ae]|tir[ae]|mut\w+|silenci\w+|pul[ae])"
+APPS_SOM = r"spotify|discord|brave|navegador|chrome|firefox|edge|steam|whatsapp|vlc|youtube"
+ARTIGO = r"^(?:o|a|os|as|um|uma|no|na|meu|minha|app|aplicativo|programa|jogo|site|pasta|do|da)\s+"
+
+def limpa(t):
+    ant = None
+    while t != ant: ant, t = t, re.sub(ARTIGO, "", t.strip())
+    return re.sub(r"\s+(?:por favor|(?:pra|para) (?:mim|nos|a gente)|ai|agora|mano|cara)$", "", t)
+
+def um(t):
+    t = re.sub(r"^(?:(?:ei|hey|e ai|ok)\s+)?(?:jarvis\s+)?(?:por favor\s+|mano\s+|cara\s+)*(?:(?:voce )?(?:pode|consegue|quero que voce|eu quero que voce)\s+)?", "", t).strip()
+    t = re.sub(r"\s+(?:por favor|(?:pra|para) (?:mim|nos|a gente)|mano|cara)(?= (?:hoje|amanha|agora)$|$)", "", t)
+    f = re.fullmatch
+    t = re.sub(r"^coloque(?:m)?\b", "coloca", t)  # "coloque" se escreve com q; só a 1ª palavra (não mexe no "coloquei" de um título)
+    t = re.sub(r"\btime (?=de \w+ (?:segundos?|minutos?|horas?)\b)", "timer ", t)  # "coloque um time de 5 minutos"
+    tempo = re.search(r"\b(?:em|daqui(?: a)?)\s+(.+?(?:segundos?|minutos?|horas?)(?: e meia)?)(?=\s|$)", t)
+    seg = segundos(tempo.group(1)) if tempo else None
+    base = (t[:tempo.start()] + t[tempo.end():]).strip() if tempo else t
+    # sistema
+    if f(r"(?:nao |cancel\w*|abort\w*|deix\w* (?:pra la|quieto)).*", t) and (f(r"(?:cancela|cancelar|deixa pra la|aborta)", t) or re.search(r"deslig|reinic|timer|lembrete", t)): return ("cancelar", {})
+    if f(rf"(?:deslig\w*) {PC}(?: todo)?", base): return ("desligar", {"segundos": seg})
+    if f(rf"(?:reinici\w*|reboot|restart) {PC}", base): return ("reiniciar", {"segundos": seg})
+    if f(rf"(?:bloque\w*|bloqu\w+|trav[ae]r?) (?:{PC}|a tela|tela)", t): return ("bloquear", {})
+    if f(rf"(?:suspend\w*|hibern\w*|coloc\w+|bot\w+) {PC}(?: (?:pra|para) dormir| em suspensao)?", t) and not t.startswith(("coloc","bot")) or re.search(rf"{PC} (?:pra|para) dormir", t): return ("suspender", {})
+    if re.search(r"(?:sair|sai|encerr\w+) (?:da (?:conta|sessao)|a sessao)|logoff|log off", t): return ("sair_da_conta", {})
+    if re.search(r"(?:esvazi\w*|limp\w*) (?:a )?lixeira", t): return ("esvaziar_lixeira", {})
+    # o próprio Jarvis vai dormir (encerra só ele, não o PC). "coloca o pc pra dormir" já foi pego acima como suspender.
+    if f(r"(?:(?:vai|pode|hora de|ja pode|agora pode) )?(?:dormir|dorme|durma|descans\w*)(?: (?:jarvis|agora))?|"
+         r"(?:se |pode se |vai se )(?:deslig\w*|encerr\w*|fech\w*|desativ\w*)|(?:deslig\w*|encerr\w*|fech\w*|desativ\w*|finaliz\w*) (?:voce|o jarvis|jarvis|o assistente)|"
+         r"tchau(?: jarvis)?|boa noite(?: jarvis)?|(?:pode )?ir embora|sai do jarvis|modo dormir", t): return ("dormir", {})
+    # perguntas rápidas
+    if re.search(r"^(?:que|quantas) horas? (?:sao|e|eh)|^(?:me )?(?:fala|diz) as horas", t): return ("hora", {})
+    if re.search(r"^que dia (?:e|eh) hoje|^qual (?:a|e a) data", t): return ("data", {})
+    if re.search(r"(?:temperatura|uso) d\w+ (?:gpu|placa|cpu|processador|ram|memoria|pc)|como (?:ta|esta) o pc|status do pc", t): return ("status_pc", {})
+    if re.search(r"quant[oa]s? .*(?:token|chamada|gast)", t): return ("gasto", {})
+    if re.search(r"previs\w* do tempo|\bclima\b|guarda.?chuva|\bvent(?:o|ando|ar)\b|\bumidade\b|\bcasaco\b|(?:a )?(?:maxima|minima) (?:d[eo] |pra |para )?(?:hoje|amanha)|\b(?:vai|ta|esta|vai ter|pode) (?:chover|chovendo|chuva)|^chov\w*|\bchov(?:er|endo|eu)\b|\b(?:d[oe]|o|pro|pelo) tempo\b|(?:temperatura|quantos graus)(?! d\w* (?:gpu|placa|cpu|processador|pc))|"
+                 r"\b(?:frio|calor|guarda.?chuva|umidade|garoa|tempestade|sol)\b.*\b(?:vai|ta|esta|faz|fazendo|hoje|amanha|la fora|precis\w*)\b|\b(?:vai|ta|esta) (?:fazer |fazendo )?(?:frio|calor|sol|so)\b(?=.*\b(?:hoje|amanha|agora|la fora)\b|$)|vai (?:esquentar|esfriar|esf\w*ar)\b", t) \
+       and not re.search(r"\b(?:quanto|qual o) tempo\b|\btempo (?:de|que|pra|para) (?:jogo|falta|leva|demora)|timer|lembr|\b(?:musicas?|playlist|som|sons)\b|^(?:toc|toque|coloc|bot|poe|quero ouvir|reproduz)", t):
+        sem_dia = re.sub(r"(?: (?:neste|nesse|este|esse|no|de|pro|para o|pra) fim de semana| (?:essa|nessa|esta|nesta) semana| semana que vem| (?:agora )?a (?:tarde|noite)| de manha| hoje| amanha| agora)+$", "", t)
+        m = re.search(r"\b(?:em|de|para|pra|no|na) (?!(?:hoje|amanha|agora|tempo|mim|voce|nos|a gente|aqui|ca|casa|minha cidade|la fora|fora|ar|sol|frio|calor|chuva|guarda chuva|guarda-chuva|fim de semana|semana)\b)([a-z][a-z ]+?)$", sem_dia)
+        return ("clima", {"quando": "amanha" if "amanha" in t else "hoje", "cidade": m.group(1) if m else ""})
+    # timer / lembrete
+    if tempo and re.search(r"lembr|timer|alarme|avis|cronometro", t):
+        m = re.search(r"\b(?:de|pra|para|que) (.+)$", base); return ("lembrete", {"segundos": seg, "texto": m.group(1) if m else "tempo esgotado"})
+    m = f(r"(?:timer|coloc\w+ (?:um )?timer|alarme) (?:de|para|pra) (.+)", t)
+    if m and segundos(m.group(1)): return ("lembrete", {"segundos": segundos(m.group(1)), "texto": "tempo esgotado"})
+    # YouTube: abrir o vídeo direto (antes da música, senão "toca X no youtube" vira Spotify)
+    m = f(r"(toc\w*|toque|rod\w*|coloc\w*|bot\w*|poe|abr\w*|assist\w*|(?:eu )?quero (?:ver|assistir)|mostr\w*|pass\w*|reproduz\w*|play|da play|ve|ver)\b(.*?) ?\b(?:n[oa]|pelo) youtube\b(.*)", t)
+    if m:  # junta o que vem antes e depois de "no youtube": "coloca um video pra mim no youtube sobre X", "roda no youtube X", "coloca o video X no youtube"
+        antes = re.sub(r"^\s*(?:(?:ai|pra mim|para mim|pra gente|o|um|uns|a|uma|aquele|esse)\s+)*(?:(?:videos?|clipe)(?:\s+de\b)?)?\s*(?:sobre|chamado|que se chama)?\s*", "", re.sub(r"\b(?:pra mim|para mim|pra gente)\b", "", m.group(2)))
+        depois = re.sub(r"^\s*(?:sobre|chamado|que se chama|com o titulo|o video|um video)\b\s*", "", m.group(3).strip())
+        busca = re.sub(r"\bhashtag (\d+)", r"#\1", re.sub(r"\s+", " ", f"{antes} {depois}")).strip()
+        if busca: return ("youtube", {"busca": busca})
+    # "coloca um vídeo sobre X" sem dizer YouTube: vídeo é YouTube (e abre um vídeo, não a pesquisa)
+    m = f(r"(?:toc\w*|toque|rod\w*|coloc\w*|bot\w*|poe|abr\w*|assist\w*|(?:eu )?quero (?:ver|assistir)|(?:me )?mostr\w*|pass\w*|reproduz\w*|ve|ver|acha|ache)"
+          r"(?: (?:pra mim|para mim|ai|me))* (?:um|o|uns|aquele|esse) videos?(?: (?:pra mim|para mim|ai|ae))*(?: (?:sobre|de|do|da|dos|das|com|chamado|que se chama))? (.+)", t)
+    if m:
+        busca = re.sub(r"\bhashtag (\d+)", r"#\1", re.sub(r"^(?:o |a )(?=\w+ \w)", "", m.group(1)) if re.match(r"(?:sobre|de) ", t[m.start(1) - 6:m.start(1)] + " ") else m.group(1))
+        return ("youtube", {"busca": busca.strip()})
+    # música (Spotify): módulo próprio, ver musica.py
+    r = musica.entender(t)
+    if r: return r
+    # volume
+    if f(r"(?:(?:deixa |coloca |bota )?(?:o som |o volume )?mais (alto|baixo)|(?:ta|esta) (?:muito |meio )?(alto|baixo)(?: nao (?:to|estou) ouvindo)?|nao (?:to|estou) ouvindo)", t):
+        return ("volume", {"delta": -10 if re.search(r"mais baixo|^(?:ta|esta) (?:muito |meio )?alto", t) else 10, "app": None})
+    if re.search(r"\bvolume\b|\bsom\b|\bmut|\bmudo\b|silenci", t) or re.fullmatch(rf"(?:abaix|aument|diminu|sob[ea]|baix)\w* (?:o |a )?(?:{APPS_SOM})\b.*", t):
+        m = re.search(r"(?:volume|som) d[oa] (?!pc|computador|som|sistema|windows)(.+?)(?: (?:em|pra|para|no|a) .*| \d+.*)?$", t)
+        app = m.group(1).strip() if m else None
+        if not app:  # "deixa o spotify em 10% de som": app citado em outro lugar da frase
+            k = re.search(rf"\b({APPS_SOM})\b", t); app = k.group(1) if k else None
+        n = numero(re.sub(r"\b(?:um pouco|um pouquinho|uma?)\b(?! (?:por cento|%))", "", re.sub(re.escape(app), " ", t) if app else t))
+        if app and "spotify" in app: app = "spotify"  # "sondo spotify" (som do spotify mal ouvido)
+        if re.search(r"desmut|tir\w+ (?:d?o )?mudo|volt\w+ (?:com )?o som|lig\w+ o som", t): return ("mudo", {"ligar": False})
+        if re.search(r"\bmut|\bmudo\b|silenci|deslig\w+ o som|desativ\w* (?:o )?som|tir\w+ o som|corta o som", t): return ("mudo", {"ligar": True})
+        if re.search(r"maximo|talo", t): return ("volume", {"valor": 100, "app": app})
+        if re.search(r"\bmetade\b", t): return ("volume", {"valor": 50, "app": app})
+        if re.search(r"minimo", t): return ("volume", {"valor": 5, "app": app})
+        d = -1 if re.search(r"abaix|baix|diminu|reduz", t) else 1 if re.search(r"aument|sob[ea]|mais", t) else 0
+        if d and not re.search(r"\b(?:pra|para|ate) ", t): return ("volume", {"delta": d * (n or 10), "app": app})  # "aumenta em 20" soma, "aumenta pra 20" fixa
+        if n is not None: return ("volume", {"valor": min(n, 100), "app": app})
+    # janelas e tela
+    if f(r"minimiz\w* (?:tudo|todas?.*)|mostr\w* a area de trabalho", t): return ("janela", {"cmd": "minimizar_tudo"})
+    if f(r"(?:restaur\w*|volt\w*) (?:as janelas|tudo)", t): return ("janela", {"cmd": "restaurar_tudo"})
+    if f(r"(minimiz|maximiz)\w*(?: (?:a|essa|esta|isso))?(?: janela| tela)?", t): return ("janela", {"cmd": t[:6] == "minimi" and "minimizar" or "maximizar"})
+    if f(r"fech\w* (?:a|essa|esta|isso|isso ai)(?: janela| programa)?(?: aqui)?", t): return ("janela", {"cmd": "fechar"})
+    if re.search(r"\b(?:print|printa|screenshot|captura)\b", t) and len(t.split()) < 8: return ("print", {})
+    # busca
+    m = f(rf"{BUSCA} (?:(?:por|sobre|o video|video) )?(?:(?:n[oa]|em) (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|brave|navegador|chrome|internet|web)(?: (?:por|sobre))? )?(.+?)(?: n[oa] (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|internet|web|brave|navegador|chrome))?", t)
+    if m:
+        onde = m.group(1) or m.group(3) or "google"; onde = "google" if onde in ("brave", "navegador", "chrome", "internet", "web") else onde; texto = re.sub(r"\bhashtag (\d+)", r"#\1", m.group(2))
+        if onde == "youtube": texto = re.sub(r"^(?:o |um |uns )?videos? (?:de |do |da |sobre )?", "", texto)
+        return ("pesquisar", {"onde": onde, "texto": texto})
+    # digitar
+    m = f(r"(?:digit\w+|escrev\w+) (.+)", t)
+    if m and not re.search(r"^(?:um|uma) (?:email|texto|script|mensagem|codigo)", m.group(1)): return ("digitar", {"texto": m.group(1)})
+    m = f(r"(?:apert\w+|pression\w+) (?:o |a )?(?:tecla |botao )?(.+)", t)
+    if m: return ("tecla", {"combo": re.sub(r"\s*(?:\+| mais | e )\s*|\s+", "+", m.group(1))})
+    # site direto
+    m = f(r"(?:abr\w*|entr\w*|vai|acess\w*|coloc\w*)(?: (?:no|o|em|pro|para o|pra|um))? site (?:d[aeo]s? |chamado |que se chama )?(.+)", t) \
+        or f(r"(?:abr\w*|entr\w*|acess\w*)(?: (?:no|o|a|em))? (.+?) (?:no navegador|no brave|no chrome|na internet)", t)
+    if m and m.group(1) not in ("pc", "computador"): return ("site", {"nome": m.group(1)})
+    # fechar / abrir
+    m = f(r"(?:forc\w+ (?:o )?fech\w+(?: d[oa])?|mat[ae]r?|finaliz\w+) (.+)", t)
+    if m: return ("fechar", {"nome": limpa(m.group(1)), "forcar": True})
+    m = f(r"fech\w* (.+)", t)
+    if m: return ("fechar", {"nome": limpa(m.group(1)), "forcar": False})
+    m = f(rf"{ABRE} (.+)", t)
+    if m and len(m.group(1).split()) <= 7: return ("abrir", {"nome": limpa(m.group(1))})
+    # volume com o verbo mal reconhecido: "a producao do spotify para 30%", "discord em 20 por cento"
+    m = re.search(r"(?:\bd[oa] )?([a-z][\w.]*(?: [a-z][\w.]*)?) (?:pra|para|em|a|no) (\d+) ?(?:%|por cento)$", t)
+    if m:
+        app = limpa(m.group(1)); app = "spotify" if "spotify" in app else app
+        return ("volume", {"valor": min(int(m.group(2)), 100), "app": None if re.fullmatch(r"pc|computador|volume|som|sistema|windows|tudo|geral", app) else app})
+    return None
+
+COMECO = r"toca|toque|tocar|troca|pausa|para|proxima|coloca|bota|abre|fecha|aumenta|abaixa|volta|pula|que|qual|pesquisa|desliga|liga|repete|curte|continua|minimiza|tira|quanto|como|vai|me"
+def tira_wake(texto):
+    """Tira do começo o pedaço do "Ei Jarvis" que veio junto ("ja viz pausa", "servisa abre o discord", "estoca ta machucando").
+    Procura nas 3 primeiras palavras o começo de um comando (inteiro ou grudado no fim de outra palavra) e corta o que vem antes."""
+    t = norm(texto); p = t.split()
+    for i, w in enumerate(p[:3]):
+        if re.fullmatch(COMECO, w): return " ".join(p[i:])
+        m = re.fullmatch(rf"\w+?(toca|toque|pausa|abre|fecha|bota|coloca|aumenta|abaixa|pula|proxima)", w)
+        if m and len(w) - len(m.group(1)) >= 2: return " ".join([m.group(1)] + p[i + 1:])
+    return re.sub(r"^(?:(?:e|ei|hey|rei|o|a|ai|e ai) )?(?:jarvis|jar\w*|\w*vis\w?|servis\w?|ja viz|ja vi|ja vis|diz|fiz|vis)\b ?", "", t).strip()
+
+# frase inteira parecida com um comando conhecido, pra quando o reconhecimento come uma sílaba
+CANON = ["reinicia o computador", "reinicia o pc", "desliga o computador", "desliga o pc", "bloqueia o pc", "bloqueia o computador", "cancela o desligamento", "pausa a musica", "proxima musica", "musica anterior",
+         "tira um print da tela", "que horas sao", "minimiza tudo", "aumenta o volume", "abaixa o volume", "muta o som", "como ta o pc", "que musica e essa"]
+def parecido(t):
+    from rapidfuzz import fuzz, process
+    m = process.extractOne(t, CANON, scorer=fuzz.ratio, score_cutoff=78) or (process.extractOne(t, musica.CANON, scorer=fuzz.ratio, score_cutoff=75) if len(t.split()) <= 5 and not re.match(r"baix", t) else None)  # "baixa essa música" é download
+    nega = lambda x: bool(re.search(r"\b(?:des\w+|tir\w*|sem|nao|para de)\b", x))
+    if m and nega(t) != nega(m[0]): return None  # nunca troca "desliga" por "liga" (ou o contrário) por semelhança
+    return um(m[0]) if m else None
+
+def interpretar(texto, correcoes=None):
+    t = norm(texto)
+    for a, b in (correcoes or {}).items(): t = re.sub(rf"\b{re.escape(norm(a))}\b", norm(b), t)
+    musica.PROTEGIDOS = {norm(b) for b in (correcoes or {}).values()}
+    if not t or sum(c.isascii() and c.isalnum() for c in t) < 2: return []
+    partes = re.split(rf"\s+(?:e|depois|e depois|e ai)\s+(?={VERBO}(?:\s|$))", t)
+    if len(partes) == 2:  # "abre o youtube e pesquisa X" vira uma busca só
+        a, b = um(partes[0]), um(partes[1])
+        if a and b and a[0] == "pesquisar" and b[0] in ("abrir", "site") and norm(b[1].get("nome", "")) in ("site", "o site", "", "ele", "o primeiro", "primeiro", "primeiro resultado", "o link", "link", "primeiro link"):
+            return [("site", {"nome": a[1]["texto"]})]
+        if a and b and a[0] == "abrir":
+            if b[0] == "pesquisar" and a[1]["nome"] in ("youtube", "google", "steam", "github", "spotify"): b[1]["onde"] = a[1]["nome"]; return [b]
+            if b[0] == "tocar" and a[1]["nome"] == "spotify": return [b]
+            if b[0] == "tocar" and a[1]["nome"] == "youtube": return [("youtube", {"busca": b[1]["busca"]})]
+    r = [um(p) or parecido(p) for p in partes]
+    cru = re.search(r"(?i)\b(?:digit|escrev)\w+\s+(.+)", texto)
+    if len(r) == 1 and r[0] and r[0][0] == "digitar" and cru: r[0][1]["texto"] = cru.group(1).strip()
+    if not all(r): return None
+    return [x for a in r for x in (a[1] if a[0] == "multi" else [a])]  # "multi": um pedido que vira duas ações
+
+PESADO = r"analis|compar|planej|\bcodigo|script|program\w* um|detalhad|estrateg|organiz|refator|depur|debug|por que .* (?:nao|erro)|passo a passo|pesquisa completa|relatorio"
+MAXIMO = r"pensa (?:bem|muito)|capricha|no maximo|modo (?:alto|turbo|maximo|pesado)|esforco (?:alto|maximo)"
+def nivel(texto):
+    """1 = leve, 2 = médio, 3 = pesado. O modelo leve ainda pode pedir pra subir."""
+    t = norm(texto)
+    if re.search(MAXIMO, t): return 3
+    if re.search(r"rapidinho|modo (?:leve|economico|baixo)", t): return 1
+    pesos = len(re.findall(PESADO, t)); return 3 if pesos >= 2 and len(t.split()) > 25 else 2 if pesos or len(t.split()) > 35 else 1

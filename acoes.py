@@ -1,0 +1,284 @@
+"""O que o Jarvis sabe fazer no Windows. Cada função devolve a frase que ele fala."""
+import asyncio, ctypes, datetime, json, os, re, subprocess, threading, time, urllib.parse, webbrowser
+from ctypes import wintypes
+import psutil
+from rapidfuzz import fuzz, process
+from comandos import norm
+import spotify
+
+u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
+u32.GetForegroundWindow.restype = wintypes.HWND
+u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+u32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+SEM_JANELA = subprocess.CREATE_NO_WINDOW
+CFG, APPS, TIMERS, falar = {}, {}, [], print
+
+def ps(cmd, t=30):
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                        "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; " + cmd],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=t, creationflags=SEM_JANELA)
+    return (r.stdout + ("\nERRO: " + r.stderr if r.returncode or r.stderr.strip() else "")).strip()
+
+def iniciar(cfg, fala):
+    global CFG, falar
+    CFG, falar = cfg, fala
+    lista = json.loads(ps("Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress", 60) or "[]")
+    ruim = re.compile(r"uninstall|desinstalar|readme|manual|help|ajuda|documenta|website|reference|\.txt$|\.pdf$|\.chm$", re.I)
+    for a in lista:
+        if a.get("AppID") and not ruim.search(a["Name"] + " " + a["AppID"]): APPS.setdefault(norm(a["Name"]), (a["Name"], a["AppID"]))
+    return len(APPS)
+
+# ---------- janelas ----------
+def janelas():
+    out = []
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(h, _):
+        n = u32.GetWindowTextLengthW(h)
+        if u32.IsWindowVisible(h) and n:
+            b = ctypes.create_unicode_buffer(n + 1); u32.GetWindowTextW(h, b, n + 1)
+            pid = wintypes.DWORD(); u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+            try: out.append((h, b.value, psutil.Process(pid.value).name()))
+            except psutil.Error: pass
+        return True
+    u32.EnumWindows(cb, 0); return out
+
+def em_jogo():
+    """Janela da frente cobrindo o monitor inteiro e que não é navegador/Explorer."""
+    h = u32.GetForegroundWindow()
+    if not h: return False
+    r = wintypes.RECT(); u32.GetWindowRect(h, ctypes.byref(r))
+    class MI(ctypes.Structure): _fields_ = [("cb", wintypes.DWORD), ("m", wintypes.RECT), ("w", wintypes.RECT), ("f", wintypes.DWORD)]
+    u32.MonitorFromWindow.restype = wintypes.HMONITOR
+    mi = MI(); mi.cb = ctypes.sizeof(MI); u32.GetMonitorInfoW(wintypes.HMONITOR(u32.MonitorFromWindow(h, 2)), ctypes.byref(mi))
+    if (r.left, r.top, r.right, r.bottom) != (mi.m.left, mi.m.top, mi.m.right, mi.m.bottom): return False
+    pid = wintypes.DWORD(); u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    try: nome = psutil.Process(pid.value).name().lower()
+    except psutil.Error: return True
+    return nome not in {"explorer.exe", "brave.exe", "chrome.exe", "msedge.exe", "firefox.exe", "vlc.exe", "spotify.exe", "applicationframehost.exe", "searchhost.exe"}
+
+def janela(cmd):
+    if cmd in ("minimizar_tudo", "restaurar_tudo"):
+        ps("(New-Object -ComObject Shell.Application)." + ("MinimizeAll()" if cmd == "minimizar_tudo" else "UndoMinimizeALL()")); return "Feito."
+    h = u32.GetForegroundWindow()
+    if cmd == "fechar": u32.PostMessageW(h, 0x0010, 0, 0)
+    else: u32.ShowWindow(h, {"minimizar": 6, "maximizar": 3}[cmd])
+    return "Feito."
+
+# ---------- apps ----------
+PASTAS = {"downloads": "Downloads", "documentos": "Documents", "documents": "Documents", "imagens": "Pictures", "videos": "Videos", "musicas": "Music", "area de trabalho": "Desktop"}
+def abrir(nome):
+    n = norm(nome)
+    n = norm({norm(k): v for k, v in CFG["apelidos_apps"].items()}.get(n, n))
+    if n in CFG["sites"]: webbrowser.open(CFG["sites"][n]); return f"Abrindo {nome}."
+    if n in PASTAS: os.startfile("shell:" + {"Documents": "Personal", "Pictures": "My Pictures", "Videos": "My Video", "Music": "My Music"}.get(PASTAS[n], PASTAS[n])); return f"Abrindo {nome}."
+    if n in ("site", "programa", "app", "aplicativo", "jogo", "pasta", "isso", "ele", "ela", ""): return "Abrir o quê? Fala o nome."
+    exato = APPS.get(n)  # programa instalado vem antes do site: "battle.net" é o app, não o domínio
+    if not exato and re.fullmatch(r"[\w-]+(\.[\w-]+)*\.(com|br|net|org|io|gg|tv|dev|app)(\.br)?", n): webbrowser.open("https://" + n); return f"Abrindo {n}."
+    if not exato:
+        m = (process.extractOne(n, APPS.keys(), scorer=fuzz.WRatio, score_cutoff=80) if len(n) > 5 else process.extractOne(n, APPS.keys(), scorer=fuzz.ratio, score_cutoff=85)) if len(n) > 2 else None  # nome curto: "site" não pode casar com "Visite Java.com"
+        if not m: return f"Não achei nenhum programa parecido com {nome}."
+        exato = APPS[m[0]]
+    subprocess.Popen(["explorer.exe", exato[1] if "://" in exato[1] else "shell:AppsFolder\\" + exato[1]])
+    return f"Abrindo {exato[0]}."
+
+def site(nome):
+    """Abre o SITE de X direto (não a pesquisa): site do config, endereço falado, senão o 1º resultado do DuckDuckGo (!ducky).
+    Não chuta "x.com": um palpite pode cair em site falso parecido."""
+    n = norm(nome); n = re.sub(r"^(?:o|a|do|da|de)\s+", "", n)
+    if n in CFG["sites"]: url = CFG["sites"][n]
+    elif re.fullmatch(r"[\w-]+(\.[\w-]+)*\.(com|br|net|org|io|gg|tv|dev|app)(\.br)?", n): url = "https://" + n
+    else: url = "https://duckduckgo.com/?q=" + urllib.parse.quote_plus("!ducky " + n)
+    webbrowser.open(url); return f"Abrindo o site {n}."
+
+PROTEGIDOS = {"explorer.exe", "csrss.exe", "winlogon.exe", "lsass.exe", "services.exe", "dwm.exe", "svchost.exe", "system", "wininit.exe", "smss.exe"}
+def fechar(nome, forcar=False):
+    n = norm(nome); n = norm({norm(k): v for k, v in CFG["apelidos_apps"].items()}.get(n, n)); meu = os.getpid()
+    alvo = [(h, t, p) for h, t, p in janelas() if p.lower() not in PROTEGIDOS and max(fuzz.ratio(n, norm(p[:-4])), fuzz.partial_ratio(n, norm(t)) if len(n) > 3 else 0) >= 85]
+    if forcar:
+        procs = [p for p in psutil.process_iter(["name", "pid"]) if p.info["name"] and p.info["pid"] != meu and p.info["name"].lower() not in PROTEGIDOS
+                 and (fuzz.ratio(n, norm(p.info["name"].removesuffix(".exe"))) >= 85 or p.info["name"] in {a[2] for a in alvo})]
+        for p in procs:
+            try: p.kill()
+            except psutil.Error: pass
+        return f"Finalizei {nome}." if procs else f"{nome} não está aberto."
+    for h, _, _ in alvo: u32.PostMessageW(h, 0x0010, 0, 0)
+    return f"Fechando {nome}." if alvo else f"Não achei {nome} aberto."
+
+def _videos_youtube(busca):
+    """Vídeos da busca do YouTube: [(id, título, duração)]. Lê o JSON que vem na página (sem chave de API)."""
+    import requests
+    h = requests.get("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(busca), headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "pt-BR,pt;q=0.9"}, timeout=8).text
+    m = re.search(r"var ytInitialData = (\{.*?\});</script>", h, re.S); achados = []
+    def anda(x):
+        if isinstance(x, dict):
+            if "videoRenderer" in x:
+                v = x["videoRenderer"]; achados.append((v.get("videoId"), "".join(r.get("text", "") for r in v.get("title", {}).get("runs", [])), (v.get("lengthText") or {}).get("simpleText"))); return
+            for y in x.values(): anda(y)
+        elif isinstance(x, list):
+            for y in x: anda(y)
+    if m: anda(json.loads(m.group(1)))
+    return [a for a in achados if a[0]]
+
+def youtube(busca):
+    """Abre UM vídeo (nunca a página de pesquisa): o de título mais parecido com o pedido, com um empurrão pra ordem do YouTube."""
+    try: videos = _videos_youtube(busca)
+    except Exception as e: print("[youtube]", repr(e)[:200]); videos = []
+    if not videos: return f"Não consegui abrir um vídeo de {busca} no YouTube."
+    q = norm(busca)
+    def nota(i_v):
+        i, (vid, titulo, dur) = i_v
+        horas = dur and dur.count(":") == 2  # live ou vídeo de horas perde um pouco
+        return max(fuzz.token_set_ratio(q, norm(titulo)), fuzz.partial_ratio(q, norm(titulo))) - 1.5 * i - (10 if not dur or horas else 0)
+    vid, titulo, _ = max(enumerate(videos), key=nota)[1]
+    webbrowser.open("https://www.youtube.com/watch?v=" + vid); return f"Abrindo {titulo[:80]}."
+
+BUSCAS = {"google": "https://www.google.com/search?q=", "internet": "https://www.google.com/search?q=", "web": "https://www.google.com/search?q=",
+          "youtube": "https://www.youtube.com/results?search_query=", "steam": "https://store.steampowered.com/search/?term=", "github": "https://github.com/search?q=",
+          "mercado livre": "https://lista.mercadolivre.com.br/", "amazon": "https://www.amazon.com.br/s?k=", "wikipedia": "https://pt.wikipedia.org/w/index.php?search="}
+def pesquisar(texto, onde="google"):
+    if onde == "spotify": os.startfile("spotify:search:" + urllib.parse.quote(texto))
+    else: webbrowser.open(BUSCAS.get(onde, BUSCAS["google"]) + urllib.parse.quote_plus(texto))
+    return f"Pesquisando {texto}."
+
+# ---------- som ----------
+def _com(f):
+    import comtypes
+    comtypes.CoInitialize()
+    try: return f()
+    finally: comtypes.CoUninitialize()
+
+def volume(valor=None, delta=None, app=None):
+    app = {"navegador": "brave", "youtube": "brave"}.get(norm(app), app) if app else None
+    if app and "spotify" in norm(app) and CFG.get("spotify_client_id"):  # slider do próprio Spotify
+        try:
+            r = spotify.volume(CFG["spotify_client_id"], valor, delta)
+            if r: return r
+        except Exception as e: print("[spotify volume]", repr(e)[:200])  # cai no mixer do Windows
+    from pycaw.pycaw import AudioUtilities
+    def go():
+        if app:
+            achou = None
+            for s in AudioUtilities.GetAllSessions():
+                if s.Process and fuzz.partial_ratio(norm(app), norm(s.Process.name())) >= 85:
+                    v = s.SimpleAudioVolume; achou = max(0, min(1, valor / 100 if valor is not None else v.GetMasterVolume() + delta / 100)); v.SetMasterVolume(achou, None)
+            return f"{app} em {round(achou * 100)}." if achou is not None else f"{app} não está tocando nada agora."
+        v = AudioUtilities.GetSpeakers().EndpointVolume
+        novo = max(0, min(1, valor / 100 if valor is not None else v.GetMasterVolumeLevelScalar() + delta / 100)); v.SetMasterVolumeLevelScalar(novo, None)
+        return f"Volume em {round(novo * 100)}."
+    return _com(go)
+
+def mudo(ligar=True):
+    from pycaw.pycaw import AudioUtilities
+    _com(lambda: AudioUtilities.GetSpeakers().EndpointVolume.SetMute(1 if ligar else 0, None)); return "" if ligar else "Som ligado."
+
+async def _sessao():
+    from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
+    m = await M.request_async(); todas = list(m.get_sessions())
+    return next((s for s in todas if "spotify" in s.source_app_user_model_id.lower()), None) or m.get_current_session()
+def midia(cmd):
+    async def go():
+        s = await _sessao()
+        if not s: return "Não tem nada tocando."
+        await {"pausar": s.try_pause_async, "tocar": s.try_play_async, "proxima": s.try_skip_next_async, "anterior": s.try_skip_previous_async}[cmd](); return ""
+    return asyncio.run(go())
+def tocando_agora():
+    async def go():
+        s = await _sessao()
+        if not s: return "Não tem nada tocando."
+        p = await s.try_get_media_properties_async(); return f"{p.title}, de {p.artist}."
+    return asyncio.run(go())
+def musica_info():
+    """Pra ilha: o que está tocando pelo controle de mídia do Windows (sem API, sem internet). None se nada."""
+    async def go():
+        s = await _sessao()
+        if not s: return None
+        p = await s.try_get_media_properties_async(); tl = s.get_timeline_properties(); st = s.get_playback_info().playback_status
+        return {"titulo": p.title, "artista": p.artist, "tocando": int(st) == 4, "pos": tl.position.total_seconds() if tl else 0, "fim": tl.end_time.total_seconds() if tl else 0}
+    return asyncio.run(go())
+
+def tocar(busca, tipo="track"): return spotify.tocar(busca, tipo, CFG["spotify_client_id"])
+def spotify_cmd(cmd, busca=""): return spotify.controle(cmd, busca, CFG["spotify_client_id"])
+
+# ---------- sistema ----------
+def desligar(segundos=None): subprocess.run(["shutdown", "/s", "/t", str(segundos or 15)], creationflags=SEM_JANELA); return f"Desligando em {_tempo(segundos or 15)}. Se mudar de ideia, fala cancela."
+def reiniciar(segundos=None): subprocess.run(["shutdown", "/r", "/t", str(segundos or 15)], creationflags=SEM_JANELA); return f"Reiniciando em {_tempo(segundos or 15)}. Se mudar de ideia, fala cancela."
+def cancelar():
+    r = subprocess.run(["shutdown", "/a"], capture_output=True, creationflags=SEM_JANELA).returncode == 0; n = len(TIMERS)
+    while TIMERS: TIMERS.pop().cancel()
+    return "Cancelado." if r or n else "Não tinha nada agendado."
+def bloquear(): u32.LockWorkStation(); return ""
+def suspender(): ctypes.windll.powrprof.SetSuspendState(0, 0, 0); return ""
+def sair_da_conta(): subprocess.run(["shutdown", "/l"], creationflags=SEM_JANELA); return ""
+def esvaziar_lixeira(): ctypes.windll.shell32.SHEmptyRecycleBinW(None, None, 7); return "Lixeira vazia."
+def _tempo(s): return f"{s} segundos" if s < 60 else f"{round(s / 60)} minuto{'s' if round(s / 60) > 1 else ''}" if s < 3600 else f"{s / 3600:.1f} horas".replace(".0", "").replace(".", ",")
+def lembrete(segundos, texto):
+    t = threading.Timer(segundos, lambda: falar("Lembrete: " + texto)); t.daemon = True; t.start(); TIMERS.append(t); return f"Beleza, te aviso em {_tempo(segundos)}."
+def hora(): a = datetime.datetime.now(); return f"{a.hour} e {a.minute:02d}." if a.minute else f"{a.hour} em ponto."
+def data():
+    a = datetime.datetime.now(); return f"{['segunda','terça','quarta','quinta','sexta','sábado','domingo'][a.weekday()]}, {a.day} de {['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][a.month-1]}."
+CLIMA_PT = {"haze": "névoa seca", "mist": "névoa", "fog": "neblina", "smoke": "fumaça", "dust": "poeira", "sand": "areia no ar", "clear": "céu limpo", "sunny": "ensolarado",
+            "partly cloudy": "parcialmente nublado", "cloudy": "nublado", "overcast": "encoberto", "light rain": "chuva fraca", "rain": "chuva", "heavy rain": "chuva forte",
+            "light drizzle": "garoa", "drizzle": "garoa", "patchy rain nearby": "chuva isolada por perto", "patchy rain possible": "possibilidade de chuva isolada",
+            "thundery outbreaks possible": "possibilidade de trovoadas", "thunderstorm": "tempestade", "light rain shower": "pancada de chuva fraca"}
+def clima(quando="hoje", cidade=""):
+    """Previsão pelo wttr.in (grátis, sem chave). Sem cidade, ele usa a localização aproximada da internet."""
+    import requests
+    c = cidade or CFG.get("cidade", "")
+    d = requests.get("https://wttr.in/" + urllib.parse.quote(c) + "?format=j1&lang=pt", timeout=8).json()
+    dia = d["weather"][1 if quando == "amanha" else 0]; chuva = max(int(h["chanceofrain"]) for h in dia["hourly"])
+    onde = f" em {c}" if c else ""
+    chuva_txt = f", com {chuva} por cento de chance de chuva" if chuva >= 20 else ", sem chuva prevista"
+    if quando == "amanha": return f"Amanhã{onde}: máxima de {dia['maxtempC']} e mínima de {dia['mintempC']} graus{chuva_txt}."
+    a = d["current_condition"][0]; desc = (a.get("lang_pt") or a["weatherDesc"])[0]["value"].strip().lower()
+    desc = CLIMA_PT.get(desc, desc)  # o wttr.in às vezes não traduz
+    return f"Agora{onde} faz {a['temp_C']} graus, {desc}. Hoje máxima de {dia['maxtempC']} e mínima de {dia['mintempC']}{chuva_txt}."
+
+def status_pc():
+    f = f"Processador em {psutil.cpu_percent(0.5):.0f} por cento, memória em {psutil.virtual_memory().percent:.0f} por cento"
+    try:
+        g = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"], capture_output=True, text=True, creationflags=SEM_JANELA).stdout.split(",")
+        f += f", placa de vídeo em {round(float(g[0]))} por cento e {round(float(g[1]))} graus"  # driver novo manda temperatura com casas decimais
+    except (OSError, ValueError, IndexError): pass
+    return f + "."
+
+# ---------- teclado (travado com jogo aberto, por causa de anti-cheat) ----------
+TECLAS = {"enter": 13, "esc": 27, "escape": 27, "tab": 9, "espaco": 32, "ctrl": 17, "control": 17, "shift": 16, "alt": 18, "win": 91, "windows": 91, "delete": 46, "backspace": 8, "apagar": 8, "home": 36, "end": 35,
+          "cima": 38, "baixo": 40, "esquerda": 37, "direita": 39, "printscreen": 44, **{f"f{i}": 111 + i for i in range(1, 13)}}
+def tecla(combo):
+    if em_jogo(): return "Tem jogo na tela, não mexo no teclado por causa do anti-cheat."
+    vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(combo.replace("+", " ")).split()]
+    if not vk or None in vk: return "Não conheço essa tecla."
+    for v in vk: u32.keybd_event(v, 0, 0, 0)
+    for v in reversed(vk): u32.keybd_event(v, 0, 2, 0)
+    return ""
+def digitar(texto):
+    if em_jogo(): return "Tem jogo na tela, não mexo no teclado por causa do anti-cheat."
+    class KI(ctypes.Structure): _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("f", wintypes.DWORD), ("t", wintypes.DWORD), ("x", ctypes.c_size_t)]
+    class IN(ctypes.Structure): _fields_ = [("type", wintypes.DWORD), ("ki", KI), ("pad", ctypes.c_ubyte * 8)]
+    b = texto.encode("utf-16-le")
+    for c in (int.from_bytes(b[i:i + 2], "little") for i in range(0, len(b), 2)):
+        for f in (4, 6): e = IN(1, KI(0, c, f, 0, 0)); u32.SendInput(1, ctypes.byref(e), ctypes.sizeof(IN))
+        time.sleep(0.005)
+    return ""
+def tirar_print():
+    r = ps("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; Add-Type '[DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware();' -Name D -Namespace W; [void][W.D]::SetProcessDPIAware(); "
+       "$b=[Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); "
+       "$d=[Environment]::GetFolderPath('MyPictures')+'\\Jarvis'; [void](mkdir $d -Force); $i.Save($d+'\\print_'+(Get-Date -f 'yyyyMMdd_HHmmss')+'.png')")
+    return "Não consegui tirar o print." if "ERRO" in r else "Print salvo na pasta Imagens, Jarvis."
+
+# ---------- PowerShell livre (só o cérebro usa) ----------
+LEITURA = re.compile(r"^Get-(Process|Service|PSDrive|Volume|Date|ComputerInfo|NetIPAddress|NetAdapter|CimInstance|StartApps|HotFix)\b[^;&<>`$(){}|\n]*(\|\s*(Select|Sort|Measure|Format)-\w+[^;&<>`$(){}|\n]*)*$", re.I)
+def powershell(comando, descricao=""): return ps(comando, 90)[:3000] or "ok"
+
+FUNCOES = {"abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
+           "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
+           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
+
+def pergunta_antes(acao, args, do_cerebro=False):
+    """Devolve a pergunta de confirmação, ou None se pode ir direto."""
+    if acao in ("desligar", "reiniciar", "sair_da_conta") and CFG["confirmar_desligar"]: return {"desligar": "Desligar o PC", "reiniciar": "Reiniciar o PC", "sair_da_conta": "Sair da conta"}[acao] + ", confirma?"
+    if acao == "esvaziar_lixeira": return "Esvaziar a lixeira apaga de vez. Confirma?"
+    if acao == "fechar" and args.get("forcar"): return f"Forçar o fechamento de {args['nome']}? O que não foi salvo se perde."
+    if do_cerebro and acao in ("digitar", "tecla"): return f"Vou {'digitar' if acao == 'digitar' else 'apertar'} {args.get('texto') or args.get('combo')}. Confirma?"
+    if acao == "powershell" and not LEITURA.match(args.get("comando", "").strip()): return f"Preciso rodar um comando: {args.get('descricao') or 'sem descrição'}. Tá escrito na tela. Confirma?"
+    return None

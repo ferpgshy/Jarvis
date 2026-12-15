@@ -1,0 +1,71 @@
+{
+  "microfone": "fifine",
+  "sensibilidade": 0.3,
+  "cerebro": "local",
+  "niveis": {
+    "1": {
+      "modelo": "haiku",
+      "esforco": "low"
+    },
+    "2": {
+      "modelo": "sonnet",
+      "esforco": "medium"
+    },
+    "3": {
+      "modelo": "opus",
+      "esforco": "high"
+    }
+  },
+  "limite_chamadas_dia": 60,
+  "modelo_local": "qwen3.5:4b",
+  "minutos_ia_carregada": 10,
+  "spotify_client_id": "e30fb1ac21eb4cf38ba6b9824f9f59a6",
+  "confirmar_desligar": true,
+  "minutos_para_descarregar_voz": 5,
+  "segundos_silencio_fim_da_fala": 0.6,
+  "voz": "pt_BR-faber-medium.onnx",
+  "cidade": "",
+  "apelidos_apps": {
+    "diablo": "Battle.net",
+    "diablo 4": "Battle.net",
+    "warzone": "Battle.net",
+    "vs code": "Visual Studio Code",
+    "zap": "WhatsApp",
+    "navegador": "Brave",
+    "valorant": "VALORANT"
+  },
+  "correcoes_de_fala": {
+    "diabo 4": "diablo 4",
+    "wadzone": "warzone",
+    "aikalika": "ai calica",
+    "ai kalika": "ai calica",
+    "aicalica": "ai calica",
+    "ai calika": "ai calica",
+    "valorante": "valorant",
+    "valoranti": "valorant",
+    "lufi": "lofi",
+    "lo fi": "lofi",
+    "npb": "mpb",
+    "dalimix": "daily mix",
+    "daily mix": "daily mix",
+    "deili mix": "daily mix",
+    "chufle": "shuffle",
+    "chufe": "shuffle",
+    "cloud": "claude",
+    "claudi": "claude",
+    "clode": "claude",
+    "cláudio code": "claude code",
+    "claudio": "claude"
+  },
+  "sites": {
+    "youtube": "https://www.youtube.com",
+    "gmail": "https://mail.google.com",
+    "github": "https://github.com",
+    "netflix": "https://www.netflix.com",
+    "twitch": "https://www.twitch.tv",
+    "claude": "https://claude.ai"
+  },
+  "ilha": true,
+  "ilha_musica": false,
+  "ilha_em_jogo": false
+}
