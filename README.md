@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`133A49A230468EDD479D9017A35F7D4EB2F96F8FCF0CF007302EEDE3423A1D1C` (versão 1.0.10)<!--/sha-->
+<!--sha-->`E8A2766771B068EDF8E186E456D2EB6BECB37E8768DA0793511BF6955374FE7B` (versão 1.0.11)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -21,6 +21,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (opcional)**: instala uma IA que roda só no processador, pra perguntas e pedidos fora do comum.
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
+- **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "modo frio" ([como pegar](https://ei-jarvis.vercel.app/#ar)).
 - **Configurações**: ilha (no topo, por cima de jogos, música), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 

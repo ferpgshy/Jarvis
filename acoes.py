@@ -131,6 +131,7 @@ def site(nome):
     else: url = "https://duckduckgo.com/?q=" + urllib.parse.quote_plus("!ducky " + n)
     webbrowser.open(url); return f"Abrindo o site {n}."
 
+SAIR_LIMPO = {"steam.exe": ["-shutdown"]}  # apps de bandeja com comando oficial de sair (fecha direito, sem matar)
 PROTEGIDOS = {"explorer.exe", "csrss.exe", "winlogon.exe", "lsass.exe", "services.exe", "dwm.exe", "svchost.exe", "system", "wininit.exe", "smss.exe"}
 def fechar(nome, forcar=False):
     n = norm(nome); n = norm({norm(k): v for k, v in CFG["apelidos_apps"].items()}.get(n, n)); meu = os.getpid()
@@ -143,7 +144,16 @@ def fechar(nome, forcar=False):
             except psutil.Error: pass
         return f"Finalizei {nome}." if procs else f"{nome} não está aberto."
     for h, _, _ in alvo: u32.PostMessageW(h, 0x0010, 0, 0)
-    return f"Fechando {nome}." if alvo else f"Não achei {nome} aberto."
+    if alvo: return f"Fechando {nome}."
+    # sem janela visível: pode estar só na bandeja (perto do relógio)
+    procs = [p for p in psutil.process_iter(["name", "exe", "pid"]) if p.info["name"] and p.info["pid"] != meu and p.info["name"].lower() not in PROTEGIDOS
+             and fuzz.ratio(n, norm(p.info["name"].removesuffix(".exe"))) >= 85]
+    if not procs: return f"Não achei {nome} aberto."
+    principal = min(procs, key=lambda p: len(p.info["name"]))  # steam.exe, não steamwebhelper.exe
+    sair = SAIR_LIMPO.get(principal.info["name"].lower())
+    if sair and principal.info["exe"]:
+        subprocess.Popen([principal.info["exe"], *sair], creationflags=SEM_JANELA); return f"Fechando {nome}."
+    return f"{nome} está aberto só na bandeja. Pra fechar de vez, fala: força o fechamento do {nome}."
 
 def _videos_youtube(busca):
     """Vídeos da busca do YouTube: [(id, título, duração)]. Lê o JSON que vem na página (sem chave de API)."""
@@ -311,7 +321,12 @@ def tirar_print():
 LEITURA = re.compile(r"^Get-(Process|Service|PSDrive|Volume|Date|ComputerInfo|NetIPAddress|NetAdapter|CimInstance|StartApps|HotFix)\b[^;&<>`$(){}|\n]*(\|\s*(Select|Sort|Measure|Format)-\w+[^;&<>`$(){}|\n]*)*$", re.I)
 def powershell(comando, descricao=""): return ps(comando, 90)[:3000] or "ok"
 
-FUNCOES = {"abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
+def ar(cmd, valor=None):
+    """Ar-condicionado LG (ThinQ)."""
+    import lg
+    return lg.controle(cmd, valor)
+
+FUNCOES = {"ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
            "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 

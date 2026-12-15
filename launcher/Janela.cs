@@ -129,7 +129,7 @@ class Janela : Form
 
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
-    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bDesinstalar, bAbrirWin, bDormir, bConfig; Label lFale; bool? acordado; bool dormindo;
+    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bAr, bDesinstalar, bAbrirWin, bDormir, bConfig; Label lFale; bool? acordado; bool dormindo;
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
 
@@ -144,7 +144,7 @@ class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(860), S(580)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConfig(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConfig(); MontaAr(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -185,7 +185,7 @@ class Janela : Form
         Controls.Add(p); return p;
     }
 
-    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pDesinstalar }) if (x != null) x.Visible = x == p; }
+    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pDesinstalar }) if (x != null) x.Visible = x == p; }
 
     void MontaPrincipal()
     {
@@ -211,12 +211,13 @@ class Janela : Form
         barra = new Barra { Location = new Point(0, S(350)), Size = new Size(W, S(8)), Visible = false }; pPrincipal.Controls.Add(barra);
         principal = NovoBotao(pPrincipal, "…", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f); principal.Enabled = false;
         principal.Click += (s, e) => AcaoPrincipal();
-        int y = S(436), bw = (W - S(30)) / 4;
-        bCalibrar = NovoBotao(pPrincipal, "Calibrar voz", Botao.Estilo.Normal, 0, y, bw, S(36), 9.5f);
-        bSpotify = NovoBotao(pPrincipal, "Spotify", Botao.Estilo.Normal, bw + S(10), y, bw, S(36), 9.5f);
-        bIA = NovoBotao(pPrincipal, "IA local", Botao.Estilo.Normal, 2 * (bw + S(10)), y, bw, S(36), 9.5f);
-        bDesinstalar = NovoBotao(pPrincipal, "Desinstalar", Botao.Estilo.Perigo, 3 * (bw + S(10)), y, bw, S(36), 9.5f);
-        bCalibrar.Click += (s, e) => AbreCalibrar(); bSpotify.Click += (s, e) => AbreSpotify(); bIA.Click += (s, e) => AbreIA(); bDesinstalar.Click += (s, e) => Mostra(pDesinstalar);
+        int y = S(436), bw = (W - S(32)) / 5;
+        bCalibrar = NovoBotao(pPrincipal, "Calibrar voz", Botao.Estilo.Normal, 0, y, bw, S(36), 9);
+        bSpotify = NovoBotao(pPrincipal, "Spotify", Botao.Estilo.Normal, bw + S(8), y, bw, S(36), 9);
+        bIA = NovoBotao(pPrincipal, "IA", Botao.Estilo.Normal, 2 * (bw + S(8)), y, bw, S(36), 9);
+        bAr = NovoBotao(pPrincipal, "Ar LG", Botao.Estilo.Normal, 3 * (bw + S(8)), y, bw, S(36), 9);
+        bDesinstalar = NovoBotao(pPrincipal, "Desinstalar", Botao.Estilo.Perigo, 4 * (bw + S(8)), y, bw, S(36), 9);
+        bCalibrar.Click += (s, e) => AbreCalibrar(); bSpotify.Click += (s, e) => AbreSpotify(); bIA.Click += (s, e) => AbreIA(); bAr.Click += (s, e) => AbreAr(); bDesinstalar.Click += (s, e) => Mostra(pDesinstalar);
     }
 
     /// Jarvis aberto ou dormindo: o orbe pulsa ou apaga, e o botão "Fazer o Jarvis dormir" só aparece com ele aberto.
@@ -250,7 +251,7 @@ class Janela : Form
 
     void Extras(bool instalado)
     {
-        foreach (var b in new[] { bCalibrar, bSpotify, bIA, bDesinstalar }) b.Enabled = instalado && !ocupado;
+        foreach (var b in new[] { bCalibrar, bSpotify, bIA, bAr, bDesinstalar }) b.Enabled = instalado && !ocupado;
         bAbrirWin.Visible = instalado; if (instalado) AtualizaAbrirWin();
         bConfig.Visible = instalado; bConfig.Enabled = !ocupado;
     }
@@ -290,6 +291,7 @@ class Janela : Form
         else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(); bComecar.Clicar(); }
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
+        else if (args.Contains("/ar") && N.Instalado()) AbreAr();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
     }
 
@@ -566,6 +568,56 @@ class Janela : Form
     }
 
     void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); }
+
+    // ---------- ar-condicionado LG (API oficial ThinQ: a pessoa gera o token no site da LG e cola aqui) ----------
+    Panel pAr; TextBox tToken; Label lAr; Botao bSalvarAr;
+
+    void MontaAr()
+    {
+        pAr = Pagina(); var W = pAr.Width;
+        Rotulo(pAr, "Ar-condicionado LG", 22, true, Cor.Texto, 0, S(2), W, S(46));
+        Rotulo(pAr, "Pra controlar por voz o ar que você já usa no app LG ThinQ. Uma vez só:\n" +
+            "1. Abra o site da LG e entre com a mesma conta do app ThinQ.\n" +
+            "2. Clique em ADD NEW TOKEN, marque todas as opções e CREATE TOKEN.\n" +
+            "3. Copie o token e cole aqui embaixo.", 10, false, Cor.Sub, S(2), S(54), W, S(92));
+        var site = NovoBotao(pAr, "Abrir o site da LG", Botao.Estilo.Normal, 0, S(150), S(200), S(34), 9.5f);
+        site.Click += (s, e) => Process.Start(new ProcessStartInfo("https://connect-pat.lgthinq.com") { UseShellExecute = true });
+        var tut = NovoBotao(pAr, "Passo a passo no site", Botao.Estilo.Normal, S(210), S(150), S(220), S(34), 9.5f);
+        tut.Click += (s, e) => Process.Start(new ProcessStartInfo("https://ei-jarvis.vercel.app/#ar") { UseShellExecute = true });
+        Rotulo(pAr, "Token da LG", 10, false, Cor.Texto, S(2), S(200), W, S(22));
+        tToken = new TextBox { Location = new Point(0, S(224)), Size = new Size(W, S(30)), Font = Desenho.Fonte(10.5f, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
+        pAr.Controls.Add(tToken);
+        lAr = Rotulo(pAr, "", 10, false, Cor.Sub, S(2), S(262), W, S(46));
+        Rotulo(pAr, "Depois é só falar: \"Ei Jarvis, liga o ar\", \"ar em 23\", \"modo frio\",\n\"ventilação alta\", \"aumenta o ar\", \"como tá o ar\".", 9, false, Cor.Sub, S(2), S(316), W, S(44));
+        bSalvarAr = NovoBotao(pAr, "Salvar e testar", Botao.Estilo.Principal, 0, S(374), W, S(48), 12);
+        var voltar = NovoBotao(pAr, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        voltar.Click += (s, e) => { if (!ocupado) Mostra(pPrincipal); };
+        bSalvarAr.Click += (s, e) =>
+        {
+            var tk = tToken.Text.Trim();
+            if (tk.Length < 20) { lAr.ForeColor = Cor.Vermelho; lAr.Text = "Cole o token inteiro que o site da LG mostrou."; return; }
+            N.SalvarLG(tk); ocupado = true; bSalvarAr.Enabled = false; lAr.ForeColor = Cor.Sub; lAr.Text = "Testando com a LG…";
+            Task.Factory.StartNew(() =>
+            {
+                var saida = new System.Text.StringBuilder();
+                N.Rodar(Path.Combine(N.Py, "python.exe"), "-c \"import lg; print(lg.testar())\"", N.App, l => { lock (saida) saida.AppendLine(l); });
+                var r = saida.ToString().Trim().Split('\n').Last().Trim();
+                BeginInvoke((Action)(() =>
+                {
+                    ocupado = false; bSalvarAr.Enabled = true;
+                    if (r.StartsWith("OK ")) { lAr.ForeColor = Cor.Verde; lAr.Text = "Funcionou! Achei: " + r.Substring(3) + ".\nJá pode falar \"Ei Jarvis, liga o ar\"."; tToken.Text = ""; }
+                    else { lAr.ForeColor = Cor.Vermelho; lAr.Text = r.Length > 0 ? r : "Não deu pra testar. Detalhes em " + N.LogPath; }
+                }));
+            }, TaskCreationOptions.LongRunning);
+        };
+    }
+
+    void AbreAr()
+    {
+        tToken.Text = ""; lAr.ForeColor = N.LGConfigurado() ? Cor.Verde : Cor.Sub;
+        lAr.Text = N.LGConfigurado() ? "Já configurado. Pra trocar de conta, cole um token novo." : "";
+        Mostra(pAr);
+    }
 
     // ---------- desinstalar ----------
     Botao bSim;

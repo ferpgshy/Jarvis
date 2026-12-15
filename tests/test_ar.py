@@ -1,0 +1,35 @@
+"""Frases do ar-condicionado e o que vai pra API da LG (sem chamar a LG de verdade)."""
+import os, sys, json, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import comandos, lg
+
+class Frases(unittest.TestCase):
+    def test_frases(self):
+        for f, esperado in [("liga o ar", {"cmd": "ligar"}), ("desliga o ar condicionado", {"cmd": "desligar"}), ("coloca o ar em 23 graus", {"cmd": "temp", "valor": 23}),
+                            ("ar em vinte e dois", {"cmd": "temp", "valor": 22}), ("aumenta o ar", {"cmd": "mais"}), ("gela mais o ar", {"cmd": "menos"}),
+                            ("coloca o ar no modo frio", {"cmd": "modo", "valor": "COOL"}), ("deixa o ar no seco", {"cmd": "modo", "valor": "AIR_DRY"}),
+                            ("ventilação do ar no alto", {"cmd": "vento", "valor": "HIGH"}), ("como tá o ar", {"cmd": "status"})]:
+            self.assertEqual(comandos.interpretar(f), [("ar", esperado)], f)
+    def test_nao_e_ar(self):
+        for f in ["desliga o pc", "toca arca de noé", "abre a área de trabalho", "volume em 30"]:
+            self.assertNotEqual((comandos.interpretar(f) or [("", {})])[0][0], "ar", f)
+
+class Pedidos(unittest.TestCase):
+    def setUp(s):
+        s.enviados = []; s.estado = {"operation": {"airConOperationMode": "POWER_ON"}, "airConJobMode": {"currentJobMode": "COOL"},
+                                       "temperatureInUnits": [{"unit": "C", "currentTemperature": 27, "coolTargetTemperature": 24}]}
+        lg.config = lambda: {"token": "x", "aparelho": "AC1"}
+        def pede(metodo, caminho, corpo=None, controle=False):
+            if caminho.endswith("/control"): s.enviados.append(corpo); return {}
+            if caminho.endswith("/state"): return s.estado
+            if caminho.endswith("/profile"): return {"property": {"temperatureInUnits": [{"coolTargetTemperatureC": {}, "unit": {}}]}}
+            return []
+        lg._pede = pede
+    def test_ligar(s): lg.controle("ligar"); s.assertEqual(s.enviados, [{"operation": {"airConOperationMode": "POWER_ON"}}])
+    def test_temperatura_no_modo_frio(s):
+        r = lg.controle("temp", 22); s.assertEqual(s.enviados, [{"temperature": {"coolTargetTemperature": 22, "unit": "C"}}]); s.assertEqual(r, "Ar em 22 graus.")
+    def test_mais_um_grau(s): lg.controle("mais"); s.assertEqual(s.enviados[0]["temperature"]["coolTargetTemperature"], 25)
+    def test_limite(s): s.assertIn("16 a 30", lg.controle("temp", 12)); s.assertEqual(s.enviados, [])
+    def test_status(s): s.assertIn("24 graus", lg.controle("status"))
+
+if __name__ == "__main__": unittest.main()

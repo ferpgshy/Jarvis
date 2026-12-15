@@ -115,7 +115,7 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
   </div>
 </header>
 <div class="numeros">
-  <div class="num"><b>13</b><span>tipos de tarefa, do volume a mandar a IA fazer</span></div>
+  <div class="num"><b>14</b><span>tipos de tarefa, do volume ao ar-condicionado</span></div>
   <div class="num"><b>380+</b><span>jeitos de pedir testados</span></div>
   <div class="num"><b>~1 s</b><span>do fim da sua fala até ele entender</span></div>
   <div class="num"><b>0 MB</b><span>de placa de vídeo usada</span></div>
@@ -156,6 +156,7 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
     <div class="card cat"><h3>Música</h3><p>Controla qualquer player. Com o Spotify conectado, também toca a música, o artista ou a playlist que você pedir.</p><div class="exemplos"><span class="fala">pausa</span><span class="fala">próxima</span><span class="fala">que música é essa</span><span class="fala">toca Cabelo de Sol</span><span class="fala">toca um rock</span><span class="fala">modo aleatório</span><span class="fala">coloca Numb na fila</span><span class="fala">curte essa música</span></div></div>
     <div class="card cat"><h3>Volume e som</h3><p>Volume do PC inteiro ou de um app só, sem mexer no resto.</p><div class="exemplos"><span class="fala">volume em 30</span><span class="fala">aumenta o volume</span><span class="fala">abaixa o Discord</span><span class="fala">deixa o Spotify em 10%</span><span class="fala">muta o som</span><span class="fala">mais alto</span></div></div>
     <div class="card cat"><h3>Sistema</h3><p>Desligar, reiniciar e apagar sempre com confirmação por voz antes.</p><div class="exemplos"><span class="fala">desliga o PC em 1 hora</span><span class="fala">cancela o desligamento</span><span class="fala">bloqueia o PC</span><span class="fala">coloca o PC pra dormir</span><span class="fala">esvazia a lixeira</span><span class="fala">como tá o PC?</span></div></div>
+    <div class="card cat"><h3>Ar-condicionado LG</h3><p>Liga, desliga e ajusta o ar que você já controla pelo app LG ThinQ, pela API oficial da LG.</p><div class="exemplos"><span class="fala">liga o ar</span><span class="fala">ar em 23</span><span class="fala">coloca o ar no modo frio</span><span class="fala">ventilação alta</span><span class="fala">como tá o ar?</span></div></div>
     <div class="card cat"><h3>Horas e lembretes</h3><p>Pra não esquecer a pizza no forno.</p><div class="exemplos"><span class="fala">que horas são?</span><span class="fala">que dia é hoje?</span><span class="fala">me lembra de tirar a pizza em 15 minutos</span><span class="fala">timer de 5 minutos</span></div></div>
     <div class="card cat"><h3>Clima</h3><p>Previsão de agora, hoje ou amanhã, onde você estiver ou na cidade que falar.</p><div class="exemplos"><span class="fala">vai chover amanhã?</span><span class="fala">como tá o tempo?</span><span class="fala">previsão do tempo pra Curitiba</span><span class="fala">preciso de guarda-chuva?</span></div></div>
     <div class="card cat"><h3>Perguntas e pedidos livres</h3><p>O que não está na lista vai pra uma inteligência artificial que roda no seu PC. Ela responde ou faz, e pede confirmação antes de mudar qualquer coisa.</p><div class="exemplos"><span class="fala">qual a capital da Austrália?</span><span class="fala">quanto é 15% de 340?</span><span class="fala">me explica o que é memória RAM</span></div></div>
@@ -178,6 +179,17 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 
 <section id="ajuda">
   <h2>Ajuda</h2>
+  <details class="opc" id="ar"><summary>Opcional: controlar o ar-condicionado LG pela voz</summary><div class="opc-corpo">
+    <p style="color:var(--sub)">Funciona com os ar-condicionados LG que você já controla pelo app <b>LG ThinQ</b> no celular. Usa a API oficial da LG, de graça. Leva uns 2 minutos, uma vez só.</p>
+    <div class="passos">
+      <div class="passo"><h3>Abra o site de tokens da LG</h3><p>Entre com a <b>mesma conta</b> do app ThinQ do celular.</p><p><a href="https://connect-pat.lgthinq.com" target="_blank" rel="noopener">connect-pat.lgthinq.com</a></p></div>
+      <div class="passo"><h3>Crie o token</h3><p>Clique em <b>ADD NEW TOKEN</b>, dê um nome (ex.: Jarvis), marque <b>todas as opções</b> e clique em <b>CREATE TOKEN</b>. Se pedir pra aceitar os termos, aceite.</p></div>
+      <div class="passo"><h3>Copie o token</h3><p>É um texto comprido. Copie ele inteiro.</p></div>
+      <div class="passo"><h3>Cole no Jarvis-Launcher</h3><p>Abra o launcher, clique em <b>Ar LG</b>, cole o token e clique em <b>Salvar e testar</b>. Quando der certo, ele mostra o nome do seu ar.</p></div>
+      <div class="passo"><h3>Fale com ele</h3><p>"Ei Jarvis, <b>liga o ar</b>", "<b>ar em 23</b>", "<b>modo frio</b>", "<b>ventilação alta</b>", "<b>aumenta o ar</b>", "<b>como tá o ar?</b>"</p></div>
+    </div>
+    <p style="color:var(--sub)">O token fica só no seu PC. Se o ar não estiver no wi-fi, o Jarvis avisa. Se um dia parar de funcionar, gere um token novo e cole de novo.</p>
+  </div></details>
   <details class="opc" id="spotify"><summary>Opcional: fazer o Jarvis tocar a música exata no Spotify</summary><div class="opc-corpo"><p style="color:var(--sub)">Sem configurar nada, o Jarvis já pausa, pula, volta, mexe no volume e diz que música está tocando. Pra ele <b>tocar a música que você pedir</b>, faça isso uma vez só (uns 2 minutos).</p>
   <div class="aviso" style="margin-bottom:18px"><b>Precisa de Spotify Premium.</b> É regra do Spotify: só conta Premium aceita tocar música por comando.</div>
   <div class="passos">

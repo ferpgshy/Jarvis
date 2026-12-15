@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.11
+- Ar-condicionado LG pela voz (API oficial ThinQ): "liga o ar", "ar em 23", "modo frio", "ventilação alta", "aumenta o ar", "como tá o ar?". Configura no launcher, em "Ar LG".
+- "Fecha a Steam" com ela só na bandeja: agora fecha (pelo comando oficial da Steam). Outros apps de bandeja: ele avisa e oferece o "força o fechamento".
+
 ## 1.0.10
 - Nomes e títulos em inglês com pronúncia de inglês ("Shape of You", "Counter Strike", "Ed Sheeran"): esses trechos saem com uma voz inglesa e o resto continua com a voz brasileira. Medido: acerto de 58% para 90%.
 - Dá pra desligar em Configurações, "Voz em inglês nos nomes".

@@ -492,6 +492,17 @@ static class N
         catch (Exception e) { Log("autoatualizar: " + e.Message); try { File.Delete(novo); } catch { } return false; }
     }
 
+    // ---------- ar-condicionado LG: token (PAT) e um client-id fixo por instalação (a LG pede um id único e estável) ----------
+    static string ArqLG { get { return Path.Combine(Dados, "lg.json"); } }
+    public static bool LGConfigurado() { try { return File.Exists(ArqLG) && File.ReadAllText(ArqLG).Contains("\"token\""); } catch { return false; } }
+    public static void SalvarLG(string token)
+    {
+        Directory.CreateDirectory(Dados); var js = new JavaScriptSerializer(); var c = new Dictionary<string, object>();
+        try { if (File.Exists(ArqLG)) c = js.Deserialize<Dictionary<string, object>>(File.ReadAllText(ArqLG, Encoding.UTF8)) ?? c; } catch { }
+        c["token"] = token; if (!c.ContainsKey("client_id")) c["client_id"] = "jarvis-" + Guid.NewGuid().ToString(); if (!c.ContainsKey("pais")) c["pais"] = "BR";
+        File.WriteAllText(ArqLG, js.Serialize(c), new UTF8Encoding(false)); Log("token da LG salvo");
+    }
+
     // ---------- microfones (nomes do waveIn: até 31 letras, o Jarvis procura por pedaço do nome) ----------
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WAVEINCAPS { public ushort mid, pid; public uint ver; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string nome; public uint formatos; public ushort canais, r; }
     [DllImport("winmm.dll")] static extern uint waveInGetNumDevs();
