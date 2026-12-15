@@ -268,12 +268,13 @@ def main():
                 voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
                 if codigo_mudou(): reiniciar_jarvis()
                 continue
+            print(f"[wake] ouvi \"Ei Jarvis\" com nota {nota:.2f} (limite {CFG['sensibilidade']})")  # pra investigar disparo à toa
             quase = 0.0; acoes.mudo_chamada(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
             try:
                 try: f = escutar(pre)
                 finally: acoes.mudo_chamada(False)  # entendeu o pedido: a call volta a ouvir antes dele executar e responder
-                print("Você:", f)
+                print("Você:", f if f else "(nada: disparo à toa ou fala muito baixa)")
                 if f:
                     if ilha: ilha.entendi(f)
                     atender(f)
