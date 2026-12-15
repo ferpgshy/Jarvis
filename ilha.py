@@ -20,6 +20,7 @@ class BLENDFUNCTION(ctypes.Structure): _fields_ = [("BlendOp", ctypes.c_byte), (
 class MSG(ctypes.Structure): _fields_ = [("hwnd", W.HWND), ("message", W.UINT), ("wParam", W.WPARAM), ("lParam", W.LPARAM), ("time", W.DWORD), ("pt", W.POINT)]
 u32.DefWindowProcW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]; u32.DefWindowProcW.restype = LRESULT
 u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.HWND, W.HMENU, W.HINSTANCE, W.LPVOID]; u32.CreateWindowExW.restype = W.HWND
+u32.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
 u32.UpdateLayeredWindow.argtypes = [W.HWND, W.HDC, ctypes.POINTER(W.POINT), ctypes.POINTER(W.SIZE), W.HDC, ctypes.POINTER(W.POINT), W.DWORD, ctypes.POINTER(BLENDFUNCTION), W.DWORD]
 u32.GetDC.restype = W.HDC; u32.GetDC.argtypes = [W.HWND]; u32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]; u32.SetTimer.argtypes = [W.HWND, ctypes.c_size_t, W.UINT, ctypes.c_void_p]
 u32.GetMessageW.argtypes = [ctypes.POINTER(MSG), W.HWND, W.UINT, W.UINT]; u32.DispatchMessageW.argtypes = [ctypes.POINTER(MSG)]; u32.TranslateMessage.argtypes = [ctypes.POINTER(MSG)]
@@ -105,6 +106,8 @@ class Ilha:
 
     def _mostra(s, sim):
         if sim != s.visivel: u32.ShowWindow(s.hwnd, 4 if sim else 0); s.visivel = sim  # 4 = mostra SEM ativar
+        if sim and time.time() - getattr(s, "_topo", 0) > 1:  # jogo ou app "sempre no topo" aberto depois passa na frente: volta pro topo (sem pegar foco)
+            u32.SetWindowPos(s.hwnd, W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); s._topo = time.time()  # HWND_TOPMOST; NOSIZE|NOMOVE|NOACTIVATE
 
     # ---------- estados ----------
     def _alvo(s):

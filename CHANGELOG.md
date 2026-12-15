@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.5
+- A ilha volta pra frente sempre que aparece: não fica mais escondida atrás de jogo ou app "sempre no topo".
+- Pra ela aparecer por cima de jogo em tela cheia, ligue "ilha_em_jogo": true na config.
+
 ## 1.0.4
 - Mande a IA fazer: "Ei Jarvis, pede pro Claude organizar os Downloads". Funciona com Claude, Codex, Antigravity e Copilot, usando a sua conta.
 - A IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
