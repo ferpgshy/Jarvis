@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.15
+- Atalho com ID de app próprio (ferpgshy.Jarvis): a pesquisa do Iniciar passa a mostrar o ícone do Jarvis em vez de uma folha em branco.
+
 ## 1.0.14
 - O atalho "Jarvis" não é mais regravado a cada atualização (isso fazia a pesquisa do Iniciar mostrar um ícone em branco).
 
