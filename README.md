@@ -32,3 +32,11 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - Testar o launcher sem publicar: `python ferramentas/github_falso.py` e abrir o launcher com `JARVIS_LAUNCHER_BASE=http://127.0.0.1:8765`.
 - Testes: `.venv\Scripts\python -m unittest discover -s tests` · voz sintética ponta a ponta: `.venv\Scripts\python tests\voz_sintetica.py`.
 - Rodar da pasta do projeto com console: `jarvis.bat` (modo texto: `jarvis.bat --texto`). A config padrão é `config.padrao.json`; a sua fica em `config.json` (não vai pro GitHub).
+
+## Achou um problema ou tem uma ideia?
+
+[Abra uma issue](https://github.com/ferpgshy/Jarvis/issues/new). Conte o que você falou, o que ele fez e, se puder, anexe o log `%LOCALAPPDATA%\Jarvis\dados\jarvis.log` (o caminho também aparece no launcher quando dá erro).
+
+## Créditos
+
+Criado por [ferpgshy](https://github.com/ferpgshy). Projeto independente, sem ligação com a Marvel, o Spotify ou a Microsoft.

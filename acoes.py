@@ -66,20 +66,61 @@ def janela(cmd):
 
 # ---------- apps ----------
 PASTAS = {"downloads": "Downloads", "documentos": "Documents", "documents": "Documents", "imagens": "Pictures", "videos": "Videos", "musicas": "Music", "area de trabalho": "Desktop"}
+SISTEMA = {  # telas do próprio Windows: "abre o bluetooth", "configurações de som", "lixeira"...
+    "som": "ms-settings:sound", "audio": "ms-settings:sound", "microfone": "ms-settings:sound", "bluetooth": "ms-settings:bluetooth",
+    "wifi": "ms-settings:network-wifi", "wi fi": "ms-settings:network-wifi", "rede": "ms-settings:network", "internet": "ms-settings:network",
+    "tela": "ms-settings:display", "monitor": "ms-settings:display", "resolucao": "ms-settings:display", "video": "ms-settings:display",
+    "windows update": "ms-settings:windowsupdate", "atualizacoes": "ms-settings:windowsupdate", "atualizacao do windows": "ms-settings:windowsupdate",
+    "papel de parede": "ms-settings:personalization-background", "personalizacao": "ms-settings:personalization", "tema": "ms-settings:themes",
+    "energia": "ms-settings:powersleep", "bateria": "ms-settings:batterysaver", "notificacoes": "ms-settings:notifications",
+    "armazenamento": "ms-settings:storagesense", "aplicativos": "ms-settings:appsfeatures", "apps instalados": "ms-settings:appsfeatures",
+    "programas instalados": "ms-settings:appsfeatures", "inicializacao": "ms-settings:startupapps", "mouse": "ms-settings:mousetouchpad",
+    "teclado": "ms-settings:typing", "impressora": "ms-settings:printers", "impressoras": "ms-settings:printers", "privacidade": "ms-settings:privacy",
+    "data e hora": "ms-settings:dateandtime", "hora": "ms-settings:dateandtime", "idioma": "ms-settings:regionlanguage", "conta": "ms-settings:yourinfo",
+    "contas": "ms-settings:yourinfo", "modo de jogo": "ms-settings:gaming-gamemode", "jogos": "ms-settings:gaming-gamemode",
+    "acessibilidade": "ms-settings:easeofaccess", "sobre": "ms-settings:about", "sistema": "ms-settings:about", "seguranca": "windowsdefender:",
+    "antivirus": "windowsdefender:", "windows defender": "windowsdefender:", "seguranca do windows": "windowsdefender:",
+    "lixeira": "shell:RecycleBinFolder", "este computador": "shell:MyComputerFolder", "meu computador": "shell:MyComputerFolder",
+    "computador": "shell:MyComputerFolder", "meu pc": "shell:MyComputerFolder", "este pc": "shell:MyComputerFolder",
+    "gerenciador de dispositivos": "devmgmt.msc", "limpeza de disco": "cleanmgr.exe"}
+_GENERICAS = {"classic", "classico", "launcher", "app", "desktop", "beta", "client", "cliente", "player", "microsoft", "windows", "new", "novo"}
+_PALAVRAS_VAZIAS = {"o", "a", "os", "as", "de", "do", "da", "dos", "das", "e", "meu", "minha", "meus", "minhas", "app", "aplicativo", "programa", "jogo"}
+def _palavras(t): return [w for w in re.findall(r"[a-z0-9]+", t) if w not in _PALAVRAS_VAZIAS]
+
+def acha_app(n, inteiro=False):
+    """Programa instalado com esse nome, ou None. Toda palavra dita tem que bater com uma palavra do nome do programa
+    (igual, começo de palavra ou quase igual): "riot client" acha "Cliente Riot", mas "banco do brasil" NÃO acha "Configuração do Sistema"."""
+    if n in APPS: return APPS[n]  # inteiro=True: o pedido tem que cobrir o nome todo (fora palavras genéricas), "mapa" não é "Mapa de Caracteres"
+    junto = re.sub(r"[^a-z0-9]", "", n)
+    if not junto: return None
+    pedido = _palavras(n) or [junto]; melhor = None
+    def bate(w, x): return w == x or (len(w) >= 3 and x.startswith(w) and len(w) >= 0.7 * len(x)) or (len(w) >= 4 and abs(len(w) - len(x)) <= 1 and fuzz.ratio(w, x) >= 85)
+    for k, v in APPS.items():
+        nomek = _palavras(k)
+        jk = re.sub(r"[^a-z0-9]", "", k)
+        if inteiro and nomek and not all(any(bate(w, x) for w in pedido) for x in nomek if x not in _GENERICAS): continue
+        if jk == junto or (len(junto) >= 6 and jk.endswith(junto)) or (nomek and all(any(bate(w, x) for x in nomek) for w in pedido)):
+            nota = (fuzz.ratio(n, k), -len(k))  # o mais parecido; empate: o nome mais curto ("powershell" -> Windows PowerShell, não o ISE)
+            if not melhor or nota > melhor[0]: melhor = (nota, v)
+    return melhor[1] if melhor else None
+
 def abrir(nome):
     n = norm(nome)
+    n = re.sub(r"^(?:o|a|os|as|de|do|da|dos|das)\s+", "", n)
     n = norm({norm(k): v for k, v in CFG["apelidos_apps"].items()}.get(n, n))
-    if n in CFG["sites"]: webbrowser.open(CFG["sites"][n]); return f"Abrindo {nome}."
-    if n in PASTAS: os.startfile("shell:" + {"Documents": "Personal", "Pictures": "My Pictures", "Videos": "My Video", "Music": "My Music"}.get(PASTAS[n], PASTAS[n])); return f"Abrindo {nome}."
-    if n in ("site", "programa", "app", "aplicativo", "jogo", "pasta", "isso", "ele", "ela", ""): return "Abrir o quê? Fala o nome."
-    exato = APPS.get(n)  # programa instalado vem antes do site: "battle.net" é o app, não o domínio
-    if not exato and re.fullmatch(r"[\w-]+(\.[\w-]+)*\.(com|br|net|org|io|gg|tv|dev|app)(\.br)?", n): webbrowser.open("https://" + n); return f"Abrindo {n}."
-    if not exato:
-        m = (process.extractOne(n, APPS.keys(), scorer=fuzz.WRatio, score_cutoff=80) if len(n) > 5 else process.extractOne(n, APPS.keys(), scorer=fuzz.ratio, score_cutoff=85)) if len(n) > 2 else None  # nome curto: "site" não pode casar com "Visite Java.com"
-        if not m: return f"Não achei nenhum programa parecido com {nome}."
-        exato = APPS[m[0]]
-    subprocess.Popen(["explorer.exe", exato[1] if "://" in exato[1] else "shell:AppsFolder\\" + exato[1]])
-    return f"Abrindo {exato[0]}."
+    if n in ("site", "programa", "app", "aplicativo", "jogo", "pasta", "isso", "ele", "ela", "algo", "alguma coisa", ""): return "Abrir o quê? Fala o nome."
+    tela = re.sub(r"^(?:as\s+)?(?:configurac(?:ao|oes)|config|ajustes?)(?:\s+(?:de|do|da|dos|das))?\s*", "", n) if re.match(r"(?:as\s+)?(?:configurac|config|ajuste)", n) else None
+    if tela is not None and not tela: os.startfile("ms-settings:"); return "Abrindo as configurações."
+    alvo = SISTEMA.get(tela if tela is not None else n)
+    if alvo: os.startfile(alvo); return f"Abrindo {nome}."
+    pasta = re.sub(r"^(?:a\s+)?(?:pasta\s+(?:de\s+|do\s+|da\s+)?)?(?:meus\s+|minhas\s+)?", "", n)
+    if pasta in PASTAS: os.startfile("shell:" + {"Documents": "Personal", "Pictures": "My Pictures", "Videos": "My Video", "Music": "My Music"}.get(PASTAS[pasta], PASTAS[pasta])); return f"Abrindo {pasta}."
+    if n == "navegador": webbrowser.open("https://www.google.com"); return "Abrindo o navegador."
+    app = acha_app(n, inteiro=n in CFG["sites"])  # com site conhecido, só um programa de nome igual ganha do site. programa instalado vem antes do site: "battle.net" é o app, não o domínio; "outlook" instalado abre o app
+    if not app and n in CFG["sites"]: webbrowser.open(CFG["sites"][n]); return f"Abrindo {nome}."
+    if not app: return site(n)  # não é programa: abre o site oficial (1º resultado), nunca a página de pesquisa
+    subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]])
+    return f"Abrindo {app[0]}."
 
 def site(nome):
     """Abre o SITE de X direto (não a pesquisa): site do config, endereço falado, senão o 1º resultado do DuckDuckGo (!ducky).
