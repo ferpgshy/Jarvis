@@ -102,6 +102,21 @@ def _sintetiza(voz, voz_en, texto):
     if os.environ.get("JARVIS_VOZ_EFEITO") == "1": a = _efeito(a, taxa)
     return a, taxa
 
+TROCA_FONEMA = {"ʎ": ["l", "j"]}  # "lh": a voz brasileira engolia o som ("trabalho" -> "trabaho"). Como "l" + "i" curtinho, o
+                                 # reconhecimento de voz acertou 24/24 (antes 7/24) nos estilos calmo e natural (trabalho, filho, toalha...)
+
+def _fala_pt(voz, texto, cfg):
+    """Igual ao voz.synthesize, mas com os fonemas ajustados (TROCA_FONEMA). Uma frase por vez, normalizada, com a pausa do estilo."""
+    taxa = voz.config.sample_rate; pausa = np.zeros(int(taxa * (cfg.sentence_silence if cfg else 0)), np.float32); partes = []
+    for s in voz.phonemize(texto):
+        if not s: continue
+        s = [q for p in s for q in TROCA_FONEMA.get(p, [p])]
+        a = voz.phoneme_ids_to_audio(voz.phonemes_to_ids(s), cfg)
+        if isinstance(a, tuple): a = a[0]
+        m = np.abs(a).max(); a = (a / m if m > 1e-8 else a).astype(np.float32)
+        partes += [np.clip(a, -1, 1), pausa]
+    return (np.concatenate(partes[:-1]) if partes else None), taxa
+
 def _sintetiza_cru(voz, voz_en, texto):
     import pronuncia
     partes = pronuncia.separa(texto) if voz_en else [("pt", texto)]
@@ -109,10 +124,14 @@ def _sintetiza_cru(voz, voz_en, texto):
     pedacos, taxa = [], voz.config.sample_rate
     for lado, t in partes:
         if not any(c.isalnum() for c in t): continue
-        p = list((voz_en if lado == "en" else voz).synthesize(t, _estilo()[0]))
-        if not p: continue
-        a = np.concatenate([x.audio_float_array for x in p])
-        if p[0].sample_rate != taxa: a = np.interp(np.arange(0, len(a), p[0].sample_rate / taxa), np.arange(len(a)), a).astype(np.float32)
+        if lado == "en":
+            p = list(voz_en.synthesize(t, _estilo()[0]))
+            if not p: continue
+            a, sr = np.concatenate([x.audio_float_array for x in p]), p[0].sample_rate
+        else:
+            a, sr = _fala_pt(voz, t, _estilo()[0])
+            if a is None: continue
+        if sr != taxa: a = np.interp(np.arange(0, len(a), sr / taxa), np.arange(len(a)), a).astype(np.float32)
         if len(partes) > 1:  # tira o silêncio que o Piper põe nas pontas de cada trecho: a emenda soa como uma frase só
             alto = np.nonzero(np.abs(a) > 0.02)[0]
             if len(alto): a = a[max(0, alto[0] - int(taxa * 0.02)): alto[-1] + int(taxa * 0.04)]

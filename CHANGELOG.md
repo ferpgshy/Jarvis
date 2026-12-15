@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.26
+- Pronúncia do "lh": a voz engolia o som ("trabalho" saía "trabaho", "mulher" saía "moe"). Agora sai certo. Medido com reconhecimento de voz: palavras com lh de 2/30 para 20/30 (calmo) e 23/30 (natural); em frases, 24/24.
+- Conferido sílaba por sílaba (lha, lhe, lhi, lho, lhu, nha… nhu, ch, rr, ç, ão, ã, õe, x, qu, gu): os outros sons já saíam bem e não mudaram.
+
 ## 1.0.25
 - Voz mais calma: estilo "Calmo" (padrão) fala mais devagar, com ritmo regular, um pouco mais grave e pausa entre as frases. Em Configurações > Voz dá pra voltar pro "Natural" e ligar um efeito leve de "IA".
 - "Música. Parar música." (palavra solta antes do comando) não vai mais pra IA, que demora: ele tenta cada frase e pausa na hora.
