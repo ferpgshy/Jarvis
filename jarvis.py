@@ -51,8 +51,10 @@ def escutar(pre=None):
 
 def confirmar(pergunta):
     falar(pergunta)
-    if not TEXTO: esvaziar(); bip()
-    r = norm(escutar()); print("Você:", r)
+    if not TEXTO: esvaziar(); acoes.mudo_chamada(True); bip()
+    try: r = norm(escutar())
+    finally: acoes.mudo_chamada(False)  # a call não ouve o "sim"/"não"
+    print("Você:", r)
     return bool(re.search(r"\b(?:sim|confirm\w*|pode|manda|isso|claro|com certeza|vai)\b", r)) and not re.search(r"\b(?:nao|cancel\w*|para|deixa)\b", r)
 
 def executar(acao, args, quieto=False):
@@ -262,10 +264,12 @@ def main():
                 voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
                 if codigo_mudou(): reiniciar_jarvis()
                 continue
-            quase = 0.0; acoes.mudo_chamada(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele terminar de responder
+            quase = 0.0; acoes.mudo_chamada(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
             try:
-                f = escutar(pre); print("Você:", f)
+                try: f = escutar(pre)
+                finally: acoes.mudo_chamada(False)  # entendeu o pedido: a call volta a ouvir antes dele executar e responder
+                print("Você:", f)
                 if f:
                     if ilha: ilha.entendi(f)
                     atender(f)

@@ -302,10 +302,12 @@ def tecla(combo):
     for v in vk: u32.keybd_event(v, 0, 0, 0)
     for v in reversed(vk): u32.keybd_event(v, 0, 2, 0)
     return ""
-_MUDO = {"teclas": [], "timer": None}
+_MUDO = {"teclas": [], "timer": None, "alternou": False}
 def mudo_chamada(ligar):
-    """Segura a tecla de "pressionar para silenciar" do app de chamada (ex.: Discord) enquanto a pessoa fala com o Jarvis.
-    É segurar, não liga/desliga: soltou, a call volta como estava. Trava: solta sozinho em 60 s."""
+    """Muta a call (ex.: Discord) do "Ei Jarvis" até ele entender o pedido.
+    Modo "alternar" (padrão; atalho "Ativar/desativar microfone"): aperta uma vez pra mutar e outra pra desmutar.
+    Modo "segurar" (atalho "Pressionar para silenciar"): segura a tecla e solta. Trava: desfaz sozinho em 60 s."""
+    if str(CFG.get("mutar_chamada_modo") or "alternar") == "alternar": return _mudo_alternar(ligar)
     import atexit
     vk = []
     if ligar:
@@ -314,13 +316,29 @@ def mudo_chamada(ligar):
         vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()]
         if not vk or None in vk: return
         for v in vk: _manda_tecla(v, False)
-        _MUDO["teclas"] = vk
+        _MUDO["teclas"] = vk; print(f"[mudo] segurando {teclas} (call muda)")
         t = threading.Timer(60, lambda: mudo_chamada(False)); t.daemon = True; t.start(); _MUDO["timer"] = t
         if not _MUDO.get("atexit"): atexit.register(lambda: mudo_chamada(False)); _MUDO["atexit"] = True
     else:
         if _MUDO["timer"]: _MUDO["timer"].cancel(); _MUDO["timer"] = None
+        if _MUDO["teclas"]: print("[mudo] soltei (call ouvindo de novo)")
         for v in reversed(_MUDO["teclas"]): _manda_tecla(v, True)
         _MUDO["teclas"] = []
+
+def _mudo_alternar(ligar):
+    teclas = str(CFG.get("mutar_chamada_teclas") or "").strip()
+    vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()] if teclas else []
+    if not vk or None in vk: return
+    if ligar == _MUDO["alternou"]: return  # já está como pedido (ex.: "Ei Jarvis" duas vezes): não inverte
+    for v in vk: _manda_tecla(v, False); time.sleep(0.02)
+    time.sleep(0.05)
+    for v in reversed(vk): _manda_tecla(v, True); time.sleep(0.02)
+    _MUDO["alternou"] = ligar; print(f"[mudo] apertei {teclas}: call {'muda' if ligar else 'ouvindo de novo'}")
+    if _MUDO["timer"]: _MUDO["timer"].cancel(); _MUDO["timer"] = None
+    if ligar:
+        t = threading.Timer(60, lambda: _mudo_alternar(False)); t.daemon = True; t.start(); _MUDO["timer"] = t
+        import atexit
+        if not _MUDO.get("atexit"): atexit.register(lambda: _mudo_alternar(False)); _MUDO["atexit"] = True
 
 def _manda_tecla(v, solta):
     class KI(ctypes.Structure): _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("f", wintypes.DWORD), ("t", wintypes.DWORD), ("x", ctypes.c_size_t)]

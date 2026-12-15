@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`25DC423EBA94C4B41A8FF1F5DBD0B8597443B17129109D25B3ADD8BDEFFCF03C` (versão 1.0.21)<!--/sha-->
+<!--sha-->`2F2BF107FA435B44B3B924A46A81E28A2AE8EA77719174135839F184F895B52A` (versão 1.0.22)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -21,7 +21,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (opcional)**: instala uma IA que roda só no processador, pra perguntas e pedidos fora do comum.
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
-- **Mutar a call**: no "Ei Jarvis" ele segura a tecla de "Pressionar para silenciar" do Discord até terminar de responder, então a call não ouve o que você fala pra ele (Atalhos de voz > Mutar a call; botão pra gravar a tecla no Discord).
+- **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.
 - **Atalhos de voz**: "clipa" aperta Alt+F8 do Medal (ou o que você cadastrar), até em jogo. Prontos pra Medal, NVIDIA e Xbox Game Bar; a tecla você marca apertando.
 - **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "modo frio" ([como pegar](https://ei-jarvis.vercel.app/#ar)).
 - **Configurações**: ilha (no topo, por cima de jogos, música), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.

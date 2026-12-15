@@ -112,6 +112,7 @@
   "atalhos_voz": [],
   "atalhos_em_jogo": true,
   "mutar_chamada_teclas": "",
+  "mutar_chamada_modo": "alternar",
   "agente": "",
   "agente_modelos": {},
   "ilha": true,

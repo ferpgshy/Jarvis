@@ -664,7 +664,9 @@ class Janela : Form
     }
 
     // ---------- atalhos de voz: "clipa" = Alt+F8 (Medal) etc. A pessoa cadastra; vale em jogo (é a escolha dela) ----------
-    CapturaTecla tMudo;
+    CapturaTecla tMudo; Botao bModo;
+    string ModoMudo() { var v = Convert.ToString(N.ConfigEfetiva("mutar_chamada_modo") ?? ""); return v == "segurar" ? "segurar" : "alternar"; }
+    void MostraModo() { bModo.Text = ModoMudo() == "segurar" ? "Modo: Segurar" : "Modo: Alternar"; bModo.Invalidate(); }
     Panel pAtalhos; readonly List<TextBox> aFrase = new List<TextBox>(); readonly List<CapturaTecla> aTecla = new List<CapturaTecla>(); Botao bEmJogo;
     static readonly Dictionary<string, string[][]> PRONTOS = new Dictionary<string, string[][]> {
         { "Medal", new[] { new[] { "clipa|clipe|salva o clipe", "alt+f8" }, new[] { "marca|marcador", "f8" }, new[] { "grava|começa a gravar|para de gravar", "alt+f7" } } },
@@ -696,16 +698,18 @@ class Janela : Form
         }
         // mutar a call: o Jarvis SEGURA esta tecla do "Ei Jarvis" até terminar de responder ("Pressionar para silenciar" do Discord)
         Rotulo(pAtalhos, "Mutar a call enquanto fala com o Jarvis", 10, false, Cor.Texto, S(2), S(330), W, S(20));
-        Rotulo(pAtalhos, "No Discord: Atalhos de teclado > Pressionar para silenciar (mesma tecla).", 8.5f, false, Cor.Sub, S(2), S(349), W, S(18));
+        Rotulo(pAtalhos, "No Discord, grave a mesma tecla em \"Ativar/desativar microfone\" (Alternar) ou \"Pressionar para silenciar\" (Segurar).", 8.5f, false, Cor.Sub, S(2), S(349), W, S(18));
         tMudo = new CapturaTecla { Location = new Point(0, S(370)), Size = new Size(S(140), S(28)), Font = Desenho.Fonte(10, true), BackColor = Cor.Cartao, ForeColor = Cor.Ciano, BorderStyle = BorderStyle.FixedSingle };
         pAtalhos.Controls.Add(tMudo); tMudo.Mudou += () => N.SalvarConfig("mutar_chamada_teclas", tMudo.Combo);
         var bF13 = NovoBotao(pAtalhos, "Usar F13", Botao.Estilo.Normal, S(148), S(370), S(96), S(28), 9);
         bF13.Click += (s, e) => { tMudo.Combo = "f13"; N.SalvarConfig("mutar_chamada_teclas", "f13"); };
-        var bTesta = NovoBotao(pAtalhos, "Apertar em 3 s (pra gravar)", Botao.Estilo.Normal, S(252), S(370), W - S(252), S(28), 9);
+        bModo = NovoBotao(pAtalhos, "", Botao.Estilo.Normal, S(252), S(370), S(110), S(28), 9);
+        bModo.Click += (s, e) => { N.SalvarConfig("mutar_chamada_modo", ModoMudo() == "alternar" ? "segurar" : "alternar"); MostraModo(); };
+        var bTesta = NovoBotao(pAtalhos, "Apertar em 3 s", Botao.Estilo.Normal, S(370), S(370), W - S(370), S(28), 9);
         bTesta.Click += (s, e) =>
         {
             if (tMudo.Combo.Length == 0) return; var c = tMudo.Combo; bTesta.Text = "Clique no campo do Discord…"; bTesta.Invalidate();
-            Task.Factory.StartNew(() => { Thread.Sleep(3000); N.ApertaTeclas(c); BeginInvoke((Action)(() => { bTesta.Text = "Apertar em 3 s (pra gravar)"; bTesta.Invalidate(); })); });
+            Task.Factory.StartNew(() => { Thread.Sleep(3000); N.ApertaTeclas(c); BeginInvoke((Action)(() => { bTesta.Text = "Apertar em 3 s"; bTesta.Invalidate(); })); });
         };
         bEmJogo = NovoBotao(pAtalhos, "", Botao.Estilo.Normal, W - S(160), S(408), S(160), S(28), 9);
         Rotulo(pAtalhos, "Atalhos durante jogos", 10, false, Cor.Texto, S(2), S(404), W - S(170), S(20));
@@ -735,7 +739,7 @@ class Janela : Form
             var d = item as IDictionary<string, object>; if (d == null || i >= aFrase.Count) continue;
             aFrase[i].Text = Convert.ToString(d.ContainsKey("frase") ? d["frase"] : ""); aTecla[i].Combo = Convert.ToString(d.ContainsKey("teclas") ? d["teclas"] : ""); i++;
         }
-        tMudo.Combo = Convert.ToString(N.ConfigEfetiva("mutar_chamada_teclas") ?? "");
+        tMudo.Combo = Convert.ToString(N.ConfigEfetiva("mutar_chamada_teclas") ?? ""); MostraModo();
         MostraEmJogo(); Mostra(pAtalhos);
     }
 

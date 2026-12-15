@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.22
+- Mutar a call: modo "Alternar" (padrão), pro atalho "Ativar/desativar microfone" do Discord: aperta uma vez no "Ei Jarvis" e outra quando ele entende o pedido. O modo "Segurar" continua pra "Pressionar para silenciar".
+- Agora desmuta assim que ele entende o pedido (antes esperava a resposta) e também muta enquanto ele espera o seu "sim" numa confirmação.
+- O log registra quando ele muta e desmuta.
+
 ## 1.0.21
 - Mutar a call enquanto fala com o Jarvis: no "Ei Jarvis" ele segura a tecla de "Pressionar para silenciar" do Discord (ou outro app de chamada) e solta quando termina de responder. Se travar, solta sozinho em 60 s.
 - No launcher, em Atalhos de voz: escolha a tecla (sugestão: F13) e o botão "Apertar em 3 s" pra gravar ela no Discord.
