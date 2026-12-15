@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.18
+- Launcher com reparo ("/reparar"): refaz atalhos com ícone, registro em Programas e abrir com o Windows, apontando pro lugar certo.
+
 ## 1.0.17
 - Spotify sem Premium: "toca tal música" agora funciona com conta grátis, abrindo a música no Spotify do PC. A janela que você estava usando (até o jogo) volta pra frente sozinha.
 - Álbum e artista sem Premium: toca a primeira faixa do álbum ou a mais tocada do artista.

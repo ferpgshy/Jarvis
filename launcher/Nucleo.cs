@@ -371,6 +371,17 @@ static class N
         using (var s = SHA256.Create()) return BitConverter.ToString(s.ComputeHash(File.ReadAllBytes(arq))).Replace("-", "");
     }
 
+    /// /reparar: refaz o que fica fora da pasta (launcher no lugar, atalhos com ícone, registro de "Programas", abrir com o Windows).
+    public static void Reparar(bool abrirComWindows)
+    {
+        Log("===== reparar =====");
+        CopiaLauncher(); EscreveIcone();
+        foreach (var a in new[] { AtalhoArea, AtalhoMenu, AtalhoAntigo }) try { if (File.Exists(a)) File.Delete(a); } catch { }  // recria do zero: aponta pro lugar certo
+        Atalhos(); Registro(VersaoInstalada() ?? "0");
+        if (abrirComWindows) DefineAbrirComWindows(true);
+        Log("reparado");
+    }
+
     static void CopiaLauncher()
     {
         var atual = System.Windows.Forms.Application.ExecutablePath;

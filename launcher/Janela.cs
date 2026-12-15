@@ -781,6 +781,14 @@ static class Programa
         }
         N.Log("launcher " + VERSAO + " aberto com: " + string.Join(" ", args) + " | em " + Application.ExecutablePath);
 
+        // /reparar: atalhos, ícone e registro de novo (ex.: depois de copiar uma instalação de outro lugar)
+        if (args.Contains("/reparar"))
+        {
+            if (N.Instalado()) { try { N.Reparar(!args.Contains("/sem-iniciar")); } catch (Exception e) { N.Log("ERRO ao reparar: " + e); } }
+            else N.Log("reparar: não tem Jarvis instalado em " + N.Raiz);
+            return;
+        }
+
         // /silencioso: atualização em segundo plano, sem janela nenhuma (o Jarvis chama sozinho quando sai versão nova, fora de jogo)
         if (args.Contains("/silencioso"))
         {
