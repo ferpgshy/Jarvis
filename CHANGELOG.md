@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.16
+- Abrir o launcher no meio de uma atualização em segundo plano mostra "Atualizando em segundo plano…" (antes aparecia "Instalada: nenhuma") e a tela se atualiza sozinha quando termina.
+
 ## 1.0.15
 - Atalho com ID de app próprio (ferpgshy.Jarvis): a pesquisa do Iniciar passa a mostrar o ícone do Jarvis em vez de uma folha em branco.
 

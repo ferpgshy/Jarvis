@@ -258,6 +258,17 @@ static class N
     // ---------- instalar / atualizar ----------
     static double Faixa(double ini, double fim, long feito, long total) { return total > 0 ? ini + (fim - ini) * Math.Min(1.0, (double)feito / total) : ini; }
 
+    /// Outra instalação está rodando agora (ex.: o Jarvis se atualizando sozinho em segundo plano)?
+    public static bool InstalandoAgora()
+    {
+        try
+        {
+            Mutex m; if (!Mutex.TryOpenExisting("Local\\JarvisInstalando", out m)) return false;
+            using (m) { bool livre = false; try { livre = m.WaitOne(0); } catch (AbandonedMutexException) { livre = true; } if (livre) m.ReleaseMutex(); return !livre; }
+        }
+        catch { return false; }
+    }
+
     public static void InstalarOuAtualizar(string versao, Action<string> msg, Action<double> prog)
     {
         using (var trava = new Mutex(false, "Local\\JarvisInstalando"))  // uma instalação por vez (ex.: o Jarvis se atualizando sozinho + a pessoa clicando em Atualizar)

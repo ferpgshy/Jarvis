@@ -257,6 +257,7 @@ class Janela : Form
     /// Jarvis aberto ou dormindo: o orbe pulsa ou apaga, e o botão "Fazer o Jarvis dormir" só aparece com ele aberto.
     void VeSeAcordado()
     {
+        if (esperandoInstalacao && !N.InstalandoAgora()) { esperandoInstalacao = false; MostraEstado(maisNova, maisNova != null ? N.Novidades(maisNova) : null); }
         if (dormindo) return;
         bool r = N.Instalado() && N.JarvisRodando();
         if (acordado.HasValue && r == acordado.Value && bDormir.Visible == (r && !ocupado)) return;
@@ -311,8 +312,15 @@ class Janela : Form
         return "Abrir";
     }
 
+    bool esperandoInstalacao;
     void MostraEstado(string v, string nov)
     {
+        if (!ocupado && N.InstalandoAgora())  // a pasta está sendo trocada: não mostrar "Instalada: nenhuma"
+        {
+            maisNova = v; esperandoInstalacao = true; principal.Text = "Atualizando em segundo plano…"; principal.Enabled = false; principal.Invalidate();
+            lVersoes.Text = "Mais nova: " + (v ?? "sem internet agora"); lStatus.Text = "O Jarvis está se atualizando. Esta tela se atualiza sozinha quando terminar.";
+            Extras(false); return;
+        }
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
         principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
         lVersoes.Text = "Instalada: " + (inst ?? "nenhuma") + "     ·     Mais nova: " + (v ?? "sem internet agora");
