@@ -260,6 +260,17 @@ static class N
 
     public static void InstalarOuAtualizar(string versao, Action<string> msg, Action<double> prog)
     {
+        using (var trava = new Mutex(false, "Local\\JarvisInstalando"))  // uma instalação por vez (ex.: o Jarvis se atualizando sozinho + a pessoa clicando em Atualizar)
+        {
+            bool minha = false;
+            try { minha = trava.WaitOne(TimeSpan.FromMinutes(10)); } catch (AbandonedMutexException) { minha = true; }
+            if (!minha) throw new Exception("já tem outra instalação rodando há mais de 10 minutos.");
+            try { InstalarOuAtualizarSemTrava(versao, msg, prog); } finally { trava.ReleaseMutex(); }
+        }
+    }
+
+    static void InstalarOuAtualizarSemTrava(string versao, Action<string> msg, Action<double> prog)
+    {
         Directory.CreateDirectory(Raiz); Directory.CreateDirectory(Dados);
         Log("===== instalar/atualizar para " + versao + " =====");
         msg("Fechando o Jarvis, se estiver aberto"); FecharJarvis();

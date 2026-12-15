@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.12
+- Só uma instalação por vez: se o Jarvis estiver se atualizando sozinho e você clicar em Atualizar, uma espera a outra em vez de brigar pelos arquivos.
+
 ## 1.0.11
 - Ar-condicionado LG pela voz (API oficial ThinQ): "liga o ar", "ar em 23", "modo frio", "ventilação alta", "aumenta o ar", "como tá o ar?". Configura no launcher, em "Ar LG".
 - "Fecha a Steam" com ela só na bandeja: agora fecha (pelo comando oficial da Steam). Outros apps de bandeja: ele avisa e oferece o "força o fechamento".
