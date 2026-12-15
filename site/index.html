@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · assistente de voz para Windows</title>
+<meta name="description" content="Jarvis: assistente de voz em português que controla o seu PC. Roda local, leve e sem placa de vídeo.">
+<style>
+:root{--bg:#0b0b0d;--card:#141418;--linha:#26262c;--txt:#f5f5f7;--sub:#a1a1aa;--ciano:#22d3ee;--azul:#3b82f6;--verde:#30d158}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.6}
+a{color:var(--ciano)}
+.wrap{width:min(1800px,95vw);margin:0 auto}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+nav b{font-size:18px;letter-spacing:.5px}nav a{color:var(--sub);text-decoration:none;margin-left:22px;font-size:15px}nav a:hover{color:var(--txt)}
+.hero{min-height:calc(88vh - 70px);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.45fr);gap:4vw;align-items:center;padding:10px 0 50px}
+.hero .lead{margin:0 0 38px}
+.demo{position:relative;aspect-ratio:16/9;border-radius:clamp(14px,1.4vw,26px);background:#121821;border:1px solid #232a34;overflow:hidden;font-size:clamp(11px,1.05vw,20px)}
+.demo .bar{display:none}
+.task{position:absolute;bottom:0;left:0;right:0;height:7%;background:#0c1016;border-top:1px solid #1d232c;display:flex;justify-content:center;align-items:center;gap:1.2%}
+.task i{width:2.2%;aspect-ratio:1;border-radius:22%;background:#253041}.task i.on{background:#22d3ee66}
+.win h4,.win2 h4,.win3 h4{margin:0;padding:.55em .9em;font-size:.72em;color:#8b95a3;border-bottom:1px solid #2a303a;font-weight:600}
+.demo .win{position:absolute;left:5%;top:16%;width:50%;height:66%;border-radius:.8em;background:#1a2029;border:1px solid #2a303a}
+.demo .win2{position:absolute;right:5%;top:22%;width:38%;height:32%;border-radius:.8em;background:#1a2029;border:1px solid #2a303a}.demo .win3{position:absolute;right:5%;top:58%;width:38%;height:26%;border-radius:.8em;background:#1a2029;border:1px solid #2a303a}
+.demo .win i,.demo .win2 i,.demo .win3 i{display:block;height:.55em;border-radius:.3em;background:#2b323d;margin:.9em .9em 0}
+.ilhad{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#000;border-radius:0 0 1.45em 1.45em;display:flex;align-items:center;gap:.8em;padding:0 1.2em;white-space:nowrap;overflow:hidden;color:var(--txt);transition:width .55s cubic-bezier(.2,1.35,.4,1),height .45s cubic-bezier(.2,1.35,.4,1);width:16em;height:2.7em;z-index:2}
+.ilhad .orb{width:.8em;height:.8em}.ilhad .bars i{width:.2em}
+.ilhad .sub{display:block;color:#8e8e93;font-size:.8em}
+.capa{width:3em;height:3em;border-radius:.65em;background:#D85A30;display:flex;align-items:center;justify-content:center;font-size:1em;flex:none}
+.legenda{position:absolute;bottom:10%;left:0;right:0;text-align:center;color:#cbd5e1;font-size:.9em;letter-spacing:.3px}
+@media(max-width:1000px){.hero{grid-template-columns:1fr;text-align:center}.hero .lead{margin:0 auto 34px}}
+.notch{margin:0 auto 56px;width:240px;height:40px;background:#000;border-radius:0 0 20px 20px;border:1px solid #1c1c22;border-top:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;animation:abre 4s ease-in-out infinite}
+@keyframes abre{0%,100%{width:240px}50%{width:300px}}
+.notch{max-width:calc(100% - 24px)}body{overflow-x:hidden}
+.orb{width:12px;height:12px;border-radius:50%;background:var(--ciano);animation:p 1s infinite}@keyframes p{50%{transform:scale(1.3)}}
+.notch span{font-size:14px;font-weight:600}
+.bars{display:flex;gap:3px;align-items:center;height:20px}.bars i{width:3px;border-radius:2px;background:var(--ciano);animation:o .5s ease-in-out infinite alternate}
+@keyframes o{from{height:5px}to{height:18px}}
+h1{font-size:clamp(42px,5vw,96px);line-height:1.03;margin:0 0 22px;letter-spacing:-2px}
+.lead{font-size:clamp(17px,1.5vw,23px);color:var(--sub);max-width:820px;margin:0 auto 38px}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--txt);color:#000;text-decoration:none;font-weight:600;padding:14px 26px;border-radius:12px;font-size:17px}
+.btn:hover{background:#fff}
+.mini{font-size:13px;color:var(--sub);margin-top:14px}
+section{padding:90px 0;border-top:1px solid var(--linha)}
+h2{font-size:clamp(28px,3vw,44px);margin:0 0 10px;letter-spacing:-1px}.sec-sub{color:var(--sub);margin:0 0 36px;font-size:18px;max-width:820px}
+.cats{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.cat .exemplos{margin-top:12px}
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;padding:0 0 70px}.num b{display:block;font-size:clamp(30px,3vw,48px);letter-spacing:-1px}.num span{color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:26px 28px;transition:border-color .2s}.card:hover{border-color:#2f3a44}
+.card h3{margin:0 0 8px;font-size:19px}.card p{margin:0;color:var(--sub);font-size:16px}
+.fala{font-family:Consolas,monospace;font-size:14px;color:var(--txt);background:#0f0f12;border:1px solid var(--linha);border-radius:8px;padding:2px 8px;display:inline-block;margin:3px 4px 3px 0}
+.passos{counter-reset:p;display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px}
+.passo{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:20px 22px 20px 70px;position:relative}
+.passo::before{counter-increment:p;content:counter(p);position:absolute;left:22px;top:20px;width:32px;height:32px;border-radius:50%;background:#0b2530;color:var(--ciano);display:flex;align-items:center;justify-content:center;font-weight:700}
+.passo h3{margin:0 0 6px;font-size:17px}.passo p{margin:0 0 6px;color:var(--sub);font-size:15px}
+.copia{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.copia code{font-family:Consolas,monospace;background:#0f0f12;border:1px solid var(--linha);border-radius:8px;padding:8px 12px;font-size:15px}
+.copia button{background:#1f1f25;color:var(--txt);border:1px solid #33333b;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}.copia button:hover{background:#2a2a31}
+.aviso{background:#1d1a0c;border:1px solid #4a3f12;color:#f5e3a1;border-radius:12px;padding:14px 18px;font-size:15px}
+.aviso b{color:#ffd60a}
+details.opc{background:var(--card);border:1px solid var(--linha);border-radius:18px;margin:0 0 18px;overflow:hidden}
+details.opc summary{cursor:pointer;padding:22px 28px;font-size:18px;font-weight:600;list-style:none}details.opc summary::-webkit-details-marker{display:none}
+details.opc summary::after{content:'+';float:right;color:var(--ciano);font-size:22px;line-height:1}details.opc[open] summary::after{content:'−'}
+.opc-corpo{padding:0 28px 26px}
+footer{color:var(--sub);font-size:13px;padding:30px 0 50px;border-top:1px solid var(--linha)}
+html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
+::-webkit-scrollbar{width:11px;height:11px}::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:#232a31;border-radius:10px;border:3px solid var(--bg)}::-webkit-scrollbar-thumb:hover{background:var(--ciano)}
+::selection{background:#22d3ee44}
+@media(max-width:640px){.passos{grid-template-columns:1fr}.passo{padding-left:64px}h1{font-size:38px}.lead{font-size:17px}nav a{margin-left:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><b>Jarvis</b><div><a href="#comandos">Comandos</a><a href="#como">Como funciona</a><a href="#ajuda">Ajuda</a></div></nav>
+
+<header class="hero">
+  <div>
+    <h1>Fala "Ei Jarvis".<br>O seu PC obedece.</h1>
+    <p class="lead">Assistente de voz em português que controla o seu PC inteiro: abre programas, organiza janelas, procura vídeos e sites, cuida do volume e da música, lembra de coisas, diz o clima e responde perguntas. Roda no seu computador, leve e sem usar a placa de vídeo.</p>
+    <a class="btn" href="https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe">Baixar para Windows</a>
+    <p class="mini">Windows 10 ou 11 · um arquivo só · instala sem precisar de administrador</p>
+  </div>
+  <div class="demo" aria-label="Demonstração da ilha do Jarvis no topo da tela">
+    <div class="win"><h4>Discord</h4><i style="width:40%"></i><i style="width:75%"></i><i style="width:60%"></i><i style="width:82%"></i><i style="width:50%"></i><i style="width:68%"></i></div>
+    <div class="win2"><h4>Spotify</h4><i style="width:55%"></i><i style="width:70%"></i></div><div class="win3"><h4>Brave</h4><i style="width:62%"></i><i style="width:44%"></i></div>
+    <div class="task"><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i></div>
+    <div class="ilhad" id="ilhad"></div>
+    <div class="legenda" id="legenda"></div>
+  </div>
+</header>
+<div class="numeros">
+  <div class="num"><b>12</b><span>tipos de tarefa, do volume ao desligar</span></div>
+  <div class="num"><b>380+</b><span>jeitos de pedir testados</span></div>
+  <div class="num"><b>~1 s</b><span>do fim da sua fala até ele entender</span></div>
+  <div class="num"><b>0 MB</b><span>de placa de vídeo usada</span></div>
+</div>
+
+<section>
+  <h2>Feito pra ficar quietinho</h2>
+  <p class="sec-sub">Ele dorme até você chamar. Aí uma ilha aparece no topo da tela, mostra o que entendeu e some.</p>
+  <div class="grid">
+    <div class="card"><h3>Não pesa no jogo</h3><p>Prioridade abaixo do normal, zero placa de vídeo e nada aparece por cima de jogo em tela cheia.</p></div>
+    <div class="card"><h3>Local e privado</h3><p>A sua voz é entendida no próprio PC. Nada de gravação mandada pra internet.</p></div>
+    <div class="card"><h3>Responde rápido</h3><p>Comandos comuns são entendidos na hora, sem esperar inteligência artificial.</p></div>
+    <div class="card"><h3>Uma janela só</h3><p>Nada de tela preta. Instala, abre e atualiza pelo Jarvis-Launcher.</p></div>
+  </div>
+</section>
+
+<section id="comandos">
+  <h2>Tudo que ele faz</h2>
+  <p class="sec-sub">Sempre começando com "Ei Jarvis". Pode falar do seu jeito: ele entende variações, gírias e até erros de pronúncia.</p>
+  <div class="grid cats">
+    <div class="card cat"><h3>Programas e pastas</h3><p>Abre qualquer programa instalado, mesmo falando o nome pela metade, e entende apelidos.</p><div class="exemplos"><span class="fala">abre o Discord</span><span class="fala">abre o zap</span><span class="fala">abre o Valorant</span><span class="fala">fecha o Steam</span><span class="fala">força o fechamento do Chrome</span><span class="fala">abre a pasta Downloads</span></div></div>
+    <div class="card cat"><h3>Janelas e tela</h3><p>Organiza a tela sem você tirar a mão do mouse ou do controle.</p><div class="exemplos"><span class="fala">minimiza tudo</span><span class="fala">mostra a área de trabalho</span><span class="fala">maximiza essa janela</span><span class="fala">fecha essa janela</span><span class="fala">tira um print</span></div></div>
+    <div class="card cat"><h3>Teclado</h3><p>Digita textos e aperta atalhos por você. Com jogo em tela cheia ele não mexe no teclado.</p><div class="exemplos"><span class="fala">digita bom dia, pessoal</span><span class="fala">aperta ctrl c</span><span class="fala">aperta alt f4</span></div></div>
+    <div class="card cat"><h3>Vídeos e internet</h3><p>Abre direto o vídeo que mais combina com o pedido, abre sites e pesquisa onde você quiser.</p><div class="exemplos"><span class="fala">coloca um vídeo do Casimiro</span><span class="fala">abre o site do TikTok</span><span class="fala">pesquisa preço da RTX 5070</span><span class="fala">procura Elden Ring na Steam</span><span class="fala">pesquisa no Mercado Livre teclado mecânico</span></div></div>
+    <div class="card cat"><h3>Música</h3><p>Controla qualquer player. Com o Spotify conectado, também toca a música, o artista ou a playlist que você pedir.</p><div class="exemplos"><span class="fala">pausa</span><span class="fala">próxima</span><span class="fala">que música é essa</span><span class="fala">toca Cabelo de Sol</span><span class="fala">toca um rock</span><span class="fala">modo aleatório</span><span class="fala">coloca Numb na fila</span><span class="fala">curte essa música</span></div></div>
+    <div class="card cat"><h3>Volume e som</h3><p>Volume do PC inteiro ou de um app só, sem mexer no resto.</p><div class="exemplos"><span class="fala">volume em 30</span><span class="fala">aumenta o volume</span><span class="fala">abaixa o Discord</span><span class="fala">deixa o Spotify em 10%</span><span class="fala">muta o som</span><span class="fala">mais alto</span></div></div>
+    <div class="card cat"><h3>Sistema</h3><p>Desligar, reiniciar e apagar sempre com confirmação por voz antes.</p><div class="exemplos"><span class="fala">desliga o PC em 1 hora</span><span class="fala">cancela o desligamento</span><span class="fala">bloqueia o PC</span><span class="fala">coloca o PC pra dormir</span><span class="fala">esvazia a lixeira</span><span class="fala">como tá o PC?</span></div></div>
+    <div class="card cat"><h3>Horas e lembretes</h3><p>Pra não esquecer a pizza no forno.</p><div class="exemplos"><span class="fala">que horas são?</span><span class="fala">que dia é hoje?</span><span class="fala">me lembra de tirar a pizza em 15 minutos</span><span class="fala">timer de 5 minutos</span></div></div>
+    <div class="card cat"><h3>Clima</h3><p>Previsão de agora, hoje ou amanhã, onde você estiver ou na cidade que falar.</p><div class="exemplos"><span class="fala">vai chover amanhã?</span><span class="fala">como tá o tempo?</span><span class="fala">previsão do tempo pra Curitiba</span><span class="fala">preciso de guarda-chuva?</span></div></div>
+    <div class="card cat"><h3>Perguntas e pedidos livres</h3><p>O que não está na lista vai pra uma inteligência artificial que roda no seu PC. Ela responde ou faz, e pede confirmação antes de mudar qualquer coisa.</p><div class="exemplos"><span class="fala">qual a capital da Austrália?</span><span class="fala">quanto é 15% de 340?</span><span class="fala">me explica o que é memória RAM</span></div></div>
+    <div class="card cat"><h3>Dois pedidos de uma vez</h3><p>Junte pedidos numa frase só e ele faz tudo em sequência.</p><div class="exemplos"><span class="fala">abre o Valorant e aumenta o volume</span><span class="fala">abre o YouTube e pesquisa receita de bolo</span><span class="fala">toca minhas curtidas em ordem aleatória</span></div></div>
+    <div class="card cat"><h3>O próprio Jarvis</h3><p>Ele aparece só quando você fala com ele, e você pode mandar ele descansar.</p><div class="exemplos"><span class="fala">Ei Jarvis, dormir</span><span class="fala">tchau Jarvis</span></div></div>
+  </div>
+</section>
+
+<section id="como">
+  <h2>Como funciona</h2>
+  <p class="sec-sub">Três camadas, da mais rápida pra mais esperta. Tudo no seu PC.</p>
+  <div class="grid">
+    <div class="card"><h3>1. Ele ouve só o "Ei Jarvis"</h3><p>Fica dormindo, ouvindo só a palavra de ativação, com quase nada de processador. Não grava nem manda nada enquanto você não chama.</p></div>
+    <div class="card"><h3>2. Entende o comando na hora</h3><p>A sua fala vira texto no próprio PC e centenas de regras entendem o pedido em milissegundos: abrir, fechar, volume, janelas, vídeos, sites, clima, lembretes.</p></div>
+    <div class="card"><h3>3. Pensa quando precisa</h3><p>Se for algo fora do comum, uma inteligência artificial local, rodando só no processador, entende o pedido. Ele nunca promete o que não sabe fazer.</p></div>
+    <div class="card"><h3>Seguro por padrão</h3><p>Desligar, reiniciar, apagar ou fechar à força: ele sempre pergunta antes. Com jogo em tela cheia, ele não mexe no teclado.</p></div>
+  </div>
+</section>
+
+<section id="ajuda">
+  <h2>Ajuda</h2>
+  <details class="opc" id="spotify"><summary>Opcional: fazer o Jarvis tocar a música exata no Spotify</summary><div class="opc-corpo"><p style="color:var(--sub)">Sem configurar nada, o Jarvis já pausa, pula, volta, mexe no volume e diz que música está tocando. Pra ele <b>tocar a música que você pedir</b>, faça isso uma vez só (uns 2 minutos).</p>
+  <div class="aviso" style="margin-bottom:18px"><b>Precisa de Spotify Premium.</b> É regra do Spotify: só conta Premium aceita tocar música por comando.</div>
+  <div class="passos">
+    <div class="passo"><h3>Abra o painel de desenvolvedor do Spotify</h3>
+      <p>Entre com a mesma conta do seu Spotify e aceite os termos, se aparecerem.</p>
+      <p><a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a></p></div>
+    <div class="passo"><h3>Clique em "Create app"</h3>
+      <p>Em <b>App name</b> escreva <code>Jarvis</code>. Em <b>App description</b>, qualquer coisa, por exemplo <code>Assistente de voz</code>.</p></div>
+    <div class="passo"><h3>Cole o endereço de retorno</h3>
+      <p>No campo <b>Redirect URIs</b>, cole exatamente este endereço e clique em <b>Add</b>:</p>
+      <div class="copia"><code id="uri">http://127.0.0.1:8888/callback</code><button onclick="copiar('uri', this)">Copiar</button></div></div>
+    <div class="passo"><h3>Salve</h3>
+      <p>Marque a caixinha concordando com os termos do Spotify e clique em <b>Save</b>.</p></div>
+    <div class="passo"><h3>Copie o Client ID</h3>
+      <p>Na página do app que abriu, copie o código que aparece em <b>Client ID</b> (32 letras e números). Não precisa do "Client secret".</p></div>
+    <div class="passo"><h3>Cole no Jarvis</h3>
+      <p>Abra o <b>Jarvis-Launcher</b>, clique em <b>Spotify</b>, cole o Client ID e clique em <b>Conectar</b>. Vai abrir uma página do Spotify pedindo permissão: clique em <b>Concordo</b>. Pronto.</p></div>
+  </div>
+</div></details>
+  <div class="grid">
+    <div class="card"><h3>O Windows disse que o arquivo não é reconhecido</h3><p>O Jarvis ainda não tem assinatura digital paga, então o SmartScreen avisa. Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. A página de download no GitHub mostra o código SHA-256 do arquivo, pra você conferir que é o original.</p></div>
+    <div class="card"><h3>Ele não me escuta</h3><p>Fale "Ei Jarvis" com o h puxado, como no inglês ("Rêi Djárvis"). Música alta atrapalha: baixe um pouco ou chegue mais perto do microfone.</p></div>
+    <div class="card"><h3>Ele entendeu uma palavra errada</h3><p>Nomes em inglês são os mais difíceis. Fale o nome do artista junto, por exemplo "toca Payphone do Maroon 5".</p></div>
+    <div class="card"><h3>Precisa de internet?</h3><p>Pra entender a sua voz e mexer no PC, não. Precisa só pra Spotify, YouTube, sites e clima.</p></div>
+  </div>
+</section>
+
+<footer>Jarvis · projeto independente, sem ligação com a Marvel, o Spotify ou a Microsoft.</footer>
+</div>
+<script>
+const ponto=c=>`<i style="width:9px;height:9px;border-radius:50%;background:${c};flex:none"></i>`;
+const ouv='<i class="orb"></i><b style="flex:1;text-align:center">Ouvindo</b><span class="bars"><i></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i></span>';
+const C=[
+ ['Programas','abre o discord','Abrindo Discord.','#30d158'],
+ ['YouTube','coloca um vídeo do casimiro','Abrindo CASIMIRO REAGE: o menino-imã.','#30d158'],
+ ['Clima','vai chover amanhã?','Amanhã: máxima de 26 graus e 81% de chance de chuva.','#30d158'],
+ ['Volume','abaixa a música pra 30','Spotify em 30.','#30d158'],
+ ['Lembretes','me lembra de tirar a pizza em 15 minutos','Beleza, te aviso em 15 minutos.','#30d158'],
+ ['Seu PC','como tá o pc?','Processador em 16%, placa de vídeo em 51 graus.','#30d158'],
+ ['Música','toca cabelo de sol',null,'#30d158'],
+ ['Sistema, sempre com confirmação','desliga o pc em 1 hora','Desligar o PC em 1 hora, confirma?','#ffd60a'],
+ ['Sites','abre o site do tiktok','Abrindo o site tiktok.','#30d158']];
+const il=document.getElementById('ilhad'),lg=document.getElementById('legenda');
+function mostra(w,h,html){il.style.width=(w/15)+'em';il.style.height=(h/15)+'em';il.style.padding=w?'0 1.2em':'0';il.innerHTML=html}
+const espera=ms=>new Promise(r=>setTimeout(r,ms));
+async function ciclo(){for(let n=0;;n++){const[cat,disse,resp,cor]=C[n%C.length];lg.textContent=cat;
+ mostra(250,42,ouv);await espera(1300);
+ mostra(Math.min(440,Math.max(300,disse.length*8.2+60)),64,`<div><span class="sub">Você disse</span>${disse}</div>`);await espera(1700);
+ if(resp)mostra(Math.min(470,Math.max(280,resp.length*8+70)),46,ponto(cor)+`<span>${resp}</span>`);
+ else mostra(380,76,'<div class="capa">&#9835;</div><div style="flex:1"><b>Cabelo de Sol</b><span class="sub">Léo Foguete</span></div><span class="bars"><i></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i></span>');
+ await espera(2400);mostra(0,0,'');await espera(900)}}
+ciclo();
+function copiar(id, b){navigator.clipboard.writeText(document.getElementById(id).textContent).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1500)})}
+</script>
+</body>
+</html>

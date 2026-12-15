@@ -3,10 +3,7 @@
 Fala **"Ei Jarvis"** (do jeito brasileiro mesmo, "djárvis"), espera o bip e manda o comando. Só "Jarvis" sozinho não ativa.
 
 ## Instalar
-1. Dois cliques em `instalar.bat` (baixa uns 560 MB de modelos de voz, mais as bibliotecas do Python).
-2. Dois cliques em `jarvis.bat`.
-
-Sem microfone, só pra testar digitando: `jarvis.bat --texto`
+Baixe o `Jarvis-Launcher.exe` (link no README ou em https://ei-jarvis.vercel.app), dê dois cliques e clique em **Instalar o Jarvis**. Ele baixa tudo sozinho e cria o atalho "Jarvis". Pelo launcher também dá pra calibrar a voz, conectar o Spotify, instalar a IA local e desinstalar.
 
 ## Spotify dando play sozinho (precisa de Premium)
 1. Entra em https://developer.spotify.com/dashboard e cria um app.

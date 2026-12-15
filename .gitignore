@@ -12,3 +12,17 @@ Jarvis.lnk
 amostras_voz/
 tests/voz_sintetica_falhas.txt
 *.old
+
+# site no Vercel (token e ligação local do projeto)
+site/.vercel/
+site/.env*
+
+# testes do launcher
+ferramentas/github_falso.json
+dist/
+
+# config pessoal (a padrão é config.padrao.json) e arquivos gerados pela compilação
+config.json
+launcher/Versao.cs
+launcher/app.manifest
+launcher/icone_256.png

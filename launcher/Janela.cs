@@ -1,0 +1,492 @@
+// Jarvis-Launcher: interface. Janela própria (sem borda do Windows), desenhada com bordas suaves, no visual do Jarvis.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+static class Cor
+{
+    public static readonly Color Fundo = Color.FromArgb(11, 11, 13), Cartao = Color.FromArgb(20, 20, 24), Linha = Color.FromArgb(38, 38, 44);
+    public static readonly Color Texto = Color.FromArgb(245, 245, 247), Sub = Color.FromArgb(161, 161, 170), Ciano = Color.FromArgb(34, 211, 238);
+    public static readonly Color Verde = Color.FromArgb(48, 209, 88), Amarelo = Color.FromArgb(255, 214, 10), Vermelho = Color.FromArgb(255, 69, 58);
+}
+
+static class Desenho
+{
+    public static GraphicsPath Arredondado(RectangleF r, float raio)
+    {
+        var p = new GraphicsPath(); float d = Math.Min(raio * 2, Math.Min(r.Width, r.Height));
+        if (d <= 0) { p.AddRectangle(r); return p; }
+        p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
+    }
+    public static void Suave(Graphics g) { g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit; g.PixelOffsetMode = PixelOffsetMode.HighQuality; }
+    public static Font Fonte(float tam, bool negrito) { return new Font("Segoe UI Variable Text", tam, negrito ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point); }
+}
+
+/// Botão arredondado: principal (branco), normal (cinza escuro) ou perigo (texto vermelho).
+class Botao : Control
+{
+    public enum Estilo { Principal, Normal, Perigo }
+    public Estilo Tipo = Estilo.Normal; bool sobre, apertado;
+    public void Clicar() { if (Enabled) OnClick(EventArgs.Empty); }
+    public Botao() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true); Cursor = Cursors.Hand; BackColor = Color.Transparent; }
+    protected override void OnMouseEnter(EventArgs e) { sobre = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { sobre = apertado = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseDown(MouseEventArgs e) { apertado = true; Invalidate(); base.OnMouseDown(e); }
+    protected override void OnMouseUp(MouseEventArgs e) { apertado = false; Invalidate(); base.OnMouseUp(e); }
+    protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+    protected override void OnEnabledChanged(EventArgs e) { Cursor = Enabled ? Cursors.Hand : Cursors.Default; Invalidate(); base.OnEnabledChanged(e); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent != null ? Parent.BackColor : Cor.Fundo);
+        var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f); if (apertado) r.Inflate(-1, -1);
+        Color fundo, texto, borda;
+        if (Tipo == Estilo.Principal) { fundo = !Enabled ? Color.FromArgb(70, 70, 76) : sobre ? Color.White : Color.FromArgb(240, 240, 242); texto = Enabled ? Color.Black : Color.FromArgb(150, 150, 155); borda = fundo; }
+        else { fundo = sobre && Enabled ? Color.FromArgb(36, 36, 42) : Color.FromArgb(26, 26, 31); texto = !Enabled ? Color.FromArgb(90, 90, 96) : Tipo == Estilo.Perigo ? Cor.Vermelho : Cor.Texto; borda = Color.FromArgb(48, 48, 56); }
+        using (var p = Desenho.Arredondado(r, Height / 2.6f))
+        using (var b = new SolidBrush(fundo)) using (var c = new Pen(borda)) { g.FillPath(b, p); g.DrawPath(c, p); }
+        TextRenderer.DrawText(g, Text, Font, Rectangle.Round(r), texto, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    }
+}
+
+/// Barra de progresso fina e arredondada, ciano.
+class Barra : Control
+{
+    double valor; public double Valor { get { return valor; } set { valor = Math.Max(0, Math.Min(1, value)); Invalidate(); } }
+    public Barra() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent.BackColor); float h = Height - 1;
+        using (var p = Desenho.Arredondado(new RectangleF(0, 0, Width - 1, h), h / 2)) using (var b = new SolidBrush(Color.FromArgb(36, 36, 42))) g.FillPath(b, p);
+        if (valor > 0) using (var p = Desenho.Arredondado(new RectangleF(0, 0, Math.Max(h, (float)((Width - 1) * valor)), h), h / 2)) using (var b = new SolidBrush(Cor.Ciano)) g.FillPath(b, p);
+    }
+}
+
+/// Orbe animado do Jarvis (só anima com a janela aberta).
+class Orbe : Control
+{
+    readonly System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 33 }; readonly Stopwatch rel = Stopwatch.StartNew();
+    public bool Ativo = true;
+    public Orbe() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); t.Tick += (s, e) => Invalidate(); t.Start(); }
+    protected override void Dispose(bool d) { if (d) t.Dispose(); base.Dispose(d); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent.BackColor);
+        float s = Math.Min(Width, Height), cx = Width / 2f, cy = Height / 2f, tt = (float)rel.Elapsed.TotalSeconds;
+        float pulso = Ativo ? (float)(0.5 + 0.5 * Math.Sin(tt * 2.2)) : 0.3f;
+        for (int i = 4; i >= 1; i--)  // brilho em camadas
+        {
+            float r = s * (0.30f + i * 0.035f + pulso * 0.012f);
+            using (var b = new SolidBrush(Color.FromArgb((int)(10 + 9 * (5 - i) * (0.6 + 0.4 * pulso)), Cor.Ciano))) g.FillEllipse(b, cx - r, cy - r, 2 * r, 2 * r);
+        }
+        float ra = s * 0.30f;
+        using (var p = new Pen(Cor.Ciano, s * 0.07f)) g.DrawEllipse(p, cx - ra, cy - ra, 2 * ra, 2 * ra);
+        using (var p = new Pen(Color.FromArgb(120, 165, 243, 252), s * 0.012f) { DashStyle = DashStyle.Dash })
+        {
+            float rb = s * 0.21f; g.TranslateTransform(cx, cy); g.RotateTransform(tt * 25); g.DrawEllipse(p, -rb, -rb, 2 * rb, 2 * rb); g.ResetTransform();
+        }
+        float rm = s * (0.10f + 0.012f * pulso);
+        using (var b = new SolidBrush(Color.FromArgb(165, 243, 252))) g.FillEllipse(b, cx - rm, cy - rm, 2 * rm, 2 * rm);
+    }
+}
+
+/// Notas da calibração: uma barra por "Ei Jarvis", com a linha do limite.
+class Notas : Control
+{
+    public readonly List<double> Valores = new List<double>(); public double Limite = 0.3;
+    public Notas() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent.BackColor);
+        using (var p = Desenho.Arredondado(new RectangleF(0, 0, Width - 1, Height - 1), 14)) using (var b = new SolidBrush(Cor.Cartao)) using (var c = new Pen(Cor.Linha)) { g.FillPath(b, p); g.DrawPath(c, p); }
+        float base_ = Height - 26, topo = 16, alt = base_ - topo; int n = Math.Max(10, Valores.Count); float larg = (Width - 40f) / n;
+        float yl = base_ - (float)Limite * alt;
+        using (var p = new Pen(Color.FromArgb(120, Cor.Amarelo)) { DashStyle = DashStyle.Dash }) g.DrawLine(p, 16, yl, Width - 16, yl);
+        TextRenderer.DrawText(g, "limite " + Limite.ToString("0.00"), Desenho.Fonte(8, false), new Point(18, (int)yl - 18), Cor.Amarelo);
+        for (int i = 0; i < Valores.Count; i++)
+        {
+            float h = Math.Max(4, (float)Valores[i] * alt), x = 20 + i * larg + larg * 0.2f, w = larg * 0.6f;
+            using (var p = Desenho.Arredondado(new RectangleF(x, base_ - h, w, h), Math.Min(6, w / 2))) using (var b = new SolidBrush(Valores[i] >= Limite ? Cor.Ciano : Cor.Amarelo)) g.FillPath(b, p);
+        }
+        if (Valores.Count == 0) TextRenderer.DrawText(g, "As suas tentativas aparecem aqui", Desenho.Fonte(10, false), new Rectangle(0, 0, Width, Height), Cor.Sub, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
+class Janela : Form
+{
+    [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int t);
+    [DllImport("user32")] static extern bool ReleaseCapture();
+    [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+
+    readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
+    readonly float k; string maisNova; bool ocupado;
+    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bDesinstalar, bAbrirWin;
+    Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
+
+    int S(float v) { return (int)Math.Round(v * k); }
+
+    protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ClassStyle |= 0x20000; return c; } }  // sombra
+
+    public Janela(string[] a)
+    {
+        args = a; modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
+        using (var g = CreateGraphics()) k = g.DpiX / 96f;
+        Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
+        ClientSize = new Size(S(860), S(580)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaDesinstalar();
+        Mostra(pPrincipal);
+        Shown += (s, e) => Inicia();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        try { int v = 2; DwmSetWindowAttribute(Handle, 33, ref v, 4); int esc = 1; DwmSetWindowAttribute(Handle, 20, ref esc, 4); } catch { }  // cantos redondos e moldura escura no Windows 11
+    }
+
+    Label Rotulo(Control pai, string t, float tam, bool neg, Color c, int x, int y, int w, int h)
+    {
+        var l = new Label { Text = t, Font = Desenho.Fonte(tam, neg), ForeColor = c, BackColor = Color.Transparent, Location = new Point(x, y), Size = new Size(w, h), AutoEllipsis = true };
+        pai.Controls.Add(l); return l;
+    }
+
+    Botao NovoBotao(Control pai, string t, Botao.Estilo e, int x, int y, int w, int h, float tam)
+    {
+        var b = new Botao { Text = t, Tipo = e, Location = new Point(x, y), Size = new Size(w, h), Font = Desenho.Fonte(tam, e == Botao.Estilo.Principal) };
+        pai.Controls.Add(b); return b;
+    }
+
+    void MontaTitulo()
+    {
+        var barraT = new Panel { Location = new Point(0, 0), Size = new Size(ClientSize.Width, S(44)), BackColor = Cor.Fundo };
+        MouseEventHandler arrasta = (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
+        barraT.MouseDown += arrasta; Controls.Add(barraT);
+        var t = Rotulo(barraT, "Jarvis", 10, true, Cor.Texto, S(20), S(13), S(200), S(22)); t.MouseDown += arrasta;
+        var fechar = NovoBotao(barraT, "✕", Botao.Estilo.Normal, ClientSize.Width - S(52), S(8), S(36), S(28), 9);
+        var min = NovoBotao(barraT, "—", Botao.Estilo.Normal, ClientSize.Width - S(94), S(8), S(36), S(28), 9);
+        fechar.Click += (s, e) => { if (ocupado && MessageBox.Show(this, "O Jarvis está sendo instalado. Fechar agora interrompe a instalação.", "Jarvis", MessageBoxButtons.OKCancel) != DialogResult.OK) return; Close(); };
+        min.Click += (s, e) => WindowState = FormWindowState.Minimized;
+    }
+
+    Panel Pagina()
+    {
+        var p = new Panel { Location = new Point(S(330), S(54)), Size = new Size(ClientSize.Width - S(360), ClientSize.Height - S(74)), BackColor = Cor.Fundo, Visible = false };
+        Controls.Add(p); return p;
+    }
+
+    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar }) if (x != null) x.Visible = x == p; }
+
+    void MontaPrincipal()
+    {
+        orbe = new Orbe { Location = new Point(S(28), S(80)), Size = new Size(S(280), S(280)), BackColor = Cor.Fundo }; Controls.Add(orbe);
+        Rotulo(this, "Fale \"Ei Jarvis\"", 11, false, Cor.Sub, S(28), S(380), S(280), S(26)).TextAlign = ContentAlignment.MiddleCenter;
+        bAbrirWin = NovoBotao(this, "", Botao.Estilo.Normal, S(64), S(430), S(208), S(34), 9); bAbrirWin.Visible = false;
+        bAbrirWin.Click += (s, e) => { N.DefineAbrirComWindows(!N.AbreComWindows()); AtualizaAbrirWin(); };
+
+        pPrincipal = Pagina(); var W = pPrincipal.Width;
+        lTitulo = Rotulo(pPrincipal, "Jarvis", 30, true, Cor.Texto, 0, S(6), W, S(60));
+        lSub = Rotulo(pPrincipal, "Assistente de voz que controla o seu PC", 12, false, Cor.Sub, S(2), S(66), W, S(28));
+        lVersoes = Rotulo(pPrincipal, "Conferindo versões…", 10, false, Cor.Sub, S(2), S(104), W, S(22));
+        novidades = new Panel { Location = new Point(0, S(138)), Size = new Size(W, S(168)), BackColor = Cor.Fundo }; pPrincipal.Controls.Add(novidades);
+        novidades.Paint += (s, e) => { Desenho.Suave(e.Graphics); using (var p = Desenho.Arredondado(new RectangleF(0, 0, novidades.Width - 1, novidades.Height - 1), S(14))) using (var b = new SolidBrush(Cor.Cartao)) using (var c = new Pen(Cor.Linha)) { e.Graphics.FillPath(b, p); e.Graphics.DrawPath(c, p); } };
+        lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(14), W - S(36), S(22)); lNovTitulo.BackColor = Cor.Cartao;
+        lNovidades = Rotulo(novidades, "", 9.5f, false, Cor.Sub, S(18), S(40), W - S(36), S(118)); lNovidades.BackColor = Cor.Cartao; lNovidades.AutoEllipsis = true;
+        lStatus = Rotulo(pPrincipal, "", 9.5f, false, Cor.Sub, S(2), S(322), W, S(22));
+        barra = new Barra { Location = new Point(0, S(350)), Size = new Size(W, S(8)), Visible = false }; pPrincipal.Controls.Add(barra);
+        principal = NovoBotao(pPrincipal, "…", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f); principal.Enabled = false;
+        principal.Click += (s, e) => AcaoPrincipal();
+        int y = S(436), bw = (W - S(30)) / 4;
+        bCalibrar = NovoBotao(pPrincipal, "Calibrar voz", Botao.Estilo.Normal, 0, y, bw, S(36), 9.5f);
+        bSpotify = NovoBotao(pPrincipal, "Spotify", Botao.Estilo.Normal, bw + S(10), y, bw, S(36), 9.5f);
+        bIA = NovoBotao(pPrincipal, "IA local", Botao.Estilo.Normal, 2 * (bw + S(10)), y, bw, S(36), 9.5f);
+        bDesinstalar = NovoBotao(pPrincipal, "Desinstalar", Botao.Estilo.Perigo, 3 * (bw + S(10)), y, bw, S(36), 9.5f);
+        bCalibrar.Click += (s, e) => AbreCalibrar(); bSpotify.Click += (s, e) => AbreSpotify(); bIA.Click += (s, e) => AbreIA(); bDesinstalar.Click += (s, e) => Mostra(pDesinstalar);
+    }
+
+    void AtualizaAbrirWin() { bAbrirWin.Text = (N.AbreComWindows() ? "✓ " : "") + "Abrir com o Windows"; bAbrirWin.Invalidate(); }
+
+    void Extras(bool instalado)
+    {
+        foreach (var b in new[] { bCalibrar, bSpotify, bIA, bDesinstalar }) b.Enabled = instalado && !ocupado;
+        bAbrirWin.Visible = instalado; if (instalado) AtualizaAbrirWin();
+    }
+
+    // ---------- estado e botão principal ----------
+    void Inicia()
+    {
+        var aux = Application.ExecutablePath + ".old"; try { if (File.Exists(aux)) File.Delete(aux); } catch { }
+        Extras(N.Instalado()); lStatus.Text = "Conferindo se há versão nova…";
+        Task.Factory.StartNew(() =>
+        {
+            var v = N.VersaoMaisNova();
+            if (N.AutoAtualizar(v, args, Programa.VERSAO)) { Invoke((Action)(() => { ocupado = false; Close(); })); return; }
+            var nov = v != null ? N.Novidades(v) : null;
+            Invoke((Action)(() => MostraEstado(v, nov)));
+        });
+    }
+
+    string Estado()
+    {
+        if (!N.Instalado()) return "Instalar";
+        if (maisNova != null && N.Compara(maisNova, N.VersaoInstalada()) > 0) return "Atualizar e abrir";
+        return "Abrir";
+    }
+
+    void MostraEstado(string v, string nov)
+    {
+        maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
+        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
+        lVersoes.Text = "Instalada: " + (inst ?? "nenhuma") + "     ·     Mais nova: " + (v ?? "sem internet agora");
+        lNovTitulo.Text = v != null ? "Novidades da " + v : "Novidades";
+        lNovidades.Text = nov != null ? Limpa(nov) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
+        lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Instala em " + N.Raiz + ". Não precisa de administrador." : "";
+        Extras(inst != null && N.Instalado());
+        N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
+        if (modoDesinstalar && N.Instalado()) { Mostra(pDesinstalar); if (args.Contains("/sim")) bSim.Clicar(); }
+        else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(); bComecar.Clicar(); }
+        else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
+    }
+
+    static string Limpa(string md)
+    {
+        var linhas = md.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Select(l => l.StartsWith("- ") || l.StartsWith("* ") ? "•  " + l.Substring(2) : l.TrimStart('#', ' '));
+        return string.Join("\n", linhas.Take(7));
+    }
+
+    void AcaoPrincipal()
+    {
+        var est = Estado();
+        if (est == "Abrir") { N.AbrirJarvis(maisNova == null ? "Sem internet: não deu pra conferir atualização" : null); Close(); return; }
+        Roda(est == "Instalar" ? "Instalando" : "Atualizando", (msg, prog) => N.InstalarOuAtualizar(maisNova, msg, prog), () =>
+        {
+            if (est == "Instalar" && !N.AbreComWindows()) N.DefineAbrirComWindows(true);  // padrão: abre com o Windows (dá pra desligar no botão)
+            N.AbrirJarvis(null);
+            principal.Text = "Jarvis aberto"; lStatus.Text = "Pronto! Fale \"Ei Jarvis\". Pode fechar esta janela.";
+            if (fecharAoTerminar || modoAtualizar) Close();
+        });
+    }
+
+    /// Roda um trabalho pesado fora da tela, com barra e mensagens; erro em português com o caminho do log.
+    void Roda(string titulo, Action<Action<string>, Action<double>> trabalho, Action fim)
+    {
+        ocupado = true; principal.Enabled = false; principal.Text = titulo + "…"; barra.Visible = true; barra.Valor = 0; Extras(false);
+        Action<string> msg = m => BeginInvoke((Action)(() => lStatus.Text = m));
+        Action<double> prog = p => BeginInvoke((Action)(() => barra.Valor = p));
+        Task.Factory.StartNew(() =>
+        {
+            try { trabalho(msg, prog); BeginInvoke((Action)(() => { ocupado = false; barra.Valor = 1; Extras(N.Instalado()); principal.Enabled = true; if (fim != null) fim(); })); }
+            catch (Exception ex)
+            {
+                N.Log("ERRO: " + ex);
+                BeginInvoke((Action)(() =>
+                {
+                    ocupado = false; barra.Visible = false; principal.Enabled = true; principal.Text = "Tentar de novo"; Extras(N.Instalado());
+                    lStatus.ForeColor = Cor.Vermelho; lStatus.Text = "Deu erro: " + ex.Message + "  Detalhes em " + N.LogPath;
+                    if (fecharAoTerminar) Close();
+                }));
+            }
+        }, TaskCreationOptions.LongRunning);
+    }
+
+    // ---------- calibrar a voz ----------
+    Notas notas; Label lCalib, lSugestao; Botao bComecar, bSalvarCal; Process procCal; double sugerido = 0.3; bool reabrirDepois;
+
+    void MontaCalibrar()
+    {
+        pCalibrar = Pagina(); var W = pCalibrar.Width;
+        Rotulo(pCalibrar, "Calibrar a voz", 24, true, Cor.Texto, 0, S(6), W, S(48));
+        lCalib = Rotulo(pCalibrar, "Clique em Começar e fale \"Ei Jarvis\" umas 6 vezes, com uma pausa entre elas. Se puder, teste também com música tocando.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(48));
+        notas = new Notas { Location = new Point(0, S(118)), Size = new Size(W, S(190)) }; pCalibrar.Controls.Add(notas);
+        lSugestao = Rotulo(pCalibrar, "", 10.5f, false, Cor.Texto, S(2), S(318), W, S(44));
+        bComecar = NovoBotao(pCalibrar, "Começar", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
+        bSalvarCal = NovoBotao(pCalibrar, "Salvar e voltar", Botao.Estilo.Normal, 0, S(436), (W - S(10)) / 2, S(36), 9.5f);
+        var voltar = NovoBotao(pCalibrar, "Voltar sem salvar", Botao.Estilo.Normal, (W + S(10)) / 2, S(436), (W - S(10)) / 2, S(36), 9.5f);
+        bSalvarCal.Enabled = false;
+        bComecar.Click += (s, e) => ComecaCalibrar();
+        bSalvarCal.Click += (s, e) => { N.SalvarConfig("sensibilidade", sugerido); FechaCalibrar(); };
+        voltar.Click += (s, e) => FechaCalibrar();
+    }
+
+    void AbreCalibrar()
+    {
+        notas.Valores.Clear(); var lim = N.ConfigEfetiva("sensibilidade"); notas.Limite = lim != null ? Convert.ToDouble(lim) : 0.3; notas.Invalidate();
+        lSugestao.Text = ""; bSalvarCal.Enabled = false; bComecar.Enabled = true; bComecar.Text = "Começar"; Mostra(pCalibrar);
+    }
+
+    void ComecaCalibrar()
+    {
+        bComecar.Enabled = false; bComecar.Text = "Preparando o microfone…";
+        Task.Factory.StartNew(() =>
+        {
+            reabrirDepois = N.JarvisRodando(); N.FecharJarvis();  // o Jarvis aberto responderia a cada "Ei Jarvis"
+            procCal = N.Iniciar(Path.Combine(N.Py, "python.exe"), "\"" + Path.Combine(N.App, "jarvis.py") + "\" --calibrar-json", N.App, l => BeginInvoke((Action)(() => LinhaCalib(l))));
+        });
+    }
+
+    void LinhaCalib(string l)
+    {
+        if (l.StartsWith("PRONTO")) { bComecar.Text = "Ouvindo… fale \"Ei Jarvis\""; return; }
+        if (!l.StartsWith("NOTA ")) return;
+        double n; if (!double.TryParse(l.Substring(5), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out n)) return;
+        if (n < 0.15) return;  // som parecido, não um "Ei Jarvis"
+        notas.Valores.Add(n); notas.Invalidate();
+        var ord = notas.Valores.OrderBy(x => x).ToList(); var q = ord[ord.Count / 4];
+        sugerido = q >= 0.45 ? 0.3 : Math.Max(0.25, Math.Round(q * 0.7, 2));
+        lSugestao.Text = notas.Valores.Count + " tentativa(s), notas de " + ord.First().ToString("0.00") + " a " + ord.Last().ToString("0.00") + ".  Limite sugerido: " + sugerido.ToString("0.00") + (notas.Valores.Count < 4 ? "  (fale mais algumas vezes)" : "");
+        bSalvarCal.Enabled = notas.Valores.Count >= 3;
+    }
+
+    void FechaCalibrar()
+    {
+        try { if (procCal != null && !procCal.HasExited) procCal.Kill(); } catch { }
+        procCal = null; N.EncerraProcessosDoRuntime();
+        if (reabrirDepois) { N.AbrirJarvis(null); reabrirDepois = false; }
+        Mostra(pPrincipal);
+    }
+
+    // ---------- Spotify ----------
+    TextBox tCid; Label lSpot;
+    void MontaSpotify()
+    {
+        pSpotify = Pagina(); var W = pSpotify.Width;
+        Rotulo(pSpotify, "Spotify (opcional)", 24, true, Cor.Texto, 0, S(6), W, S(48));
+        Rotulo(pSpotify, "Sem configurar nada, o Jarvis já pausa, pula, mexe no volume e diz que música está tocando. Pra ele tocar a música exata que você pedir, cole aqui o Client ID do seu app do Spotify (precisa de Premium).", 10.5f, false, Cor.Sub, S(2), S(60), W, S(70));
+        var link = NovoBotao(pSpotify, "Como pegar o Client ID (2 minutos)", Botao.Estilo.Normal, 0, S(140), W, S(36), 9.5f);
+        link.Click += (s, e) => Process.Start(new ProcessStartInfo("https://ei-jarvis.vercel.app/#spotify") { UseShellExecute = true });
+        tCid = new TextBox { Location = new Point(0, S(196)), Size = new Size(W, S(34)), Font = Desenho.Fonte(12, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+        pSpotify.Controls.Add(tCid);
+        lSpot = Rotulo(pSpotify, "", 10, false, Cor.Sub, S(2), S(244), W, S(60));
+        var conectar = NovoBotao(pSpotify, "Conectar", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
+        var voltar = NovoBotao(pSpotify, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        voltar.Click += (s, e) => Mostra(pPrincipal);
+        conectar.Click += (s, e) =>
+        {
+            var cid = tCid.Text.Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(cid, "^[0-9a-fA-F]{32}$")) { lSpot.ForeColor = Cor.Amarelo; lSpot.Text = "O Client ID tem 32 letras e números. Copie de novo da página do seu app no Spotify."; return; }
+            N.SalvarConfig("spotify_client_id", cid); conectar.Enabled = false; lSpot.ForeColor = Cor.Sub;
+            lSpot.Text = "Abrindo o Spotify no navegador: clique em Concordo e volte aqui.";
+            Task.Factory.StartNew(() =>
+            {
+                var cod = N.Rodar(Path.Combine(N.Py, "python.exe"), "-c \"import caminhos, spotify; spotify.token(caminhos.config()['spotify_client_id']); print('OK')\"", N.App, null);
+                BeginInvoke((Action)(() => { conectar.Enabled = true; lSpot.ForeColor = cod == 0 ? Cor.Verde : Cor.Vermelho; lSpot.Text = cod == 0 ? "Spotify conectado. Pode pedir: \"Ei Jarvis, toca...\"" : "Não deu pra conectar. Confira o Client ID e o endereço de retorno. Detalhes em " + N.LogPath; }));
+            });
+        };
+    }
+
+    void AbreSpotify() { var c = N.ConfigEfetiva("spotify_client_id"); tCid.Text = c != null ? c.ToString() : ""; lSpot.Text = File.Exists(Path.Combine(N.Dados, "spotify_token.json")) ? "Já conectado." : ""; lSpot.ForeColor = Cor.Verde; Mostra(pSpotify); }
+
+    // ---------- IA local ----------
+    Label lIA; Botao bIAacao; Barra barraIA;
+    void MontaIA()
+    {
+        pIA = Pagina(); var W = pIA.Width;
+        Rotulo(pIA, "IA local (opcional)", 24, true, Cor.Texto, 0, S(6), W, S(48));
+        Rotulo(pIA, "Pra pedidos fora do comum e perguntas, uma IA roda no seu PC, só no processador e sem placa de vídeo. Ocupa uns 4 GB e só liga quando um pedido precisa dela.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(70));
+        lIA = Rotulo(pIA, "", 10.5f, false, Cor.Texto, S(2), S(150), W, S(60));
+        barraIA = new Barra { Location = new Point(0, S(350)), Size = new Size(W, S(8)), Visible = false }; pIA.Controls.Add(barraIA);
+        bIAacao = NovoBotao(pIA, "", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
+        var voltar = NovoBotao(pIA, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        voltar.Click += (s, e) => { if (!ocupado) Mostra(pPrincipal); };
+        bIAacao.Click += (s, e) =>
+        {
+            var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var ligada = string.Equals(Convert.ToString(N.ConfigEfetiva("cerebro")), "local");
+            if (pronta) { N.SalvarConfig("cerebro", ligada ? "nenhum" : "local"); AtualizaIA(); return; }
+            ocupado = true; bIAacao.Enabled = false; barraIA.Visible = true;
+            Action<string> msg = m => BeginInvoke((Action)(() => lIA.Text = m)); Action<double> prog = p => BeginInvoke((Action)(() => barraIA.Valor = p));
+            Task.Factory.StartNew(() =>
+            {
+                try { N.InstalarIA(msg, prog); BeginInvoke((Action)(() => { ocupado = false; barraIA.Visible = false; bIAacao.Enabled = true; AtualizaIA(); })); }
+                catch (Exception ex) { N.Log("ERRO IA: " + ex); BeginInvoke((Action)(() => { ocupado = false; bIAacao.Enabled = true; lIA.ForeColor = Cor.Vermelho; lIA.Text = "Deu erro: " + ex.Message + "  Detalhes em " + N.LogPath; })); }
+            }, TaskCreationOptions.LongRunning);
+        };
+    }
+
+    void AtualizaIA()
+    {
+        var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var ligada = string.Equals(Convert.ToString(N.ConfigEfetiva("cerebro")), "local");
+        lIA.ForeColor = pronta && ligada ? Cor.Verde : Cor.Texto;
+        lIA.Text = pronta ? (ligada ? "Instalada e ligada." : "Instalada, mas desligada.") : "Não instalada.";
+        bIAacao.Text = pronta ? (ligada ? "Desligar a IA local" : "Ligar a IA local") : "Instalar a IA local (≈ 4 GB)";
+    }
+
+    void AbreIA() { AtualizaIA(); Mostra(pIA); }
+
+    // ---------- desinstalar ----------
+    Botao bSim;
+    void MontaDesinstalar()
+    {
+        pDesinstalar = Pagina(); var W = pDesinstalar.Width;
+        Rotulo(pDesinstalar, "Desinstalar o Jarvis?", 24, true, Cor.Texto, 0, S(6), W, S(48));
+        var l = Rotulo(pDesinstalar, "Remove o programa, o Python embutido, os modelos de voz, os atalhos e a abertura com o Windows.\n\nSuas configurações (Spotify, calibração, correções) ficam guardadas em " + N.Dados + ", caso você instale de novo.", 10.5f, false, Cor.Sub, S(2), S(64), W, S(150));
+        var sim = NovoBotao(pDesinstalar, "Desinstalar", Botao.Estilo.Perigo, 0, S(370), W, S(52), 12.5f); bSim = sim;
+        var nao = NovoBotao(pDesinstalar, "Cancelar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        nao.Click += (s, e) => { if (modoDesinstalar) Close(); else Mostra(pPrincipal); };
+        sim.Click += (s, e) =>
+        {
+            sim.Enabled = nao.Enabled = false; ocupado = true;
+            Task.Factory.StartNew(() =>
+            {
+                try { N.Desinstalar(m => BeginInvoke((Action)(() => l.Text = m))); }
+                catch (Exception ex) { N.Log("ERRO desinstalar: " + ex); BeginInvoke((Action)(() => l.Text = "Deu erro: " + ex.Message)); }
+                BeginInvoke((Action)(() => { ocupado = false; nao.Enabled = true; nao.Text = "Fechar"; nao.Click += (s2, e2) => Close(); if (fecharAoTerminar) Close(); }));
+            });
+        };
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (procCal != null) { try { if (!procCal.HasExited) procCal.Kill(); } catch { } N.EncerraProcessosDoRuntime(); if (reabrirDepois) N.AbrirJarvis(null); }
+        base.OnFormClosing(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using (var p = new Pen(Cor.Linha)) e.Graphics.DrawLine(p, S(310), S(70), S(310), ClientSize.Height - S(30));
+    }
+}
+
+static class Programa
+{
+    public const string VERSAO = Versao.TEXTO;
+    [DllImport("user32")] static extern bool SetProcessDPIAware();
+    [DllImport("user32")] static extern bool ShowWindow(IntPtr h, int c);
+    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        System.Net.ServicePointManager.SecurityProtocol |= (System.Net.SecurityProtocolType)3072;  // TLS 1.2
+        try { SetProcessDPIAware(); } catch { }
+        Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+        bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);
+        if (!criado && !args.Contains("/atualizar"))  // só um launcher por vez: traz pra frente o que já está aberto
+        {
+            var eu = Process.GetCurrentProcess();
+            foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero) { ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
+            return;
+        }
+        N.Log("launcher " + VERSAO + " aberto com: " + string.Join(" ", args) + " | em " + Application.ExecutablePath);
+
+        // atalho "Jarvis" (/abrir): sem janela, a não ser que tenha atualização ou falte instalar
+        if (args.Contains("/abrir") && N.Instalado())
+        {
+            var v = N.VersaoMaisNova();
+            if (N.AutoAtualizar(v, args, VERSAO)) return;
+            if (v == null) { N.AbrirJarvis("Sem internet: não deu pra conferir atualização"); return; }
+            if (N.Compara(v, N.VersaoInstalada()) <= 0) { N.AbrirJarvis(null); return; }
+        }
+        Application.Run(new Janela(args));
+        GC.KeepAlive(unico);
+    }
+}

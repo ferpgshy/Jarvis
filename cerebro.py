@@ -1,7 +1,8 @@
 """Só entra quando as regras não resolvem. Escolhe modelo e esforço pelo tamanho do pedido."""
 import datetime, json, os, pathlib, re, shutil, subprocess, tempfile, time
 import requests
-AQUI = pathlib.Path(__file__).parent; GASTO = AQUI / "gasto.json"
+import caminhos
+AQUI = caminhos.CODIGO; GASTO = caminhos.DADOS / "gasto.json"
 SISTEMA = """Você é o Jarvis, assistente de voz que controla um PC com Windows 11. Responda SOMENTE um JSON, sem markdown:
 {"fala": "frase curta em português do Brasil, vai ser lida em voz alta", "acoes": [{"acao": "nome", "args": {}}], "continuar": false, "nivel": 1}
 Ações: abrir{nome} fechar{nome,forcar} pesquisar{texto,onde:google|youtube|steam|github|amazon} youtube{busca} tocar{busca,tipo:track|artist|album|playlist|curtidas|retomar|artista_atual|album_atual} spotify{cmd:fila|aleatorio|sem_aleatorio|repetir|repetir_tudo|sem_repetir|curtir|descurtir|inicio|pular_segundos,busca} midia{cmd:pausar|tocar|proxima|anterior}

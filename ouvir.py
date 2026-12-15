@@ -1,7 +1,8 @@
 """Ouvido: wake word sempre ligada (bem leve) e fala->texto carregada só quando chamado. Tudo na CPU."""
 import os, pathlib, re, threading, time
 import numpy as np, onnxruntime as ort
-M = pathlib.Path(__file__).parent / "modelos"; BLOCO = 1280  # 80 ms a 16 kHz
+import caminhos
+M = caminhos.MODELOS; BLOCO = 1280  # 80 ms a 16 kHz
 
 class Wake:
     def __init__(s):

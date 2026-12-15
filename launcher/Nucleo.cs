@@ -1,0 +1,509 @@
+// Jarvis-Launcher: parte sem interface. Baixa, instala, atualiza, abre, fecha e desinstala o Jarvis.
+// C# 5 (compilador do próprio Windows). Nenhum terminal aparece: todo processo roda com CreateNoWindow.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Management;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+static class N
+{
+    public static readonly string Raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jarvis");
+    public static string App { get { return Path.Combine(Raiz, "app"); } }
+    public static string Runtime { get { return Path.Combine(Raiz, "runtime"); } }
+    public static string Py { get { return Path.Combine(Runtime, "python"); } }
+    public static string Dados { get { return Path.Combine(Raiz, "dados"); } }          // preservado ao desinstalar
+    public static string Modelos { get { return Path.Combine(Raiz, "modelos"); } }
+    public static string ExeInstalado { get { return Path.Combine(Raiz, "Jarvis-Launcher.exe"); } }
+    public static string LogPath { get { return Path.Combine(Raiz, "launcher.log"); } }
+    public static readonly string Base = (Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_BASE") ?? "https://github.com/ferpgshy/Jarvis").TrimEnd('/');
+    const string PYTHON_EMBED = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip";
+    const string GET_PIP = "https://bootstrap.pypa.io/get-pip.py";
+    const string OLLAMA_SETUP = "https://ollama.com/download/OllamaSetup.exe";
+    public const string MODELO_IA = "qwen3.5:4b";
+
+    // ---------- registro ----------
+    static readonly object travaLog = new object();
+    public static void Log(string s)
+    {
+        try { lock (travaLog) { Directory.CreateDirectory(Raiz); File.AppendAllText(LogPath, DateTime.Now.ToString("dd/MM HH:mm:ss ") + s + "\r\n", Encoding.UTF8); } }
+        catch { }
+    }
+
+    // ---------- versões ----------
+    public static int Compara(string a, string b)
+    {
+        var pa = (a ?? "0").Split('.').Select(x => { int n; return int.TryParse(x, out n) ? n : 0; }).ToList();
+        var pb = (b ?? "0").Split('.').Select(x => { int n; return int.TryParse(x, out n) ? n : 0; }).ToList();
+        while (pa.Count < pb.Count) pa.Add(0); while (pb.Count < pa.Count) pb.Add(0);
+        for (int i = 0; i < pa.Count; i++) if (pa[i] != pb[i]) return pa[i].CompareTo(pb[i]);
+        return 0;
+    }
+
+    public static string VersaoInstalada()
+    {
+        var f = Path.Combine(App, "versao.py");
+        if (!File.Exists(f)) return null;
+        var m = Regex.Match(File.ReadAllText(f), "VERSAO\\s*=\\s*\"([\\d.]+)\"");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    public static bool Instalado()
+    {
+        return VersaoInstalada() != null && File.Exists(Path.Combine(Py, "pythonw.exe")) && File.Exists(Path.Combine(Modelos, "parakeet", "ok"));
+    }
+
+    /// Versão mais nova publicada: pede /releases/latest SEM seguir o redirecionamento e lê o Location. A API só como reserva. null = sem internet.
+    public static string VersaoMaisNova()
+    {
+        try
+        {
+            var r = (HttpWebRequest)WebRequest.Create(Base + "/releases/latest");
+            r.AllowAutoRedirect = false; r.Timeout = 7000; r.UserAgent = "Jarvis-Launcher";
+            using (var resp = (HttpWebResponse)r.GetResponse())
+            {
+                var m = Regex.Match(resp.Headers["Location"] ?? "", "/tag/v?([\\d.]+)");
+                if (m.Success) return m.Groups[1].Value;
+            }
+        }
+        catch (Exception e) { Log("versão (redirecionamento): " + e.Message); }
+        if (Base.StartsWith("https://github.com/"))
+        {
+            try
+            {
+                using (var w = new WebClient())
+                {
+                    w.Headers["User-Agent"] = "Jarvis-Launcher";
+                    var j = w.DownloadString("https://api.github.com/repos/" + Base.Substring(19) + "/releases/latest");
+                    var m = Regex.Match(j, "\"tag_name\"\\s*:\\s*\"v?([\\d.]+)\"");
+                    if (m.Success) return m.Groups[1].Value;
+                }
+            }
+            catch (Exception e) { Log("versão (API): " + e.Message); }
+        }
+        return null;
+    }
+
+    /// Novidades da versão: a seção dela no CHANGELOG.md da tag.
+    public static string Novidades(string versao)
+    {
+        try
+        {
+            string txt;
+            using (var w = new WebClient()) { w.Headers["User-Agent"] = "Jarvis-Launcher"; w.Encoding = Encoding.UTF8; txt = w.DownloadString(Base + "/raw/v" + versao + "/CHANGELOG.md"); }
+            var m = Regex.Match(txt, "^##\\s*\\[?v?" + Regex.Escape(versao) + "\\]?[^\\n]*\\n(.*?)(?=^##\\s|\\z)", RegexOptions.Multiline | RegexOptions.Singleline);
+            return m.Success ? m.Groups[1].Value.Trim() : null;
+        }
+        catch (Exception e) { Log("novidades: " + e.Message); return null; }
+    }
+
+    // ---------- download ----------
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool DeleteFile(string p);
+    public static void TiraMarcaDaWeb(string arquivo) { DeleteFile(arquivo + ":Zone.Identifier"); }
+
+    public static void Baixar(string url, string destino, Action<long, long> prog)
+    {
+        Log("baixando " + url);
+        var parcial = destino + ".parcial";
+        var r = (HttpWebRequest)WebRequest.Create(url);
+        r.UserAgent = "Jarvis-Launcher"; r.Timeout = 30000; r.ReadWriteTimeout = 120000; r.AllowAutoRedirect = true;
+        using (var resp = r.GetResponse())
+        using (var s = resp.GetResponseStream())
+        using (var f = File.Create(parcial))
+        {
+            long total = resp.ContentLength, feito = 0; var buf = new byte[1 << 16]; int n; var t = Stopwatch.StartNew();
+            while ((n = s.Read(buf, 0, buf.Length)) > 0)
+            {
+                f.Write(buf, 0, n); feito += n;
+                if (t.ElapsedMilliseconds > 120 && prog != null) { prog(feito, total); t.Restart(); }
+            }
+            if (prog != null) prog(feito, total);
+        }
+        if (File.Exists(destino)) File.Delete(destino);
+        File.Move(parcial, destino); TiraMarcaDaWeb(destino);
+    }
+
+    // ---------- processos escondidos ----------
+    public static void Ambiente(ProcessStartInfo psi)
+    {
+        psi.EnvironmentVariables["JARVIS_DADOS"] = Dados;
+        psi.EnvironmentVariables["JARVIS_MODELOS"] = Modelos;
+        psi.EnvironmentVariables["JARVIS_LAUNCHER"] = ExeInstalado;
+        psi.EnvironmentVariables["JARVIS_REPO_BASE"] = Base;
+        psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+        psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+        psi.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
+        psi.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";  // nunca usar bibliotecas do Python do usuário: o Jarvis tem as dele
+        psi.EnvironmentVariables.Remove("PYTHONPATH"); psi.EnvironmentVariables.Remove("PYTHONHOME");
+    }
+
+    public static Process Iniciar(string exe, string args, string pasta, Action<string> linha)
+    {
+        var psi = new ProcessStartInfo(exe, args)
+        {
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = pasta,
+            RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+        };
+        Ambiente(psi);
+        var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        DataReceivedEventHandler h = (s, e) => { if (e.Data != null) { Log("  | " + e.Data); if (linha != null) linha(e.Data); } };
+        p.OutputDataReceived += h; p.ErrorDataReceived += h;
+        Log("rodando: " + exe + " " + args);
+        p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+        return p;
+    }
+
+    public static int Rodar(string exe, string args, string pasta, Action<string> linha)
+    {
+        using (var p = Iniciar(exe, args, pasta, linha)) { p.WaitForExit(); Log("saída " + p.ExitCode); return p.ExitCode; }
+    }
+
+    // ---------- o Jarvis rodando ----------
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr OpenMutex(uint acesso, bool herda, string nome);
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr OpenEvent(uint acesso, bool herda, string nome);
+    [DllImport("kernel32")] static extern bool SetEvent(IntPtr h);
+    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
+
+    public static bool JarvisRodando()
+    {
+        var h = OpenMutex(0x00100000, false, "Local\\JarvisAssistenteVoz");
+        if (h == IntPtr.Zero) return false;
+        CloseHandle(h); return true;
+    }
+
+    static void Avisa(string evento)
+    {
+        var e = OpenEvent(0x0002, false, evento);
+        if (e != IntPtr.Zero) { SetEvent(e); CloseHandle(e); }
+    }
+
+    /// Pede pro Jarvis fechar (evento com nome), espera ele sair; só se não sair em 10 s, encerra os processos do runtime.
+    public static void FecharJarvis()
+    {
+        if (JarvisRodando())
+        {
+            Log("pedindo pro Jarvis fechar"); Avisa("Local\\JarvisAssistenteSair");
+            for (int i = 0; i < 40 && JarvisRodando(); i++) Thread.Sleep(250);
+        }
+        EncerraProcessosDoRuntime();
+    }
+
+    /// Processos do Python embutido (Jarvis, voz, pip) e do servidor de IA que o Jarvis abriu: nunca sobrescrever arquivo em uso.
+    public static void EncerraProcessosDoRuntime()
+    {
+        try
+        {
+            using (var q = new ManagementObjectSearcher("SELECT ProcessId, ExecutablePath, CommandLine FROM Win32_Process WHERE Name='python.exe' OR Name='pythonw.exe'"))
+                foreach (ManagementObject o in q.Get())
+                {
+                    var exe = (o["ExecutablePath"] ?? "").ToString(); var cmd = (o["CommandLine"] ?? "").ToString();
+                    if (exe.StartsWith(Runtime, StringComparison.OrdinalIgnoreCase) || cmd.IndexOf(App, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        try { Process.GetProcessById(Convert.ToInt32(o["ProcessId"])).Kill(); Log("encerrado " + o["ProcessId"]); } catch { }
+                    }
+                }
+        }
+        catch (Exception e) { Log("encerrar: " + e.Message); }
+        Thread.Sleep(300);
+    }
+
+    public static void AbrirJarvis(string aviso)
+    {
+        if (JarvisRodando()) { Avisa("Local\\JarvisAssistenteMostrar"); return; }
+        var psi = new ProcessStartInfo(Path.Combine(Py, "pythonw.exe"), "\"" + Path.Combine(App, "jarvis.py") + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = App };
+        Ambiente(psi);
+        if (aviso != null) psi.EnvironmentVariables["JARVIS_AVISO"] = aviso;
+        Log("abrindo o Jarvis" + (aviso != null ? " (" + aviso + ")" : ""));
+        Process.Start(psi);
+    }
+
+    // ---------- config do usuário (dados/config.json) ----------
+    public static Dictionary<string, object> LerConfig()
+    {
+        var f = Path.Combine(Dados, "config.json");
+        try { if (File.Exists(f)) return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(f, Encoding.UTF8)); }
+        catch (Exception e) { Log("config: " + e.Message); }
+        return new Dictionary<string, object>();
+    }
+
+    public static object ConfigEfetiva(string chave)
+    {
+        var u = LerConfig(); if (u.ContainsKey(chave)) return u[chave];
+        try
+        {
+            var p = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(App, "config.padrao.json"), Encoding.UTF8));
+            return p.ContainsKey(chave) ? p[chave] : null;
+        }
+        catch { return null; }
+    }
+
+    public static void SalvarConfig(string chave, object valor)
+    {
+        Directory.CreateDirectory(Dados);
+        var c = LerConfig(); c[chave] = valor;
+        File.WriteAllText(Path.Combine(Dados, "config.json"), new JavaScriptSerializer().Serialize(c), new UTF8Encoding(false));
+        Log("config: " + chave + " = " + valor);
+    }
+
+    // ---------- instalar / atualizar ----------
+    static double Faixa(double ini, double fim, long feito, long total) { return total > 0 ? ini + (fim - ini) * Math.Min(1.0, (double)feito / total) : ini; }
+
+    public static void InstalarOuAtualizar(string versao, Action<string> msg, Action<double> prog)
+    {
+        Directory.CreateDirectory(Raiz); Directory.CreateDirectory(Dados);
+        Log("===== instalar/atualizar para " + versao + " =====");
+        msg("Fechando o Jarvis, se estiver aberto"); FecharJarvis();
+
+        // 1) o programa: zip da tag
+        var tmp = Path.Combine(Path.GetTempPath(), "jarvis-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(tmp);
+        try
+        {
+            var zip = Path.Combine(tmp, "jarvis.zip");
+            msg("Baixando o Jarvis " + versao);
+            Baixar(Base + "/archive/refs/tags/v" + versao + ".zip", zip, (f, t) => prog(Faixa(0.00, 0.04, f, t)));
+            msg("Preparando os arquivos");
+            var ext = Path.Combine(tmp, "x"); ZipFile.ExtractToDirectory(zip, ext);
+            var pastas = Directory.GetDirectories(ext); var origem = pastas.Length == 1 ? pastas[0] : ext;
+            var novo = App + ".novo"; ApagaPasta(novo);
+            CopiaPasta(origem, novo, new[] { "site", "launcher", ".github", "tests", "ferramentas", "dist" });
+            foreach (var a in Directory.GetFiles(novo, "*", SearchOption.AllDirectories)) TiraMarcaDaWeb(a);
+            var velho = App + ".velho"; ApagaPasta(velho);
+            if (Directory.Exists(App)) Directory.Move(App, velho);
+            Directory.Move(novo, App); ApagaPasta(velho);
+        }
+        finally { ApagaPasta(tmp); }
+        prog(0.05);
+
+        // 2) Python embutido (o usuário não instala nada)
+        if (!File.Exists(Path.Combine(Py, "python.exe")))
+        {
+            msg("Baixando o Python embutido");
+            var z = Path.Combine(Path.GetTempPath(), "jarvis-python.zip");
+            Baixar(PYTHON_EMBED, z, (f, t) => prog(Faixa(0.05, 0.09, f, t)));
+            ApagaPasta(Py); Directory.CreateDirectory(Py); ZipFile.ExtractToDirectory(z, Py); File.Delete(z);
+            var pth = Directory.GetFiles(Py, "python*._pth").First();
+            var linhas = File.ReadAllLines(pth).Select(l => l.Trim() == "#import site" ? "import site" : l).ToList();
+            if (!linhas.Contains("..\\..\\app")) linhas.Add("..\\..\\app");  // o código do Jarvis no caminho de importação
+            File.WriteAllLines(pth, linhas);
+            msg("Preparando o instalador de bibliotecas");
+            var gp = Path.Combine(Py, "get-pip.py"); Baixar(GET_PIP, gp, null);
+            if (Rodar(Path.Combine(Py, "python.exe"), "\"" + gp + "\" --no-warn-script-location --disable-pip-version-check", Py, null) != 0) throw new Exception("Não consegui preparar o instalador de bibliotecas do Python.");
+        }
+        prog(0.10);
+
+        // 3) bibliotecas (só quando o requirements.txt mudou)
+        var req = Path.Combine(App, "requirements.txt"); var marca = Path.Combine(Runtime, "requisitos.sha");
+        var hash = Sha(req);
+        if (!File.Exists(marca) || File.ReadAllText(marca) != hash)
+        {
+            msg("Baixando as bibliotecas do Jarvis");
+            int n = 0;
+            var r = Rodar(Path.Combine(Py, "python.exe"), "-m pip install --no-warn-script-location --disable-pip-version-check --upgrade -r \"" + req + "\"", App, l =>
+            {
+                var m = Regex.Match(l, "^(?:Collecting|Downloading)\\s+([A-Za-z0-9_.\\-]+)");
+                if (m.Success) { n++; msg("Baixando bibliotecas: " + m.Groups[1].Value); prog(Math.Min(0.45, 0.10 + n * 0.008)); }
+                if (l.StartsWith("Installing collected packages")) { msg("Instalando as bibliotecas"); prog(0.46); }
+            });
+            if (r != 0) throw new Exception("Não consegui instalar as bibliotecas do Python.");
+            File.WriteAllText(marca, hash);
+        }
+        prog(0.50);
+
+        // 4) modelos de voz (uns 700 MB; pula o que já tem)
+        msg("Baixando os modelos de voz");
+        var etapa = "";
+        var rm = Rodar(Path.Combine(Py, "python.exe"), "\"" + Path.Combine(App, "instalar.py") + "\"", App, l =>
+        {
+            if (l.StartsWith("ETAPA ")) { etapa = l.Substring(6); msg(etapa); }
+            var m = Regex.Match(l, "^PROGRESSO (\\d+) (\\d+)");
+            if (m.Success)
+            {
+                long f = long.Parse(m.Groups[1].Value), t = long.Parse(m.Groups[2].Value);
+                bool grande = etapa.Contains("reconhecimento");
+                prog(grande ? Faixa(0.55, 0.95, f, t) : Faixa(0.50, 0.55, f, t));
+                if (t > 0) msg(etapa + " · " + (f >> 20) + " de " + (t >> 20) + " MB");
+            }
+        });
+        if (rm != 0) throw new Exception("Não consegui baixar os modelos de voz.");
+        prog(0.96);
+
+        // 5) launcher no lugar certo, atalhos, Programas e Recursos
+        msg("Criando os atalhos");
+        CopiaLauncher(); Atalhos(); Registro(versao);
+        prog(1.0); msg("Pronto");
+        Log("instalado " + versao);
+    }
+
+    static string Sha(string arq)
+    {
+        using (var s = SHA256.Create()) return BitConverter.ToString(s.ComputeHash(File.ReadAllBytes(arq))).Replace("-", "");
+    }
+
+    static void CopiaLauncher()
+    {
+        var atual = System.Windows.Forms.Application.ExecutablePath;
+        if (string.Equals(Path.GetFullPath(atual), Path.GetFullPath(ExeInstalado), StringComparison.OrdinalIgnoreCase)) return;
+        try { if (File.Exists(ExeInstalado)) File.Delete(ExeInstalado); File.Copy(atual, ExeInstalado); TiraMarcaDaWeb(ExeInstalado); }
+        catch (Exception e) { Log("copiar launcher: " + e.Message); }
+    }
+
+    static string AtalhoArea { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Jarvis.lnk"); } }
+    static string AtalhoMenu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis.lnk"); } }
+
+    static void CriaAtalho(string arq, string alvo, string args)
+    {
+        var tipo = Type.GetTypeFromProgID("WScript.Shell");
+        dynamic sh = Activator.CreateInstance(tipo);
+        dynamic l = sh.CreateShortcut(arq);
+        l.TargetPath = alvo; l.Arguments = args; l.WorkingDirectory = Raiz; l.IconLocation = alvo + ",0"; l.Description = "Jarvis, assistente de voz";
+        l.Save();
+        Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh);
+    }
+
+    static void Atalhos()
+    {
+        CriaAtalho(AtalhoArea, ExeInstalado, "/abrir");
+        CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir");
+    }
+
+    const string CHAVE_DESINSTALAR = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis";
+    const string CHAVE_INICIO = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    static void Registro(string versao)
+    {
+        using (var k = Registry.CurrentUser.CreateSubKey(CHAVE_DESINSTALAR))
+        {
+            k.SetValue("DisplayName", "Jarvis"); k.SetValue("DisplayVersion", versao); k.SetValue("Publisher", "Jarvis");
+            k.SetValue("DisplayIcon", ExeInstalado); k.SetValue("InstallLocation", Raiz);
+            k.SetValue("UninstallString", "\"" + ExeInstalado + "\" /desinstalar");
+            k.SetValue("NoModify", 1, RegistryValueKind.DWord); k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+        }
+    }
+
+    public static bool AbreComWindows()
+    {
+        using (var k = Registry.CurrentUser.OpenSubKey(CHAVE_INICIO)) return k != null && k.GetValue("Jarvis") != null;
+    }
+
+    public static void DefineAbrirComWindows(bool sim)
+    {
+        using (var k = Registry.CurrentUser.CreateSubKey(CHAVE_INICIO))
+        {
+            if (sim) k.SetValue("Jarvis", "\"" + ExeInstalado + "\" /abrir"); else if (k.GetValue("Jarvis") != null) k.DeleteValue("Jarvis");
+        }
+    }
+
+    // ---------- desinstalar (preserva dados) ----------
+    public static void Desinstalar(Action<string> msg)
+    {
+        Log("===== desinstalar =====");
+        msg("Fechando o Jarvis"); FecharJarvis();
+        msg("Removendo atalhos");
+        foreach (var a in new[] { AtalhoArea, AtalhoMenu }) try { if (File.Exists(a)) File.Delete(a); } catch { }
+        DefineAbrirComWindows(false);
+        try { Registry.CurrentUser.DeleteSubKeyTree(CHAVE_DESINSTALAR, false); } catch { }
+        msg("Removendo os arquivos");
+        ApagaPasta(App); ApagaPasta(Runtime); ApagaPasta(Modelos);
+        foreach (var f in new[] { LogPath }) try { File.Delete(f); } catch { }
+        var atual = System.Windows.Forms.Application.ExecutablePath;
+        if (string.Equals(Path.GetFullPath(atual), Path.GetFullPath(ExeInstalado), StringComparison.OrdinalIgnoreCase))
+        {
+            // o .exe em uso não pode se apagar: um processo escondido apaga depois que este fechar
+            var psi = new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & del /f /q \"" + ExeInstalado + "\" & del /f /q \"" + ExeInstalado + ".old\"") { UseShellExecute = false, CreateNoWindow = true };
+            Process.Start(psi);
+        }
+        else { try { File.Delete(ExeInstalado); File.Delete(ExeInstalado + ".old"); } catch { } }
+        msg("Jarvis removido. Seus dados ficaram em " + Dados);
+    }
+
+    // ---------- o launcher se atualiza ----------
+    public static bool AutoAtualizar(string maisNova, string[] args, string versaoLauncher)
+    {
+        if (maisNova == null || Compara(maisNova, versaoLauncher) <= 0) return false;
+        var atual = System.Windows.Forms.Application.ExecutablePath; var novo = atual + ".novo";
+        try
+        {
+            Log("launcher " + versaoLauncher + " -> " + maisNova);
+            Baixar(Base + "/releases/latest/download/Jarvis-Launcher.exe", novo, null);
+            var fv = FileVersionInfo.GetVersionInfo(novo).ProductVersion;
+            if (Compara(fv, versaoLauncher) <= 0) { File.Delete(novo); Log("o launcher baixado não é mais novo (" + fv + ")"); return false; }
+            var velho = atual + ".old"; if (File.Exists(velho)) File.Delete(velho);
+            File.Move(atual, velho); File.Move(novo, atual);  // o .exe em uso pode ser renomeado, não sobrescrito
+            Process.Start(new ProcessStartInfo(atual, string.Join(" ", args.Select(a => "\"" + a + "\""))) { UseShellExecute = false });
+            return true;
+        }
+        catch (Exception e) { Log("autoatualizar: " + e.Message); try { File.Delete(novo); } catch { } return false; }
+    }
+
+    // ---------- IA local (opcional) ----------
+    static string OllamaExe { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama.exe"); } }
+    public static bool OllamaInstalado() { return File.Exists(OllamaExe); }
+    public static bool ModeloIAInstalado()
+    {
+        var p = MODELO_IA.Split(':');
+        return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", "library", p[0], p[1]));
+    }
+
+    public static void InstalarIA(Action<string> msg, Action<double> prog)
+    {
+        if (!OllamaInstalado())
+        {
+            msg("Baixando o motor de IA (Ollama)");
+            var setup = Path.Combine(Path.GetTempPath(), "OllamaSetup.exe");
+            Baixar(OLLAMA_SETUP, setup, (f, t) => prog(Faixa(0, 0.25, f, t)));
+            msg("Instalando o motor de IA");
+            Rodar(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-", Path.GetTempPath(), null);
+            try { File.Delete(setup); } catch { }
+            // o Jarvis abre o próprio servidor (só CPU, prioridade baixa): o Ollama não precisa ficar aberto com o Windows
+            try { File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Ollama.lnk")); } catch { }
+            foreach (var p in Process.GetProcessesByName("ollama app").Concat(Process.GetProcessesByName("ollama"))) try { p.Kill(); } catch { }
+        }
+        prog(0.3);
+        if (!ModeloIAInstalado())
+        {
+            msg("Baixando o modelo de IA (3,3 GB)");
+            Rodar(OllamaExe, "pull " + MODELO_IA, Raiz, l =>
+            {
+                var m = Regex.Match(l, "(\\d+)%");
+                if (m.Success) { prog(0.3 + 0.7 * int.Parse(m.Groups[1].Value) / 100.0); msg("Baixando o modelo de IA · " + m.Groups[1].Value + "%"); }
+            });
+            foreach (var p in Process.GetProcessesByName("ollama")) try { p.Kill(); } catch { }
+        }
+        if (!ModeloIAInstalado()) throw new Exception("Não consegui baixar o modelo de IA.");
+        SalvarConfig("cerebro", "local"); prog(1.0); msg("IA local pronta");
+    }
+
+    // ---------- pastas ----------
+    public static void ApagaPasta(string p)
+    {
+        if (!Directory.Exists(p)) return;
+        for (int i = 0; i < 5; i++)
+        {
+            try { Directory.Delete(p, true); return; }
+            catch (Exception e) { if (i == 4) Log("apagar " + p + ": " + e.Message); Thread.Sleep(400); }
+        }
+    }
+
+    static void CopiaPasta(string de, string para, string[] pular)
+    {
+        Directory.CreateDirectory(para);
+        var scripts = new[] { ".bat", ".cmd", ".ps1", ".vbs" };  // o usuário final nunca recebe script
+        foreach (var f in Directory.GetFiles(de)) if (!scripts.Contains(Path.GetExtension(f).ToLowerInvariant())) File.Copy(f, Path.Combine(para, Path.GetFileName(f)), true);
+        foreach (var d in Directory.GetDirectories(de))
+        {
+            var nome = Path.GetFileName(d);
+            if (pular.Contains(nome, StringComparer.OrdinalIgnoreCase)) continue;
+            CopiaPasta(d, Path.Combine(para, nome), new string[0]);
+        }
+    }
+}

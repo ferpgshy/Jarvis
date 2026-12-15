@@ -1,11 +1,13 @@
 """Jarvis: fala "Ei Jarvis" e o comando. Modo texto, sem microfone: python jarvis.py --texto"""
 import ctypes, json, pathlib, queue, re, subprocess, sys, threading, time
 import psutil
-AQUI = pathlib.Path(__file__).parent; CFG = json.loads((AQUI / "config.json").read_text(encoding="utf-8"))
-TEXTO = "--texto" in sys.argv; CALIBRAR = "--calibrar" in sys.argv
+import caminhos
+from versao import VERSAO
+AQUI, DADOS = caminhos.CODIGO, caminhos.DADOS; CFG = caminhos.config()
+TEXTO = "--texto" in sys.argv; CALIBRAR = "--calibrar" in sys.argv or "--calibrar-json" in sys.argv; CALIBRAR_JSON = "--calibrar-json" in sys.argv
 SEM_JANELA = sys.stdout is None or "--sem-janela" in sys.argv  # aberto pelo pythonw (atalho Jarvis): sem console, só a ilha
 if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB)
-    LOG = AQUI / "jarvis.log"
+    LOG = DADOS / "jarvis.log"
     sys.stdout = sys.stderr = open(LOG, "w" if LOG.exists() and LOG.stat().st_size > 2_000_000 else "a", encoding="utf-8", buffering=1)
     print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")
 import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", "")  # o processo de voz herda isso
@@ -59,6 +61,11 @@ def executar(acao, args, quieto=False):
         if voz: voz.desligar()
         if ilha: time.sleep(1.2)  # dá tempo da ilha mostrar
         sys.exit(4)
+    if acao == "atualizar_jarvis":  # abre o launcher no modo atualizar; ele fecha este Jarvis com segurança e abre de novo
+        if quieto: return "atualizar só vale por regra"
+        lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
+        if not lanc.exists(): falar("A atualização é feita pelo Jarvis-Launcher, e não achei ele aqui."); return "sem launcher"
+        falar("Abrindo o atualizador."); subprocess.Popen([str(lanc), "/atualizar"], creationflags=0x00000008); return ""
     if acao == "gasto": g = cerebro.gasto(); r = f"Hoje foram {g['chamadas']} chamadas e {g['tokens']} tokens."
     elif acao not in acoes.FUNCOES: r = f"ação desconhecida: {acao}"
     else:
@@ -102,6 +109,33 @@ def um_jarvis_so():
             if ilha: ilha.online(["Já estou rodando"])
     threading.Thread(target=espera, daemon=True).start()
 
+SAIR = threading.Event()
+def ouve_pedido_de_sair():
+    """O launcher pede pra fechar (antes de atualizar ou calibrar) por um evento com nome: fecha limpo, sem matar no meio."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateEventW.restype = ctypes.c_void_p
+    ev = k.CreateEventW(None, True, False, "Local\\JarvisAssistenteSair")
+    def espera(): k.WaitForSingleObject(ctypes.c_void_p(ev), 0xFFFFFFFF); print("O launcher pediu pra fechar."); SAIR.set()
+    threading.Thread(target=espera, daemon=True).start()
+
+def vigia_atualizacao():
+    """A cada 15 min confere se saiu versão nova (sem seguir o redirecionamento do GitHub). Sem internet, só tenta de novo depois."""
+    import requests
+    avisada = None; time.sleep(60)
+    while True:
+        try:
+            r = requests.get(caminhos.REPO + "/releases/latest", allow_redirects=False, timeout=8)
+            m = re.search(r"/tag/v?([\d.]+)", r.headers.get("Location", ""))
+            if m and versao_maior(m.group(1), VERSAO) and m.group(1) != avisada:
+                avisada = m.group(1); print(f"Versão nova disponível: {avisada}")
+                if ilha: ilha.online([f"Versão {avisada} disponível. Fale: Ei Jarvis, atualiza"])
+        except Exception: pass
+        time.sleep(15 * 60)
+
+def versao_maior(a, b):
+    """Compara número por número: 1.10 > 1.9."""
+    pa, pb = [int(x) for x in a.split(".")], [int(x) for x in b.split(".")]
+    n = max(len(pa), len(pb)); return pa + [0] * (n - len(pa)) > pb + [0] * (n - len(pb))
+
 def reiniciar_jarvis():
     """Código mudou. No cmd, o jarvis.bat reabre (saída 3). Sem janela, ele mesmo sobe a cópia nova e sai."""
     if voz: voz.desligar()
@@ -117,7 +151,7 @@ def codigo_mudou():
     """Confere a cada 3 s se algum .py ou o config.json mudou desde que o Jarvis abriu."""
     global _versao, _visto
     if time.time() - _visto < 3: return False
-    _visto = time.time(); v = max(p.stat().st_mtime for p in [*AQUI.glob("*.py"), AQUI / "config.json"])
+    _visto = time.time(); v = max(p.stat().st_mtime for p in [*AQUI.glob("*.py"), AQUI / "config.padrao.json", caminhos.CONFIG_USUARIO] if p.exists())
     if _versao is None: _versao = v
     return v != _versao
 
@@ -126,7 +160,7 @@ def status(n_apps, mic_nome):
     import shutil
     c = CFG["cerebro"]; exe_ollama = shutil.which("ollama") or (pathlib.Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")).exists())
     cerebro_ok = (c == "local" and bool(exe_ollama)) or (c == "claude" and bool(shutil.which("claude")))
-    cid = CFG.get("spotify_client_id"); token = (AQUI / "spotify_token.json").exists()
+    cid = CFG.get("spotify_client_id"); token = (DADOS / "spotify_token.json").exists()
     return [("Programas indexados", n_apps, n_apps > 0),
             ("Microfone", mic_nome, mic_nome != "não achei"),
             ("Wake word", f'"Ei Jarvis" · sensib. {CFG["sensibilidade"]}', True),
@@ -134,6 +168,15 @@ def status(n_apps, mic_nome):
             ("Spotify", "conectado" if cid and token else "falta login" if cid else "só abre a busca", bool(cid and token)),
             ("Voz", CFG.get("voz", "").replace(".onnx", "") or "padrão", True),
             ("Prioridade", "abaixo do normal", psutil.Process().nice() == psutil.BELOW_NORMAL_PRIORITY_CLASS)]
+
+def calibrar_json(wake):
+    """--calibrar-json: usado pelo launcher. Escreve PRONTO e depois uma linha "NOTA x" por "Ei Jarvis" ouvido. Roda até ser fechado."""
+    print("PRONTO", flush=True); pico, ultimo = 0.0, 0.0
+    while True:
+        try: n = wake.passo(fila.get(timeout=1))
+        except queue.Empty: continue
+        if n > 0.05: pico = max(pico, n); ultimo = time.time()
+        elif pico and time.time() - ultimo > 0.6: print(f"NOTA {pico:.3f}", flush=True); pico = 0.0; wake.reset()
 
 def calibrar(wake):
     """--calibrar: mostra a nota de cada "Ei Jarvis" e sugere o limite pra sua voz. Não executa nada."""
@@ -162,8 +205,8 @@ def calibrar(wake):
 def main():
     global voz, ilha
     codigo_mudou()  # marca a versão do código que está rodando
-    if not TEXTO: um_jarvis_so()
-    n_apps = acoes.iniciar(CFG, falar)
+    if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start()
+    n_apps = acoes.iniciar(CFG, falar) if not CALIBRAR else 0  # calibrar não precisa da lista de programas
     if CFG.get("ilha", True) and not CALIBRAR:
         from ilha import Ilha
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
@@ -188,12 +231,14 @@ def main():
         cheio = max((d["name"] for d in sd.query_devices() if d["max_input_channels"] and CFG["microfone"].lower() in d["name"].lower()), key=len)
         m = re.search(r"\((?:\d+- )?([^)]+)\)?$", cheio); mic_nome = m.group(1) if m else cheio
     with sd.InputStream(samplerate=16000, channels=1, dtype="int16", blocksize=BLOCO, device=mic, callback=lambda d, *_: fila.put(d[:, 0].copy())):
-        if CALIBRAR: return calibrar(wake)
+        if CALIBRAR: return calibrar_json(wake) if CALIBRAR_JSON else calibrar(wake)
         itens = status(n_apps, mic_nome[:30]); tela.banner(itens)
-        if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
+        aviso = os.environ.get("JARVIS_AVISO")  # o launcher avisa, por exemplo, que estava sem internet
+        if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok] + ([aviso] if aviso else []))
         quase, quase_hora = 0.0, 0.0
         import collections; recentes = collections.deque(maxlen=8)  # 0,64 s de áudio antes do disparo
         while True:
+            if SAIR.is_set(): voz.desligar(); print("Fechando a pedido do launcher."); sys.exit(0)
             try: b = fila.get(timeout=1)
             except queue.Empty: continue
             recentes.append(b); nota = wake.passo(b)

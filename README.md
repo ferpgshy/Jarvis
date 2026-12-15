@@ -1,0 +1,34 @@
+# Jarvis
+
+Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, lembretes, clima e perguntas livres. Roda no seu computador, leve e sem usar a placa de vídeo.
+
+### [⬇ Baixar o Jarvis para Windows](https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe)
+
+Um arquivo só, o `Jarvis-Launcher.exe`. Dois cliques e ele instala, atualiza e abre o Jarvis numa janela própria, sem tela preta e sem pedir administrador. Site com tudo que ele faz: **https://ei-jarvis.vercel.app**
+
+## Windows avisou que o arquivo não é reconhecido?
+
+O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na primeira vez. Clique em **Mais informações** e depois em **Executar assim mesmo**.
+
+Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
+
+<!--sha-->`gerado na publicação` (versão 1.0.0)<!--/sha-->
+
+## O que o launcher faz
+
+- **Instalar / Abrir / Atualizar e abrir**: o botão muda conforme o estado e mostra as novidades da versão nova.
+- **Calibrar voz**: você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz.
+- **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
+- **IA local (opcional)**: instala uma IA que roda só no processador, pra perguntas e pedidos fora do comum.
+- **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
+
+Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), atalhos na Área de Trabalho e no Menu Iniciar e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.
+
+## Para quem desenvolve
+
+- Código do Jarvis na raiz; launcher em `launcher/` (C# + WinForms, .NET Framework 4.x, compilado com o `csc.exe` do Windows: `python launcher/compilar.py`).
+- Versão num lugar só: `versao.py`. Tem que bater com o topo do `CHANGELOG.md` e com a tag `vX.Y.Z` (`python ferramentas/verificar_versao.py vX.Y.Z`).
+- Publicar: `python ferramentas/publicar.py` (compila, testa, procura segredos, cria o release só com o launcher e confere o zip da tag).
+- Testar o launcher sem publicar: `python ferramentas/github_falso.py` e abrir o launcher com `JARVIS_LAUNCHER_BASE=http://127.0.0.1:8765`.
+- Testes: `.venv\Scripts\python -m unittest discover -s tests` · voz sintética ponta a ponta: `.venv\Scripts\python tests\voz_sintetica.py`.
+- Rodar da pasta do projeto com console: `jarvis.bat` (modo texto: `jarvis.bat --texto`). A config padrão é `config.padrao.json`; a sua fica em `config.json` (não vai pro GitHub).

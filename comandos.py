@@ -56,6 +56,7 @@ def um(t):
     if f(rf"(?:suspend\w*|hibern\w*|coloc\w+|bot\w+) {PC}(?: (?:pra|para) dormir| em suspensao)?", t) and not t.startswith(("coloc","bot")) or re.search(rf"{PC} (?:pra|para) dormir", t): return ("suspender", {})
     if re.search(r"(?:sair|sai|encerr\w+) (?:da (?:conta|sessao)|a sessao)|logoff|log off", t): return ("sair_da_conta", {})
     if re.search(r"(?:esvazi\w*|limp\w*) (?:a )?lixeira", t): return ("esvaziar_lixeira", {})
+    if f(r"(?:atualiz\w*|instal\w* a atualizacao|faz a atualizacao)(?: (?:o |do |você |voce ))?(?:jarvis|voce|agora|ai)?", t): return ("atualizar_jarvis", {})
     # o próprio Jarvis vai dormir (encerra só ele, não o PC). "coloca o pc pra dormir" já foi pego acima como suspender.
     if f(r"(?:(?:vai|pode|hora de|ja pode|agora pode) )?(?:dormir|dorme|durma|descans\w*)(?: (?:jarvis|agora))?|"
          r"(?:se |pode se |vai se )(?:deslig\w*|encerr\w*|fech\w*|desativ\w*)|(?:deslig\w*|encerr\w*|fech\w*|desativ\w*|finaliz\w*) (?:voce|o jarvis|jarvis|o assistente)|"

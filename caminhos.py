@@ -1,0 +1,26 @@
+"""Onde ficam código, dados do usuário e modelos.
+Instalado pelo Jarvis-Launcher: código em %LOCALAPPDATA%\\Jarvis\\app e dados em %LOCALAPPDATA%\\Jarvis\\dados (JARVIS_DADOS).
+Rodando da pasta do projeto (desenvolvimento): tudo na própria pasta.
+A config é a padrão (config.padrao.json, vai no GitHub) com as mudanças do usuário por cima (dados/config.json, nunca vai)."""
+import json, os, pathlib
+CODIGO = pathlib.Path(__file__).resolve().parent
+DADOS = pathlib.Path(os.environ.get("JARVIS_DADOS") or CODIGO)
+MODELOS = pathlib.Path(os.environ.get("JARVIS_MODELOS") or (DADOS / "modelos"))
+DADOS.mkdir(parents=True, exist_ok=True)
+CONFIG_USUARIO = DADOS / "config.json"
+REPO = os.environ.get("JARVIS_REPO_BASE", "https://github.com/ferpgshy/Jarvis")  # testes apontam pra um GitHub de mentira
+
+def config():
+    base = json.loads((CODIGO / "config.padrao.json").read_text(encoding="utf-8"))
+    if CONFIG_USUARIO.exists():
+        try: meu = json.loads(CONFIG_USUARIO.read_text(encoding="utf-8-sig"))  # aceita arquivo salvo com BOM (Bloco de Notas antigo, PowerShell)
+        except (ValueError, OSError) as e: print(f"[config] {CONFIG_USUARIO} está com erro ({e}); usando a configuração padrão."); meu = {}
+        for k, v in meu.items():
+            base[k] = {**base[k], **v} if isinstance(v, dict) and isinstance(base.get(k), dict) else v
+    return base
+
+def salvar_config(**mudancas):
+    """Grava só o que o usuário mudou (o resto continua vindo da config padrão)."""
+    try: atual = json.loads(CONFIG_USUARIO.read_text(encoding="utf-8-sig")) if CONFIG_USUARIO.exists() else {}
+    except (ValueError, OSError): atual = {}
+    atual.update(mudancas); CONFIG_USUARIO.write_text(json.dumps(atual, ensure_ascii=False, indent=2), encoding="utf-8")

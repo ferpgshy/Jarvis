@@ -4,7 +4,8 @@ import base64, hashlib, http.server, json, os, pathlib, re, secrets, time, urlli
 import requests
 from rapidfuzz import fuzz
 from comandos import norm
-ARQ = pathlib.Path(__file__).with_name("spotify_token.json"); VOLTA = "http://127.0.0.1:8888/callback"; API = "https://api.spotify.com/v1"
+import caminhos
+ARQ = caminhos.DADOS / "spotify_token.json"; VOLTA = "http://127.0.0.1:8888/callback"; API = "https://api.spotify.com/v1"
 ESCOPOS = "user-modify-playback-state user-read-playback-state user-library-modify playlist-read-private"
 
 def login(cid):

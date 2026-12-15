@@ -3,7 +3,7 @@ import json, pathlib, sys, unittest
 AQUI = pathlib.Path(__file__).resolve().parent; sys.path[:0] = [str(AQUI.parent), str(AQUI)]
 from comandos import interpretar, norm
 from frases import GRUPOS
-CORRECOES = json.loads((AQUI.parent / "config.json").read_text(encoding="utf-8"))["correcoes_de_fala"]
+import caminhos; CORRECOES = caminhos.config()["correcoes_de_fala"]
 
 def bate(r, acao, args, tolerante=False):
     """r = saída do interpretar. Compara ação e só as chaves pedidas; busca/texto aceita diferença pequena se tolerante."""

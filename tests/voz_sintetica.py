@@ -11,8 +11,8 @@ from comandos import interpretar
 from ouvir import Ouvido
 from piper_tts import PiperVoice, SynthesisConfig
 
-CORR = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))["correcoes_de_fala"]
-VOZES = [p for p in sorted((RAIZ / "modelos" / "voz").glob("pt_BR-*.onnx"))]
+import caminhos; CORR = caminhos.config()["correcoes_de_fala"]
+VOZES = [p for p in sorted((caminhos.MODELOS / "voz").glob("pt_BR-*.onnx"))]
 filtro = sys.argv[1] if len(sys.argv) > 1 else ""
 
 def fala(voz, texto, ritmo):

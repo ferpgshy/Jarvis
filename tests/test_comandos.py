@@ -6,7 +6,7 @@ import json, pathlib, sys, unittest
 AQUI = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(AQUI))
 from comandos import interpretar, nivel, norm, numero, segundos
 
-CORRECOES = json.loads((AQUI / "config.json").read_text(encoding="utf-8"))["correcoes_de_fala"]
+import caminhos; CORRECOES = caminhos.config()["correcoes_de_fala"]
 
 # frase -> lista de (acao, args) esperada. None = vai pro cérebro. [] = ignora (ruído).
 CASOS = {
