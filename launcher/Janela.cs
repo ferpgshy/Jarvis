@@ -129,7 +129,8 @@ class Janela : Form
 
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
-    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bDesinstalar, bAbrirWin;
+    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bDesinstalar, bAbrirWin, bDormir; Label lFale; bool? acordado; bool dormindo;
+    readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
 
     int S(float v) { return (int)Math.Round(v * k); }
@@ -189,9 +190,12 @@ class Janela : Form
     void MontaPrincipal()
     {
         orbe = new Orbe { Location = new Point(S(28), S(80)), Size = new Size(S(280), S(280)), BackColor = Cor.Fundo }; Controls.Add(orbe);
-        Rotulo(this, "Fale \"Ei Jarvis\"", 11, false, Cor.Sub, S(28), S(380), S(280), S(26)).TextAlign = ContentAlignment.MiddleCenter;
+        lFale = Rotulo(this, "Fale \"Ei Jarvis\"", 11, false, Cor.Sub, S(28), S(380), S(280), S(26)); lFale.TextAlign = ContentAlignment.MiddleCenter;
         bAbrirWin = NovoBotao(this, "", Botao.Estilo.Normal, S(64), S(430), S(208), S(34), 9); bAbrirWin.Visible = false;
         bAbrirWin.Click += (s, e) => { N.DefineAbrirComWindows(!N.AbreComWindows()); AtualizaAbrirWin(); };
+        bDormir = NovoBotao(this, "Fazer o Jarvis dormir", Botao.Estilo.Normal, S(64), S(474), S(208), S(34), 9); bDormir.Visible = false;
+        bDormir.Click += (s, e) => Dormir();
+        vigia.Tick += (s, e) => VeSeAcordado(); vigia.Start();
 
         pPrincipal = Pagina(); var W = pPrincipal.Width;
         lTitulo = Rotulo(pPrincipal, "Jarvis", 30, true, Cor.Texto, 0, S(6), W, S(60));
@@ -211,6 +215,33 @@ class Janela : Form
         bIA = NovoBotao(pPrincipal, "IA local", Botao.Estilo.Normal, 2 * (bw + S(10)), y, bw, S(36), 9.5f);
         bDesinstalar = NovoBotao(pPrincipal, "Desinstalar", Botao.Estilo.Perigo, 3 * (bw + S(10)), y, bw, S(36), 9.5f);
         bCalibrar.Click += (s, e) => AbreCalibrar(); bSpotify.Click += (s, e) => AbreSpotify(); bIA.Click += (s, e) => AbreIA(); bDesinstalar.Click += (s, e) => Mostra(pDesinstalar);
+    }
+
+    /// Jarvis aberto ou dormindo: o orbe pulsa ou apaga, e o botão "Fazer o Jarvis dormir" só aparece com ele aberto.
+    void VeSeAcordado()
+    {
+        if (dormindo) return;
+        bool r = N.Instalado() && N.JarvisRodando();
+        if (acordado.HasValue && r == acordado.Value && bDormir.Visible == (r && !ocupado)) return;
+        acordado = r; orbe.Ativo = r || !N.Instalado();
+        lFale.Text = !N.Instalado() ? "Fale \"Ei Jarvis\"" : r ? "Acordado: fale \"Ei Jarvis\"" : "Dormindo";
+        bDormir.Visible = r && !ocupado;
+    }
+
+    /// Fecha só o Jarvis (igual a falar "Ei Jarvis, dormir"); o PC não é tocado.
+    void Dormir()
+    {
+        dormindo = true; bDormir.Enabled = false; bDormir.Text = "Fazendo dormir…";
+        Task.Factory.StartNew(() =>
+        {
+            N.FecharJarvis();
+            BeginInvoke((Action)(() =>
+            {
+                dormindo = false; bDormir.Enabled = true; bDormir.Text = "Fazer o Jarvis dormir"; VeSeAcordado();
+                if (Estado() == "Abrir") { principal.Text = "Acordar o Jarvis"; principal.Invalidate(); }
+                N.Log("Jarvis foi dormir pelo launcher");
+            }));
+        });
     }
 
     void AtualizaAbrirWin() { bAbrirWin.Text = (N.AbreComWindows() ? "✓ " : "") + "Abrir com o Windows"; bAbrirWin.Invalidate(); }
@@ -245,7 +276,7 @@ class Janela : Form
     void MostraEstado(string v, string nov)
     {
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
-        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
+        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
         lVersoes.Text = "Instalada: " + (inst ?? "nenhuma") + "     ·     Mais nova: " + (v ?? "sem internet agora");
         lNovTitulo.Text = v != null ? "Novidades da " + v : "Novidades";
         lNovidades.Text = nov != null ? Limpa(nov) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
