@@ -1,1 +1,3 @@
 * -text
+# o site vai pela Vercel; não precisa estar no pacote que o launcher baixa (as falas pesam 1,3 MB)
+site/ export-ignore

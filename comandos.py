@@ -133,7 +133,11 @@ def tira_enrolacao(t):
         if fim and (len(fim.split()) >= 2 or not _MUSICA.match(fim)): t = fim  # "pausa aí" -> "pausa"; "toca agora" fica (pode ser a música "Agora")
     return t.strip()
 
+CUMPRIMENTO = r"(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fala|opa|salve|bom dia|boa tarde|boa noite|ou so|so|jarvis|tudo bem|beleza|blz)"
 def um(t):
+    if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
+    if re.fullmatch(r"(?:sei la\s*)?(?:faz|faca|fazer|faça) (?:alguma coisa|qualquer coisa|algo)(?: ai)?|sei la", t):
+        return ("responder", {"texto": "Me fala o que você quer que eu faça."})  # a IA abria o Google por conta própria
     t = tira_enrolacao(t)
     m = re.fullmatch(rf"(aument\w*|sob\w*|abaix\w*|diminu\w*|baix\w*)(?: (?:o |a )?(?:volume|som))?(?: d[oa] ({APPS_SOM}))?(?: (?:mais|mais um pouco|um pouco|um pouquinho|um pouco mais|mais ainda|ainda mais))?", t)
     if m: return ("volume", {"delta": 10 if re.match(r"aument|sob", m.group(1)) else -10, "app": m.group(2)})  # "aumenta o volume do spotify" antes TOCAVA a música "Volume"  # "aumenta mais" sem dizer o quê: regra, não IA (lenta)
@@ -173,7 +177,7 @@ def um(t):
     if f(r"esquece(?: isso| tudo| o que eu (?:falei|disse|pedi))?|deixa (?:pra la|quieto|isso|isso pra la)|nada(?: nao)?|nao precisa(?: mais)?|para de falar|cala a boca|calado|fica quieto|silencio|chega|para com isso|"
          r"cancela (?:isso|tudo|o que (?:voce )?(?:ta|esta) fazendo)|para (?:o que (?:voce )?(?:ta|esta) fazendo|isso)|nao quero mais|ignora(?: isso)?|deixa pra la entao|esquece entao|"
          r"(?:nao )?(?:faz|faca|fazer) nada(?: nao)?|(?:nao )?(?:era|e|foi) com (?:voce|vc)|(?:nao )?(?:to |estou )?falando com (?:voce|vc)|nao te chamei|(?:foi )?(?:sem querer|engano)|"
-         r"te chamei (?:sem querer|errado)|(?:pode )?voltar a dormir|volta a dormir|nao e nada|nada nao jarvis", t):
+         r"te chamei (?:sem querer|errado)|(?:pode )?voltar a dormir|volta a dormir|nao e nada|nada nao jarvis|(?:que |nao )?nao|nao quero que (?:voce|vc) (?:faca|faz|fazer) nada", t):
         return ("parar", {})  # para o que ele está fazendo (fala, IA); o "Ei Jarvis" que veio antes já cortou a fala
     if f(r"(?:nao |cancel\w*|abort\w*|deix\w* (?:pra la|quieto)).*", t) and (f(r"(?:cancela|cancelar|deixa pra la|aborta)", t) or re.search(r"deslig|reinic|timer|lembrete", t)): return ("cancelar", {})
     if f(rf"(?:deslig\w*) {PC}(?: todo)?", base): return ("desligar", {"segundos": seg})
@@ -327,13 +331,24 @@ def atalho_de_voz(texto, atalhos):
     # enrolação no fim e no começo não conta: "clipe isso", "clipa ai", "salva o clipe agora", "faz um clipe", "da uma clipada"
     fim = r"(?:\s+(?:isso|isto|ai|ae|agora|ja|logo|rapido|pra mim|para mim|por favor|mano|cara|ai mano|isso ai|isso aqui|aqui|that|this|now|please|bro))+$"
     sem_fim = re.sub(fim, "", t)
-    sem_comeco = re.sub(r"^(?:(?:faz|faca|fazer|da|de|dar|tira|tire|salva|salve|grava|grave)\s+(?:um|uma|o|a)\s+)", "", sem_fim)
-    variantes = list(dict.fromkeys([t, sem_fim, sem_comeco]))
+    sem_comeco = re.sub(r"^(?:(?:faz|faca|fazer|da|de|dar|tira|tire|salva|salve|grava|grave)\s+(?:um|uma|o|a)\s+|(?:um|uma|mais um|mais uma|outro|outra)\s+)", "", sem_fim)
+    sem_novo = re.sub(r"^(?:nov[oa]|outr[oa])\s+|\s+(?:nov[oa]|de novo)$", "", sem_comeco)  # "novo clipe", "clipa de novo"
+    variantes = list(dict.fromkeys([t, sem_fim, sem_comeco, sem_novo]))
     for a in atalhos or []:
         for f in str(a.get("frase", "")).split("|"):
             f = norm(f).strip()
             if f and any(v == f or (len(f) >= 4 and fuzz.ratio(v, f) >= 88) for v in variantes): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
     return None
+
+_CONVERSA = r"(?:mas|e|ele|ela|eles|elas|a gente|nos|tipo|entao|ai|pois|porque|pq|sei la|nossa|caramba|caraca|cara|mano|kkk+|ha(?:ha)+|rs+|ne|ta|tá|vai|vamo|bora|aquele|aquela|isso|esse|essa|eu (?!quero|queria|preciso|gostaria))\b"
+def parece_pedido(texto):
+    """Sem regra nenhuma, isto ainda é um pedido pro Jarvis? "Mas é um nome americano, né?" (conversa com outra pessoa) não é: não chama a IA."""
+    t = norm(texto)
+    if not t or len(t.split()) <= 1 and not texto.strip().endswith("?"): return False
+    if re.match(r"(?:o que|que|qual|quais|quanto|quantos|quantas|como|quando|onde|quem|por que|pq que|sera|voce|vc|me|explica|pesquisa|procura|faz|faca|cria|escreve|traduz|calcula|resume|abre|toca|manda|pede)\b", tira_enrolacao(t)): return True
+    if re.match(_CONVERSA, t) and not texto.strip().endswith("?"): return False
+    if re.search(r"\b(?:o|esse|este|do|no|pro|com o) jarvis\b", t) or re.search(r"\b(?:ne|né)$", t): return False  # falando DELE com alguém ("o Jarvis é bom, né")
+    return True
 
 CAMPOS_FALADOS = ("nome", "texto", "busca", "cidade")  # o que pode voltar na resposta falada ("Abrindo área de trabalho")
 def _com_acento(trecho, original):

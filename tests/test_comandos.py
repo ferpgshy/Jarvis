@@ -242,3 +242,25 @@ class MusicaComVolume(unittest.TestCase):
         self.assertEqual(spotify.numeros_en("lote de twin one savage"), "lote de 21 savage")
         self.assertEqual(spotify.numeros_en("in da club do fifty cent"), "in da club do 50 cent")
         self.assertEqual(spotify.numeros_en("twin peaks"), "twin peaks")
+
+
+class DoSeuRegistro(unittest.TestCase):
+    """Frases reais que caíam na IA (lenta, e às vezes inventava: "sei lá, faça alguma coisa" abria o Google)."""
+    def test_regras(self):
+        self.assertEqual(interpretar("Que não"), [("parar", {})])
+        self.assertEqual(interpretar("nao quero que voce faca nada"), [("parar", {})])
+        self.assertEqual(interpretar("Olá, Jarvis. Fala, Jarvis. Bom dia, Jarvis. Ou só Jarvis.")[0][0], "responder")
+        self.assertEqual(interpretar("Sei lá, faça alguma coisa.")[0][0], "responder")
+
+    def test_clipe(self):
+        from comandos import atalho_de_voz
+        at = [{"frase": "clipa|clipe|salva o clipe", "teclas": "alt+f8"}]
+        for f in ("Novo clipe.", "mais um clipe", "clipa de novo", "clipe isso."):
+            with self.subTest(f=f): self.assertEqual(atalho_de_voz(f, at)[0], "atalho")
+
+    def test_conversa_nao_vai_pra_ia(self):
+        from comandos import parece_pedido
+        for f in ("mas e um nome americano nao e", "Ele vai trazer qualquer um. Dormir ouviado.", "mas não falou alguna aqui, nada.", "tipo, sabe aquele filme", "o Jarvis é muito bom né", "esse jarvis é doido"):
+            with self.subTest(f=f): self.assertFalse(parece_pedido(f))
+        for f in ("qual a capital da Austrália", "explica o que é um buraco negro", "e amanhã, vai chover?", "eu quero saber quem ganhou o jogo", "conta uma piada", "isso aí é verdade?", "quem descobriu o Brasil"):
+            with self.subTest(f=f): self.assertTrue(parece_pedido(f))

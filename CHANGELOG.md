@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.55
+- Conversa com outra pessoa que acorda ele ("mas é um nome americano, né", "o Jarvis é bom, né") não vai mais pra IA: ele fica quieto.
+- Respondem na hora: "não", "que não", "novo clipe", "clipa de novo", só "Olá Jarvis", "sei lá, faz alguma coisa" e "... Jarvis, dormir" no fim da frase.
+- Música com artista acha mais rápido (buscas em paralelo).
+
 ## 1.0.54
 - "Toca A Lot do 21 Savage com 15% de volume": toca a música certa e deixa o Spotify em 15 (antes o volume entrava no nome e tocava outra coisa).
 - Nomes com número em inglês ("twenty one", "fifty") e "música de artista" acham a faixa do artista certo.

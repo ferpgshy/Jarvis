@@ -69,8 +69,9 @@ def _detalhes(texto):
                 info = acoes.musica_info() or {}
                 if info.get("capa") and info.get("titulo") and norm(info["titulo"])[:12] in t: dados = info["capa"]
             img = icones.de_bytes(dados, 96) if dados else None
-            if img is not None: return {"img": icones.arredonda(img, 96 * 0.18), "capa": True}
+            if img is not None: print("[ilha] capa da música mostrada"); return {"img": icones.arredonda(img, 96 * 0.18), "capa": True}
         except Exception as e: print("[ilha] capa:", repr(e))
+        print("[ilha] sem capa: mostrei o ícone de música")
         return {"icone": "nota"}
     if acao == "volume":
         v = re.search(r"(\d+)", texto); return {"icone": "falante", "grande": f"{v.group(1)}%" if v else None}
@@ -175,6 +176,9 @@ def executar(acao, args, quieto=False):
         return agente.fazer(args.get("tarefa", ""), args.get("ia", ""), CFG, falar, confirmar, lambda t: ilha.entendi(t) if ilha else None)
     if acao == "cancelar" and agente.ocupado():
         agente.cancelar(); falar("Parei a IA."); return "parei"
+    if acao == "responder":
+        if not quieto: falar(args.get("texto", ""))
+        return args.get("texto", "")
     if acao == "gasto": g = cerebro.gasto(); r = f"Hoje foram {g['chamadas']} chamadas e {g['tokens']} tokens."
     elif acao not in acoes.FUNCOES: r = f"ação desconhecida: {acao}"
     else:
@@ -201,6 +205,9 @@ def atender(frase):
         for parte in reversed([p for p in re.split(r"[.!?;]+", frase) if p.strip()]):
             c = interpretar(parte, CFG["correcoes_de_fala"])
             if c: cmds = c; break
+    if cmds is None:  # "vai tomar no... não, brincadeira, Jarvis dormir": vale o que vem depois do último "Jarvis"
+        m = re.search(r"(?i)\bjarvis\b[\s,.!]*(?!.*\bjarvis\b)(.+)$", frase)
+        if m and m.group(1).strip(): cmds = interpretar(m.group(1), CFG["correcoes_de_fala"])
     cmds = _continua(frase, cmds)  # "aumenta mais" logo depois de "aumenta o Spotify": continua no Spotify
     if cmds == []: falar("Não entendi."); return
     if cmds:
@@ -208,6 +215,8 @@ def atender(frase):
             executar(a, g)
             if a in ("volume", "ar"): ULTIMO_AJUSTE.update(acao=a, args=dict(g), quando=time.time())
         return
+    if not comandos.parece_pedido(frase):  # conversa com outra pessoa que acordou ele: fica quieto em vez de a IA inventar resposta
+        print("[ignorei] não parece um pedido pra mim"); ilha and ilha.resposta("Não era comigo?", "x"); return
     cerebro.pensar(frase, nivel(frase), CFG, executar, falar)
 
 ULTIMO_AJUSTE = {"acao": None, "args": {}, "quando": 0.0}  # o último volume/ar mexido: "mais", "de novo" continuam nele

@@ -147,7 +147,8 @@ def _musica_do_artista(cid, nome, art):
     artistas = [a for a in _procura(cid, art, "artist")[:3] if fuzz.ratio(som(art), som(norm(a["name"]))) >= 80]
     if not artistas: return None
     a = artistas[0]; nomes = {nome, re.sub(r"^(?:a|o|the) ", "", nome)}
-    itens = [i for q in (f'{nome} artist:"{a["name"]}"', f'artist:"{a["name"]}"') for i in _procura(cid, q, "track") if any(x["id"] == a["id"] for x in i["artists"])]
+    qs = (f'{nome} artist:"{a["name"]}"', f'artist:"{a["name"]}"'); [_procura_ja(cid, q, "track") for q in qs]
+    itens = [i for q in qs for i in _procura(cid, q, "track") if any(x["id"] == a["id"] for x in i["artists"])]
     titulo = lambda i: norm(re.split(r" - | \(", i["name"])[0])
     nota = lambda i: max(fuzz.ratio(som(x), som(titulo(i))) for x in nomes)
     boa = max(itens, key=lambda i: (nota(i), -bool(VARIANTE.search(i["name"]))), default=None)
@@ -156,9 +157,32 @@ def _musica_do_artista(cid, nome, art):
 
 GENERICAS = r"as|os|a|o|de|do|da|dos|das|melhores|maiores|sucessos|hits|top|musicas|musica|playlist|classicos|mais|tocadas|ouvidas|so|pra|para|e"
 
+_BUSCAS = {}  # (q, tipo) -> (quando, Future): a mesma busca no mesmo pedido não vai duas vezes pro Spotify
+_POOL = None
+def _procura_ja(cid, q, tipo):
+    """Começa a busca em segundo plano (várias ao mesmo tempo); _procura pega o resultado."""
+    global _POOL
+    import concurrent.futures as cf
+    if _POOL is None: _POOL = cf.ThreadPoolExecutor(6)
+    k = (q, tipo); v = _BUSCAS.get(k)
+    if v and time.time() - v[0] < 60: return v[1]
+    if len(_BUSCAS) > 200: _BUSCAS.clear()
+    def vai():
+        r = _api(cid, "GET", "/search", params={"q": q, "type": tipo, "limit": 10}); r.raise_for_status()  # sem market: vale o país da conta
+        return [i for i in r.json()[tipo + "s"]["items"] if i]
+    f = _POOL.submit(vai); _BUSCAS[k] = (time.time(), f); return f
+
 def _procura(cid, q, tipo):
-    r = _api(cid, "GET", "/search", params={"q": q, "type": tipo, "limit": 10}); r.raise_for_status()  # sem market: vale o país da conta
-    return [i for i in r.json()[tipo + "s"]["items"] if i]
+    try: return _procura_ja(cid, q, tipo).result(15)
+    except Exception: _BUSCAS.pop((q, tipo), None); raise
+
+def _adianta(cid, busca, tipo, dito=None):
+    """Dispara juntas as buscas que o pedido pode precisar ("X de ARTISTA": a música, o artista, a música do artista)."""
+    if tipo != "track" or not busca: return
+    for q in dict.fromkeys(x for b in (busca, dito) if b for x in (b, numeros_en(norm(b)))):
+        _procura_ja(cid, q, "track")
+        m = re.match(r"(.+) (?:de|do|da|dos|das|by) (.+)$", q)
+        if m: _procura_ja(cid, m.group(2), "artist"); _procura_ja(cid, f'track:"{m.group(1)}" artist:"{m.group(2)}"', "track")
 
 SEM_PREMIUM = False  # vira True no primeiro "precisa de Premium": daí em diante vai direto pelo app do PC
 
@@ -255,8 +279,10 @@ def tocar(busca, tipo, cid, dito=None):
         if not atual: return "Não tem nada tocando no Spotify pra eu saber de quem é."
         it = atual["artists"][0] if tipo == "artista_atual" else atual["album"]; tipo = "artist" if tipo == "artista_atual" else "album"
     else:
+        _adianta(cid, busca, tipo, dito)  # as buscas no Spotify já vão saindo enquanto confere as suas playlists
         it = _minha_playlist(cid, busca, parcial=tipo in ("artist", "playlist")) if busca and tipo in ("track", "artist", "album", "playlist") else None
         if not it:
+            _adianta(cid, busca, tipo, dito)
             it = _buscar(cid, busca, tipo, dito)
             titulo = (it or {}).get("name", "").split(" - ")[0].split(" (")[0]
             if it and tipo == "track" and _bate_de(busca, it, titulo): it = dict(it); it["_certo"] = True  # "numb de linkin park" achou Numb do Linkin Park: está certo
