@@ -215,3 +215,31 @@ class Ditado(unittest.TestCase):
         s.assertIn("anti-cheat", ditos[0])
 
 if __name__ == "__main__": unittest.main()
+
+class MusicaAleatoria(unittest.TestCase):
+    def test_regra(s):
+        for f in ("toca uma música aleatória pra mim no Spotify", "bota um som aleatório", "toca algo aleatório", "coloca uma música aleatória", "sorteia uma música", "toca uma música qualquer"):
+            s.assertEqual(um(f), ("tocar", {"busca": "", "tipo": "aleatoria"}), f)
+        s.assertEqual(um("toca aleatória do DJ Patrick")[1]["tipo"], "track")  # a música que se chama "Aleatória"
+        s.assertEqual(um("toca alguma coisa")[1]["tipo"], "retomar")
+    def test_sorteia_das_curtidas_e_liga_aleatorio(s):
+        import spotify, json as J
+        chamadas = []
+        class R:
+            def __init__(s2, st, d): s2.status_code, s2._d, s2.ok, s2.content = st, d, st < 300, b"x"
+            def json(s2): return s2._d
+        def api(cid, metodo, caminho, **k):
+            chamadas.append((metodo, caminho, k.get("params", {}).get("offset"), (k.get("json") or {}).get("offset")))
+            if caminho == "/me/tracks": return R(200, {"total": 50, "items": [{"track": {"uri": "spotify:track:abc", "name": "Faixa", "artists": [{"name": "Artista"}]}}]})
+            if caminho == "/me": return R(200, {"id": "eu"})
+            return R(204, {})
+        velhos = spotify._api, spotify._dispositivo, spotify._baixa_capa, spotify.ARQ, spotify.SEM_PREMIUM
+        with tempfile.TemporaryDirectory() as d:
+            arq = pathlib.Path(d) / "t.json"; arq.write_text(J.dumps({"scope": spotify.ESCOPOS}))
+            spotify._api, spotify._dispositivo, spotify._baixa_capa, spotify.ARQ, spotify.SEM_PREMIUM = api, lambda c: "dev", lambda it: None, arq, False
+            try: r = spotify.tocar("", "aleatoria", "cid")
+            finally: spotify._api, spotify._dispositivo, spotify._baixa_capa, spotify.ARQ, spotify.SEM_PREMIUM = velhos
+        s.assertEqual(r, "Tocando Faixa, de Artista, sorteada das suas curtidas.")
+        s.assertIn(("PUT", "/me/player/shuffle", None, None), chamadas)
+        s.assertIn(("PUT", "/me/player/play", None, {"uri": "spotify:track:abc"}), chamadas)  # começa pela sorteada, dentro das curtidas
+        s.assertTrue(any(c[1] == "/me/tracks" and c[2] is not None for c in chamadas))

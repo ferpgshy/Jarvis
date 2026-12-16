@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.62
+- "Toca uma música aleatória" agora sorteia uma das suas curtidas e liga o aleatório (antes tocava a música chamada "Aleatória"). Na primeira vez, o Spotify pede pra você autorizar a leitura das curtidas.
+
 ## 1.0.61
 - Timer e cronômetro aparecem rodando na ilha, até por cima do jogo.
 - Anotações por voz ("anota: comprar ração", "o que eu anotei?", "apaga a última").

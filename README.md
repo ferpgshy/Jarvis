@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`AEA5FE18A3B2C5AF9EFF27EFFBB3DED8161CD904E117410B3E4017AFBB0AC0CA` (versão 1.0.61)<!--/sha-->
+<!--sha-->`7414A395FBD7BE03E47A0CFA77B8D87F891C6BCD8C1A42D93182B73F736AFB1F` (versão 1.0.62)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -55,6 +55,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Ditado:** "Ei Jarvis, escreve" e ele digita tudo que você falar onde estiver o cursor, até você dizer "pronto". "Apaga isso" desfaz a última frase, "nova linha" pula linha. Com jogo em tela cheia, não digita.
 - **Mensagens:** "manda no Discord pro João que tô chegando", "manda no zap pra Maria: bom dia". Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord confere se abriu a conversa certa; fora de jogo apenas.
 - **Resumo do dia:** "o que eu fiz hoje?", "quanto tempo eu joguei hoje?", "o que eu mais ouvi hoje?", "e ontem?". Ele anota o programa da frente a cada 15 s (parado não conta) e a música tocando, em `dados/diario`, só no seu PC, por 30 dias.
+- **Música aleatória:** "toca uma música aleatória" sorteia uma das suas curtidas e liga o aleatório. Na primeira vez o Spotify pede pra você autorizar a leitura das curtidas.
 - **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).
 
 - **Não ativa ou ativa sozinho:** no launcher, **Calibrar voz**. Música alta por cima é o que mais atrapalha.

@@ -6,7 +6,8 @@ from rapidfuzz import fuzz
 from comandos import norm
 import caminhos
 ARQ = caminhos.DADOS / "spotify_token.json"; VOLTA = "http://127.0.0.1:8888/callback"; API = "https://api.spotify.com/v1"
-ESCOPOS = "user-modify-playback-state user-read-playback-state user-library-modify playlist-read-private"
+ESCOPOS_BASE = "user-modify-playback-state user-read-playback-state user-library-modify playlist-read-private"
+ESCOPOS = ESCOPOS_BASE + " user-library-read"  # ler as curtidas: pra sortear a "música aleatória" (pedida só quando precisa)
 
 def login(cid):
     v = secrets.token_urlsafe(64); st = secrets.token_urlsafe(16); pego = {}
@@ -30,7 +31,7 @@ def _salva(r, velho=None):
 def token(cid, renovar=False):
     if not ARQ.exists(): return login(cid)
     t = json.loads(ARQ.read_text())
-    if set(ESCOPOS.split()) - set(t.get("scope", "").split()): return login(cid)  # permissão nova: pede autorização uma vez
+    if set(ESCOPOS_BASE.split()) - set(t.get("scope", "").split()): return login(cid)  # permissão nova: pede autorização uma vez
     if t["exp"] > time.time() and not renovar: return t["access_token"]
     r = requests.post("https://accounts.spotify.com/api/token", data={"client_id": cid, "grant_type": "refresh_token", "refresh_token": t["refresh_token"]}, timeout=15)
     return _salva(r, t) if r.ok else login(cid)
@@ -253,6 +254,37 @@ def _minha_playlist(cid, busca, parcial=False):
     except Exception as e: print("[spotify] playlists:", repr(e))
     return None
 
+def _aleatoria(cid):
+    """"Toca uma música aleatória": sorteia uma das suas curtidas, começa por ela e liga o aleatório (as próximas também saem sorteadas)."""
+    global SEM_PREMIUM
+    import random
+    if ARQ.exists() and "user-library-read" not in json.loads(ARQ.read_text()).get("scope", ""):
+        print("[spotify] pedindo permissão pra ler as curtidas (uma vez só)")
+        try: login(cid)
+        except Exception as e: print("[spotify] autorização:", repr(e)); return "Pra sortear das suas curtidas, o Spotify precisa da sua autorização. Abri a página: aceita lá e pede de novo."
+    r = _api(cid, "GET", "/me/tracks", params={"limit": 1})
+    if r.status_code == 403: return "O Spotify não deixou ler as suas curtidas. Pede de novo e aceita a autorização na página que abrir."
+    total = (r.json() or {}).get("total") or 0
+    if not total: return tocar("top brasil", "playlist", cid)  # sem curtidas: uma playlist popular
+    it = None
+    for _ in range(3):
+        itens = _api(cid, "GET", "/me/tracks", params={"limit": 1, "offset": random.randrange(total)}).json().get("items") or []
+        it = (itens[0] or {}).get("track") if itens else None
+        if it and it.get("uri", "").startswith("spotify:track:"): break
+    if not it: return tocar("", "curtidas", cid)
+    _baixa_capa(it); nome = f"{it['name']}, de {it['artists'][0]['name']}"
+    d = _dispositivo(cid)
+    if not d: return "O Spotify demorou pra abrir. Pede de novo."
+    if not SEM_PREMIUM:
+        _api(cid, "PUT", "/me/player/shuffle", params={"state": "true", "device_id": d})
+        colecao = f"spotify:user:{_api(cid, 'GET', '/me').json()['id']}:collection"
+        r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"context_uri": colecao, "offset": {"uri": it["uri"]}})
+        if r.status_code != 403:
+            if not r.ok: r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]})  # sem contexto: pelo menos a sorteada
+            return _erro(r) or f"Tocando {nome}, sorteada das suas curtidas."
+        SEM_PREMIUM = True; print("[spotify] conta sem Premium: tocando pelo app do PC")
+    return f"Tocando {nome}, sorteada das suas curtidas." if _no_app(it["uri"]) else f"Abri {nome} no Spotify. Dá o play nele."
+
 def capa(espera=1.0):
     """Bytes da capa do último pedido (ou None), esperando no máximo `espera` segundos."""
     return CAPA["dados"] if CAPA["pronta"].wait(espera) else None
@@ -263,7 +295,9 @@ def tocar(busca, tipo, cid, dito=None):
     if not cid:
         if tipo == "curtidas": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Pra eu dar o play sozinho falta configurar o client id."
         if tipo == "retomar": os.startfile("spotify:"); return "Abri o Spotify. Pra eu dar o play sozinho falta configurar o client id."
+        if tipo == "aleatoria": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Liga o aleatório e dá o play; pra eu sortear sozinho falta configurar o client id."
         os.startfile("spotify:search:" + urllib.parse.quote(busca)); return "Abri a busca no Spotify. Pra eu dar o play sozinho falta configurar o client id."
+    if tipo == "aleatoria": return _aleatoria(cid)
     if tipo == "retomar":  # "toca spotify", "bota um som": continua de onde parou; sem nada pra continuar, toca as curtidas
         d = _dispositivo(cid)
         if not d: return "O Spotify demorou pra abrir. Pede de novo."

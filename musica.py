@@ -20,6 +20,9 @@ EDITORIAL = r"(?:a |o |as |os |meu |minha |meus )?(?:top 50(?: brasil| global| m
 VAGO = (r"|spotify|o spotify|musica|musicas|uma musica|umas musicas|alguma musica|qualquer musica|alguma coisa|qualquer coisa|algo|"
         r"um som|uns som|o som|um sonzinho|uma musiquinha|musica ai|um som ai|uma musica ai|de onde parou|a musica|as musicas|um pouco de musica|playlist|a playlist")
 SER = r"(?:e|eh|ta|esta)"
+ALEAT = (r"(?:(?:uma|umas|alguma|algumas|qualquer|um|uns|o|a) )?(?:(?:musicas?|som|sons|coisas?|faixas?|algo|sonzinho|musiquinha|cancao) )?"
+         r"(?:aleatori[oa]s?|random|ao acaso|qualquer|surpresa|sorteada|que (?:voce|vc) (?:escolher|quiser))"
+         r"(?: (?:das|dos|da|do|nas|nos|na|no) (?:minhas |meus |minha )?(?:curtidas|favoritas|favoritos|biblioteca|musicas))?")  # "toca uma música aleatória" (não a música chamada "Aleatória")
 PROTEGIDOS = set()  # nomes vindos de correcoes_de_fala (comandos.interpretar preenche)
 CURTIDAS = (r"(?:(?:as|a|o|minhas?|meus|umas|uma) )*(?:(?:musicas? |faixas? |playlist (?:de |das )?)?(?:curtidas|favoritas|favoritos|que eu curti|que eu curto|que eu gosto|que eu mais escuto|marcadas com gostei|que eu goste|que eu gosto)"
             r"|musicas|biblioteca|favoritas|favoritos|curtidas)")
@@ -51,6 +54,7 @@ def _resto(r, tira_ai=True):
     if tira_ai and not any(r.startswith(p) for p in PROTEGIDOS): r = re.sub(r"^(?:ai|ae|la)\s+", "", r)
     r = re.sub(r"^(?:pra (?:tocar|rodar|ouvir)|pra mim|pfv)\s+", "", r)
     r = _limpa(r)
+    if f(ALEAT, r): return ("tocar", {"busca": "", "tipo": "aleatoria"})
     if f(VAGO, r): return ("tocar", {"busca": "", "tipo": "retomar"})
     if f(CURTIDAS, r):
         return ("tocar", {"busca": "", "tipo": "curtidas"})
@@ -132,6 +136,9 @@ def entender(t):
     if f(r"(?:proxima|proximo|pula|pular|pule|passa|passar|avanca|avancar|skip|next|troca|trocar|muda|mudar|outra|manda a proxima|toca a proxima|tocar a proxima|coloca a proxima)(?: (?:a|de|pra|essa|esse|isso|uma|a proxima|pra proxima))*(?: (?:musica|faixa|som|essa))?", t) \
        or re.fullmatch(r"nao gostei (?:dessa|desta|disso)(?: musica)?(?: (?:pula|passa|proxima))?", t):
         return ("midia", {"cmd": "proxima"})
+    # música aleatória: uma das suas curtidas, sorteada, com o aleatório ligado
+    if f(rf"(?:{TOCAR}|{POR}|quero ouvir|sorteia)(?: (?:ai|pra mim|ae))* {ALEAT}(?: (?:ai|pra mim|ae|no spotify|do spotify))*", t) or f(r"sorteia (?:uma )?musica(?: pra mim)?", t):
+        return ("tocar", {"busca": "", "tipo": "aleatoria"})
     # tocar já no aleatório: "toca minhas curtidas em ordem aleatória"
     m = f(r"(.+?) (?:em ordem aleatoria|aleatoriamente|no aleatorio|em modo aleatorio|no modo aleatorio|embaralhad\w*)", t)
     if m:
