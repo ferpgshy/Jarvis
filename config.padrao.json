@@ -112,6 +112,7 @@
   "voz_estilo": "calmo",
   "voz_motor": "kokoro",
   "voz_kokoro": "pm_alex",
+  "volume_voz": 100,
   "voz_efeito": false,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,

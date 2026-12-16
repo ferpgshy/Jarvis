@@ -74,15 +74,23 @@ def _trabalhador(tubo):
                 if voz is None and kokoro is None:
                     try: kokoro = _carrega_kokoro()
                     except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True); kokoro = False
-                if kokoro: tubo.send(("audio", _sintetiza_kokoro(kokoro, dado))); continue
+                if kokoro: tubo.send(("audio", _volume(_sintetiza_kokoro(kokoro, dado)))); continue
                 if voz is None: voz, voz_en = _carrega_piper()
-                tubo.send(("audio", _sintetiza(voz, voz_en, dado)))
+                tubo.send(("audio", _volume(_sintetiza(voz, voz_en, dado))))
         except Exception as e: tubo.send(("erro", repr(e)))
 
 def ambiente_da_voz(cfg):
     """Passa a escolha de voz da config pras variáveis que o processo de voz lê (o Jarvis e a prévia do launcher usam isto)."""
     os.environ.update({"JARVIS_VOZ": cfg.get("voz", ""), "JARVIS_VOZ_INGLES": "1" if cfg.get("voz_ingles", True) else "0", "JARVIS_VOZ_ESTILO": str(cfg.get("voz_estilo", "calmo")),
-                       "JARVIS_VOZ_EFEITO": "1" if cfg.get("voz_efeito") else "0", "JARVIS_VOZ_MOTOR": str(cfg.get("voz_motor", "kokoro")), "JARVIS_VOZ_KOKORO": str(cfg.get("voz_kokoro", "pm_alex"))})
+                       "JARVIS_VOZ_EFEITO": "1" if cfg.get("voz_efeito") else "0", "JARVIS_VOZ_MOTOR": str(cfg.get("voz_motor", "kokoro")), "JARVIS_VOZ_KOKORO": str(cfg.get("voz_kokoro", "pm_alex")),
+                       "JARVIS_VOZ_VOLUME": str(cfg.get("volume_voz", 100))})
+
+def _volume(r):
+    """Volume da voz (config "volume_voz", 10 a 100%) sobre o áudio já normalizado."""
+    if not r: return r
+    try: v = max(10, min(100, float(os.environ.get("JARVIS_VOZ_VOLUME", "100")))) / 100
+    except ValueError: v = 1.0
+    return (r[0] * v).astype(np.float32), r[1]
 
 def _carrega_piper():
     from piper_tts import PiperVoice
@@ -95,9 +103,9 @@ def fala_audio(texto):
     """Áudio (a, taxa) do texto com a voz escolhida: Kokoro, ou Piper se o Kokoro não abrir."""
     try:
         k = _carrega_kokoro()
-        if k: return _sintetiza_kokoro(k, texto)
+        if k: return _volume(_sintetiza_kokoro(k, texto))
     except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True)
-    return _sintetiza(*_carrega_piper(), texto)
+    return _volume(_sintetiza(*_carrega_piper(), texto))
 
 KOKORO_PT, KOKORO_EN = "kokoro-v1.0.int8.onnx", "voices-v1.0.bin"
 

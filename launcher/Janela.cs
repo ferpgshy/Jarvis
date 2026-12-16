@@ -614,8 +614,18 @@ class Janela : Form
         bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
         atualizaConfig.Add(mostraAt); y += h;
 
-        Rotulo(pConfig, "Microfone", 10, false, Cor.Texto, S(2), y + S(8), S(160), S(22));
-        var bMic = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(170), y + S(4), W - S(170), S(30), 9);
+        Rotulo(pConfig, "Microfone e volume", 10, false, Cor.Texto, S(2), y + S(8), S(165), S(22));
+        var bMic = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(170), y + S(4), W - S(170) - S(196), S(30), 9);
+        {   // volume da voz do Jarvis (10% a 100%); cada clique toca a amostra no volume novo
+            var bMenos = NovoBotao(pConfig, "−", Botao.Estilo.Normal, W - S(190), y + S(4), S(34), S(30), 11);
+            var bVol = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - S(152), y + S(4), S(114), S(30), 9);
+            var bMais = NovoBotao(pConfig, "+", Botao.Estilo.Normal, W - S(34), y + S(4), S(34), S(30), 11);
+            Func<int> vol = () => { int v; return int.TryParse(Convert.ToString(N.ConfigEfetiva("volume_voz") ?? "100"), out v) ? Math.Max(10, Math.Min(100, v)) : 100; };
+            Action mostraVol = () => { bVol.Text = "Volume " + vol() + "%"; bVol.Invalidate(); };
+            Action<int> muda = d => { int v = Math.Max(10, Math.Min(100, vol() + d)); N.SalvarConfig("volume_voz", v); mostraVol(); N.TocarPrevia(); };
+            bMenos.Click += (s, e) => muda(-10); bMais.Click += (s, e) => muda(10); bVol.Click += (s, e) => N.TocarPrevia();
+            atualizaConfig.Add(mostraVol);
+        }
         Action mostraMic = () => { var m = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); bMic.Text = m.Length == 0 ? "Padrão do Windows" : m; bMic.Invalidate(); };
         bMic.Click += (s, e) =>  // cada clique passa pro próximo microfone da lista
         {

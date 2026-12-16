@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.32
+- Volume da voz do Jarvis: no launcher, Configurações, linha "Microfone e volume", botões − e + (de 10% a 100%). Cada clique toca a amostra no volume novo.
+
 ## 1.0.31
 - Prévia da voz no launcher: em Configurações, cada clique na linha Voz (voz, estilo, efeito, Misto ou Tudo PT) toca uma amostra curta do jeito escolhido. Clicar de novo corta a amostra anterior.
 
