@@ -119,6 +119,7 @@ def _fala_pt(voz, texto, cfg):
 
 def _sintetiza_cru(voz, voz_en, texto):
     import pronuncia
+    texto = pronuncia.numeros_por_extenso(texto)  # "24" saía "vintchi-iquatro"
     partes = pronuncia.separa(texto) if voz_en else [("pt", texto)]
     if not any(l == "en" for l, _ in partes): partes = [("pt", texto)]
     pedacos, taxa = [], voz.config.sample_rate
@@ -129,7 +130,7 @@ def _sintetiza_cru(voz, voz_en, texto):
             if not p: continue
             a, sr = np.concatenate([x.audio_float_array for x in p]), p[0].sample_rate
         else:
-            a, sr = _fala_pt(voz, t, _estilo()[0])
+            a, sr = _fala_pt(voz, pronuncia.lexico(t), _estilo()[0])  # nomes estrangeiros com a sílaba forte certa
             if a is None: continue
         if sr != taxa: a = np.interp(np.arange(0, len(a), sr / taxa), np.arange(len(a)), a).astype(np.float32)
         if len(partes) > 1:  # tira o silêncio que o Piper põe nas pontas de cada trecho: a emenda soa como uma frase só

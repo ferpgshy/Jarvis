@@ -63,3 +63,50 @@ def separa(texto):
             if pont: out.append(("pt", pont))
         else: out.append((l, t))
     return [(l, t) for l, t in out if t.strip()]
+
+# ---------- números por extenso ----------
+# O espeak lê algarismo compondo mal: "24" vira "vintchi-iquatro" (um "i" grudado e esticado). Por extenso sai limpo.
+_UN = "zero um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze dezesseis dezessete dezoito dezenove".split()
+_DEZ = "_ _ vinte trinta quarenta cinquenta sessenta setenta oitenta noventa".split()
+_CEM = "_ cento duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos".split()
+
+def _ate_mil(n):
+    if n < 20: return _UN[n]
+    if n < 100: return _DEZ[n // 10] + ("" if n % 10 == 0 else " e " + _UN[n % 10])
+    if n == 100: return "cem"
+    return _CEM[n // 100] + ("" if n % 100 == 0 else " e " + _ate_mil(n % 100))
+
+def extenso(n):
+    """Inteiro >= 0 por extenso em português do Brasil (até a casa dos bilhões)."""
+    if n < 1000: return _ate_mil(n)
+    partes = []
+    for valor, sing, plur in ((10 ** 9, "um bilhão", "bilhões"), (10 ** 6, "um milhão", "milhões"), (1000, "mil", "mil")):
+        q, n = divmod(n, valor)
+        if q: partes.append(sing if q == 1 else f"{extenso(q)} {plur}")
+    if n: partes.append(("e " if n < 100 or n % 100 == 0 else "") + _ate_mil(n))
+    return " ".join(partes).replace("  ", " ")
+
+def numeros_por_extenso(texto):
+    """24 graus -> vinte e quatro graus; 27,5 -> vinte e sete vírgula cinco; 16% -> dezesseis por cento. Horas (20:45) e telefones ficam."""
+    def troca(m):
+        inteiro, dec, pct = m.group(1), m.group(2), m.group(3)
+        s = extenso(int(inteiro.replace(".", "")))
+        if dec: s += " vírgula " + " ".join(_UN[int(c)] for c in dec) if len(dec) > 2 or dec.startswith("0") else f" vírgula {extenso(int(dec))}"
+        return s + (" por cento" if pct else "")
+    return re.sub(r"(?<![\w:/.,-])(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s*(%)?(?![\w:/]|[.,]\d)", troca, texto)  # versão (1.0.27), IP e hora ficam
+
+# ---------- dicionário de pronúncia (voz em português) ----------
+# Nomes em inglês que a voz brasileira lia com a sílaba forte errada ("Jar-VÍS", "lâun-CHÉR", "hi-Ó-tchi").
+# Conferido pelos fonemas: cada grafia abaixo sai como um brasileiro fala. O que já saía certo (Spotify,
+# YouTube, Windows, Discord, Valorant, login...) fica fora de propósito.
+LEXICO = {"jarvis": "Djárvis", "launcher": "Lâuntcher", "riot": "Ráiot", "client": "Cláient", "cheat": "tchít", "claude": "Clód",
+          "premium": "Prêmium", "headset": "Rédséti", "medal": "Médau", "gmail": "Djímêiu", "bluetooth": "Blutúfi",
+          "league of legends": "Lígui óf Lédjends"}
+SIGLAS = {"IA": "i á", "IAs": "i ás"}  # só em maiúscula: "ia" minúsculo é o verbo ir
+_RE_LEX = re.compile(r"(?<![\w])(" + "|".join(sorted(map(re.escape, LEXICO), key=len, reverse=True)) + r")(?![\w])", re.I)
+_RE_SIG = re.compile(r"(?<![\w])(" + "|".join(SIGLAS) + r")(?![\w])")
+
+def lexico(texto):
+    """Troca nomes estrangeiros pela grafia que a voz brasileira pronuncia certo."""
+    texto = _RE_LEX.sub(lambda m: LEXICO[m.group(1).lower()], texto)
+    return _RE_SIG.sub(lambda m: SIGLAS[m.group(1)], texto)

@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.0.28
+- Pronúncia validada no vocabulário inteiro: todas as 155 frases que o Jarvis fala passaram pela voz e por reconhecimento de voz, palavra por palavra.
+- Nomes estrangeiros com a sílaba forte certa: "Djárvis" (antes "Jar-VÍS"), launcher, Riot, Client, Claude, anti-cheat, IA ("i-á"), Premium, Medal, Gmail, Bluetooth.
+- Números falados por extenso ("24" saía "vintchi-iquatro"). Versão, IP e hora continuam como estão.
+- Palavras em português entendidas: Faber 91%, Cadu 95,5%.
+
 ## 1.0.27
 - O log mostra a nota de cada "Ei Jarvis" ouvido e marca quando o disparo veio sem fala, pra investigar ativação à toa.
 
