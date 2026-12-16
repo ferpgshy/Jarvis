@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.60
+- Relógio: timer (com nome, vários de uma vez, pausa, "adiciona 2 minutos", "quanto falta?"), despertador (uma vez, todo dia ou dias úteis, com soneca), lembrete com hora ("me lembra às 3 de ligar pro João") e cronômetro com voltas. Toca um som e fala; "ok" desliga. Fechou ou atualizou o Jarvis? Continua marcado.
+
 ## 1.0.59
 - Reunião: funciona no Brave (o título da aba não mostra o código; agora ele lê o link na barra de endereço, sem apertar nada) e avisa "Criando a reunião" na hora, em vez de ficar calado.
 

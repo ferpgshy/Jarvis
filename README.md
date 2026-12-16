@@ -1,6 +1,6 @@
 # Jarvis
 
-Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou "Eaê Jarvis", "Olá Jarvis", ou só "Jarvis" no meio da frase) e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, clipar o jogo, ar-condicionado, lembretes, clima e perguntas livres. Fale do seu jeito, com "pra mim", "por favor" ou inglês no meio ("dá um skip"). Roda no seu computador, leve e sem usar a placa de vídeo.
+Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou "Eaê Jarvis", "Olá Jarvis", ou só "Jarvis" no meio da frase) e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, clipar o jogo, ar-condicionado, timer, alarme, cronômetro, lembretes, clima e perguntas livres. Fale do seu jeito, com "pra mim", "por favor" ou inglês no meio ("dá um skip"). Roda no seu computador, leve e sem usar a placa de vídeo.
 
 ### [⬇ Baixar o Jarvis para Windows](https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe)
 
@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`4468847E770279D08F65D7C514223A875C4AA849AB7EF7C1D5AFF11618B96AB2` (versão 1.0.59)<!--/sha-->
+<!--sha-->`FFB0C5E93E84889EE75C7026C7513A95E7B395CB8E41D344E7D49BC2DF9A9918` (versão 1.0.60)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -46,6 +46,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Interromper:** chame "Ei Jarvis" enquanto ele pensa ou fala e ele corta na hora pra te ouvir. "Esquece", "para de falar", "chega" e "cancela" param o que ele estiver fazendo.
 - **Reunião:** "cria uma reunião" abre um Meet novo e deixa o link copiado (Ctrl+V cola).
 - **Contas:** "quanto é 32 vezes 1500", "15% de 200", "seno de 30" respondem na hora. Conta mais difícil (equação, derivada, integral, limite, juros) vai pra IA, que monta a expressão; quem calcula é o Jarvis, sem chute.
+- **Relógio:** "timer de 5 minutos pro miojo", "quanto falta?", "pausa o timer", "adiciona 2 minutos no timer". "Me acorda às 7", "alarme de segunda a sexta às 6", "alarme todo dia às 7"; quando tocar, "soneca" ou "mais 5 minutos" adiam e "ok" ou "desliga o alarme" param. "Me lembra às 3 de ligar pro João", "me lembra de tirar a pizza em 15 minutos". Cronômetro: "inicia o cronômetro", "marca uma volta", "quanto tempo passou?", "para o cronômetro", "zera". "Quais alarmes eu tenho?" lista tudo. Timers e alarmes continuam marcados se o Jarvis fechar ou atualizar.
 - **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).
 
 - **Não ativa ou ativa sozinho:** no launcher, **Calibrar voz**. Música alta por cima é o que mais atrapalha.

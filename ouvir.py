@@ -123,6 +123,7 @@ def _prefixo_pt():
     return np.load(arq)
 
 FECHADOS = {"midia", "volume", "mudo", "parar", "ar", "janela", "print", "atalho", "clima", "hora", "data", "spotify", "bloquear", "nucleo", "tocando_agora", "status_pc"}
+RELOGIO_FECHADO = {"crono", "falta", "lista", "silenciar", "pausar", "continuar", "soneca"}  # criar timer/alarme não: "às 7"... "e meia"
 def _fechado(txt, dado):
     """O que já foi dito é um comando completo que não costuma continuar ("pausa", "volume em 30", "clipa")? Música, busca e texto livre não:
     a pessoa pode estar só respirando no meio ("toca... Numb")."""
@@ -132,7 +133,7 @@ def _fechado(txt, dado):
     at = comandos.atalho_de_voz(txt, dado.get("atalhos"))
     if at: return True
     r = comandos.interpretar(txt, dado.get("correcoes"))
-    return bool(r) and all(a in FECHADOS for a, _ in r)
+    return bool(r) and all(a in FECHADOS or (a == "relogio" and g.get("cmd") in RELOGIO_FECHADO) for a, g in r)
 
 def _trabalhador(tubo):
     """Processo separado com os modelos pesados. Quando fica parado ele é encerrado e devolve toda a RAM."""

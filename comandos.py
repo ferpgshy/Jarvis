@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import musica
+import musica, relogio
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -149,6 +149,8 @@ def _pede_reuniao(t):
 
 CUMPRIMENTO = r"(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fala|opa|salve|bom dia|boa tarde|boa noite|ou so|so|jarvis|tudo bem|beleza|blz)"
 def um(t):
+    r = relogio.silencio(tira_enrolacao(t))  # alarme tocando: "ok", "valeu", "já acordei" desligam (não é cumprimento)
+    if r: return r
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
     if _pede_reuniao(t): return ("reuniao", {})  # Meet novo + link copiado (marcar com data e hora é outra coisa: vai pra IA)
     if re.fullmatch(r"(?:desliga|apaga|desligar|apagar)\w* (?:o |a )?(?:monitor|tela|telas|monitores)(?: ai| pra mim)?", t):
@@ -164,6 +166,8 @@ def um(t):
     t = re.sub(r"^coloque(?:m)?\b", "coloca", t)
     t = re.sub(r"^(fech\w*|minimiz\w*|maximiz\w*) (?:tod[ao]s )?(?:as |os )?(?:janelas?|abas?) d[oa] ", r"\1 o ", t)  # "fecha todas as janelas do chrome" -> "fecha o chrome"  # "coloque" se escreve com q; só a 1ª palavra (não mexe no "coloquei" de um título)
     t = re.sub(r"\btime (?=de \w+ (?:segundos?|minutos?|horas?)\b)", "timer ", t)  # "coloque um time de 5 minutos"
+    r = relogio.regra(t)  # timer, alarme, lembrete, soneca, cronômetro
+    if r: return r
     tempo = re.search(r"\b(?:em|daqui(?: a)?)\s+(.+?(?:segundos?|minutos?|horas?)(?: e meia)?)(?=\s|$)", t)
     seg = segundos(tempo.group(1)) if tempo else None
     base = (t[:tempo.start()] + t[tempo.end():]).strip() if tempo else t
@@ -220,13 +224,6 @@ def um(t):
         sem_dia = re.sub(r"(?: (?:neste|nesse|este|esse|no|de|pro|para o|pra) fim de semana| (?:essa|nessa|esta|nesta) semana| semana que vem| (?:agora )?a (?:tarde|noite)| de manha| hoje| amanha| agora)+$", "", t)
         m = re.search(r"\b(?:em|de|para|pra|no|na) (?!(?:hoje|amanha|agora|tempo|mim|voce|nos|a gente|aqui|ca|casa|minha cidade|la fora|fora|ar|sol|frio|calor|chuva|guarda chuva|guarda-chuva|fim de semana|semana)\b)([a-z][a-z ]+?)$", sem_dia)
         return ("clima", {"quando": "amanha" if "amanha" in t else "hoje", "cidade": m.group(1) if m else ""})
-    # timer / lembrete
-    if tempo and re.search(r"lembr|timer|alarme|avis|cronometro", t):
-        m = re.search(r"\b(?:de|pra|para|que) (.+)$", base)
-        txt = re.sub(r"^(?:(?:de|pra|para|que|daqui|a)\s+)+", "", m.group(1).strip()).strip() if m else ""  # "lembrete pra daqui 20 min de tirar a pizza" -> "tirar a pizza"
-        return ("lembrete", {"segundos": seg, "texto": txt or "tempo esgotado"})
-    m = f(r"(?:timer|coloc\w+ (?:um )?timer|alarme) (?:de|para|pra) (.+)", t)
-    if m and segundos(m.group(1)): return ("lembrete", {"segundos": segundos(m.group(1)), "texto": "tempo esgotado"})
     # YouTube: abrir o vídeo direto (antes da música, senão "toca X no youtube" vira Spotify)
     m = f(r"(toc\w*|toque|rod\w*|coloc\w*|bot\w*|poe|abr\w*|assist\w*|(?:eu )?quero (?:ver|assistir)|mostr\w*|pass\w*|reproduz\w*|play|da play|ve|ver)\b(.*?) ?\b(?:n[oa]|pelo) youtube\b(.*)", t)
     if m:  # junta o que vem antes e depois de "no youtube": "coloca um video pra mim no youtube sobre X", "roda no youtube X", "coloca o video X no youtube"

@@ -113,9 +113,9 @@ CASOS = {
     "maximiza essa janela": [("janela", {"cmd": "maximizar"})],
     "tira um print": [("print", {})],
     # timer
-    "me lembra de tirar a pizza em 15 minutos": [("lembrete", {"segundos": 900, "texto": "tirar a pizza"})],
-    "timer de 5 minutos": [("lembrete", {"segundos": 300, "texto": "tempo esgotado"})],
-    "coloca um timer de meia hora": [("lembrete", {"segundos": 1800, "texto": "tempo esgotado"})],
+    "me lembra de tirar a pizza em 15 minutos": [("relogio", {"cmd": "lembrete", "segundos": 900, "texto": "tirar a pizza", "con": "de"})],
+    "timer de 5 minutos": [("relogio", {"cmd": "timer", "segundos": 300, "nome": "", "art": ""})],
+    "coloca um timer de meia hora": [("relogio", {"cmd": "timer", "segundos": 1800, "nome": "", "art": ""})],
     # sistema (só a interpretação; a confirmação é testada no acoes.pergunta_antes)
     "desliga o pc": [("desligar", {"segundos": None})],
     "desliga o computador daqui a 30 minutos": [("desligar", {"segundos": 1800})],

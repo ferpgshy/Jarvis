@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, cerebro, tela
+import acoes, agente, cerebro, relogio, tela
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -78,7 +78,7 @@ def _detalhes(texto):
     if acao == "reuniao": return {"icone": "alerta" if t.startswith(("abri", "reuniao criada, mas")) else "camera"}
     if acao == "atalho":
         return {"icone": "gravar" if re.search(r"clip|grav|replay", norm(str(args.get("nome", "")) + " " + t)) else "teclado"}
-    return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "hora": "relogio", "data": "relogio",
+    return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "relogio": "relogio", "hora": "relogio", "data": "relogio",
                       "print": "camera", "pesquisar": "globo", "site": "globo", "youtube": "play", "fechar": "x", "desligar": "power", "reiniciar": "power", "bloquear": "power",
                       "agente": "estrela", "nucleo": "estrela", "dormir": "lua"}.get(acao, "check")}
 
@@ -130,6 +130,22 @@ def falar(t):
         finally: FALANDO.clear()
         esvaziar()
 
+def toque():
+    """Três notas subindo, antes de falar o aviso do timer/alarme."""
+    if TEXTO: return
+    import numpy as np, sounddevice as sd
+    sr = 24000; x = np.arange(int(sr * 0.16)) / sr; pausa = np.zeros(int(sr * 0.05), np.float32)
+    notas = [np.concatenate([(0.22 * np.sin(2 * np.pi * f * x) * np.exp(-x * 9)).astype(np.float32), pausa]) for f in (784, 988, 1175)]
+    sd.play(np.concatenate(notas * 2 + [np.zeros(int(sr * 0.1), np.float32)]), sr); sd.wait()
+
+def aviso_relogio(texto):
+    """O timer/alarme/lembrete venceu: som + fala, com o ícone de relógio na ilha."""
+    with trava:
+        CONTEXTO.update(acao="relogio", args={})
+        try: toque()
+        except Exception as e: print("[relogio] som:", repr(e))
+        falar(texto)
+
 def esvaziar():
     while not fila.empty(): fila.get_nowait()
 def bip(f=880):
@@ -165,7 +181,7 @@ def confirmar(pergunta):
 def executar(acao, args, quieto=False):
     if not _valido(): return "interrompido"  # chamou de novo no meio: o pedido velho não faz mais nada
     if acao == "parar":  # "esquece", "para de falar", "deixa pra lá": o "Ei Jarvis" já cortou a fala; aqui para a IA que está executando
-        r = ""
+        r = "Alarme desligado." if relogio.silenciar() else ""
         if agente.ocupado(): agente.cancelar(); r = "Parei a IA."
         if r: falar(r)
         elif ilha: ilha.resposta("Beleza, parei.", "x")
@@ -433,6 +449,7 @@ def main():
         musica = CFG.get("ilha_musica", False)
         ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"))
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
+    if not CALIBRAR: relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
@@ -493,6 +510,7 @@ def main():
                     if chamado: chamado.reset()
                     continue
                 print(f"[voz] é você (parece {p:.2f})")  # pra investigar disparo à toa
+            if relogio.silenciar(): print("[relogio] chamou: parei o toque")  # alarme tocando e a pessoa falou com ele
             if PEDIDO[0] and PEDIDO[0].is_alive(): interromper("chamou de novo enquanto ele pensava/falava")
             quase = 0.0; muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()

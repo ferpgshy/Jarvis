@@ -4,7 +4,7 @@ from ctypes import wintypes
 import psutil
 from rapidfuzz import fuzz, process
 from comandos import norm
-import spotify
+import spotify, relogio
 
 u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
 u32.GetForegroundWindow.restype = wintypes.HWND
@@ -307,7 +307,7 @@ def spotify_cmd(cmd, busca=""): return spotify.controle(cmd, busca, CFG["spotify
 def desligar(segundos=None): subprocess.run(["shutdown", "/s", "/t", str(segundos or 15)], creationflags=SEM_JANELA); return f"Desligando em {_tempo(segundos or 15)}. Se mudar de ideia, fala cancela."
 def reiniciar(segundos=None): subprocess.run(["shutdown", "/r", "/t", str(segundos or 15)], creationflags=SEM_JANELA); return f"Reiniciando em {_tempo(segundos or 15)}. Se mudar de ideia, fala cancela."
 def cancelar():
-    r = subprocess.run(["shutdown", "/a"], capture_output=True, creationflags=SEM_JANELA).returncode == 0; n = len(TIMERS)
+    r = subprocess.run(["shutdown", "/a"], capture_output=True, creationflags=SEM_JANELA).returncode == 0; n = len(TIMERS) + relogio.cancelar_curtos()  # alarme marcado fica: só "cancela o alarme" tira
     while TIMERS: TIMERS.pop().cancel()
     return "Cancelado." if r or n else "Não tinha nada agendado."
 def bloquear(): u32.LockWorkStation(); return ""
@@ -315,8 +315,8 @@ def suspender(): ctypes.windll.powrprof.SetSuspendState(0, 0, 0); return ""
 def sair_da_conta(): subprocess.run(["shutdown", "/l"], creationflags=SEM_JANELA); return ""
 def esvaziar_lixeira(): ctypes.windll.shell32.SHEmptyRecycleBinW(None, None, 7); return "Lixeira vazia."
 def _tempo(s): return f"{s} segundos" if s < 60 else f"{round(s / 60)} minuto{'s' if round(s / 60) > 1 else ''}" if s < 3600 else f"{s / 3600:.1f} horas".replace(".0", "").replace(".", ",")
-def lembrete(segundos, texto):
-    t = threading.Timer(segundos, lambda: falar("Lembrete: " + texto)); t.daemon = True; t.start(); TIMERS.append(t); return f"Beleza, te aviso em {_tempo(segundos)}."
+def lembrete(segundos, texto=""):  # a IA usa este; a regra usa o relogio direto
+    return relogio.lembrete(texto=texto if texto != "tempo esgotado" else "", segundos=int(segundos))
 def hora(): a = datetime.datetime.now(); return f"{a.hour} e {a.minute:02d}." if a.minute else f"{a.hour} em ponto."
 def data():
     a = datetime.datetime.now(); return f"{['segunda','terça','quarta','quinta','sexta','sábado','domingo'][a.weekday()]}, {a.day} de {['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][a.month-1]}."
@@ -526,7 +526,7 @@ def reuniao(espera=25.0):
 
 FUNCOES = {"reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
-           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
+           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 
 def pergunta_antes(acao, args, do_cerebro=False):
     """Devolve a pergunta de confirmação, ou None se pode ir direto."""

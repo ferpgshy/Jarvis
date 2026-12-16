@@ -84,8 +84,8 @@ GRUPOS = {
         ("coloque um vídeo pra mim aí sobre o el gato e o claudio", Y("el gato e o claude")), ("coloca um vídeo do casimiro", Y("casimiro")), ("me mostra um vídeo de gato", Y("gato")),
         ("quero ver um vídeo sobre o gta 6", Y("gta 6")), ("bota um vídeo de receita de bolo", Y("receita de bolo")), ("abre um vídeo do imortal ao radiante", Y("imortal ao radiante"))],
     "não pode virar música": [("aumenta o volume", ("volume", {"app": None})), ("abaixa o volume", ("volume", {"app": None})), ("coloca o pc pra dormir", ("suspender", {})),
-        ("coloca um timer de 5 minutos", ("lembrete", {"segundos": 300})), ("abre o spotify", ("abrir", {"nome": "spotify"})), ("pesquisa músicas do linkin park", ("pesquisar", {"onde": "google"})),
-        ("fecha o spotify", ("fechar", {"nome": "spotify"})), ("reinicia o pc", ("reiniciar", {})), ("muta o som", ("mudo", {"ligar": True})), ("quanto tempo falta pro timer", None)],
+        ("coloca um timer de 5 minutos", ("relogio", {"segundos": 300})), ("abre o spotify", ("abrir", {"nome": "spotify"})), ("pesquisa músicas do linkin park", ("pesquisar", {"onde": "google"})),
+        ("fecha o spotify", ("fechar", {"nome": "spotify"})), ("reinicia o pc", ("reiniciar", {})), ("muta o som", ("mudo", {"ligar": True})), ("quanto tempo falta pro timer", ("relogio", {"cmd": "falta"}))],
 }
 
 # frases tiradas da pesquisa (ajuda da Alexa, Google Assistente, Siri e Spotify em pt-BR, Canaltech, Shopee) + gírias

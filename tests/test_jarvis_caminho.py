@@ -58,3 +58,28 @@ class TextoDaIlha(unittest.TestCase):
         for t, g, esp in [("Liguei o ar e deixei em 20 graus.", "20°", "Liguei o ar."), ("Volume em 30.", "30%", "Volume"), ("Spotify em 35.", "35%", "Spotify"),
                           ("Agora faz 24 graus, chuva fraca. Hoje máxima de 31 e mínima de 22.", "24°", "Chuva fraca. Hoje máxima de 31 e mínima de 22."), ("Tocando Numb.", None, "Tocando Numb.")]:
             with self.subTest(t=t): self.assertEqual(J.texto_da_ilha(t, g), esp)
+
+class Relogio(unittest.TestCase):
+    """Pedido falado -> regra -> executar -> relogio, com a fala capturada (sem som, sem microfone)."""
+    def setUp(self):
+        import relogio; self.R = relogio
+        relogio.AVISOS.clear(); relogio.TOCANDO.clear(); relogio.ULTIMO_TOQUE.update(quando=0.0, aviso=None); relogio.CRONO.update(inicio=None, acumulado=0.0, voltas=[])
+        self.ditos = []; self.velho = J.falar; J.falar = self.ditos.append
+    def tearDown(self):
+        J.falar = self.velho; self.R.AVISOS.clear(); self.R.TOCANDO.clear(); self.R.SINCRONO[0] = False
+    def test_cria_pergunta_e_cancela(self):
+        J.atender("coloca um timer de 5 minutos pro miojo"); J.atender("quanto falta pro miojo"); J.atender("cancela o timer do miojo")
+        self.assertEqual(self.ditos[0], "Timer do miojo: 5 minutos, valendo.")
+        self.assertTrue(self.ditos[1].startswith(("Faltam 5 minutos", "Faltam 4 minutos")), self.ditos[1])
+        self.assertEqual(self.ditos[2], "Timer do miojo cancelado.")
+        self.assertEqual(J._detalhes("Timer cancelado.")["icone"], "relogio")
+    def test_toque_e_para(self):
+        self.R.SINCRONO[0] = True; self.R._AVISAR[0] = J.aviso_relogio
+        J.atender("timer de 1 segundo"); self.R.passo(self.R.agora() + 1.5)
+        self.assertEqual(self.ditos[-1], "Acabou o timer de 1 segundo."); self.assertTrue(self.R.TOCANDO)
+        J.atender("para"); self.assertFalse(self.R.TOCANDO)
+    def test_cronometro_e_cancela_solto(self):
+        J.atender("inicia o cronômetro"); J.atender("me lembra de tirar o bolo em 10 minutos"); J.atender("me acorda às 7")
+        self.assertEqual(self.ditos[0], "Pronto, o cronômetro está valendo."); self.assertIn("te lembro de tirar o bolo", self.ditos[1]); self.assertIn("alarme pras 7 da manhã", self.ditos[2])
+        J.acoes.FUNCOES["cancelar"].__globals__["relogio"].cancelar_curtos()  # o "cancela" solto (sem rodar o shutdown /a do teste)
+        self.assertEqual([a["tipo"] for a in self.R.AVISOS], ["alarme"])
