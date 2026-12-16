@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.40
+- Corrigido: na 1.0.39 o Jarvis fechava a cada "Ei Jarvis". Atualize.
+- Launcher: as novidades não abrem mais uma faixa gigante ao passar o mouse; clique no quadro pra ler tudo.
+
 ## 1.0.39
 - Ilha nova: ícone pra cada tipo de resposta (clima com chuva ou sol, ar com floco ou vento, timer, clipe, volume, música, YouTube, erro…), número em destaque ("24°", "22°", "30%"), o ícone REAL do programa que ele abriu e a capa real da música. "Pensando" em âmbar quando a resposta demora e aviso de call mutada enquanto ele ouve.
 - Núcleo: uma esfera de rede neural que flutua na área de trabalho e reage ao vivo: ondula com o volume do seu microfone, fica âmbar e gira com anéis enquanto pensa, pulsa com cada sílaba da fala e treme em vermelho no erro. Abre com "Ei Jarvis, mostra o núcleo" ou no botão "Ver o núcleo" do launcher; arrasta com o mouse, duplo clique fecha. Sem placa de vídeo: 30 quadros/s com cerca de 1% do processador, e fechada não gasta nada.

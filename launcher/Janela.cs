@@ -245,7 +245,8 @@ class Janela : Form
         novidades = new Panel { Location = new Point(0, S(138)), Size = new Size(W, S(168)), BackColor = Cor.Fundo }; pPrincipal.Controls.Add(novidades);
         novidades.Paint += (s, e) => { Desenho.Suave(e.Graphics); using (var p = Desenho.Arredondado(new RectangleF(0, 0, novidades.Width - 1, novidades.Height - 1), S(14))) using (var b = new SolidBrush(Cor.Cartao)) using (var c = new Pen(Cor.Linha)) { e.Graphics.FillPath(b, p); e.Graphics.DrawPath(c, p); } };
         lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(14), W - S(36), S(22)); lNovTitulo.BackColor = Cor.Cartao;
-        lNovidades = Rotulo(novidades, "", 9.5f, false, Cor.Sub, S(18), S(40), W - S(36), S(118)); lNovidades.BackColor = Cor.Cartao; lNovidades.AutoEllipsis = true;
+        lNovidades = Rotulo(novidades, "", 9.5f, false, Cor.Sub, S(18), S(40), W - S(36), S(118)); lNovidades.BackColor = Cor.Cartao; lNovidades.AutoEllipsis = false;  // sem a dica automática do Windows (mostrava tudo numa linha gigante)
+        foreach (var c in new Control[] { novidades, lNovidades, lNovTitulo }) { c.Cursor = Cursors.Hand; c.Click += (s, e) => { try { Process.Start(N.Base + "/releases/latest"); } catch { } }; }  // clique: notas completas
         lStatus = Rotulo(pPrincipal, "", 9.5f, false, Cor.Sub, S(2), S(322), W, S(22));
         barra = new Barra { Location = new Point(0, S(350)), Size = new Size(W, S(8)), Visible = false }; pPrincipal.Controls.Add(barra);
         principal = NovoBotao(pPrincipal, "…", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f); principal.Enabled = false;
@@ -347,8 +348,8 @@ class Janela : Form
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
         principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
         lVersoes.Text = "Instalada: " + (inst ?? "nenhuma") + "     ·     Mais nova: " + (v ?? "sem internet agora");
-        lNovTitulo.Text = v != null ? "Novidades da " + v : "Novidades";
-        lNovidades.Text = nov != null ? Limpa(nov) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
+        lNovTitulo.Text = (v != null ? "Novidades da " + v : "Novidades") + "  ·  clique pra ver tudo";
+        lNovidades.Text = nov != null ? Cabe(Limpa(nov), lNovidades) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
         lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Instala em " + N.Raiz + ". Não precisa de administrador." : "";
         Extras(inst != null && N.Instalado());
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
@@ -360,6 +361,17 @@ class Janela : Form
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
         else if (args.Contains("/atalhos") && N.Instalado()) AbreAtalhos();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
+    }
+
+    /// Corta o texto na última palavra que cabe no rótulo, com "…" (o próprio rótulo não corta sem mostrar a dica gigante).
+    static string Cabe(string t, Label l)
+    {
+        Func<string, bool> cabe = x => TextRenderer.MeasureText(x, l.Font, new Size(l.Width, int.MaxValue), TextFormatFlags.WordBreak).Height <= l.Height;
+        if (cabe(t)) return t;
+        int a = 0, b = t.Length;
+        while (a < b) { int m = (a + b + 1) / 2; if (cabe(t.Substring(0, m).TrimEnd() + "…")) a = m; else b = m - 1; }
+        var c = t.Substring(0, a); int sp = c.LastIndexOf(' '); if (sp > a * 0.7) c = c.Substring(0, sp);
+        return c.TrimEnd(' ', ',', ';', '(', '·') + "…";
     }
 
     static string Limpa(string md)
