@@ -252,28 +252,41 @@ class Ilha:
         d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
         return np.clip(0.5 - d, 0, 1)
 
-    def _pinta(s, a, cor):
+    def _reg(s, x0, y0, x1, y1):
+        """Só o retângulo que a forma ocupa (em coordenadas da camada): cada forma calcula a SUA área, não a ilha inteira."""
+        X = s.camada[0]; bx0 = s.camada[4]; H, L = X.shape
+        c0, c1, r0, r1 = max(0, int(x0) - bx0 - 2), min(L, int(x1) - bx0 + 3), max(0, int(y0) - 2), min(H, int(y1) + 3)
+        return (slice(r0, r1), slice(c0, c1)) if c1 > c0 and r1 > r0 else None
+
+    def _pinta(s, a, cor, reg=None):
         X, Y, C, A, bx0, by1 = s.camada; c = np.array(cor, np.float32) / 255
+        if reg is not None: C, A = C[reg], A[reg]
         C[:] = c * a[..., None] + C * (1 - a[..., None]); A[:] = a + A * (1 - a)
 
     def _circ(s, cx, cy, r, cor):
-        X, Y = s.camada[0], s.camada[1]; s._pinta(np.clip(r - np.hypot(X - cx, Y - cy) + 0.5, 0, 1), cor)
+        reg = s._reg(cx - r, cy - r, cx + r, cy + r)
+        if reg: X, Y = s.camada[0][reg], s.camada[1][reg]; s._pinta(np.clip(r - np.hypot(X - cx, Y - cy) + 0.5, 0, 1), cor, reg)
 
     def _ret(s, x0, y0, x1, y1, r, cor):
-        X, Y = s.camada[0], s.camada[1]; s._pinta(s._rret(X, Y, x0, y0, x1, y1, r), cor)
+        reg = s._reg(x0, y0, x1, y1)
+        if reg: X, Y = s.camada[0][reg], s.camada[1][reg]; s._pinta(s._rret(X, Y, x0, y0, x1, y1, r), cor, reg)
 
     def _linha(s, x0, y0, x1, y1, esp, cor):
         """Traço com pontas redondas (distância ao segmento): bordas lisas."""
-        X, Y = s.camada[0], s.camada[1]; dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy or 1e-6
+        reg = s._reg(min(x0, x1) - esp, min(y0, y1) - esp, max(x0, x1) + esp, max(y0, y1) + esp)
+        if not reg: return
+        X, Y = s.camada[0][reg], s.camada[1][reg]; dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy or 1e-6
         t = np.clip(((X - x0) * dx + (Y - y0) * dy) / L2, 0, 1)
-        s._pinta(np.clip(0.5 - (np.hypot(X - (x0 + t * dx), Y - (y0 + t * dy)) - esp / 2), 0, 1), cor)
+        s._pinta(np.clip(0.5 - (np.hypot(X - (x0 + t * dx), Y - (y0 + t * dy)) - esp / 2), 0, 1), cor, reg)
 
     def _anel(s, cx, cy, r, esp, cor, a0=None, a1=None):
         """Anel (ou arco de a0 a a1, em radianos, sentido horário a partir das 3h)."""
-        X, Y = s.camada[0], s.camada[1]; m = np.clip(0.5 - (np.abs(np.hypot(X - cx, Y - cy) - r) - esp / 2), 0, 1)
+        reg = s._reg(cx - r - esp, cy - r - esp, cx + r + esp, cy + r + esp)
+        if not reg: return
+        X, Y = s.camada[0][reg], s.camada[1][reg]; m = np.clip(0.5 - (np.abs(np.hypot(X - cx, Y - cy) - r) - esp / 2), 0, 1)
         if a0 is not None:
             ang = np.mod(np.arctan2(Y - cy, X - cx) - a0, 2 * math.pi); m = m * (ang <= np.mod(a1 - a0, 2 * math.pi))
-        s._pinta(m, cor)
+        s._pinta(m, cor, reg)
 
     def _imagem(s, x, y, img, lado):
         """Compõe uma imagem RGBA pré-multiplicada (ícone do app, capa) com o canto em (x, y), no tamanho lado x lado."""
@@ -344,11 +357,14 @@ class Ilha:
         por_cor = {}
         for it in itens: por_cor.setdefault(it[7], []).append(it)
         for cor, lista in por_cor.items():
-            s.pxt[:] = 0; g32.SetTextColor(s.dct, 0x00FFFFFF)
+            reg = s._reg(min(i[1] for i in lista), min(i[2] for i in lista), max(i[3] for i in lista), max(i[4] for i in lista))
+            if not reg: continue
+            bx0 = s.camada[4]; ry, rx = reg; ax = slice(rx.start + bx0, rx.stop + bx0)  # mesma área no buffer de texto (coordenadas da janela)
+            s.pxt[ry, ax] = 0; g32.SetTextColor(s.dct, 0x00FFFFFF)
             for txt, x0, y0, x1, y1, tam, neg, _, flags in lista:
                 g32.SelectObject(s.dct, s._fonte(tam, neg)); rc = W.RECT(int(x0), int(y0), int(x1), int(y1)); u32.DrawTextW(s.dct, txt, -1, ctypes.byref(rc), flags)
-            g32.GdiFlush(); bx0, by1 = s.camada[4], s.camada[5]
-            s._pinta(s.pxt[:by1, bx0:bx0 + s.camada[0].shape[1], 1].astype(np.float32) / 255, cor)
+            g32.GdiFlush()
+            s._pinta(s.pxt[ry, ax, 1].astype(np.float32) / 255, cor, reg)
 
     def _onda(s, x, meio, cor, t, n=4):
         k = s.k

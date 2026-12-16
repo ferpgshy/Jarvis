@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.44
+- Animações a 60 quadros/s fixos, medidos nas janelas reais: ilha 16,67 ms ± 0,27 ms por quadro, nenhum atrasado; núcleo 16,67 ms ± 0,38 ms (antes 30 quadros/s).
+- Ilha até 7x mais leve por quadro (a música expandida engasgava: 15,6 ms -> 2,3 ms). Núcleo 2x mais leve, com brilho mais suave.
+
 ## 1.0.43
 - Volume da voz de 5 em 5 (de 5% a 100%).
 - O log não mostra mais "Jarvis abrindo" quando só a voz é carregada.

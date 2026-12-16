@@ -1,7 +1,7 @@
 """Núcleo do Jarvis: esfera de rede neural flutuando na área de trabalho (fundo transparente), que reage ao que ele está fazendo.
 - parado: respira devagar, ciano;  ouvindo: ondula com o volume REAL do microfone;  pensando: âmbar, gira rápido, com anéis;
 - falando: pulsa com o volume REAL da voz que está tocando;  erro: treme em vermelho.
-Desenho por software (numpy), sem GPU. Só existe enquanto está aberta: fechada, não gasta nada. 30 quadros/s.
+Desenho por software (numpy), sem GPU. Só existe enquanto está aberta: fechada, não gasta nada. 60 quadros/s fixos.
 Arrasta com o mouse; duplo clique ou clique direito fecha. Abre por "Ei Jarvis, mostra o núcleo" ou pelo botão do launcher."""
 import ctypes, math, threading, time
 from ctypes import wintypes as W
@@ -80,7 +80,7 @@ class Nucleo:
         prox = time.perf_counter()
         while True:
             if not s.aberto: s._acorda.wait(); s._acorda.clear(); prox = time.perf_counter()
-            I.u32.PostMessageW(s.hwnd, 0x8002, 0, 0); prox += 1 / 30
+            I.u32.PostMessageW(s.hwnd, 0x8002, 0, 0); prox += 1 / 60  # 60 quadros/s fixos
             espera = prox - time.perf_counter()
             if espera > 0: time.sleep(espera)
             else: prox = time.perf_counter()
@@ -94,7 +94,7 @@ class Nucleo:
         s.A, s.B = np.array([p[0] for p in pares]), np.array([p[1] for p in pares])
         s.T = np.linspace(0, 1, 14, dtype=np.float32)[None, :, None]  # amostras por linha (linha contínua, não pontilhada)
         S = s.S; Y, X = np.mgrid[0:S, 0:S].astype(np.float32); s.R2 = np.hypot(X - S / 2, Y - S / 2) / (S / 2)
-        s.rastro = np.zeros((S, S), np.float32); s.cur = None; s.ang = 0.0; s.t0 = time.perf_counter(); s.ultimo = s.t0; s.fala_v = 0.0; s.mic_v = 0.0
+        s.rastro = np.zeros((S, S), np.float32); s._tmp = np.zeros((S, S), np.float32); s.cur = None; s.ang = 0.0; s.t0 = time.perf_counter(); s.ultimo = s.t0; s.fala_v = 0.0; s.mic_v = 0.0
 
     def _quadro(s):
         agora = time.perf_counter(); dt = min(0.1, agora - s.ultimo); s.ultimo = agora; t = agora - s.t0
@@ -128,14 +128,32 @@ class Nucleo:
                 ex, ey = rx * np.cos(th), ry * np.sin(th); extra.append(np.stack([S / 2 + ex * math.cos(rot) - ey * math.sin(rot), S / 2 + ex * math.sin(rot) + ey * math.cos(rot)], 1))
             ext = np.concatenate(extra); xy = np.concatenate([xy, ext]); pw = np.concatenate([pw, np.full(len(ext), 0.22 * aneis, np.float32)])
         xi, yi = np.clip(xy[:, 0].astype(np.int32), 0, S - 1), np.clip(xy[:, 1].astype(np.int32), 0, S - 1)
-        mapa = np.bincount(yi * S + xi, weights=pw, minlength=S * S).astype(np.float32).reshape(S, S)
-        s.rastro = s.rastro * 0.45 + mapa  # leve rastro: movimento mais suave
-        brilho = s._borra(s.rastro, 4) * 3.2 + s._borra(s.rastro, 1) * 0.9 + s.rastro
-        nucleo = np.clip(1 - s.R2 / max(0.05, raio * 0.62), 0, 1) ** 2 * (0.22 + 0.45 * s.fala_v + 0.25 * s.mic_v)
-        I_ = 1 - np.exp(-(brilho + nucleo) * 2.6); c = cor / 255
-        out = s.px; out[..., 0] = I_ * c[2] * 255; out[..., 1] = I_ * c[1] * 255; out[..., 2] = I_ * c[0] * 255; out[..., 3] = I_ * max(c) * 255
+        mapa = np.bincount(yi * S + xi, weights=pw.astype(np.float64), minlength=S * S).reshape(S, S).astype(np.float32)
+        s.rastro *= 0.45 ** (dt * 30); s.rastro += mapa * min(1.0, dt * 30)  # rastro e brilho pelo TEMPO (não pelo nº de quadros): igual a 30 ou 60 quadros/s
+        brilho = s._brilho(s.rastro)
+        chave = round(raio * 200)  # brilho do centro: o formato só muda com o raio (devagar); guarda e só escala
+        if getattr(s, "_nuc", (None,))[0] != chave: s._nuc = (chave, (np.clip(1 - s.R2 / max(0.05, raio * 0.62), 0, 1) ** 2).astype(np.float32))
+        brilho += s._nuc[1] * (0.22 + 0.45 * s.fala_v + 0.25 * s.mic_v)
+        np.multiply(brilho, -2.6, out=brilho); np.exp(brilho, out=brilho); np.subtract(1.0, brilho, out=brilho); brilho *= 255  # 1 - e^(-x): satura suave
+        c = cor / 255; out = s.px
+        for canal, v in ((0, c[2]), (1, c[1]), (2, c[0]), (3, max(c))): np.multiply(brilho, v, out=s._tmp); out[..., canal] = s._tmp
         bf = I.BLENDFUNCTION(0, 0, 255, 1)
         I.u32.UpdateLayeredWindow(s.hwnd, s.tela, ctypes.byref(s.pos), ctypes.byref(W.SIZE(S, S)), s.dc, ctypes.byref(W.POINT(0, 0)), 0, ctypes.byref(bf), 2)
+
+    @staticmethod
+    def _brilho(r):
+        """rastro + brilho suave (borrado a 1/2 e a 1/4 da resolução), sem ampliar cópias: soma por "broadcast"."""
+        S = r.shape[0]; h, q = S // 2, S // 4
+        r2 = (r[0::2, 0::2] + r[1::2, 0::2] + r[0::2, 1::2] + r[1::2, 1::2]) * 0.25
+        r4 = (r2[0::2, 0::2] + r2[1::2, 0::2] + r2[0::2, 1::2] + r2[1::2, 1::2]) * 0.25
+        def caixa(p):
+            for _ in range(2):
+                p = (np.roll(p, 1, 0) + p + np.roll(p, -1, 0)) * (1 / 3); p = (np.roll(p, 1, 1) + p + np.roll(p, -1, 1)) * (1 / 3)
+            return p
+        def amplia(p):  # dobra a resolução misturando vizinhos (bilinear): sem quadradinhos
+            v = (p + np.roll(p, -1, 0)) * 0.5; a = np.stack([p, (p + np.roll(p, -1, 1)) * 0.5], -1); b = np.stack([v, (v + np.roll(v, -1, 1)) * 0.5], -1)
+            return np.stack([a, b], 1).reshape(p.shape[0] * 2, p.shape[1] * 2)
+        return r + amplia(caixa(r2) * 0.9 + amplia(caixa(r4) * 3.2))
 
     @staticmethod
     def _borra(m, f):
