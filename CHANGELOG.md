@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.71
+- Modo spike: a contagem não recomeça mais do 45. Se ele perde o ícone (ele pulsa) e acha de novo em até 6 s, continua de onde estava; a ilha só some depois de 2,5 s sem o ícone.
+- "Parar moda valorante", "desativar mod spike" e outras variações que o reconhecimento ouve agora ligam e desligam o modo (antes iam pra IA).
+- Quando perde o ícone, guarda o recorte em dados/spike (sumiu_...png), pra conferir.
+
 ## 1.0.70
 - A ilha volta pro topo no Valorant, como sempre foi. Enquanto ela está aberta por cima do ícone da spike, o modo spike lê a janela do jogo (que vem sem a ilha) em vez da tela, 5 vezes por segundo.
 

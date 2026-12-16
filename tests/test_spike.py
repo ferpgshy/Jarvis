@@ -14,6 +14,11 @@ class Detector(unittest.TestCase):
         s.assertFalse(spike.tem_spike(REC["parede"])); s.assertFalse(spike.tem_spike(np.zeros((82, 100, 3), np.uint8))); s.assertFalse(spike.tem_spike(None))
         relogio = np.full((82, 100, 3), 30, np.uint8); relogio[30:52, 20:80:6] = (200, 30, 30)  # números finos em vermelho (relógio acabando): pouco vermelho
         s.assertFalse(spike.tem_spike(relogio))
+    def test_seguindo_aceita_icone_sem_o_anel(s):
+        p = REC["plantada"].copy(); claro = p.min(axis=2) >= 160; p[claro] = (90, 90, 90)  # o anel branco apagou (o ícone pulsando)
+        s.assertFalse(spike.tem_spike(p)); s.assertTrue(spike.tem_spike(p, seguindo=True))
+        yy, xx = np.mgrid[:82, :100]; faixa = np.full((82, 100, 3), 60, np.uint8); faixa[yy < 30] = (130, 10, 10)
+        s.assertFalse(spike.tem_spike(faixa, seguindo=True))  # vermelho sem formato continua não contando
     def test_vermelho_sem_formato_de_spike_nao_conta(s):
         yy, xx = np.mgrid[:82, :100]; base = np.full((82, 100, 3), 60, np.uint8)
         for m in ((yy - 40) ** 2 + (xx - 50) ** 2 < 30 ** 2, (yy > 10) & (yy < 75) & (abs(xx - 50) < (75 - yy) * 0.55), yy < 30, np.ones((82, 100), bool)):
@@ -62,7 +67,17 @@ class Tempo(unittest.TestCase):
         s.roda(20); s.roda(21, visto=False, de=20.1)
         s.assertIsNotNone(spike.estado(21))  # sumiu 1 s (algo passou na frente): continua contando, sem recomeçar
         s.roda(22, visto=True, de=21.1); s.assertAlmostEqual(spike.estado(22)["resta"], 23.0, delta=0.11)
-        s.roda(23.6, visto=False, de=22.1); s.assertIsNone(spike.estado(23.6))  # sumiu 1,5 s: desarmaram
+        s.roda(25.0, visto=False, de=22.1); s.assertIsNone(spike.estado(25.0))  # sumiu 2,9 s: desarmaram (ou piscou muito)
+    def test_voltou_a_ver_continua_sem_recomecar(s):
+        s.roda(10); s.roda(13.0, visto=False, de=10.1); s.assertIsNone(spike.estado(13.0))  # perdeu por 3 s: some
+        s.roda(14.0, visto=True, de=13.1); e = spike.estado(14.0)
+        s.assertAlmostEqual(e["resta"], 45 - 14.05, delta=0.11)  # continua de onde estava, não do 45
+    def test_muito_depois_e_spike_nova(s):
+        s.roda(10); s.roda(13.0, visto=False, de=10.1); s.roda(20.0, visto=False, de=13.1)
+        s.roda(20.1, visto=True, de=20.0); s.assertGreaterEqual(spike.estado(20.1)["resta"], 44.8)  # 7 s depois: começa do 45
+    def test_retomar_nao_repete_fala(s):
+        ditas = s.roda(37.0); s.roda(39.8, visto=False, de=37.1); ditas += s.roda(41.6, visto=True, de=39.9)
+        s.assertEqual([f for _, f in ditas], ["Defusa agora!", "Só se fez meia!", "Foge!"])
     def test_explodiu_e_espera_o_icone_sumir(s):
         s.roda(46.6); s.assertIsNone(spike.estado(46.6)); s.assertTrue(spike._E["espera_sumir"])
         spike.passo(46.7, True); spike.passo(46.8, True); s.assertIsNone(spike.estado(46.8))  # ícone ainda na tela: não recomeça
@@ -83,7 +98,7 @@ class Comando(unittest.TestCase):
     def test_regra(s):
         for f in ("Jarvis, modo spike", "modo Valorant", "liga o modo spike", "ativa o timer da spike", "Moto Spike.", "modo valorante", "Ativar modo valorante."): s.assertEqual(interpretar(f), [("spike", {"ligar": True})], f)
         for f in ("desliga o modo spike", "tira o modo Valorant", "sai do modo spike", "desabilitar mode spike.", "parar o modo spike", "para o modo spike", "chega de modo spike",
-                  "modo spike off", "tira o mode spike", "desligar modo valorante", "acaba com o modo spike"): s.assertEqual(interpretar(f), [("spike", {"ligar": False})], f)
+                  "modo spike off", "tira o mode spike", "desligar modo valorante", "acaba com o modo spike", "parar moda valorante.", "desativar mod spike."): s.assertEqual(interpretar(f), [("spike", {"ligar": False})], f)
         s.assertEqual(interpretar("abre o Valorant")[0][0], "abrir")
     def test_liga_desliga(s):
         salvo = []; spike.SALVAR[0] = salvo.append; spike.FALAR[0] = None

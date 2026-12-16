@@ -17,11 +17,12 @@ EXPLODE = 45.0
 ROI = (0.475, 0.012, 0.525, 0.085)  # onde fica o relógio da rodada / ícone da spike, em fração da tela (medido no print 2000x1125)
 LIMIAR = 0.06  # fração de vermelho-escuro no recorte: com a spike plantada deu 0,20; fora dela, 0
 FALAS = {"agora": "Defusa agora!", "meio": "Só se fez meia!", "nao": "Foge!"}
-SUMIU = 1.2  # o ícone sumir por menos que isso (algo passou na frente) não reinicia a contagem
+SUMIU = 2.5  # o ícone sumir por menos que isso (pulsou, algo passou na frente) não esconde a contagem
+RETOMA = 6.0  # achou de novo até 6 s depois de perder: é a mesma spike, continua de onde estava (plant novo não acontece tão rápido)
 AVISO = 1.5  # "defusa agora" sai 1,5 s antes do último momento de começar o defuse inteiro
 ORDEM = ["ok", "agora", "meio", "nao", "boom"]
 CFG = {"spike_defuse": 7.0, "spike_folga": 1.0}
-_E = {"inicio": None, "visto": 0.0, "seguidos": 0, "primeiro": 0.0, "fase": None, "espera_sumir": False}
+_E = {"inicio": None, "visto": 0.0, "seguidos": 0, "primeiro": 0.0, "fase": None, "espera_sumir": False, "perdida": None}  # perdida: (início, fase, quando perdeu)
 _T = threading.Lock(); FALAR = [None]; LIGADO = [False]; _LACO = [None]; EM_JOGO = [lambda: False]
 
 # ---------- captura e detecção ----------
@@ -93,12 +94,14 @@ def formato(img):
     anel = np.roll(np.roll(_ANEL, -onde[0], 0), -onde[1], 1)
     return melhor, float((img.min(axis=2) >= 160)[anel].mean())
 
-def tem_spike(img):
+SEGUINDO_MIN = 0.6  # com a contagem rodando, basta o vermelho ter mais ou menos o formato (o ícone pulsa e o anel branco some em alguns quadros)
+def tem_spike(img, seguindo=False):
     if img is None: return False
     img = _normaliza(img)
-    if vermelho(img) < LIMIAR: return False  # sem vermelho nenhum: nem compara (quase todo quadro para aqui)
+    if vermelho(img) < LIMIAR / 2: return False  # sem vermelho nenhum: nem compara (quase todo quadro para aqui)
     f, anel = formato(img)
-    return f >= FORMATO_MIN and anel >= ANEL_MIN
+    if seguindo: return f >= SEGUINDO_MIN
+    return vermelho(img) >= LIMIAR and f >= FORMATO_MIN and anel >= ANEL_MIN
 
 # ---------- tempo e fases ----------
 def fase(resta):
@@ -120,12 +123,16 @@ def passo(t, visto, intervalo=0.1):
             if e["inicio"] is None:
                 e["seguidos"] += 1
                 if e["seguidos"] == 1: e["primeiro"] = t
-                if e["seguidos"] >= 2: e["inicio"] = e["primeiro"] - intervalo / 2; e["fase"] = "ok"; print("[spike] plantada: contando 45 s")  # plantou, em média, meio intervalo antes do 1º quadro
+                if e["seguidos"] >= 2:
+                    p_ = e["perdida"]; e["perdida"] = None
+                    if p_ and t - p_[2] < RETOMA and t - p_[0] < EXPLODE + 1:  # é a mesma spike: continua (não recomeça do 45)
+                        e["inicio"], e["fase"] = p_[0], p_[1]; print(f"[spike] voltou a ver: continuando com {EXPLODE - (t - p_[0]):.1f} s")
+                    else: e["inicio"] = e["primeiro"] - intervalo / 2; e["fase"] = "ok"; print("[spike] plantada: contando 45 s")  # plantou, em média, meio intervalo antes do 1º quadro
             e["visto"] = t
         else:
             e["seguidos"] = 0
             if e["inicio"] is not None and t - e["visto"] > SUMIU and t - e["inicio"] < EXPLODE - 0.5:
-                print(f"[spike] sumiu da tela com {EXPLODE - (t - e['inicio']):.1f} s: desarmaram ou a rodada acabou"); _zera(); return None
+                print(f"[spike] sumiu da tela com {EXPLODE - (t - e['inicio']):.1f} s: desarmaram ou a rodada acabou"); perdida = (e["inicio"], e["fase"], t); _zera(); e["perdida"] = perdida; return None
         if e["inicio"] is None: return None
         resta = EXPLODE - (t - e["inicio"]); f = fase(resta)
         if f != e["fase"]:
@@ -135,7 +142,7 @@ def passo(t, visto, intervalo=0.1):
     if fala and FALAR[0]: threading.Thread(target=FALAR[0], args=(fala,), daemon=True).start()
     return fala
 
-def _zera(): _E.update(inicio=None, visto=0.0, seguidos=0, fase=None)
+def _zera(): _E.update(inicio=None, visto=0.0, seguidos=0, fase=None, perdida=None)
 
 def estado(t=None):
     """Pra ilha: None, ou o tempo e a fase da spike."""
@@ -175,19 +182,20 @@ def _laco():
             if pretas == 50: print("[spike] a captura da tela está vindo preta com o Valorant na frente (modo tela cheia exclusiva?). Tenta o modo janela sem bordas.")
         else: pretas = 0
         if img is None and coberta: time.sleep(0.2); continue
-        antes = _E["inicio"]; passo(t0, tem_spike(img), 0.2 if coberta else 0.1)
+        antes = _E["inicio"]; passo(t0, tem_spike(img, antes is not None), 0.2 if coberta else 0.1)
         if antes is None and _E["inicio"] is not None and img is not None: _guarda(img)
+        if antes is not None and _E["inicio"] is None and not _E["espera_sumir"] and img is not None: _guarda(img, "sumiu")  # pra ver por que perdeu
         time.sleep(max(0.0, (0.2 if coberta else 0.1) - (time.time() - t0)))
 
 PASTA = [None]  # dados/spike: o recorte de cada vez que achou a spike (as 10 últimas), pra conferir disparo errado
-def _guarda(img):
+def _guarda(img, nome="plantada"):
     if not PASTA[0]: return
     try:
         PASTA[0].mkdir(parents=True, exist_ok=True); h, w = img.shape[:2]
         raw = b"".join(b"\x00" + img[y].tobytes() for y in range(h))
         bloco = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
-        (PASTA[0] / time.strftime("plantada_%Y%m%d_%H%M%S.png")).write_bytes(b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + bloco(b"IDAT", zlib.compress(raw, 6)) + bloco(b"IEND", b""))
-        for velho in sorted(PASTA[0].glob("plantada_*.png"))[:-10]: velho.unlink()
+        (PASTA[0] / time.strftime(nome + "_%Y%m%d_%H%M%S.png")).write_bytes(b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + bloco(b"IDAT", zlib.compress(raw, 6)) + bloco(b"IEND", b""))
+        for velho in sorted(PASTA[0].glob(nome + "_*.png"))[:-10]: velho.unlink()
     except OSError: pass
 
 def iniciar(cfg, falar, ligado, pasta=None):
@@ -204,6 +212,6 @@ def comando(ligar=True):
     return "Modo spike ligado. Quando plantarem, o tempo aparece na ilha."
 
 def regra(t):
-    if not re.search(r"\b(?:modo|mode|modi|moto|timer|tempo|contagem|cronometro) (?:d[ao] )?(?:spike|spaik|valorant\w*|bomba)\b", t): return None  # "moto spike", "mode spike": é como o reconhecimento às vezes ouve
+    if not re.search(r"\b(?:mod\w*|moto|timer|tempo|contagem|cronometro) (?:d[ao] )?(?:spike|spaik|valorant\w*|bomba)\b", t): return None  # "moto spike", "mode spike": é como o reconhecimento às vezes ouve
     if re.search(r"\b(?:deslig\w*|desativ\w*|desabilit\w*|tir\w*|sai\w*|par[aeo]r?|encerr\w*|fech\w*|cancel\w*|sem|chega|off|acab\w*|termin\w*)\b", t): return ("spike", {"ligar": False})
     return ("spike", {"ligar": True})
