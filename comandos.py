@@ -137,6 +137,9 @@ def um(t):
         return ("ar", {"cmd": "vento", "valor": next(v for k, v in (("alt|max", "HIGH"), ("medi", "MID"), ("baix|min", "LOW"), ("auto", "AUTO")) if re.match(k, m.group(1)))})
     if f(rf"(?:como (?:ta|esta)|qual (?:e |a )?(?:a )?temperatura d|ta ligado)\s*{AR}", t) or f(rf"{AR}\s+(?:ta|esta)\s+ligado", t): return ("ar", {"cmd": "status"})
     # sistema
+    if f(r"esquece(?: isso| tudo| o que eu (?:falei|disse|pedi))?|deixa (?:pra la|quieto|isso|isso pra la)|nada(?: nao)?|nao precisa(?: mais)?|para de falar|cala a boca|calado|fica quieto|silencio|chega|para com isso|"
+         r"cancela (?:isso|tudo|o que (?:voce )?(?:ta|esta) fazendo)|para (?:o que (?:voce )?(?:ta|esta) fazendo|isso)|nao quero mais|ignora(?: isso)?|deixa pra la entao|esquece entao", t):
+        return ("parar", {})  # para o que ele está fazendo (fala, IA); o "Ei Jarvis" que veio antes já cortou a fala
     if f(r"(?:nao |cancel\w*|abort\w*|deix\w* (?:pra la|quieto)).*", t) and (f(r"(?:cancela|cancelar|deixa pra la|aborta)", t) or re.search(r"deslig|reinic|timer|lembrete", t)): return ("cancelar", {})
     if f(rf"(?:deslig\w*) {PC}(?: todo)?", base): return ("desligar", {"segundos": seg})
     if f(rf"(?:reinici\w*|reboot|restart) {PC}", base): return ("reiniciar", {"segundos": seg})

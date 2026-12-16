@@ -114,6 +114,8 @@
   "voz_kokoro": "pm_alex",
   "volume_voz": 80,
   "so_minha_voz": true,
+  "chamar_qualquer_frase": true,
+  "limite_chamado": 0.2,
   "voz_efeito": true,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,

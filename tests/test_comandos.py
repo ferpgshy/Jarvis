@@ -200,3 +200,10 @@ class Dito(unittest.TestCase):  # "toca Ai Calica": o "ai" sai da busca, mas a b
     def test_som(self):
         import spotify
         self.assertEqual(spotify.som("ai kalica"), spotify.som("Ai Calica")); self.assertNotEqual(spotify.som("calica"), spotify.som("ai calica"))
+
+
+class Parar(unittest.TestCase):  # comandos de cancelar o que ele está fazendo (fala, IA)
+    def test_parar(self):
+        for t in ["esquece", "esquece isso", "deixa pra lá", "para de falar", "cala a boca", "silêncio", "chega", "nada não", "cancela isso", "para o que você está fazendo", "Ei Jarvis, esquece", "deixa quieto"]:
+            self.assertEqual(interpretar(t), [("parar", {})], t)
+        self.assertEqual(interpretar("cancela")[0][0], "cancelar"); self.assertEqual(interpretar("para a música")[0][0], "midia")

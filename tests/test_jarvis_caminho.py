@@ -24,4 +24,28 @@ class Caminho(unittest.TestCase):
         t.ouvindo(); t.nivel(0.05); self.assertEqual(n.estado, "ouvindo"); t.entendi("x"); self.assertEqual(n.estado, "pensando")
         import numpy as np; n.fala(np.zeros(24000, np.float32), 24000); self.assertEqual(n.estado, "falando"); t.erro("x"); self.assertEqual(n.estado, "erro")
 
+
+
+class Interromper(unittest.TestCase):
+    """Chamar "Ei Jarvis" no meio: a fala para e o pedido velho não executa mais nada (sem som: tocador falso)."""
+    def test_interrompe_fala_e_acao(self):
+        import threading, time, types, numpy as np
+        tocadas, parou = [], threading.Event()
+        sd = types.SimpleNamespace(play=lambda a, sr: (tocadas.append(len(a)), parou.clear()), wait=lambda: parou.wait(0.3), stop=lambda: parou.set())
+        sys.modules["sounddevice"] = sd
+        velho_voz, velho_texto, velho_exec = J.voz, J.TEXTO, J.acoes.FUNCOES.get("hora")
+        J.voz = types.SimpleNamespace(audio=lambda t: (np.zeros(2400, np.float32), 24000)); J.TEXTO = False
+        executou = []; J.acoes.FUNCOES["hora"] = lambda: executou.append(1) or "ok"
+        def atender_falso(f): J.falar("Frase um. Frase dois. Frase três. Frase quatro."); J.executar("hora", {})
+        velho_at = J.atender; J.atender = atender_falso
+        try:
+            t = threading.Thread(target=J._roda_pedido, args=("x", J.GERACAO[0])); t.start()
+            time.sleep(0.45); J.interromper("teste"); t.join(3)
+            self.assertFalse(t.is_alive()); self.assertLess(len(tocadas), 4, "a fala tinha que parar no meio"); self.assertEqual(executou, [], "o pedido velho não pode executar a ação")
+            self.assertFalse(J.FALANDO.is_set())
+        finally:
+            J.voz, J.TEXTO, J.atender = velho_voz, velho_texto, velho_at; J.acoes.FUNCOES["hora"] = velho_exec; sys.modules.pop("sounddevice", None)
+    def test_pedido_novo_roda_normal(self):
+        g = J.GERACAO[0]; J.interromper("teste"); self.assertEqual(J.GERACAO[0], g + 1); self.assertTrue(J._valido())  # a thread principal segue valendo
+
 if __name__ == "__main__": unittest.main()

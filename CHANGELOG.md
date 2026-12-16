@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.0.48
+- Chamar de outros jeitos: além de "Ei Jarvis", "Eaê", "Olá", "Fala", "Opa", "Bom dia Jarvis". Detector de "Jarvis" em qualquer frase, cerca de 1% de um núcleo.
+- Interromper: chamar "Ei Jarvis" enquanto ele pensa ou fala corta na hora e escuta o pedido novo; o anterior é descartado.
+- Cancelar por voz: "esquece", "deixa pra lá", "para de falar", "cala a boca", "silêncio", "chega", "cancela isso", "nada não".
+- Ícone real de jogo da Steam na ilha (o Warframe aparecia com uma folha em branco).
+
 ## 1.0.47
 - Fala natural: "você pode", "tem como", "pra mim", "aí", "rapidinho", "por favor", "valeu" não mudam mais o pedido. Testado em 11.610 variações de 33 comandos (antes 61% erravam: "abre o discord rapidinho" procurava o app "discord rapidinho").
 - Pesquisa: "pesquisa pra mim no google quanto tá o dólar" pesquisa só "quanto tá o dólar".

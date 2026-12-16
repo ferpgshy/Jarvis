@@ -36,12 +36,28 @@ def _do_hbitmap(hbm):
     elif (rgba[..., :3] > rgba[..., 3:] + 0.02).any(): rgba[..., :3] *= rgba[..., 3:]  # veio sem pré-multiplicar
     return rgba
 
+@functools.lru_cache(maxsize=1)
+def _atalhos_url():
+    """Jogo da Steam/Epic no Menu Iniciar é um atalho .url (steam://rungameid/...): o ícone de verdade está no IconFile dele."""
+    import os, glob, configparser
+    pastas = [os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs"), os.path.join(os.environ.get("PROGRAMDATA", ""), r"Microsoft\Windows\Start Menu\Programs")]
+    achados = {}
+    for p in pastas:
+        for arq in glob.glob(os.path.join(p, "**", "*.url"), recursive=True):
+            try:
+                c = configparser.ConfigParser(interpolation=None); c.read(arq, encoding="utf-8-sig")
+                url, ico = c.get("InternetShortcut", "URL", fallback=""), c.get("InternetShortcut", "IconFile", fallback="")
+                if url and ico and os.path.exists(ico): achados[url.strip().lower()] = ico
+            except Exception: pass
+    return achados
+
 @functools.lru_cache(maxsize=64)
 def do_app(app_id, lado=64):
     """Ícone do programa do Menu Iniciar (o mesmo id que o Jarvis usa pra abrir). None se o Windows não tiver."""
     if not app_id: return None
     _com(); item = ctypes.c_void_p()
-    alvo = app_id if "://" in app_id or app_id.startswith("shell:") else "shell:AppsFolder\\" + app_id
+    if "://" in app_id and app_id.strip().lower() in _atalhos_url(): app_id = _atalhos_url()[app_id.strip().lower()]  # o .ico do jogo, não a folha em branco
+    alvo = app_id if "://" in app_id or app_id.startswith("shell:") or ":\\" in app_id else "shell:AppsFolder\\" + app_id
     if shell32.SHCreateItemFromParsingName(alvo, None, ctypes.byref(IID_FABRICA), ctypes.byref(item)) != 0 or not item: return None
     try:
         vt = ctypes.cast(ctypes.cast(item, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))

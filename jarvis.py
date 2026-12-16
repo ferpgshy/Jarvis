@@ -17,7 +17,18 @@ from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
 fila, trava, voz, ilha, nucleo = queue.Queue(), threading.RLock(), None, None, None
-CONTEXTO = {"acao": None, "args": {}}  # o que está sendo feito agora: a ilha escolhe o ícone da resposta por isso
+CONTEXTO = {"acao": None, "args": {}}
+# Interromper: o pedido roda numa thread; chamar "Ei Jarvis" no meio (ou "esquece", "para de falar") muda a GERAÇÃO,
+# e tudo da geração velha (fala, ações, resposta da IA que ainda vai chegar) é descartado.
+GERACAO = [0]; _local = threading.local(); PEDIDO = [None]; FALANDO = threading.Event(); CONFIRMANDO = threading.Event(); SAIDA = [None]
+def _valido(): return getattr(_local, "gen", GERACAO[0]) == GERACAO[0]
+def interromper(motivo):
+    """Para a fala na hora e descarta o que estava pensando/fazendo (a IA em segundo plano do agente continua: só "cancela" para ela)."""
+    GERACAO[0] += 1
+    try:
+        import sounddevice as sd; sd.stop()
+    except Exception: pass
+    print(f"[interrompi] {motivo}")  # o que está sendo feito agora: a ilha escolhe o ícone da resposta por isso
 
 class _Telas:
     """Manda cada aviso (ouvindo, nível do mic, resposta, erro...) pra ilha E pro núcleo, cada um usa o que quiser."""
@@ -76,7 +87,7 @@ def muta_call(ligar):
 ERRO = ("Deu erro", "Deu ruim", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "Não achei", "Não tem nada", "Não conheço", "Não entendi")
 
 def falar(t):
-    if not t: return
+    if not t or not _valido(): return  # pedido interrompido: a resposta dele não é falada
     print("Jarvis:", t)
     if ilha:
         if t.startswith(ERRO): ilha.erro(t)
@@ -89,15 +100,19 @@ def falar(t):
     import re, numpy as np
     with trava:  # gera a frase seguinte enquanto a atual toca: a fala começa logo, sem esperar o texto todo
         frases = [f for f in re.split(r"(?<=[.!?…])\s+", t.strip()) if f] or [t]
-        prox = voz.audio(frases[0])
-        for i in range(len(frases)):
-            a, prox = prox, None
-            if a:
-                sd.wait(); ultima = i == len(frases) - 1
-                if nucleo: nucleo.fala(a[0], a[1])  # a esfera pulsa com o volume desta frase
-                sd.play(a[0] if ultima else np.concatenate([a[0], np.zeros(int(a[1] * 0.22), np.float32)]), a[1])  # respiro entre frases
-            if i + 1 < len(frases): prox = voz.audio(frases[i + 1])
-        sd.wait()
+        prox = voz.audio(frases[0]); FALANDO.set()
+        try:
+          for i in range(len(frases)):
+              a, prox = prox, None
+              if not _valido(): break  # chamou "Ei Jarvis" no meio: para de falar
+              if a:
+                  sd.wait(); ultima = i == len(frases) - 1
+                  if not _valido(): break
+                  if nucleo: nucleo.fala(a[0], a[1])  # a esfera pulsa com o volume desta frase
+                  sd.play(a[0] if ultima else np.concatenate([a[0], np.zeros(int(a[1] * 0.22), np.float32)]), a[1])  # respiro entre frases
+              if i + 1 < len(frases) and _valido(): prox = voz.audio(frases[i + 1])
+          if _valido(): sd.wait()
+        finally: FALANDO.clear()
         esvaziar()
 
 def esvaziar():
@@ -120,14 +135,25 @@ def escutar(pre=None):
     return sem or com
 
 def confirmar(pergunta):
-    falar(pergunta)
-    if not TEXTO: esvaziar(); muta_call(True); bip()
-    try: r = norm(escutar())
-    finally: muta_call(False)  # a call não ouve o "sim"/"não"
+    if not _valido(): return False
+    CONFIRMANDO.set()  # o laço principal para de ler o microfone: a resposta é toda desta pergunta
+    try:
+        falar(pergunta)
+        if not TEXTO: esvaziar(); muta_call(True); bip()
+        try: r = norm(escutar())
+        finally: muta_call(False)  # a call não ouve o "sim"/"não"
+    finally: CONFIRMANDO.clear()
     print("Você:", r)
     return bool(re.search(r"\b(?:sim|confirm\w*|pode|manda|isso|claro|com certeza|vai)\b", r)) and not re.search(r"\b(?:nao|cancel\w*|para|deixa)\b", r)
 
 def executar(acao, args, quieto=False):
+    if not _valido(): return "interrompido"  # chamou de novo no meio: o pedido velho não faz mais nada
+    if acao == "parar":  # "esquece", "para de falar", "deixa pra lá": o "Ei Jarvis" já cortou a fala; aqui para a IA que está executando
+        r = ""
+        if agente.ocupado(): agente.cancelar(); r = "Parei a IA."
+        if r: falar(r)
+        elif ilha: ilha.resposta("Beleza, parei.", "x")
+        return r or "parei"
     if acao == "dormir":  # encerra só o Jarvis; o jarvis.bat fecha a janela (saída 4)
         if quieto: return "dormir só vale por regra"  # a IA não põe o Jarvis pra dormir sozinha
         falar("Indo dormir. Até mais.")
@@ -201,6 +227,15 @@ def um_jarvis_so():
     threading.Thread(target=espera, daemon=True).start()
 
 SAIR = threading.Event()
+def _roda_pedido(f, gen):
+    """Executa o pedido em paralelo: o laço principal continua ouvindo e pode interromper (chamar de novo, "esquece")."""
+    _local.gen = gen
+    try: atender(f)
+    except SystemExit as e: SAIDA[0] = e.code if e.code is not None else 0  # "dormir": o laço principal fecha
+    except Exception as e: print("[erro]", repr(e)); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
+    finally:
+        if _valido() and ilha: ilha.ocioso(3)
+
 def ouve_pedido_do_nucleo():
     """O botão "Ver o núcleo" do launcher abre/fecha a esfera por um evento com nome (o Jarvis já está rodando)."""
     k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateEventW.restype = ctypes.c_void_p
@@ -369,15 +404,23 @@ def main():
         import collections; recentes = collections.deque(maxlen=8)  # 0,64 s de áudio antes do disparo
         janela = collections.deque(maxlen=20)  # 1,6 s: o "Ei Jarvis" inteiro, pra conferir de quem é a voz
         import numpy as np
-        from ouvir import Locutor
+        from ouvir import Locutor, Chamado
         locutor = Locutor()
+        chamado = None
+        if CFG.get("chamar_qualquer_frase", True) and Chamado.disponivel():
+            try: chamado = Chamado(CFG.get("limite_chamado", 0.2)); print('[wake] também ouve "Jarvis" em qualquer frase (Eaê, Olá, Fala Jarvis...)')
+            except Exception as e: print("[wake] detector de Jarvis não abriu:", repr(e))
         so_dono = CFG.get("so_minha_voz", True) and locutor.pronto()
         if so_dono: print(f"[voz] só a voz do dono ativa (precisa parecer {locutor.limite:.2f})")
         while True:
             if SAIR.is_set(): voz.desligar(); print("Fechando a pedido do launcher."); sys.exit(0)
+            if CONFIRMANDO.is_set(): time.sleep(0.03); continue  # não disputa o microfone com a pergunta "Posso?"
             try: b = fila.get(timeout=1)
             except queue.Empty: continue
+            if SAIDA[0] is not None: voz.desligar(); sys.exit(SAIDA[0])  # o pedido pediu pra dormir/fechar
+            if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
             recentes.append(b); janela.append(b); nota = wake.passo(b)
+            if chamado and nota < CFG["sensibilidade"] and not FALANDO.is_set() and chamado.passo(b): print('[wake] ouvi "Jarvis" no meio da frase'); nota = 1.0  # "Eaê Jarvis", "Olá Jarvis" (falando, ele mesmo diz "Jarvis")
             if nota < CFG["sensibilidade"]:
                 if nota > 0.12: quase, quase_hora = max(quase, nota), time.time()  # chegou perto do "Ei Jarvis"
                 elif quase and time.time() - quase_hora > 0.6: tela.quase(quase, CFG["sensibilidade"]); quase = 0.0  # mostra uma vez, quando a fala acaba
@@ -385,24 +428,30 @@ def main():
                 if codigo_mudou(): reiniciar_jarvis()
                 continue
             print(f"[wake] ouvi \"Ei Jarvis\" com nota {nota:.2f} (limite {CFG['sensibilidade']})")
+            if FALANDO.is_set() and not so_dono:  # sem a voz do dono gravada, não dá pra saber se foi você ou a voz dele mesmo
+                print("[wake] ignorei: ele estava falando e não tem voz do dono pra conferir"); wake.reset(); continue
             if so_dono:
                 p = locutor.parecido(np.concatenate(janela).astype(np.float32) / 32768)
-                if p < locutor.limite: print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset(); continue
+                if p < locutor.limite:
+                    print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset()
+                    if chamado: chamado.reset()
+                    continue
                 print(f"[voz] é você (parece {p:.2f})")  # pra investigar disparo à toa
+            if PEDIDO[0] and PEDIDO[0].is_alive(): interromper("chamou de novo enquanto ele pensava/falava")
             quase = 0.0; muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
+            f = ""
             try:
                 try: f = escutar(pre)
                 finally: muta_call(False)  # entendeu o pedido: a call volta a ouvir antes dele executar e responder
                 print("Você:", f if f else "(nada: disparo à toa ou fala muito baixa)")
-                if f:
-                    if ilha: ilha.entendi(f)
-                    atender(f)
-            except SystemExit: raise
-            except Exception as e: print("[erro]", repr(e)); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
-            finally: muta_call(False)
-            if ilha: ilha.ocioso(3)
+            except Exception as e: print("[erro] ouvindo:", repr(e))
+            if f:
+                if ilha: ilha.entendi(f)
+                PEDIDO[0] = threading.Thread(target=_roda_pedido, args=(f, GERACAO[0]), daemon=True, name="pedido"); PEDIDO[0].start()  # o laço volta a ouvir na hora
+            elif ilha: ilha.ocioso(3)
             esvaziar(); wake.reset()
+            if chamado: chamado.reset()
 
 if __name__ == "__main__":
     try: main()

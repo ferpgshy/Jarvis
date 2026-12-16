@@ -16,6 +16,30 @@ class Wake:
         s.emb = np.concatenate([s.emb, s.e.run(None, {"input_1": s.mel[None, :, :, None]})[0].reshape(1, 96)])[-16:]
         return float(s.k.run(None, {s.n: s.emb[None]})[0].ravel()[0])
 
+class Chamado:
+    """"Jarvis" em QUALQUER frase ("Eaê Jarvis", "Olá Jarvis", "Fala Jarvis"), além do "Ei Jarvis" de sempre.
+    Detector de palavra do sherpa-onnx (3,3 M parâmetros): ~1% de um núcleo ouvindo. Medido com 6 vozes: "Olá Jarvis" 5/6, "Bom dia Jarvis" 4/6
+    (o "Ei Jarvis" sozinho dava 0/6 nelas), e nenhum disparo à toa em 198 frases sem "Jarvis" no limite usado."""
+    PASTA = M / "kws"
+    PALAVRAS = ["▁JA R VI S @JARVIS", "▁JA R VE S @JARVIS", "▁JA VI S @JARVIS", "▁JA R VI @JARVIS"]  # jeitos de falar "Jarvis"
+    def __init__(s, limite=0.2):
+        import sherpa_onnx as so
+        p = s.PASTA; kw = p / "jarvis.txt"; kw.write_text("\n".join(s.PALAVRAS) + "\n", encoding="utf-8")
+        nome = lambda parte: str(next(p.glob(f"{parte}*.int8.onnx")))
+        s.kws = so.KeywordSpotter(tokens=str(p / "tokens.txt"), encoder=nome("encoder"), decoder=nome("decoder"), joiner=nome("joiner"), num_threads=1,
+                                  keywords_file=str(kw), keywords_score=1.5, keywords_threshold=limite, max_active_paths=4, provider="cpu")
+        s.st = s.kws.create_stream()
+    @classmethod
+    def disponivel(cls): return (cls.PASTA / "tokens.txt").exists() and any(cls.PASTA.glob("encoder*.int8.onnx"))
+    def passo(s, bloco):
+        """bloco int16 de 80 ms. True se ouviu "Jarvis"."""
+        s.st.accept_waveform(16000, bloco.astype(np.float32) / 32768); achou = False
+        while s.kws.is_ready(s.st):
+            s.kws.decode_stream(s.st)
+            if s.kws.get_result(s.st): achou = True; s.kws.reset_stream(s.st)
+        return achou
+    def reset(s): s.st = s.kws.create_stream()
+
 class Locutor:
     """Só a voz do dono ativa: a calibração guarda a impressão de voz (vários "Ei Jarvis") e cada disparo é comparado com ela.
     Medido em 21 vozes: a mesma voz dá de 0,78 a 1; outra voz pela call, no máximo 0,48. Cada comparação leva uns 20 ms."""
