@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.43
+- Volume da voz de 5 em 5 (de 5% a 100%).
+- O log não mostra mais "Jarvis abrindo" quando só a voz é carregada.
+
 ## 1.0.42
 - Música: a resposta "Tocando…" mostra a capa do álbum na ilha.
 - "Toca Ai Calica" tocava outra (o "ai" era apagado e "Kalica" com K valia mais que "Calica"). Agora compara pelo som e respeita a ordem do Spotify.

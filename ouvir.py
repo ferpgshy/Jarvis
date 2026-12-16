@@ -119,7 +119,7 @@ def ambiente_da_voz(cfg):
 def _volume(r):
     """Volume da voz (config "volume_voz", 10 a 100%) sobre o áudio já normalizado."""
     if not r: return r
-    try: v = max(10, min(100, float(os.environ.get("JARVIS_VOZ_VOLUME", "100")))) / 100
+    try: v = max(5, min(100, float(os.environ.get("JARVIS_VOZ_VOLUME", "100")))) / 100
     except ValueError: v = 1.0
     return (r[0] * v).astype(np.float32), r[1]
 
