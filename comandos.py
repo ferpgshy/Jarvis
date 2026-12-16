@@ -86,9 +86,26 @@ def limpa(t):
     while t != ant: ant, t = t, re.sub(ARTIGO, "", t.strip())
     return re.sub(r"\s+(?:por favor|(?:pra|para) (?:mim|nos|a gente)|ai|agora|mano|cara)$", "", t)
 
+# Enrolação que NÃO muda o pedido (testado em milhares de variações: tests/test_naturalidade.py)
+_ENR_COMECO = re.compile(r"^(?:(?:ei|hey|e ai|eai|ok|oi|ola|fala|opa)\s+)?(?:jarvis\s+)?(?:(?:por favor|pfv|pf|mano|cara|ei|e ai|faz o seguinte|faca o seguinte|o seguinte|seguinte|"
+                         r"(?:voce|vc)\s+(?:pode|poderia|podia|consegue|conseguiria)|pode|poderia|podia|consegue|conseguiria|tem como|teria como|da pra|da para|"
+                         r"sera que (?:voce |vc )?(?:pode|consegue)|(?:eu )?(?:quero|queria|preciso|gostaria) que (?:voce|vc)|me faz um favor|faz um favor)\s+)*")
+_ENR_FIM = re.compile(r"(?:\s+(?:por favor|por gentileza|pfv|pf|(?:pra|para) (?:mim|gente|nos|a gente)|ai|ae|agora|ja|mano|cara|vei|rapidinho|rapido|valeu|obrigado|obrigada|brigado|tmj|ai mano|ai pra mim))+$")
+_ENR_MEIO = re.compile(r"^(\w+) (?:(?:pra|para) (?:mim|gente|nos|a gente)|rapidinho|por favor|(?:ai|ae)(?: (?:pra|para) mim)?)\s+")
+_MUSICA = re.compile(r"^(?:toc\w*|toque|coloc\w*|bot[ae]|poe|ponha)$")
+
+def tira_enrolacao(t):
+    """'você pode abrir pra mim o discord rapidinho, valeu' -> 'abrir o discord'. "toca aí X" fica: o "aí" pode ser do nome (Ai Calica)."""
+    for _ in range(3):
+        t = _ENR_COMECO.sub("", t).strip()
+        m = _ENR_MEIO.match(t)
+        if m and not (_MUSICA.match(m.group(1)) and re.match(r"^\w+ a[ie]\b", t)): t = m.group(1) + " " + t[m.end():]
+        fim = _ENR_FIM.sub("", t).strip()
+        if fim and (len(fim.split()) >= 2 or not _MUSICA.match(fim)): t = fim  # "pausa aí" -> "pausa"; "toca agora" fica (pode ser a música "Agora")
+    return t.strip()
+
 def um(t):
-    t = re.sub(r"^(?:(?:ei|hey|e ai|ok)\s+)?(?:jarvis\s+)?(?:por favor\s+|mano\s+|cara\s+)*(?:(?:voce )?(?:pode|consegue|quero que voce|eu quero que voce)\s+)?", "", t).strip()
-    t = re.sub(r"\s+(?:por favor|(?:pra|para) (?:mim|nos|a gente)|mano|cara)(?= (?:hoje|amanha|agora)$|$)", "", t)
+    t = tira_enrolacao(t)
     f = re.fullmatch
     t = re.sub(r"^coloque(?:m)?\b", "coloca", t)  # "coloque" se escreve com q; só a 1ª palavra (não mexe no "coloquei" de um título)
     t = re.sub(r"\btime (?=de \w+ (?:segundos?|minutos?|horas?)\b)", "timer ", t)  # "coloque um time de 5 minutos"
@@ -191,7 +208,15 @@ def um(t):
     # busca
     m = f(rf"{BUSCA} (?:(?:por|sobre|o video|video) )?(?:(?:n[oa]|em) (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|brave|navegador|chrome|internet|web)(?: (?:por|sobre))? )?(.+?)(?: n[oa] (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|internet|web|brave|navegador|chrome))?", t)
     if m:
-        onde = m.group(1) or m.group(3) or "google"; onde = "google" if onde in ("brave", "navegador", "chrome", "internet", "web") else onde; texto = re.sub(r"\bhashtag (\d+)", r"#\1", m.group(2))
+        onde = m.group(1) or m.group(3) or "google"; texto = m.group(2)
+        # enrolação no meio ("pesquisa PRA MIM NO GOOGLE quanto tá o dólar", "pesquisa AÍ ..."): sai da busca, e o lugar vale
+        LUGAR = r"(?:n[oa]|em) (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|brave|navegador|chrome|internet|web)"
+        for _ in range(3):
+            texto = re.sub(r"^(?:(?:pra|para) (?:mim|gente|nos|a gente)|ai|ae|la|rapidinho|rapido|por favor|o seguinte|isso)\s+", "", texto)
+            l = re.match(rf"^{LUGAR}\s+(?:(?:por|sobre)\s+)?(.+)$", texto)
+            if l: onde, texto = l.group(1), l.group(2)
+        texto = re.sub(r"\s+(?:(?:pra|para) mim|ai|ae|por favor)$", "", texto)
+        onde = "google" if onde in ("brave", "navegador", "chrome", "internet", "web") else onde; texto = re.sub(r"\bhashtag (\d+)", r"#\1", texto)
         if onde == "youtube": texto = re.sub(r"^(?:o |um |uns )?videos? (?:de |do |da |sobre )?", "", texto)
         return ("pesquisar", {"onde": onde, "texto": texto})
     # digitar

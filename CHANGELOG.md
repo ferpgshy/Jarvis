@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.47
+- Fala natural: "você pode", "tem como", "pra mim", "aí", "rapidinho", "por favor", "valeu" não mudam mais o pedido. Testado em 11.610 variações de 33 comandos (antes 61% erravam: "abre o discord rapidinho" procurava o app "discord rapidinho").
+- Pesquisa: "pesquisa pra mim no google quanto tá o dólar" pesquisa só "quanto tá o dólar".
+
 ## 1.0.46
 - Atalhos "Prontos" (Medal, NVIDIA…) perguntam antes de trocar os seus, mostrando o que sai e o que entra (antes apagavam sem perguntar).
 - A atualização fecha o launcher que estiver aberto (a janela velha gravava config com as regras antigas).
