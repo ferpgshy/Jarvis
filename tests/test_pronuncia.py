@@ -20,6 +20,10 @@ class Lexico(unittest.TestCase):
         self.assertEqual(pronuncia.lexico("O Jarvis-Launcher abriu."), "O Djárvis-Lâuntcher abriu.")
         self.assertEqual(pronuncia.lexico("Parei a IA."), "Parei a i á.")
         self.assertEqual(pronuncia.lexico("Ele ia sair."), "Ele ia sair.")  # verbo ir fica
+    def test_kokoro(self):
+        self.assertEqual(pronuncia.lexico("Abri o Spotify no wi-fi.", "kokoro"), "Abri o Spótifai no Uái-fái.")
+        self.assertEqual(pronuncia.lexico("O Claude Code quer criar.", "kokoro"), "O Clód Côud quer criar.")
+        self.assertEqual(pronuncia.lexico("Abri o Spotify.", "piper"), "Abri o Spotify.")  # no Piper o Spotify já saía certo
 
 class Ingles(unittest.TestCase):
     def test_nomes_em_ingles(self):

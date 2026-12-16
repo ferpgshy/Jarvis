@@ -110,6 +110,8 @@
   "atualizar_sozinho": true,
   "voz_ingles": true,
   "voz_estilo": "calmo",
+  "voz_motor": "kokoro",
+  "voz_kokoro": "pm_alex",
   "voz_efeito": false,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,

@@ -106,7 +106,12 @@ SIGLAS = {"IA": "i á", "IAs": "i ás"}  # só em maiúscula: "ia" minúsculo é
 _RE_LEX = re.compile(r"(?<![\w])(" + "|".join(sorted(map(re.escape, LEXICO), key=len, reverse=True)) + r")(?![\w])", re.I)
 _RE_SIG = re.compile(r"(?<![\w])(" + "|".join(SIGLAS) + r")(?![\w])")
 
-def lexico(texto):
+# O Kokoro lê alguns nomes diferente do Piper ("Spotify" saía "Spotchífi", "Code" "Códji", "Xbox" "Sbóks"). Conferido pelos fonemas dele.
+LEXICO_KOKORO = {"spotify": "Spótifai", "code": "Côud", "xbox": "Équis bóx", "nvidia": "Ênvídia", "wi-fi": "Uái-fái", "excel": "Écsél", "launcher": "Láuncher"}
+_RE_KOK = re.compile(r"(?<![\w])(" + "|".join(sorted(map(re.escape, LEXICO_KOKORO), key=len, reverse=True)) + r")(?![\w])", re.I)
+
+def lexico(texto, motor="piper"):
     """Troca nomes estrangeiros pela grafia que a voz brasileira pronuncia certo."""
+    if motor == "kokoro": texto = _RE_KOK.sub(lambda m: LEXICO_KOKORO[m.group(1).lower()], texto)
     texto = _RE_LEX.sub(lambda m: LEXICO[m.group(1).lower()], texto)
     return _RE_SIG.sub(lambda m: SIGLAS[m.group(1)], texto)

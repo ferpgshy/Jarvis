@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 1.0.29
+- Voz nova: Kokoro (voz Alex, calma). Bem mais natural que a antiga e ainda só na CPU, sem placa de vídeo. A antiga (Piper) fica de reserva.
+- Medido nas 155 frases que o Jarvis fala, com reconhecimento de voz: 97,9% das palavras certas (a antiga: 91%); frases com algum erro caíram de 50 para 17.
+- A fala começa antes: ele gera a primeira frase, já começa a falar e prepara a próxima enquanto fala. Primeiro som em 0,1 a 0,6 s.
+- Launcher, Configurações, Voz: escolha entre Alex, Santa, Dora (feminina) ou a voz antiga.
+- Pronúncia ajustada pro Kokoro: Spotify, Claude Code, Xbox, NVIDIA, Wi-Fi, Excel e launcher.
+
 ## 1.0.28
 - Pronúncia validada no vocabulário inteiro: todas as 155 frases que o Jarvis fala passaram pela voz e por reconhecimento de voz, palavra por palavra.
 - Nomes estrangeiros com a sílaba forte certa: "Djárvis" (antes "Jar-VÍS"), launcher, Riot, Client, Claude, anti-cheat, IA ("i-á"), Premium, Medal, Gmail, Bluetooth.

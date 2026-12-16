@@ -57,7 +57,7 @@ def _prefixo_pt():
 
 def _trabalhador(tubo):
     """Processo separado com os modelos pesados. Quando fica parado ele é encerrado e devolve toda a RAM."""
-    o, voz = Ouvido(), None
+    o, voz, kokoro = Ouvido(), None, None
     while True:
         try: ordem, dado = tubo.recv()
         except (EOFError, KeyboardInterrupt): return
@@ -71,6 +71,10 @@ def _trabalhador(tubo):
                 # duas versões: sem e com o áudio de antes do disparo (o começo do comando às vezes sai junto com o "Jarvis")
                 tubo.send(("texto", [o.texto(a), o.texto(np.concatenate([pre, a]))] if a is not None and len(pre) else (o.texto(a) if a is not None else "")))
             elif ordem == "falar":
+                if voz is None and kokoro is None:
+                    try: kokoro = _carrega_kokoro()
+                    except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True); kokoro = False
+                if kokoro: tubo.send(("audio", _sintetiza_kokoro(kokoro, dado))); continue
                 if voz is None:
                     from piper_tts import PiperVoice
                     escolhida = M / "voz" / os.environ.get("JARVIS_VOZ", "")  # config.json "voz"; vazio = a primeira da pasta
@@ -79,6 +83,38 @@ def _trabalhador(tubo):
                     voz_en = PiperVoice.load(str(ing)) if ing else None  # trechos em inglês com voz inglesa (a brasileira não sabe os sons)
                 tubo.send(("audio", _sintetiza(voz, voz_en, dado)))
         except Exception as e: tubo.send(("erro", repr(e)))
+
+KOKORO_PT, KOKORO_EN = "kokoro-v1.0.int8.onnx", "voices-v1.0.bin"
+
+def _carrega_kokoro():
+    """Kokoro (config "voz_motor": "kokoro"): voz bem mais natural que o Piper, também só na CPU. Sem os arquivos, None (fica o Piper)."""
+    d = M / "kokoro"
+    if os.environ.get("JARVIS_VOZ_MOTOR", "kokoro") != "kokoro" or not ((d / KOKORO_PT).exists() and (d / KOKORO_EN).exists()): return None
+    from kokoro_onnx import Kokoro
+    o = ort.SessionOptions(); o.intra_op_num_threads = 4; o.inter_op_num_threads = 1; o.add_session_config_entry("session.intra_op.allow_spinning", "0")  # 4 núcleos, prioridade abaixo do normal (herdada do Jarvis)
+    return Kokoro.from_session(ort.InferenceSession(str(d / KOKORO_PT), o, providers=["CPUExecutionProvider"]), str(d / KOKORO_EN))
+
+def _sintetiza_kokoro(k, texto):
+    """Fala com o Kokoro. Calmo = 10% mais devagar (o estilo que você escolheu ouvindo). Trechos em inglês (modo Misto) com voz inglesa dele."""
+    import pronuncia
+    texto = pronuncia.numeros_por_extenso(texto); vel = 1.0 if os.environ.get("JARVIS_VOZ_ESTILO", "calmo") == "natural" else 0.9
+    partes = pronuncia.separa(texto) if os.environ.get("JARVIS_VOZ_INGLES", "1") == "1" else [("pt", texto)]
+    if not any(l == "en" for l, _ in partes): partes = [("pt", texto)]
+    pedacos, taxa = [], 24000
+    for lado, t in partes:
+        if not any(c.isalnum() for c in t): continue
+        if lado == "en": a, taxa = k.create(t, voice="am_michael", speed=vel, lang="en-us")
+        else: a, taxa = k.create(pronuncia.lexico(t, "kokoro"), voice=os.environ.get("JARVIS_VOZ_KOKORO") or "pm_alex", speed=vel, lang="pt-br")
+        a = np.asarray(a, np.float32)
+        if len(partes) > 1:  # emenda os trechos sem o silêncio das pontas
+            alto = np.nonzero(np.abs(a) > 0.02)[0]
+            if len(alto): a = a[max(0, alto[0] - int(taxa * 0.02)): alto[-1] + int(taxa * 0.04)]
+        if pedacos: pedacos.append(np.zeros(int(taxa * 0.07), np.float32))
+        pedacos.append(a)
+    if not pedacos: return None
+    a = np.concatenate(pedacos); m = np.abs(a).max(); a = np.clip(a / m * 0.95 if m > 1e-8 else a, -1, 1).astype(np.float32)
+    if os.environ.get("JARVIS_VOZ_EFEITO") == "1": a = _efeito(a, taxa)
+    return a, taxa
 
 def _estilo():
     """Estilo da voz (config "voz_estilo"): "calmo" = no jeito de um mordomo digital: mais devagar, ritmo regular, um pouco mais grave

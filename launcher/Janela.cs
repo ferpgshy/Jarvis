@@ -576,16 +576,26 @@ class Janela : Form
         chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
         chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
-        {   // voz: estilo (calmo/natural), efeito "IA" e pronúncia dos nomes em inglês, numa linha só
+        {   // voz: qual (Kokoro: Alex, Santa, Dora; ou a antiga do Piper), estilo, efeito "IA" e pronúncia dos nomes em inglês, numa linha só
             Rotulo(pConfig, "Voz", 10, false, Cor.Texto, S(2), y + S(2), S(120), S(20));
-            Rotulo(pConfig, "Estilo, efeito, inglês", 8.5f, false, Cor.Sub, S(2), y + S(21), S(160), S(18));
-            int bw3 = (W - S(170) - S(12)) / 3; int x0 = S(170);
-            var bEst = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0, y + S(4), bw3, S(30), 9);
-            var bEf = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + bw3 + S(6), y + S(4), bw3, S(30), 9);
-            var bPron = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + 2 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
+            Rotulo(pConfig, "Qual, estilo, efeito, inglês", 8.5f, false, Cor.Sub, S(2), y + S(21), S(160), S(18));
+            int bw3 = (W - S(170) - S(18)) / 4; int x0 = S(170);
+            var bQual = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0, y + S(4), bw3, S(30), 9);
+            var bEst = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + bw3 + S(6), y + S(4), bw3, S(30), 9);
+            var bEf = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + 2 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
+            var bPron = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + 3 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
+            string[] ids = { "pm_alex", "pm_santa", "pf_dora", "piper" }, nomes = { "Voz: Alex", "Voz: Santa", "Voz: Dora", "Voz: antiga" };
+            Func<int> qual = () => {
+                if (Convert.ToString(N.ConfigEfetiva("voz_motor") ?? "kokoro") != "kokoro") return 3;
+                int i = Array.IndexOf(ids, Convert.ToString(N.ConfigEfetiva("voz_kokoro") ?? "pm_alex")); return i < 0 ? 0 : i; };
             Func<bool> calmo = () => Convert.ToString(N.ConfigEfetiva("voz_estilo") ?? "calmo") != "natural";
             Func<bool> misto = () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); };
-            Action mostraVoz = () => { bEst.Text = calmo() ? "Calmo" : "Natural"; bEf.Text = liga("voz_efeito") ? "✓ Efeito IA" : "Sem efeito"; bPron.Text = misto() ? "Misto" : "Tudo PT"; bEst.Invalidate(); bEf.Invalidate(); bPron.Invalidate(); };
+            Action mostraVoz = () => { bQual.Text = nomes[qual()]; bQual.Invalidate(); bEst.Text = calmo() ? "Calmo" : "Natural"; bEf.Text = liga("voz_efeito") ? "✓ Efeito IA" : "Sem efeito"; bPron.Text = misto() ? "Misto" : "Tudo PT"; bEst.Invalidate(); bEf.Invalidate(); bPron.Invalidate(); };
+            bQual.Click += (s, e) => {
+                int i = (qual() + 1) % ids.Length;
+                if (ids[i] == "piper") N.SalvarConfig("voz_motor", "piper");
+                else { N.SalvarConfig("voz_motor", "kokoro"); N.SalvarConfig("voz_kokoro", ids[i]); }
+                mostraVoz(); };
             bEst.Click += (s, e) => { N.SalvarConfig("voz_estilo", calmo() ? "natural" : "calmo"); mostraVoz(); };
             bEf.Click += (s, e) => { N.SalvarConfig("voz_efeito", !liga("voz_efeito")); mostraVoz(); };
             bPron.Click += (s, e) => { N.SalvarConfig("voz_ingles", !misto()); mostraVoz(); };

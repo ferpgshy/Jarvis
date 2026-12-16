@@ -10,7 +10,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     LOG = DADOS / "jarvis.log"
     sys.stdout = sys.stderr = open(LOG, "w" if LOG.exists() and LOG.stat().st_size > 2_000_000 else "a", encoding="utf-8", buffering=1)
     print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")
-import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", ""); os.environ["JARVIS_VOZ_INGLES"] = "1" if CFG.get("voz_ingles", True) else "0"; os.environ["JARVIS_VOZ_ESTILO"] = str(CFG.get("voz_estilo", "calmo")); os.environ["JARVIS_VOZ_EFEITO"] = "1" if CFG.get("voz_efeito") else "0"  # o processo de voz herda isso
+import os; os.environ["JARVIS_VOZ"] = CFG.get("voz", ""); os.environ["JARVIS_VOZ_INGLES"] = "1" if CFG.get("voz_ingles", True) else "0"; os.environ["JARVIS_VOZ_ESTILO"] = str(CFG.get("voz_estilo", "calmo")); os.environ["JARVIS_VOZ_EFEITO"] = "1" if CFG.get("voz_efeito") else "0"; os.environ["JARVIS_VOZ_MOTOR"] = str(CFG.get("voz_motor", "kokoro")); os.environ["JARVIS_VOZ_KOKORO"] = str(CFG.get("voz_kokoro", "pm_alex"))  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
 import acoes, agente, cerebro, tela
 from comandos import interpretar, nivel, norm, tira_wake
@@ -25,9 +25,17 @@ def falar(t):
     if ilha: (ilha.erro if t.startswith(ERRO) else ilha.resposta)(t)
     if TEXTO: return
     import sounddevice as sd
-    with trava:
-        a = voz.audio(t)
-        if a: sd.play(*a); sd.wait()
+    import re, numpy as np
+    with trava:  # gera a frase seguinte enquanto a atual toca: a fala começa logo, sem esperar o texto todo
+        frases = [f for f in re.split(r"(?<=[.!?…])\s+", t.strip()) if f] or [t]
+        prox = voz.audio(frases[0])
+        for i in range(len(frases)):
+            a, prox = prox, None
+            if a:
+                sd.wait(); ultima = i == len(frases) - 1
+                sd.play(a[0] if ultima else np.concatenate([a[0], np.zeros(int(a[1] * 0.22), np.float32)]), a[1])  # respiro entre frases
+            if i + 1 < len(frases): prox = voz.audio(frases[i + 1])
+        sd.wait()
         esvaziar()
 
 def esvaziar():
@@ -186,7 +194,7 @@ def status(n_apps, mic_nome):
             ("Wake word", f'"Ei Jarvis" · sensib. {CFG["sensibilidade"]}', True),
             ("Cérebro", {"local": f"local · {CFG['modelo_local']}", "claude": "Claude Code", "nenhum": "desligado"}.get(c, c), cerebro_ok),
             ("Spotify", "conectado" if cid and token else "falta login" if cid else "só abre a busca", bool(cid and token)),
-            ("Voz", CFG.get("voz", "").replace(".onnx", "") or "padrão", True),
+            ("Voz", (CFG.get("voz_kokoro", "pm_alex").split("_")[-1].capitalize() + " (Kokoro)") if CFG.get("voz_motor", "kokoro") == "kokoro" else (CFG.get("voz", "").replace(".onnx", "") or "padrão"), True),
             ("Prioridade", "abaixo do normal", psutil.Process().nice() == psutil.BELOW_NORMAL_PRIORITY_CLASS)]
 
 def calibrar_json(wake):
