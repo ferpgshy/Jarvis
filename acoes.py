@@ -470,33 +470,58 @@ def colado():
 
 NAVEGADORES = {"brave.exe", "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "vivaldi.exe", "arc.exe"}
 MEET = re.compile(r"\b([a-z]{3}-[a-z]{4}-[a-z]{3})\b")
+_UIA = {}
+def _barra_de_endereco(h):
+    """Endereço da aba ativa de uma janela do Brave/Chrome/Edge, lido pela acessibilidade do Windows (sem apertar tecla nenhuma)."""
+    try:
+        import comtypes, comtypes.client
+        try: comtypes.CoInitialize()
+        except OSError: pass
+        if "uia" not in _UIA:
+            comtypes.client.GetModule("UIAutomationCore.dll")
+            from comtypes.gen.UIAutomationClient import CUIAutomation, IUIAutomation, IUIAutomationValuePattern
+            _UIA["uia"] = comtypes.client.CreateObject(CUIAutomation._reg_clsid_, interface=IUIAutomation); _UIA["vp"] = IUIAutomationValuePattern
+        uia = _UIA["uia"]
+        e = uia.ElementFromHandle(h).FindFirst(4, uia.CreatePropertyCondition(30003, 50004))  # 1º campo de texto: a barra de endereço
+        return e.GetCurrentPattern(10002).QueryInterface(_UIA["vp"]).CurrentValue if e else None
+    except Exception as ex: print("[meet] barra de endereço:", repr(ex)); return None
+
+def _codigos_meet():
+    """Códigos de sala do Meet abertos agora: no título (Chrome) e na barra de endereço das janelas de navegador com Meet."""
+    achados = {}
+    for h, t, p in janelas():
+        for c in MEET.findall(t): achados[c] = "pelo título da aba"
+        if p.lower() in NAVEGADORES and "meet" in t.lower():
+            for c in re.findall(r"meet\.google\.com/([a-z]{3}-[a-z]{4}-[a-z]{3})", _barra_de_endereco(h) or ""): achados[c] = "pela barra de endereço"
+    return achados
+
 def reuniao(espera=25.0):
     """Reunião nova no Google Meet (meet.google.com/new, na sua conta do navegador) e o link copiado.
-    O código da sala aparece no título da aba ("Meet - abc-defg-hij"); os que já estavam abertos não contam."""
-    antes = {c for _, t, _ in janelas() for c in MEET.findall(t)}
+    Acha o código: título da aba -> barra de endereço (acessibilidade) -> Ctrl+L/Ctrl+C (só com o navegador na frente e sem jogo)."""
+    antes = set(_codigos_meet())
     os.startfile("https://meet.google.com/new")
-    ini = time.time(); fim = ini + espera; tentou_barra = False
+    ini = time.time(); fim = ini + espera; tentou_teclas = False; viu_meet = False
     while time.time() < fim:
-        time.sleep(0.3)
-        for _, t, _ in janelas():
-            for c in MEET.findall(t):
-                if c not in antes:
-                    link = f"https://meet.google.com/{c}"
-                    print(f"[meet] {link} (pelo título da aba)")
-                    return "Reunião criada. O link está copiado, é só colar." if copiar(link) else f"Reunião criada, mas não consegui copiar. O código é {' '.join(c)}."
-        # plano B: o título não mostrou o código -> copia o endereço da aba do Meet que está na frente (Ctrl+L, Ctrl+C)
-        if not tentou_barra and time.time() - ini > 6:
+        time.sleep(0.4)
+        for c, onde in _codigos_meet().items():
+            if c not in antes:
+                link = f"https://meet.google.com/{c}"; print(f"[meet] {link} ({onde})")
+                return "Reunião criada. O link está copiado, é só colar." if copiar(link) else f"Reunião criada, mas não consegui copiar. O código é {' '.join(c)}."
+        viu_meet = viu_meet or any("meet" in t.lower() and p.lower() in NAVEGADORES for _, t, p in janelas())
+        if not tentou_teclas and time.time() - ini > 8:  # último recurso: copia o endereço da aba do Meet que está na frente
             h = u32.GetForegroundWindow(); n = u32.GetWindowTextLengthW(h); b = ctypes.create_unicode_buffer(n + 1); u32.GetWindowTextW(h, b, n + 1)
             pid = wintypes.DWORD(); u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
             try: proc = psutil.Process(pid.value).name().lower()
             except psutil.Error: proc = ""
             if proc in NAVEGADORES and "meet" in b.value.lower() and not em_jogo():
-                tentou_barra = True
+                tentou_teclas = True
                 for combo in ("ctrl+l", "ctrl+c"): tecla(combo); time.sleep(0.2)
                 tecla("esc"); m = re.search(r"meet\.google\.com/([a-z]{3}-[a-z]{4}-[a-z]{3})", colado() or "")
                 if m and m.group(1) not in antes:
-                    print(f"[meet] https://meet.google.com/{m.group(1)} (pela barra de endereço)")
-                    copiar(f"https://meet.google.com/{m.group(1)}"); return "Reunião criada. O link está copiado, é só colar."
+                    print(f"[meet] https://meet.google.com/{m.group(1)} (pela barra, com Ctrl+L)"); copiar(f"https://meet.google.com/{m.group(1)}")
+                    return "Reunião criada. O link está copiado, é só colar."
+    print(f"[meet] não achei o código em {espera:.0f} s (aba do Meet aberta: {viu_meet})")
+    if viu_meet: return "Abri a reunião no navegador, mas não consegui pegar o link. Copia da barra de endereço."
     return "Abri o Meet, mas não peguei o link. Se ele pediu login, entra na sua conta Google e me pede de novo."
 
 FUNCOES = {"reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,

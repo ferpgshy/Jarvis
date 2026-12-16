@@ -75,7 +75,7 @@ def _detalhes(texto):
         return {"icone": "nota"}
     if acao == "volume":
         v = re.search(r"(\d+)", texto); return {"icone": "falante", "grande": f"{v.group(1)}%" if v else None}
-    if acao == "reuniao": return {"icone": "camera" if t.startswith("reuniao criada") else "alerta"}
+    if acao == "reuniao": return {"icone": "alerta" if t.startswith(("abri", "reuniao criada, mas")) else "camera"}
     if acao == "atalho":
         return {"icone": "gravar" if re.search(r"clip|grav|replay", norm(str(args.get("nome", "")) + " " + t)) else "teclado"}
     return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "hora": "relogio", "data": "relogio",
@@ -191,6 +191,7 @@ def executar(acao, args, quieto=False):
         return agente.fazer(args.get("tarefa", ""), args.get("ia", ""), CFG, falar, confirmar, lambda t: ilha.entendi(t) if ilha else None)
     if acao == "cancelar" and agente.ocupado():
         agente.cancelar(); falar("Parei a IA."); return "parei"
+    if acao == "reuniao" and not quieto: CONTEXTO.update(acao=acao, args=args); falar("Criando a reunião.")  # leva uns segundos: avisa já, em vez de ficar calado
     if acao == "calcular":  # a IA monta a conta, aqui calcula com precisão e fala (mesmo vindo da IA: é a resposta)
         import conta
         r = conta.resolve(args.get("expressao", ""), PEDIDO_TEXTO[0])

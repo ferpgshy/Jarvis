@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.59
+- Reunião: funciona no Brave (o título da aba não mostra o código; agora ele lê o link na barra de endereço, sem apertar nada) e avisa "Criando a reunião" na hora, em vez de ficar calado.
+
 ## 1.0.58
 - "Cria uma reunião": abre uma reunião nova no Google Meet (na sua conta do navegador) e deixa o link copiado, é só colar. Entende "faz uma call no meet", "me dá um link de reunião", "nova reunião", "new meeting"...
 
