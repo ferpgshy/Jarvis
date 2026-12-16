@@ -12,12 +12,12 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`9852ABB6946A0F39B5C955250CECBD652F64B0C3CC0F8C95C6816BBD34AAD791` (versão 1.0.64)<!--/sha-->
+<!--sha-->`95429C76BE01B70C8A796999E3453E72365FFD0512B5233D99292B77DAC90D02` (versão 1.0.65)<!--/sha-->
 
 ## O que o launcher faz
 
 - **Instalar / Abrir / Atualizar e abrir**: o botão muda conforme o estado e mostra as novidades da versão nova.
-- **Calibrar voz** (obrigatório no primeiro uso, leva 1 minuto): você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo).
+- **Calibrar voz** (obrigatório no primeiro uso, leva 1 minuto): você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo). Se o "Ei Jarvis" sair fraco mas a voz for claramente a sua, ele atende mesmo assim.
 - **Voz do Jarvis**: Faber (padrão) ou Kokoro (Alex, Santa, Dora), com prévia, estilo e volume de 5 em 5.
 - **Ver o núcleo**: abre a esfera de rede neural na área de trabalho, que reage ao que ele está fazendo (ouvindo, pensando, falando). Também por voz: "mostra o núcleo".
 - **Procurar atualização**: confere na hora, além da verificação automática.

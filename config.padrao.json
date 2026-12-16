@@ -124,6 +124,7 @@
   "so_minha_voz": true,
   "chamar_qualquer_frase": true,
   "limite_chamado": 0.2,
+  "quase_com_voz": 0.24,
   "voz_efeito": true,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,

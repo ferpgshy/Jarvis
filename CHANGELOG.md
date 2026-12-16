@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.65
+- Chamar o Jarvis falha menos: a conferência da sua voz estava exigente demais com jogo e call ligados (te recusava e você tinha que repetir). Outras vozes continuam ignoradas.
+- Quando o "Ei Jarvis" fica por pouco abaixo da sensibilidade e a voz é claramente a sua, ele atende.
+
 ## 1.0.64
 - Modo spike: o timer não dispara mais sozinho. Agora ele só conta quando vê o formato do ícone da spike (triângulo com o anel branco), não qualquer vermelho no topo da tela.
 - Cada vez que ele acha a spike, guarda o recorte em dados/spike (os 10 últimos), pra conferir se foi disparo errado.

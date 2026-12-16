@@ -551,11 +551,10 @@ def main():
         itens = status(n_apps, mic_nome[:30]); tela.banner(itens)
         aviso = os.environ.get("JARVIS_AVISO")  # o launcher avisa, por exemplo, que estava sem internet
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok] + ([aviso] if aviso else []))
-        quase, quase_hora = 0.0, 0.0
         import collections; recentes = collections.deque(maxlen=8)  # 0,64 s de áudio antes do disparo
         janela = collections.deque(maxlen=20)  # 1,6 s: o "Ei Jarvis" inteiro, pra conferir de quem é a voz
         import numpy as np
-        from ouvir import Locutor, Chamado
+        from ouvir import Locutor, Chamado, Quase
         locutor = Locutor()
         chamado = None
         if CFG.get("chamar_qualquer_frase", True) and Chamado.disponivel():
@@ -563,6 +562,7 @@ def main():
             except Exception as e: print("[wake] detector de Jarvis não abriu:", repr(e))
         so_dono = CFG.get("so_minha_voz", True) and locutor.pronto()
         if so_dono: print(f"[voz] só a voz do dono ativa (precisa parecer {locutor.limite:.2f})")
+        quase = Quase(CFG.get("quase_com_voz", 0.24) if so_dono else 0)  # quase-acerto + voz do dono = atende
         while True:
             if SAIR.is_set(): voz.desligar(); print("Fechando a pedido do launcher."); sys.exit(0)
             if CONFIRMANDO.is_set(): time.sleep(0.03); continue  # não disputa o microfone com a pergunta "Posso?"
@@ -572,9 +572,14 @@ def main():
             if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
             recentes.append(b); janela.append(b); nota = wake.passo(b)
             if chamado and nota < CFG["sensibilidade"] and not FALANDO.is_set() and chamado.passo(b): print('[wake] ouvi "Jarvis" no meio da frase'); nota = 1.0  # "Eaê Jarvis", "Olá Jarvis" (falando, ele mesmo diz "Jarvis")
+            conferido = None
             if nota < CFG["sensibilidade"]:
-                if nota > 0.12: quase, quase_hora = max(quase, nota), time.time()  # chegou perto do "Ei Jarvis"
-                elif quase and time.time() - quase_hora > 0.6: tela.quase(quase, CFG["sensibilidade"]); quase = 0.0  # mostra uma vez, quando a fala acaba
+                mostrar, audio = quase.passo(nota, janela, time.time())  # chegou perto do "Ei Jarvis"?
+                if mostrar: tela.quase(mostrar, CFG["sensibilidade"])  # mostra uma vez, quando a fala acaba
+                if audio and not FALANDO.is_set():
+                    conferido = locutor.parecido(np.concatenate(audio).astype(np.float32) / 32768)
+                    if conferido >= max(locutor.limite, locutor.QUASE_VOZ): print(f'[wake] quase ({quase.nota:.2f}), mas é a sua voz (parece {conferido:.2f}): atendi'); nota = 1.0
+            if nota < CFG["sensibilidade"]:
                 voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"]); locutor.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
                 if codigo_mudou(): reiniciar_jarvis()
                 continue
@@ -582,7 +587,7 @@ def main():
             if FALANDO.is_set() and not so_dono:  # sem a voz do dono gravada, não dá pra saber se foi você ou a voz dele mesmo
                 print("[wake] ignorei: ele estava falando e não tem voz do dono pra conferir"); wake.reset(); continue
             if so_dono:
-                p = locutor.parecido(np.concatenate(janela).astype(np.float32) / 32768)
+                p = conferido if conferido is not None else locutor.parecido(np.concatenate(janela).astype(np.float32) / 32768)
                 if p < locutor.limite:
                     print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset()
                     if chamado: chamado.reset()
@@ -590,7 +595,7 @@ def main():
                 print(f"[voz] é você (parece {p:.2f})")  # pra investigar disparo à toa
             if relogio.silenciar(): print("[relogio] chamou: parei o toque")  # alarme tocando e a pessoa falou com ele
             if PEDIDO[0] and PEDIDO[0].is_alive(): interromper("chamou de novo enquanto ele pensava/falava")
-            quase = 0.0; muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
+            quase.zera(); muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
             if not TEXTO:  # enquanto a pessoa fala: voz e IA já vão carregando (a resposta não espera modelo)
                 try: voz.preparar()

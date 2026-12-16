@@ -42,9 +42,11 @@ class Chamado:
 
 class Locutor:
     """Só a voz do dono ativa: a calibração guarda a impressão de voz (vários "Ei Jarvis") e cada disparo é comparado com ela.
-    Medido em 21 vozes: a mesma voz dá de 0,78 a 1; outra voz pela call, no máximo 0,48. Cada comparação leva uns 20 ms."""
+    Medido em 21 vozes: a mesma voz dá de 0,78 a 1; outra voz pela call, no máximo 0,48. Cada comparação leva uns 20 ms.
+    No uso real (log de 47 recusas, jogo e call ligados) o dono deu de 0,30 pra cima e as outras vozes no máximo 0,25."""
     MODELO = M / "locutor" / "wespeaker_en_voxceleb_resnet34_LM.onnx"
-    TETO = 0.40  # na prática o dono deu de 0,52 a 0,86; com 0,45 sobrava pouca folga. Outra voz pela call: até 0,48 no pior caso sintético (1% passa)
+    TETO = 0.28  # era 0,40 e recusava o dono de 0,30 a 0,40 (ele tinha que repetir); outras vozes no uso real: até 0,25
+    QUASE_VOZ = 0.40  # "Ei Jarvis" que ficou logo abaixo da sensibilidade só vale se a voz parecer bem com a do dono
     ARQ = caminhos.DADOS / "voz_dono.npz"; NOVO = caminhos.DADOS / "voz_dono.novo.npz"  # o novo só vale quando o launcher salva a calibração
     def __init__(s): s.ex = None; s.usado = 0.0; s.dono = s.limite = None; s.trava = threading.Lock(); s.recarregar()
     def descarregar_se_parado(s, minutos):
@@ -66,10 +68,25 @@ class Locutor:
     def parecido(s, a): return float(s.dono @ s.impressao(a))
     @classmethod
     def guardar(cls, impressoes, arq=None):
-        """Média das impressões; limite = a pior delas contra a média das outras, menos uma folga (entre 0,25 e 0,40)."""
+        """Média das impressões; limite = a pior delas contra a média das outras, menos uma folga (entre 0,25 e o TETO)."""
         E = np.array(impressoes); m = E.mean(0); m /= np.linalg.norm(m)
         loo = [float(E[i] @ (lambda x: x / np.linalg.norm(x))(np.delete(E, i, 0).mean(0))) for i in range(len(E))]
         limite = float(np.clip(min(loo) - 0.15, 0.25, cls.TETO)); np.savez(arq or cls.NOVO, media=m, limite=limite, n=len(E)); return limite
+
+class Quase:
+    """"Ei Jarvis" que ficou logo abaixo da sensibilidade. Guarda o áudio do pico da nota e, quando o pico passa
+    (0,24 s sem subir), devolve esse áudio uma vez pra conferir se é a voz do dono. Também diz quando mostrar o "quase ouvi"."""
+    def __init__(s, minimo=0.24): s.minimo = minimo; s.zera()
+    def zera(s): s.nota = s.hora = s.pico = 0.0; s.audio = None; s.conferido = False
+    def passo(s, nota, janela, t):
+        """Devolve (nota pra mostrar o "quase ouvi" ou None, áudio pra conferir a voz ou None)."""
+        mostrar = conferir = None
+        if nota > 0.12:
+            if nota > s.nota: s.pico, s.audio = t, list(janela)
+            s.nota, s.hora = max(s.nota, nota), t
+        elif s.nota and t - s.hora > 0.6: mostrar = s.nota; s.zera(); return mostrar, None  # a fala acabou
+        if s.minimo and s.nota >= s.minimo and not s.conferido and t - s.pico >= 0.24: s.conferido = True; conferir = s.audio
+        return mostrar, conferir
 
 class Ouvido:
     """Fala -> texto (Parakeet v3 int8) e detecção de fim de frase (Silero VAD)."""
