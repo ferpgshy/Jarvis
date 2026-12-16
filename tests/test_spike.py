@@ -16,7 +16,7 @@ class Detector(unittest.TestCase):
         s.assertFalse(spike.tem_spike(relogio))
     def test_seguindo_aceita_icone_sem_o_anel(s):
         p = REC["plantada"].copy(); claro = p.min(axis=2) >= 160; p[claro] = (90, 90, 90)  # o anel branco apagou (o ícone pulsando)
-        s.assertFalse(spike.tem_spike(p)); s.assertTrue(spike.tem_spike(p, seguindo=True))
+        s.assertTrue(spike.tem_spike(p)); s.assertTrue(spike.tem_spike(p, seguindo=True))  # o meio é transparente: com fundo escuro, não tem anel branco
         yy, xx = np.mgrid[:82, :100]; faixa = np.full((82, 100, 3), 60, np.uint8); faixa[yy < 30] = (130, 10, 10)
         s.assertFalse(spike.tem_spike(faixa, seguindo=True))  # vermelho sem formato continua não contando
     def test_vermelho_sem_formato_de_spike_nao_conta(s):

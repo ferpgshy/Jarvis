@@ -101,7 +101,7 @@ def tem_spike(img, seguindo=False):
     if vermelho(img) < LIMIAR / 2: return False  # sem vermelho nenhum: nem compara (quase todo quadro para aqui)
     f, anel = formato(img)
     if seguindo: return f >= SEGUINDO_MIN
-    return vermelho(img) >= LIMIAR and f >= FORMATO_MIN and anel >= ANEL_MIN
+    return vermelho(img) >= LIMIAR and f >= FORMATO_MIN  # o "anel branco" é transparente (só parecia branco com céu atrás): não dá pra exigir
 
 # ---------- tempo e fases ----------
 def fase(resta):
