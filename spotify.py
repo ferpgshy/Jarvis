@@ -1,6 +1,6 @@
 """Controla o Spotify pelo Web API (precisa de Premium). Sem client_id, só abre a busca no app.
 Termos do Spotify: nada daqui vai pra IA (ver cerebro.SO_LOCAL)."""
-import base64, hashlib, http.server, json, os, pathlib, re, secrets, time, urllib.parse, webbrowser
+import base64, hashlib, http.server, json, os, pathlib, re, secrets, threading, time, urllib.parse, webbrowser
 import requests
 from rapidfuzz import fuzz
 from comandos import norm
@@ -66,27 +66,47 @@ def _erro(r):
 
 VARIANTE = re.compile(r"slowed|sped ?up|speed ?up|nightcore|reverb|\b8d\b|remix|karaok|instrumental|\bcover\b|lo-?fi|bass ?boost|tiktok", re.I)
 
+def som(t):
+    """Escrita "pelo som", pra comparar o que o reconhecimento escreveu com o nome da música: Kalica = Calica, Yasmin = Iasmin."""
+    t = norm(t); t = re.sub(r"ph", "f", t); t = re.sub(r"k|qu(?=[ei])", "c", t); t = t.replace("y", "i").replace("w", "u").replace("z", "s").replace("ç", "s")
+    t = re.sub(r"\bh", "", t); return re.sub(r"(\w)\1+", r"\1", t)
+
 def _nota_faixa(q, i):
     """Quanto a faixa bate com o pedido: nome (e artista) parecido + popularidade. Versão slowed/remix/cover só se foi pedida."""
-    t = norm(i["name"]); art = " ".join(norm(a["name"]) for a in i.get("artists", []))
-    n = max(fuzz.token_set_ratio(q, t), fuzz.token_set_ratio(q, f"{t} {art}"))
+    t = som(i["name"]); art = " ".join(som(a["name"]) for a in i.get("artists", [])); qs = som(q)  # pelo som: "kalica" não ganha de "Calica" só pela letra
+    n = max(fuzz.token_set_ratio(qs, t), fuzz.token_set_ratio(qs, f"{t} {art}"))
     pediu, tem = VARIANTE.search(q), VARIANTE.search(i["name"])
     if tem and not pediu: n -= 40
     elif pediu and tem and pediu.group().lower() in i["name"].lower(): n += 30  # pediu "slowed" e esta é a slowed
     return n + 0.3 * (i.get("popularity") or 0)
 
-def _buscar(cid, busca, tipo):
+def _buscar(cid, busca, tipo, dito=None):
     """Melhor resultado: nas suas playlists primeiro, depois na busca do Spotify (que já ordena por popularidade)."""
     if tipo == "curtidas": return {"uri": f"spotify:user:{_api(cid, 'GET', '/me').json()['id']}:collection", "name": "suas músicas curtidas"}
     if tipo == "playlist":
-        minhas = _api(cid, "GET", "/me/playlists", params={"limit": 50}).json().get("items", [])
-        nota = lambda p: fuzz.WRatio(busca.lower(), p["name"].lower())
-        melhor = max((p for p in minhas if p), key=nota, default=None)
+        # nota pelas palavras que IMPORTAM ("black sabbath"), não por "melhores"/"musicas": senão "melhores do Black Sabbath" virava "João Gomes - As Melhores"
+        chave = som(re.sub(rf"\b(?:{GENERICAS})\b", " ", norm(busca))).strip() or som(busca)
+        nota = lambda p: fuzz.token_set_ratio(chave, som(re.sub(rf"\b(?:{GENERICAS})\b", " ", norm(p["name"]))))
+        minhas = [p for p in _api(cid, "GET", "/me/playlists", params={"limit": 50}).json().get("items", []) if p]
+        melhor = max(minhas, key=nota, default=None)
         if melhor and nota(melhor) >= 85: return melhor
+        achadas = [p for p in _procura(cid, busca, "playlist") if p]
+        boa = max(achadas, key=nota, default=None)
+        if boa and nota(boa) >= 75: return boa
+        m = re.search(r"\bd[aeo]s? (.+)$", norm(busca))  # "melhores do black sabbat": nenhuma playlist bate -> as mais famosas do artista
+        art = _procura(cid, m.group(1) if m else chave, "artist")
+        return art[0] if art else (boa or None)
     itens = _procura(cid, busca, tipo)
     if tipo != "track" or not itens: return itens[0] if itens else None
     q = norm(busca); titulo = lambda i: norm(re.split(r" - | \(", i["name"])[0])
-    exatos = [i for i in itens if titulo(i) == q]  # "ai calica": prefere quem se chama exatamente assim (a original antes da slowed)
+    if dito and norm(dito) != q:  # "toca Ai Calica": o "ai" saiu da busca; procura também como foi dito e fica com o que bate pelo som
+        ditos = _procura(cid, dito, tipo); uris = {i["uri"] for i in itens}
+        itens = ditos + [i for i in itens if i["uri"] not in {d["uri"] for d in ditos}]
+        exato = [i for i in itens if som(titulo(i)) == som(dito)]
+        if exato: return max(exato, key=lambda i: _nota_faixa(q, i))
+        if ditos and fuzz.ratio(som(dito), som(titulo(ditos[0]))) >= 90 and not VARIANTE.search(ditos[0]["name"]):
+            return ditos[0]  # "a calica" (o reconhecimento comeu o "i"): o 1º do Spotify pro que foi dito é quase igual ("Ai Calica")
+    exatos = [i for i in itens if som(titulo(i)) == som(q)]  # "ai calica": prefere quem se chama exatamente assim (a original antes da slowed)
     if exatos: return max(exatos, key=lambda i: _nota_faixa(q, i))
     m = re.match(r"(.+) (?:de|do|da|dos|das) (.+)$", q)  # "ai calica de jhow": música + artista
     if m:
@@ -95,6 +115,8 @@ def _buscar(cid, busca, tipo):
             if fuzz.ratio(nome, titulo(i)) >= 85 and bate_art(i): return i
     comeca = [i for i in itens if titulo(i).startswith(q)]
     return max(comeca or itens, key=lambda i: _nota_faixa(q, i))  # antes: o 1º da lista, que às vezes era uma versão slowed de artista desconhecido
+
+GENERICAS = r"as|os|a|o|de|do|da|dos|das|melhores|maiores|sucessos|hits|top|musicas|musica|playlist|classicos|mais|tocadas|ouvidas|so|pra|para|e"
 
 def _procura(cid, q, tipo):
     r = _api(cid, "GET", "/search", params={"q": q, "type": tipo, "limit": 10}); r.raise_for_status()  # sem market: vale o país da conta
@@ -139,8 +161,26 @@ def _retomar_sem_premium():
         await sess.try_play_async(); return True
     return asyncio.run(go())
 
-def tocar(busca, tipo, cid):
+CAPA = {"pronta": threading.Event(), "dados": None}  # capa da última música/álbum pedido (a ilha mostra na resposta)
+
+def _baixa_capa(it):
+    """Baixa a capa (o Spotify manda o link junto com a busca) em segundo plano, enquanto a música começa."""
+    CAPA["dados"] = None; CAPA["pronta"].clear()
+    imgs = (it.get("album") or {}).get("images") or it.get("images") or []
+    url = next((i["url"] for i in sorted(imgs, key=lambda i: i.get("width") or 0) if (i.get("width") or 0) >= 128), imgs[0]["url"] if imgs else None)
+    def baixa():
+        try: CAPA["dados"] = requests.get(url, timeout=3).content if url else None
+        except Exception: CAPA["dados"] = None
+        CAPA["pronta"].set()
+    threading.Thread(target=baixa, daemon=True).start()
+
+def capa(espera=1.0):
+    """Bytes da capa do último pedido (ou None), esperando no máximo `espera` segundos."""
+    return CAPA["dados"] if CAPA["pronta"].wait(espera) else None
+
+def tocar(busca, tipo, cid, dito=None):
     global SEM_PREMIUM
+    CAPA["dados"] = None; CAPA["pronta"].set()  # pedido novo: nada da música anterior
     if not cid:
         if tipo == "curtidas": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Pra eu dar o play sozinho falta configurar o client id."
         if tipo == "retomar": os.startfile("spotify:"); return "Abri o Spotify. Pra eu dar o play sozinho falta configurar o client id."
@@ -159,11 +199,13 @@ def tocar(busca, tipo, cid):
         atual = _tocando(cid)
         if not atual: return "Não tem nada tocando no Spotify pra eu saber de quem é."
         it = atual["artists"][0] if tipo == "artista_atual" else atual["album"]; tipo = "artist" if tipo == "artista_atual" else "album"
-    else: it = _buscar(cid, busca, tipo)
+    else: it = _buscar(cid, busca, tipo, dito)
     if not it: return f"Não achei {busca} no Spotify."
+    _baixa_capa(it)
+    tipo = it.get("type") or tipo  # "playlist de melhores do X" sem playlist boa vira o artista X
     d = _dispositivo(cid)
     if not d: return "O Spotify demorou pra abrir. Pede de novo."
-    nome = f"{it['name']}" + (f", de {it['artists'][0]['name']}" if tipo == "track" else "")
+    nome = f"{it['name']}" + (f", de {it['artists'][0]['name']}" if tipo == "track" else "") if tipo != "artist" else f"as mais tocadas de {it['name']}"
     if not SEM_PREMIUM:
         r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]} if tipo == "track" else {"context_uri": it["uri"]})
         if r.status_code != 403: return _erro(r) or f"Tocando {nome}."

@@ -47,7 +47,7 @@ def _numero(t):
 
 def _resto(r, tira_ai=True):
     """O que vem depois de 'toca': decide tipo e busca."""
-    r = r.strip()
+    r = r.strip(); dito = _limpa(r)  # o que veio depois de "toca", antes de tirar o "aí" ("toca Ai Calica": o "ai" é do nome)
     if tira_ai and not any(r.startswith(p) for p in PROTEGIDOS): r = re.sub(r"^(?:ai|ae|la)\s+", "", r)
     r = re.sub(r"^(?:pra (?:tocar|rodar|ouvir)|pra mim|pfv)\s+", "", r)
     r = _limpa(r)
@@ -71,13 +71,16 @@ def _resto(r, tira_ai=True):
     m = f(rf"(?:um |uma |algum |alguma |uns |umas |a |as |o |os )?(?:som|sons|musica|musicas|playlist|coisa|algo)(?: bem)? (?:{HUMOR})", r) or f(rf"algo(?: bem)? (?:{HUMOR})", r)
     if m: return ("tocar", {"busca": next(g for g in m.groups() if g), "tipo": "playlist"})
     m = f(r"(?:o |a )?(?:artista|banda|cantor|cantora|grupo|rapper|mc|dj) (.+)", r) or f(r"(?:as |umas |uma |algumas )?musicas d[aeo]s? (.+)|(?:alguma coisa|algo|alguma musica|uma musica|um som|uns sons?) d[aeo]s? (.+)", r)
+    m = m or f(r"(?:as |os |o |a )?(?:melhores|maiores sucessos|sucessos|hits|classicos|top)(?: musicas| hits)? d[aeo]s? (.+)", r)
     m = m or f(r"(?:as )?mais (?:tocadas|ouvidas|famosas|conhecidas) d[aeo]s? (.+)|(?:um|uma) (?!musica|som|faixa|playlist|coisa|pouco)([a-z].+)", r)
     if m:
         q = m.group(1) if m.lastindex == 1 else (m.group(1) or m.group(2))
         return ("tocar", {"busca": ("mc " if r.startswith(("mc ", "o mc ", "a mc ")) else "dj " if r.startswith(("dj ", "o dj ")) else "") + q, "tipo": "artist"})
     q = re.sub(r"^(?:a |o |uma? |aquela |aquele |essa |esse )?(?:musica|som|faixa|cancao)(?: (?:chamada|que se chama))?\s+", "", r)
     q = re.sub(r"^(?:a |o )(?=\w)", "", q) if not re.match(r"^(?:a|o) (?:lot|night|end)\b", q) else q
-    return ("tocar", {"busca": q.strip(), "tipo": "track"}) if q.strip() else ("tocar", {"busca": "", "tipo": "retomar"})
+    if not q.strip(): return ("tocar", {"busca": "", "tipo": "retomar"})
+    if re.fullmatch(r"(?:ai|ae|a|o) " + re.escape(q.strip()), dito): return ("tocar", {"busca": q.strip(), "tipo": "track", "dito": dito})  # a busca também tenta assim
+    return ("tocar", {"busca": q.strip(), "tipo": "track"})
 
 def _volume(t):
     """Volume da MÚSICA (slider do Spotify). Volume geral do PC continua no comandos.py."""

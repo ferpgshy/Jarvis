@@ -143,7 +143,7 @@ FALHAS_CONHECIDAS = {
     "mata o processo do discord": [("fechar", {"nome": "discord", "forcar": True})],  # hoje o nome fica "processo do discord"
 }
 
-def _como_lista(r): return None if r is None else [(a, dict(g)) for a, g in r]
+def _como_lista(r): return None if r is None else [(a, {k: v for k, v in g.items() if k != "dito"}) for a, g in r]  # "dito" é auxiliar da busca (teste próprio)
 
 # os argumentos voltam com o acento falado (a resposta lê "Abrindo área de trabalho", não "area")
 class Interpretar(unittest.TestCase):
@@ -191,3 +191,12 @@ class Acentos(unittest.TestCase):
         for f, k, v in [("abre a área de trabalho", "nome", "área de trabalho"), ("me lembra de ligar pra mãe em 10 minutos", "texto", "ligar pra mãe"),
                         ("toca Pássaro de Fogo", "busca", "pássaro de fogo"), ("abre o Discord", "nome", "discord")]:
             self.assertEqual(interpretar(f)[0][1][k], v, f)
+
+
+class Dito(unittest.TestCase):  # "toca Ai Calica": o "ai" sai da busca, mas a busca também tenta como foi dito
+    def test_dito(self):
+        self.assertEqual(interpretar("Tocar ai Kalica.")[0][1].get("dito"), "ai kalica")
+        self.assertIsNone(interpretar("toca a musica Numb")[0][1].get("dito"))
+    def test_som(self):
+        import spotify
+        self.assertEqual(spotify.som("ai kalica"), spotify.som("Ai Calica")); self.assertNotEqual(spotify.som("calica"), spotify.som("ai calica"))

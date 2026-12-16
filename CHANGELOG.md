@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.42
+- Música: a resposta "Tocando…" mostra a capa do álbum na ilha.
+- "Toca Ai Calica" tocava outra (o "ai" era apagado e "Kalica" com K valia mais que "Calica"). Agora compara pelo som e respeita a ordem do Spotify.
+- "Melhores do X", "sucessos do X", "hits do X": tocam as mais tocadas do artista. Playlist só vale se bater com o nome pedido.
+
 ## 1.0.41
 - Launcher maior e menos espremido: janela, botões e espaços 15% maiores, texto do mesmo tamanho.
 

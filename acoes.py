@@ -300,7 +300,7 @@ def musica_info():
     return asyncio.run(go())
 _CAPA = [None, None]  # (título, artista) -> bytes da capa (PNG/JPEG) da música atual
 
-def tocar(busca, tipo="track"): return spotify.tocar(busca, tipo, CFG["spotify_client_id"])
+def tocar(busca, tipo="track", dito=None): return spotify.tocar(busca, tipo, CFG["spotify_client_id"], dito)
 def spotify_cmd(cmd, busca=""): return spotify.controle(cmd, busca, CFG["spotify_client_id"])
 
 # ---------- sistema ----------

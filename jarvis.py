@@ -9,7 +9,7 @@ SEM_JANELA = sys.stdout is None or "--sem-janela" in sys.argv  # aberto pelo pyt
 if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB)
     LOG = DADOS / "jarvis.log"
     sys.stdout = sys.stderr = open(LOG, "w" if LOG.exists() and LOG.stat().st_size > 2_000_000 else "a", encoding="utf-8", buffering=1)
-    print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")
+    if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
 import acoes, agente, cerebro, tela
@@ -49,6 +49,18 @@ def _detalhes(texto):
         except Exception: img = None
         acoes.ULTIMO_APP = None
         return {"img": img, "icone": "janela"}
+    if acao in ("tocar", "spotify", "tocando_agora", "midia") and re.match(r"(?:tocando|isso [eé]|essa [eé]|t[aá] tocando)", t):
+        dados = None
+        try:
+            import spotify, icones
+            if acao in ("tocar", "spotify"): dados = spotify.capa(1.2)
+            if not dados:  # sem a capa da busca: a que o Windows mostra, se for a música da resposta
+                info = acoes.musica_info() or {}
+                if info.get("capa") and info.get("titulo") and norm(info["titulo"])[:12] in t: dados = info["capa"]
+            img = icones.de_bytes(dados, 96) if dados else None
+            if img is not None: return {"img": icones.arredonda(img, 96 * 0.18), "capa": True}
+        except Exception as e: print("[ilha] capa:", repr(e))
+        return {"icone": "nota"}
     if acao == "volume":
         v = re.search(r"(\d+)", texto); return {"icone": "falante", "grande": f"{v.group(1)}%" if v else None}
     if acao == "atalho":
@@ -71,7 +83,7 @@ def falar(t):
         else:
             try: d = _detalhes(t)
             except Exception as e: print("[ilha] detalhes:", repr(e)); d = {}
-            ilha.resposta(t, d.get("icone"), d.get("img"), d.get("grande"))
+            ilha.resposta(t, d.get("icone"), d.get("img"), d.get("grande"), d.get("capa", False))
     if TEXTO: return
     import sounddevice as sd
     import re, numpy as np

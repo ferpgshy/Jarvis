@@ -61,9 +61,9 @@ class Ilha:
     def ouvindo(s): s._poe("ouvindo", "")
     def nivel(s, v): s.nivel_mic = v
     def entendi(s, texto): s._poe("entendi", texto)
-    def resposta(s, texto, icone=None, img=None, grande=None):
+    def resposta(s, texto, icone=None, img=None, grande=None, capa=False):
         """icone: nome de COR_ICONE (desenhado); img: numpy RGBA (ícone real do app); grande: número em destaque ("24°")."""
-        if texto: s._poe("resposta", (texto, {"icone": icone, "img": img, "grande": grande}))
+        if texto: s._poe("resposta", (texto, {"icone": icone, "img": img, "grande": grande, "capa": capa}))
     def erro(s, texto, *_a, **_k): s._poe("erro", (texto, {"icone": "alerta"}))
     def mudo(s, ligado): s.mudo_on = bool(ligado)  # call mutada: aparece um aviso enquanto ele ouve
     def ocioso(s, depois=2.5): s._poe("ocioso", depois)
@@ -157,9 +157,9 @@ class Ilha:
             tw = min(max(t1[0], t2[0]), MAXW - 2 * P - D - V); w = max(s.MIN * k, 2 * P + D + V + tw)
             return w, (56 if sub else 34) * k, tw, D + V
         if e in ("resposta", "erro"):
-            ex = s.extra or {}; G = (30 if ex.get("grande") else 24 if ex.get("img") is not None else 20) * k
+            ex = s.extra or {}; G = (40 if ex.get("capa") else 30 if ex.get("grande") else 24 if ex.get("img") is not None else 20) * k
             esq = G + V + ((s._mede(ex["grande"], 17, True)[0] + V) if ex.get("grande") else 0)
-            base = (54 if ex.get("grande") else 44 if ex.get("img") is not None else 38) * k
+            base = (60 if ex.get("capa") else 54 if ex.get("grande") else 44 if ex.get("img") is not None else 38) * k
             lv = MAXW - 2 * P - esq; tw, th = s._mede(s.dado, 10.5, False)
             if tw <= lv: return max(s.MIN * k, 2 * P + esq + tw), base, tw, esq
             th2 = min(s._mede(s.dado, 10.5, False, lv)[1], th * 2)  # no máximo 2 linhas
@@ -391,7 +391,7 @@ class Ilha:
             s._texto([("Você disse", x0 + P, 10 * k, x1 - P, 26 * k, 8.5, False, CINZA, UMA | CENTRO),
                       (s.dado, x0 + P, 28 * k, x1 - P, h - 6 * k, 10.5, False, BRANCO, QUEBRA | RET | CENTRO)])
         elif e in ("resposta", "erro"):
-            ex = s.extra or {}; G = (30 if ex.get("grande") else 24 if ex.get("img") is not None else 20) * k
+            ex = s.extra or {}; G = (40 if ex.get("capa") else 30 if ex.get("grande") else 24 if ex.get("img") is not None else 20) * k
             uma = s._mede(s.dado, 10.5, False)[0] <= tw + 1
             if ex.get("img") is not None: s._imagem(esq, meio - G / 2, ex["img"], G)
             else: s._icone(ex.get("icone") or ("alerta" if e == "erro" else "check"), esq + G / 2, meio, G)
