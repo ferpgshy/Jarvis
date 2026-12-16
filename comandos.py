@@ -171,7 +171,9 @@ def um(t):
     if f(rf"(?:como (?:ta|esta)|qual (?:e |a )?(?:a )?temperatura d|ta ligado)\s*{AR}", t) or f(rf"{AR}\s+(?:ta|esta)\s+ligado", t): return ("ar", {"cmd": "status"})
     # sistema
     if f(r"esquece(?: isso| tudo| o que eu (?:falei|disse|pedi))?|deixa (?:pra la|quieto|isso|isso pra la)|nada(?: nao)?|nao precisa(?: mais)?|para de falar|cala a boca|calado|fica quieto|silencio|chega|para com isso|"
-         r"cancela (?:isso|tudo|o que (?:voce )?(?:ta|esta) fazendo)|para (?:o que (?:voce )?(?:ta|esta) fazendo|isso)|nao quero mais|ignora(?: isso)?|deixa pra la entao|esquece entao", t):
+         r"cancela (?:isso|tudo|o que (?:voce )?(?:ta|esta) fazendo)|para (?:o que (?:voce )?(?:ta|esta) fazendo|isso)|nao quero mais|ignora(?: isso)?|deixa pra la entao|esquece entao|"
+         r"(?:nao )?(?:faz|faca|fazer) nada(?: nao)?|(?:nao )?(?:era|e|foi) com (?:voce|vc)|(?:nao )?(?:to |estou )?falando com (?:voce|vc)|nao te chamei|(?:foi )?(?:sem querer|engano)|"
+         r"te chamei (?:sem querer|errado)|(?:pode )?voltar a dormir|volta a dormir|nao e nada|nada nao jarvis", t):
         return ("parar", {})  # para o que ele está fazendo (fala, IA); o "Ei Jarvis" que veio antes já cortou a fala
     if f(r"(?:nao |cancel\w*|abort\w*|deix\w* (?:pra la|quieto)).*", t) and (f(r"(?:cancela|cancelar|deixa pra la|aborta)", t) or re.search(r"deslig|reinic|timer|lembrete", t)): return ("cancelar", {})
     if f(rf"(?:deslig\w*) {PC}(?: todo)?", base): return ("desligar", {"segundos": seg})

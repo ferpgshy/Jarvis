@@ -217,3 +217,11 @@ class VolumeSemObjeto(unittest.TestCase):
                  "deixa o spotify em 30": ("volume", {"valor": 30, "app": "spotify"})}
         for frase, esperado in casos.items():
             with self.subTest(frase=frase): self.assertEqual(interpretar(frase), [esperado])
+
+
+class NaoEraComVoce(unittest.TestCase):
+    """"Faça nada" ia pra IA e demorava pra responder "não farei nada"."""
+    def test_parar(self):
+        for frase in ["faça nada", "não faz nada", "faz nada não", "nada", "não era com você", "não tô falando com você", "foi sem querer", "te chamei sem querer", "pode voltar a dormir"]:
+            with self.subTest(frase=frase): self.assertEqual(interpretar(frase), [("parar", {})])
+        self.assertEqual(interpretar("dormir"), [("dormir", {})])  # "dormir" sozinho continua fechando o Jarvis

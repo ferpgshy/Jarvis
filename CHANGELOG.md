@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.53
+- "Faça nada", "não era com você", "foi sem querer", "pode voltar a dormir": ele para na hora (antes ia pra IA e demorava).
+
 ## 1.0.52
 - "Aumenta mais", "abaixa um pouco" sem dizer o quê: resposta na hora por regra (antes ia pra IA e demorava).
 - "Aumenta o volume do Spotify" sobe o Spotify (antes tocava uma música chamada "Volume").

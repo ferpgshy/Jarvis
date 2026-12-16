@@ -1,6 +1,6 @@
 # Jarvis
 
-Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, lembretes, clima e perguntas livres. Roda no seu computador, leve e sem usar a placa de vídeo.
+Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou "Eaê Jarvis", "Olá Jarvis", ou só "Jarvis" no meio da frase) e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, clipar o jogo, ar-condicionado, lembretes, clima e perguntas livres. Fale do seu jeito, com "pra mim", "por favor" ou inglês no meio ("dá um skip"). Roda no seu computador, leve e sem usar a placa de vídeo.
 
 ### [⬇ Baixar o Jarvis para Windows](https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe)
 
@@ -12,19 +12,22 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`3675D1DBC192B4364BE969D54D13AAA81925C450EF733F1B6575C34CD3F9F04A` (versão 1.0.52)<!--/sha-->
+<!--sha-->`33AA66D748785FBAB9E2975D51434DB7323E4F4C19045AA0DE8EC971D60303DB` (versão 1.0.53)<!--/sha-->
 
 ## O que o launcher faz
 
 - **Instalar / Abrir / Atualizar e abrir**: o botão muda conforme o estado e mostra as novidades da versão nova.
-- **Calibrar voz**: você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz.
+- **Calibrar voz**: você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo).
+- **Voz do Jarvis**: Faber (padrão) ou Kokoro (Alex, Santa, Dora), com prévia, estilo e volume de 5 em 5.
+- **Ver o núcleo**: abre a esfera de rede neural na área de trabalho, que reage ao que ele está fazendo (ouvindo, pensando, falando). Também por voz: "mostra o núcleo".
+- **Procurar atualização**: confere na hora, além da verificação automática.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (opcional)**: instala uma IA que roda só no processador, pra perguntas e pedidos fora do comum.
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.
-- **Atalhos de voz**: "clipa" aperta Alt+F8 do Medal (ou o que você cadastrar), até em jogo. Prontos pra Medal, NVIDIA e Xbox Game Bar; a tecla você marca apertando.
+- **Atalhos de voz**: "clipa" aperta Alt+F8 do Medal (ou o que você cadastrar), até em jogo. Prontos pra Medal, NVIDIA, AMD, Xbox Game Bar e Steam (ele pergunta antes de trocar os seus); a tecla você marca apertando.
 - **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "modo frio" ([como pegar](https://ei-jarvis.vercel.app/#ar)).
-- **Configurações**: ilha (no topo, por cima de jogos, música), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
+- **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 
 Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), um atalho "Jarvis" na Área de Trabalho e no Menu Iniciar (dormindo, acorda; acordado, abre o launcher) e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.
@@ -39,6 +42,9 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - Rodar da pasta do projeto com console: `jarvis.bat` (modo texto: `jarvis.bat --texto`). A config padrão é `config.padrao.json`; a sua, o token do Spotify, o log e os modelos ficam em `dados/` (não vai pro GitHub). Ex.: `dados/config.json` (não vai pro GitHub).
 
 ## Dicas
+
+- **Interromper:** chame "Ei Jarvis" enquanto ele pensa ou fala e ele corta na hora pra te ouvir. "Esquece", "para de falar", "chega" e "cancela" param o que ele estiver fazendo.
+- **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).
 
 - **Não ativa ou ativa sozinho:** no launcher, **Calibrar voz**. Música alta por cima é o que mais atrapalha.
 - **Ei Jarvis, dormir** fecha só o Jarvis, nunca o PC. Pra abrir de novo, o atalho "Jarvis".
