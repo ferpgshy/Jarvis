@@ -173,7 +173,8 @@ class Ilha:
             tw = s._mede("Pensando", 10.5, True)[0]; return 2 * P + 16 * k + V + tw, 36 * k, tw, 16 * k + V
         if e == "contagem":
             ex = s.extra or {}; G = 16 * k; rot = ex.get("rotulo") or ""
-            tw = s._mede("8" * len(s.dado or "0:00"), 12, True)[0] + (V + s._mede(rot, 8.5, False)[0] if rot else 0)  # largura pelos dígitos mais largos: não pula a cada segundo
+            forte = ex.get("fase") in ("nao", "boom", "agora")
+            tw = s._mede("8" * len(s.dado or "0:00"), 12, True)[0] + (V + s._mede(rot, 10 if forte else 8.5, forte)[0] + 2 if rot else 0)  # largura pelos dígitos mais largos: não pula a cada segundo
             return max(120 * k, 2 * P + G + V + tw), 34 * k, tw, G + V
         return 0.0, 0.0, 0.0, 0
 
@@ -220,7 +221,8 @@ class Ilha:
         if s.estado == "oculto" and s.w < 6 and abs(s.vw) < 0.5:
             s.w = s.h = s.vw = s.vh = 0.0; s._mostra(False); s._timer(100); return
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
-        anima = s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (s.extra or {}).get("fim"))
+        ex_ = s.extra or {}
+        anima = s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
@@ -234,7 +236,8 @@ class Ilha:
 
     def _desenha(s, tw, th):
         k = s.k; px = s.px; px[:] = 0
-        cx = s.W / 2; w, h = max(s.w, 0), max(s.h, 0); e = 9 * k; x0, x1 = cx - w / 2, cx + w / 2
+        ex_ = s.extra or {}; tremor = 3 * k * math.sin(time.time() * 55) if s.estado == "contagem" and ex_.get("fase") == "nao" else 0.0  # spike: "foge", a ilha treme
+        cx = s.W / 2 + tremor; w, h = max(s.w, 0), max(s.h, 0); e = 9 * k; x0, x1 = cx - w / 2, cx + w / 2
         bx0, bx1, by1 = max(0, int(x0 - e - 2)), min(s.W, int(x1 + e + 3)), min(s.H, int(h + 3))
         if bx1 <= bx0 or by1 <= 1: s._envia(); return
         X, Y = s.X[:by1, bx0:bx1], s.Y[:by1, bx0:bx1]
@@ -432,15 +435,28 @@ class Ilha:
             s._texto(itens)
         elif e == "contagem":
             ex = s.extra or {}; _, _, tw, esq_ = s._layout(); esq = (x0 + x1) / 2 - (esq_ + tw) / 2; G = 16 * k
-            fim = ex.get("fim"); pausa = ex.get("pausado")
+            fim = ex.get("fim"); pausa = ex.get("pausado"); fz = ex.get("fase")
             cor = VERMELHO if fim else CINZA if pausa else AMBAR if ex.get("pouco") else CIANO if ex.get("crono") else BRANCO
-            if fim and int(time.time() * 2) % 2: cor = (120, 40, 34)  # acabou: pisca até alguém responder
+            if ex.get("spike"): cor = {"ok": BRANCO, "agora": VERDE, "meio": AMBAR, "nao": VERMELHO, "boom": VERMELHO}.get(fz, BRANCO)
+            if fz == "agora":  # último momento pra começar o defuse inteiro: borda verde piscando
+                a = 0.5 + 0.5 * math.sin(time.time() * 18)
+                s._ret(x0 + 3 * k, 0, x1 - 3 * k, h - 2 * k, min(h / 2, 18 * k), (int(10 + 25 * a), int(60 + 80 * a), int(25 + 35 * a))); cor = BRANCO
+            if fz == "nao":  # não dá mais: o fundo pulsa em vermelho e o texto fica branco
+                a = 0.5 + 0.5 * math.sin(time.time() * 14); s._ret(x0 + 3 * k, 0, x1 - 3 * k, h - 2 * k, min(h / 2, 18 * k), (int(90 + 110 * a), int(12 + 10 * a), int(8 + 8 * a))); cor = BRANCO
+            if fz == "boom": s._ret(x0 + 3 * k, 0, x1 - 3 * k, h - 2 * k, min(h / 2, 18 * k), (215, 40, 28) if (time.time() * 6) % 2 < 1 else (70, 10, 8)); cor = BRANCO
+            elif fim and int(time.time() * 2) % 2: cor = (120, 40, 34)  # acabou: pisca até alguém responder
             p = ex.get("prog")
-            if p is not None: s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, (58, 58, 60)); s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p)))
+            if ex.get("spike"):  # o triângulo da spike, com o anel do tempo em volta
+                s._anel(esq + G / 2, meio, G / 2 + 2 * k, 1.8 * k, (58, 58, 60)); s._anel(esq + G / 2, meio, G / 2 + 2 * k, 1.8 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p or 0)))
+                u = G / 24; cx_, cy_ = esq + G / 2, meio
+                for (ax, ay), (bx, by) in (((12, 5), (19.5, 18)), ((19.5, 18), (4.5, 18)), ((4.5, 18), (12, 5))): s._linha(cx_ + (ax - 12) * u, cy_ + (ay - 12) * u, cx_ + (bx - 12) * u, cy_ + (by - 12) * u, 2 * u, cor)
+                s._circ(cx_, cy_ + 1.5 * u, 2.2 * u, cor)
+            elif p is not None: s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, (58, 58, 60)); s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p)))
             else: s._icone("relogio", esq + G / 2, meio, G, cor)
             nw = s._mede("8" * len(s.dado), 12, True)[0]; tx = esq + G + V
             itens = [(s.dado, tx, 0, tx + nw + 2, h, 12, True, cor, UMA | MEIO_V)]
-            if ex.get("rotulo"): itens.append((ex["rotulo"], tx + nw + V, 0, tx + tw + 2, h, 8.5, False, CINZA, UMA | MEIO_V))
+            forte = fz in ("nao", "boom", "agora")
+            if ex.get("rotulo"): itens.append((ex["rotulo"], tx + nw + V, 0, tx + tw + 2, h, 10 if forte else 8.5, forte, BRANCO if forte else CINZA, UMA | MEIO_V))
             s._texto(itens)
         elif e == "musica" and s.musica:
             lado = 20 * k

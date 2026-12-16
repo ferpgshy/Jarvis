@@ -4,7 +4,7 @@ from ctypes import wintypes
 import psutil
 from rapidfuzz import fuzz, process
 from comandos import norm
-import spotify, relogio, sensores, notas, transferencia, arquivos, diario
+import spotify, relogio, sensores, notas, transferencia, arquivos, diario, spike
 
 u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
 u32.GetForegroundWindow.restype = wintypes.HWND
@@ -534,7 +534,7 @@ def reuniao(espera=25.0):
 
 FUNCOES = {"reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
-           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "sensor": sensores.comando, "nota": notas.comando, "area": area, "arquivo": arquivos.comando, "diario": diario.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
+           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "sensor": sensores.comando, "nota": notas.comando, "area": area, "arquivo": arquivos.comando, "diario": diario.comando, "spike": spike.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 
 def pergunta_antes(acao, args, do_cerebro=False):
     """Devolve a pergunta de confirmação, ou None se pode ir direto."""

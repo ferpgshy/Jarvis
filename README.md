@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`7414A395FBD7BE03E47A0CFA77B8D87F891C6BCD8C1A42D93182B73F736AFB1F` (versão 1.0.62)<!--/sha-->
+<!--sha-->`66DF952E1239E0770DFA60A2D8BAA431BFFCB8372617E8741927B040648706C6` (versão 1.0.63)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -55,6 +55,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Ditado:** "Ei Jarvis, escreve" e ele digita tudo que você falar onde estiver o cursor, até você dizer "pronto". "Apaga isso" desfaz a última frase, "nova linha" pula linha. Com jogo em tela cheia, não digita.
 - **Mensagens:** "manda no Discord pro João que tô chegando", "manda no zap pra Maria: bom dia". Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord confere se abriu a conversa certa; fora de jogo apenas.
 - **Resumo do dia:** "o que eu fiz hoje?", "quanto tempo eu joguei hoje?", "o que eu mais ouvi hoje?", "e ontem?". Ele anota o programa da frente a cada 15 s (parado não conta) e a música tocando, em `dados/diario`, só no seu PC, por 30 dias.
+- **Modo spike (Valorant):** "modo spike" liga, "desliga o modo spike" desliga. Com o Valorant na frente, ele lê só o topo da tela (10 vezes por segundo, ~0,3 ms de processador cada) e, quando aparece o ícone da spike plantada, mostra os 45 s na ilha: "DEFUSA AGORA" (último momento de começar o defuse inteiro), "só com meia" e "FOGE", com a voz avisando cada um. Tempos em `spike_defuse` (7) e `spike_folga` (1). Use o Valorant em janela sem bordas ou tela cheia comum. **A Riot não permite timer de spike em partida: pode dar punição na conta. Vem desligado e é por sua conta.**
 - **Música aleatória:** "toca uma música aleatória" sorteia uma das suas curtidas e liga o aleatório. Na primeira vez o Spotify pede pra você autorizar a leitura das curtidas.
 - **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).
 

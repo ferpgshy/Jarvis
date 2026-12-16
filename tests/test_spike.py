@@ -1,0 +1,69 @@
+"""Modo spike: detector (recorte real de um print do Valorant), tempo, fases e falas. Sem jogo e sem som."""
+import pathlib, sys, unittest
+import numpy as np
+AQUI = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(AQUI))
+import spike
+from comandos import interpretar
+
+REC = np.load(pathlib.Path(__file__).with_name("spike_recortes.npz"))
+
+class Detector(unittest.TestCase):
+    def test_icone_da_spike(s):
+        s.assertTrue(spike.tem_spike(REC["plantada"])); s.assertGreater(spike.vermelho(REC["plantada"]), 0.15)
+    def test_sem_spike(s):
+        s.assertFalse(spike.tem_spike(REC["parede"])); s.assertFalse(spike.tem_spike(np.zeros((82, 100, 3), np.uint8))); s.assertFalse(spike.tem_spike(None))
+        relogio = np.full((82, 100, 3), 30, np.uint8); relogio[30:52, 20:80:6] = (200, 30, 30)  # números finos em vermelho (relógio acabando): pouco vermelho
+        s.assertFalse(spike.tem_spike(relogio))
+    def test_captura_de_verdade(s):
+        img = spike.captura(); s.assertIsNotNone(img); s.assertEqual(img.ndim, 3); s.assertEqual(img.shape[2], 3)
+
+class Tempo(unittest.TestCase):
+    def setUp(s):
+        spike._zera(); spike._E["espera_sumir"] = False; spike.LIGADO[0] = True; s.falas = []; spike.FALAR[0] = None
+        spike.CFG.update(spike_defuse=7.0, spike_folga=1.0)
+    def roda(s, ate, visto=True, de=0.0, passo=0.1):
+        t = de; ditas = []
+        while t <= ate + 1e-9:
+            f = spike.passo(round(t, 3), visto(t) if callable(visto) else visto)
+            if f: ditas.append((round(t, 1), f))
+            t += passo
+        return ditas
+    def test_fases(s):
+        f = spike.fase
+        s.assertEqual([f(x) for x in (45, 9.6, 9.4, 8.1, 7.9, 4.6, 4.4, 0)], ["ok", "ok", "agora", "agora", "meio", "meio", "nao", "boom"])
+    def test_falas_na_hora_certa(s):
+        ditas = s.roda(46.6)
+        s.assertEqual([f for _, f in ditas], ["Defusa agora!", "Só se fez meia!", "Foge!"])
+        t = dict((f, t) for t, f in ditas)
+        s.assertAlmostEqual(t["Defusa agora!"], 45 - 9.5, delta=0.15); s.assertAlmostEqual(t["Só se fez meia!"], 45 - 8, delta=0.15); s.assertAlmostEqual(t["Foge!"], 45 - 4.5, delta=0.15)
+    def test_confirma_em_dois_quadros(s):
+        spike.passo(0.0, True); s.assertIsNone(spike.estado(0.0))
+        spike.passo(0.1, True); e = spike.estado(0.1); s.assertEqual(e["fase"], "ok"); s.assertEqual(e["texto"], "44,8")
+    def test_um_quadro_vermelho_solto_nao_conta(s):
+        spike.passo(0.0, True); spike.passo(0.1, False); spike.passo(0.2, False); s.assertIsNone(spike.estado(0.2))
+    def test_desarmou_some(s):
+        s.roda(20); s.roda(21, visto=False, de=20.1)
+        s.assertIsNone(spike.estado(21))
+    def test_explodiu_e_espera_o_icone_sumir(s):
+        s.roda(46.6); s.assertIsNone(spike.estado(46.6)); s.assertTrue(spike._E["espera_sumir"])
+        spike.passo(46.7, True); spike.passo(46.8, True); s.assertIsNone(spike.estado(46.8))  # ícone ainda na tela: não recomeça
+        spike.passo(47.0, False); spike.passo(60.0, True); spike.passo(60.1, True); s.assertEqual(spike.estado(60.1)["fase"], "ok")  # próxima rodada
+    def test_desligado_nao_mostra(s):
+        s.roda(1); spike.LIGADO[0] = False; s.assertIsNone(spike.estado(1))
+    def test_rotulos(s):
+        spike.passo(0.0, True); spike.passo(0.1, True)
+        s.assertEqual([spike.estado(t)["rotulo"] for t in (10, 36, 38, 41, 45.2)], ["spike", "DEFUSA AGORA", "só com meia", "FOGE", "explodiu"])
+
+class Comando(unittest.TestCase):
+    def test_regra(s):
+        for f in ("Jarvis, modo spike", "modo Valorant", "liga o modo spike", "ativa o timer da spike"): s.assertEqual(interpretar(f), [("spike", {"ligar": True})], f)
+        for f in ("desliga o modo spike", "tira o modo Valorant", "sai do modo spike"): s.assertEqual(interpretar(f), [("spike", {"ligar": False})], f)
+        s.assertEqual(interpretar("abre o Valorant")[0][0], "abrir")
+    def test_liga_desliga(s):
+        salvo = []; spike.SALVAR[0] = salvo.append; spike.FALAR[0] = None
+        try:
+            s.assertEqual(spike.comando(True), "Modo spike ligado. Quando plantarem, o tempo aparece na ilha."); s.assertTrue(spike.LIGADO[0])
+            s.assertEqual(spike.comando(False), "Modo spike desligado."); s.assertFalse(spike.LIGADO[0]); s.assertEqual(salvo, [True, False])
+        finally: spike.SALVAR[0] = None
+
+if __name__ == "__main__": unittest.main()

@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.63
+- Modo spike (Valorant): "modo spike" e, quando plantarem, os 45 s aparecem na ilha com "Defusa agora!", "Só se fez meia!" e "Foge!" na voz. A Riot não permite timer de spike em partida: vem desligado e é por sua conta.
+
 ## 1.0.62
 - "Toca uma música aleatória" agora sorteia uma das suas curtidas e liga o aleatório (antes tocava a música chamada "Aleatória"). Na primeira vez, o Spotify pede pra você autorizar a leitura das curtidas.
 

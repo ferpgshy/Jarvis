@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, cerebro, relogio, tela, notas, transferencia, diario, sensores, mensagem
+import acoes, agente, cerebro, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -79,7 +79,7 @@ def _detalhes(texto):
     if acao == "sensor_alerta": return {"icone": "alerta"}
     if acao == "atalho":
         return {"icone": "gravar" if re.search(r"clip|grav|replay", norm(str(args.get("nome", "")) + " " + t)) else "teclado"}
-    return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "relogio": "relogio", "diario": "relogio", "nota": "teclado", "ditado": "teclado", "mensagem": "teclado", "area": "check", "arquivo": "janela", "sensor": "estrela", "hora": "relogio", "data": "relogio",
+    return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "relogio": "relogio", "diario": "relogio", "nota": "teclado", "ditado": "teclado", "mensagem": "teclado", "area": "check", "arquivo": "janela", "sensor": "estrela", "spike": "alerta", "hora": "relogio", "data": "relogio",
                       "print": "camera", "pesquisar": "globo", "site": "globo", "youtube": "play", "fechar": "x", "desligar": "power", "reiniciar": "power", "bloquear": "power",
                       "agente": "estrela", "nucleo": "estrela", "dormir": "lua"}.get(acao, "check")}
 
@@ -193,6 +193,19 @@ def ditar(limite=600):
     n = len([e for e in escritas if e])
     r = f"Pronto, escrevi {n} frase{'s' if n != 1 else ''}." if n else "Não escrevi nada."
     falar(r); return r
+
+def fala_spike(t, so_cache=False):
+    """Modo spike: fala curta NA HORA, sem mexer na ilha (ela está mostrando o tempo). As frases ficam no cache de voz."""
+    if TEXTO or not voz: print("[spike]", t); return
+    try:
+        a = voz.audio(t)
+        if so_cache or not a: return
+        import sounddevice as sd; print("[spike]", t); sd.play(a[0], a[1])
+    except Exception as e: print("[spike] fala:", repr(e))
+
+def _salva_modo_spike(v):
+    global _versao, _visto
+    caminhos.salvar_config(modo_spike=bool(v)); CFG["modo_spike"] = bool(v); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
 
 def aviso_temperatura(texto):
     with trava:
@@ -508,12 +521,13 @@ def main():
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
         musica = CFG.get("ilha_musica", False)
         ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"),
-                    contagem=relogio.contagem if CFG.get("contagem_na_ilha", True) else None)
+                    contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None))
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
     if not CALIBRAR:
         relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)
         notas.iniciar(DADOS / "notas.json"); transferencia.iniciar(acoes.copiar, acoes.colado)
         diario.iniciar(DADOS / "diario", acoes.em_jogo, acoes.musica_info); sensores.vigiar(CFG, aviso_temperatura)
+        spike.iniciar(CFG, fala_spike, CFG.get("modo_spike", False)); spike.SALVAR[0] = _salva_modo_spike
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])

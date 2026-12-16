@@ -28,6 +28,9 @@
   "avisar_temperatura": true,
   "limite_temp_gpu": 85,
   "limite_temp_cpu": 90,
+  "modo_spike": false,
+  "spike_defuse": 7.0,
+  "spike_folga": 1.0,
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",
   "apelidos_apps": {
