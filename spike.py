@@ -25,37 +25,76 @@ CFG = {"spike_defuse": 7.0, "spike_folga": 1.0}
 _E = {"inicio": None, "visto": 0.0, "seguidos": 0, "primeiro": 0.0, "fase": None, "espera_sumir": False, "perdida": None}  # perdida: (início, fase, quando perdeu)
 _T = threading.Lock(); FALAR = [None]; LIGADO = [False]; _LACO = [None]; EM_JOGO = [lambda: False]
 
-# ---------- captura e detecção ----------
-def captura(roi=ROI):
-    """Só o recorte (BitBlt da tela). Devolve RGB uint8 ou None."""
-    W, H = u32.GetSystemMetrics(0), u32.GetSystemMetrics(1)
-    x0, y0, x1, y1 = int(W * roi[0]), int(H * roi[1]), int(W * roi[2]), int(H * roi[3]); w, h = x1 - x0, y1 - y0
+# ---------- onde fica o ícone (qualquer resolução) ----------
+# O HUD do Valorant acompanha a ALTURA da imagem e fica centralizado: em 16:9, 16:10, 4:3 (esticado ou não), 5:4, 21:9 e 32:9
+# o ícone tem a mesma altura relativa e fica no meio. Por isso o recorte é medido pela altura, a partir do centro da janela do jogo
+# (funciona em janela, sem bordas, tela cheia e em qualquer monitor). Com faixas pretas em cima e embaixo, mede dentro delas.
+LARG = (ROI[2] - ROI[0]) * 16 / 9  # largura do recorte em "alturas" (0,0889)
+u32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+u32.GetForegroundWindow.restype = wintypes.HWND; u32.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]; u32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+
+def recorte(W, H, barra=0):
+    """(x0, y0, x1, y1) do recorte numa imagem W x H com `barra` px de faixa preta em cima e embaixo."""
+    ch = H - 2 * barra; m = LARG * ch / 2; cx = W / 2
+    return int(round(cx - m)), int(round(barra + ROI[1] * ch)), int(round(cx + m)), int(round(barra + ROI[3] * ch))
+
+def barra_esperada(W, H):
+    """Altura da faixa preta se o jogo deixar a imagem em 16:9 dentro de uma tela mais alta (16:10, 4:3 com faixas)."""
+    return max(0, int((H - W * 9 / 16) / 2)) if W / H < 16 / 9 - 0.01 else 0
+
+class _BIH(ctypes.Structure): _fields_ = [("s", wintypes.DWORD), ("w", wintypes.LONG), ("h", wintypes.LONG), ("p", wintypes.WORD), ("b", wintypes.WORD), ("c", wintypes.DWORD), ("si", wintypes.DWORD), ("x", wintypes.LONG), ("y", wintypes.LONG), ("u", wintypes.DWORD), ("i", wintypes.DWORD)]
+def _blit(x, y, w, h):
+    """Pedaço da tela (coordenadas da área de trabalho virtual: qualquer monitor). RGB uint8 ou None."""
+    if w <= 0 or h <= 0: return None
     tela = u32.GetDC(None); dc = g32.CreateCompatibleDC(tela); bmp = g32.CreateCompatibleBitmap(tela, w, h); velho = g32.SelectObject(dc, bmp)
     try:
-        if not g32.BitBlt(dc, 0, 0, w, h, tela, x0, y0, 0x00CC0020): return None  # SRCCOPY
-        class BIH(ctypes.Structure): _fields_ = [("s", wintypes.DWORD), ("w", wintypes.LONG), ("h", wintypes.LONG), ("p", wintypes.WORD), ("b", wintypes.WORD), ("c", wintypes.DWORD), ("si", wintypes.DWORD), ("x", wintypes.LONG), ("y", wintypes.LONG), ("u", wintypes.DWORD), ("i", wintypes.DWORD)]
-        bi = BIH(ctypes.sizeof(BIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0); buf = (ctypes.c_ubyte * (w * h * 4))()
+        if not g32.BitBlt(dc, 0, 0, w, h, tela, x, y, 0x00CC0020): return None  # SRCCOPY
+        bi = _BIH(ctypes.sizeof(_BIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0); buf = (ctypes.c_ubyte * (w * h * 4))()
         g32.GetDIBits(dc, bmp, 0, h, buf, ctypes.byref(bi), 0)
         return np.frombuffer(buf, np.uint8).reshape(h, w, 4)[..., 2::-1].copy()  # BGRA -> RGB
     finally:
         g32.SelectObject(dc, velho); g32.DeleteObject(bmp); g32.DeleteDC(dc); u32.ReleaseDC(None, tela)
 
-u32.GetForegroundWindow.restype = wintypes.HWND; u32.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]; u32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
-_JAN = {"tam": None, "dc": None, "bmp": None}
-def captura_janela(roi=ROI):
-    """O recorte tirado da janela do jogo (PrintWindow), sem nada que esteja por cima dela, como a ilha.
-    Mais caro que a captura da tela (uns 22 ms de processador): só usado enquanto a ilha está aberta tapando o ícone."""
+_FAIXA = {"chave": None, "quando": 0.0, "barra": 0}
+def _janela():
+    """(hwnd, x, y, W, H, barra) da janela da frente: área do cliente em coordenadas da tela, e a faixa preta (se tiver)."""
     hwnd = u32.GetForegroundWindow(); r = wintypes.RECT()
     if not hwnd or not u32.GetClientRect(hwnd, ctypes.byref(r)) or r.right < 64 or r.bottom < 64: return None
-    W, H = r.right, r.bottom; tela = u32.GetDC(None)
+    W, H = r.right, r.bottom; pt = wintypes.POINT(0, 0); u32.ClientToScreen(hwnd, ctypes.byref(pt))
+    b = barra_esperada(W, H); chave = (hwnd, W, H)
+    if b < 4: barra = 0
+    elif _FAIXA["chave"] == chave and time.time() - _FAIXA["quando"] < 3: barra = _FAIXA["barra"]
+    else:  # confere a faixa num canto de cima (o meio pode estar com a ilha): preto puro = tem faixa
+        tira = _blit(pt.x + int(W * 0.02), pt.y + b // 3, max(8, int(W * 0.10)), max(1, b // 3))
+        barra = b if tira is not None and tira.max() <= 3 else 0
+        _FAIXA.update(chave=chave, quando=time.time(), barra=barra)
+    return hwnd, pt.x, pt.y, W, H, barra
+
+def captura(roi=None):
+    """Só o recorte do ícone (BitBlt da tela). Sem roi: medido na janela da frente (qualquer resolução/monitor).
+    roi = frações da tela principal (só pra testes e ferramentas). Devolve RGB uint8 ou None."""
+    if roi is not None:
+        W, H = u32.GetSystemMetrics(0), u32.GetSystemMetrics(1)
+        x0, y0, x1, y1 = int(W * roi[0]), int(H * roi[1]), int(W * roi[2]), int(H * roi[3]); return _blit(x0, y0, x1 - x0, y1 - y0)
+    j = _janela()
+    if not j: return None
+    _, x, y, W, H, barra = j; x0, y0, x1, y1 = recorte(W, H, barra)
+    return _blit(x + x0, y + y0, x1 - x0, y1 - y0)
+
+_JAN = {"tam": None, "dc": None, "bmp": None}
+def captura_janela():
+    """O recorte tirado da janela do jogo (PrintWindow), sem nada que esteja por cima dela, como a ilha.
+    Mais caro que a captura da tela (uns 22 ms de processador): só usado enquanto a ilha está aberta tapando o ícone."""
+    j = _janela()
+    if not j: return None
+    hwnd, _, _, W, H, barra = j; tela = u32.GetDC(None)
     try:
         if _JAN["tam"] != (W, H):
             if _JAN["bmp"]: g32.DeleteObject(_JAN["bmp"]); g32.DeleteDC(_JAN["dc"])
             _JAN["dc"] = g32.CreateCompatibleDC(tela); _JAN["bmp"] = g32.CreateCompatibleBitmap(tela, W, H); g32.SelectObject(_JAN["dc"], _JAN["bmp"]); _JAN["tam"] = (W, H)
         if not u32.PrintWindow(hwnd, _JAN["dc"], 3): return None  # PW_CLIENTONLY | PW_RENDERFULLCONTENT
-        x0, y0, x1, y1 = int(W * roi[0]), int(H * roi[1]), int(W * roi[2]), int(H * roi[3])
-        class BIH(ctypes.Structure): _fields_ = [("s", wintypes.DWORD), ("w", wintypes.LONG), ("h", wintypes.LONG), ("p", wintypes.WORD), ("b", wintypes.WORD), ("c", wintypes.DWORD), ("si", wintypes.DWORD), ("x", wintypes.LONG), ("y", wintypes.LONG), ("u", wintypes.DWORD), ("i", wintypes.DWORD)]
-        bi = BIH(ctypes.sizeof(BIH), W, H, 1, 32, 0, 0, 0, 0, 0, 0); n = y1 - y0; buf = (ctypes.c_ubyte * (W * n * 4))()  # de baixo pra cima: só as linhas do recorte
+        x0, y0, x1, y1 = recorte(W, H, barra)
+        bi = _BIH(ctypes.sizeof(_BIH), W, H, 1, 32, 0, 0, 0, 0, 0, 0); n = y1 - y0; buf = (ctypes.c_ubyte * (W * n * 4))()  # de baixo pra cima: só as linhas do recorte
         g32.GetDIBits(_JAN["dc"], _JAN["bmp"], H - y1, n, buf, ctypes.byref(bi), 0)
         return np.frombuffer(buf, np.uint8).reshape(n, W, 4)[::-1, x0:x1, 2::-1].copy()
     finally: u32.ReleaseDC(None, tela)
@@ -167,6 +206,8 @@ def _valorant_na_frente():
 COBERTA = [lambda: False]  # a ilha está aberta no topo, tapando o ícone (jarvis preenche)
 
 def _laco():
+    try: u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2: tamanhos reais com escala de 125%/150%
+    except (AttributeError, OSError): pass
     pretas = 0
     while True:
         if not LIGADO[0] or not _valorant_na_frente():

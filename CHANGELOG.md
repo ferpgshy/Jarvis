@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.73
+- Modo spike em qualquer resolução: 16:9, 16:10, 4:3 (esticado ou com faixas pretas), 5:4, 21:9 e 32:9, de 720p a 4K. Também funciona com o Valorant em janela, em outro monitor e com a escala do Windows em 125% ou 150%.
+
 ## 1.0.72
 - Modo spike: agora acha a spike com qualquer fundo. O meio do ícone é transparente (só parecia branco com céu atrás) e ele exigia esse branco; com fundo escuro, o timer não aparecia.
 

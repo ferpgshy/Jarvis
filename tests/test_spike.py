@@ -89,6 +89,39 @@ class Tempo(unittest.TestCase):
         s.assertEqual([spike.estado(t)["rotulo"] for t in (10, 36, 38, 41, 45.2)], ["inteiro até 26,9 s", "DEFUSA AGORA", "só com meia · 2,4 s", "FOGE", "explodiu"])
         e = spike.estado(38); s.assertEqual((e["inteiro"], e["meia"]), (8.0, 4.5)); s.assertAlmostEqual(e["resta"], 6.9, delta=0.051)
 
+RESOLUCOES = [(1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160),  # 16:9
+               (1680, 1050), (1920, 1200), (2560, 1600),  # 16:10
+               (1024, 768), (1280, 960), (1440, 1080), (1280, 1024),  # 4:3 e 5:4 (esticado ou não)
+               (2560, 1080), (3440, 1440), (3840, 1600), (5120, 1440)]  # 21:9 e 32:9
+
+def tela_com_spike(W, H, barra, desloca=(0, 0)):
+    """Uma tela W x H com o ícone onde o Valorant põe (mesma altura relativa, no centro), com faixa preta opcional."""
+    img = np.full((H, W, 3), 60, np.uint8)
+    if barra: img[:barra] = 0; img[H - barra:] = 0
+    x0, y0, x1, y1 = spike.recorte(W, H, barra); h, w = y1 - y0, x1 - x0; p = REC["plantada"]
+    icone = p[(np.arange(h) * p.shape[0] // h)[:, None], (np.arange(w) * p.shape[1] // w)[None, :]]
+    img[y0 + desloca[0]:y1 + desloca[0], x0 + desloca[1]:x1 + desloca[1]] = icone
+    return img
+
+class Resolucoes(unittest.TestCase):
+    def test_acha_em_todas(s):
+        for W, H in RESOLUCOES:
+            for faixa in (False, True):
+                b = spike.barra_esperada(W, H) if faixa else 0
+                if faixa and not b: continue
+                for d in ((0, 0), (2, -3)):  # e com o HUD uns pixels fora do lugar
+                    img = tela_com_spike(W, H, b, d); x0, y0, x1, y1 = spike.recorte(W, H, b)
+                    s.assertTrue(spike.tem_spike(img[y0:y1, x0:x1]), (W, H, b, d))
+            vazio = np.full((H, W, 3), 60, np.uint8); x0, y0, x1, y1 = spike.recorte(W, H)
+            s.assertFalse(spike.tem_spike(vazio[y0:y1, x0:x1]), (W, H))
+    def test_recorte_mantem_a_proporcao_e_o_centro(s):
+        for W, H in RESOLUCOES:
+            x0, y0, x1, y1 = spike.recorte(W, H)
+            s.assertAlmostEqual((x1 - x0) / (y1 - y0), 100 / 82, delta=0.05, msg=(W, H)); s.assertLessEqual(abs((x0 + x1) / 2 - W / 2), 1, (W, H))
+        s.assertEqual(spike.recorte(2000, 1125), (950, 14, 1050, 96))  # o print de referência: o recorte de sempre
+    def test_faixa_preta(s):
+        s.assertEqual([spike.barra_esperada(W, H) for W, H in ((2560, 1440), (3440, 1440), (1920, 1200), (1280, 960), (1280, 1024))], [0, 0, 60, 120, 152])
+
 class JanelaDoJogo(unittest.TestCase):
     def test_captura_janela_devolve_o_recorte(s):
         img = spike.captura_janela()  # a janela da frente (aqui não é o jogo): só confere o formato
