@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.37
+- "Só a minha voz" com mais folga: o mínimo pra reconhecer o dono caiu de 0,45 pra 0,40 (na prática o dono deu de 0,52 a 0,86). Vale também pra quem já calibrou, sem calibrar de novo.
+
 ## 1.0.36
 - Ar LG: a temperatura do ar funciona com qualquer verbo ("deixar a temperatura do ar-condicionado em 24 graus" ia pra previsão do tempo; "quero o ar a 23", "ajustar o ar para 21" não faziam nada). Frase com ar-condicionado nunca cai no clima.
 

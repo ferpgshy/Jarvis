@@ -20,6 +20,7 @@ class Locutor:
     """Só a voz do dono ativa: a calibração guarda a impressão de voz (vários "Ei Jarvis") e cada disparo é comparado com ela.
     Medido em 21 vozes: a mesma voz dá de 0,78 a 1; outra voz pela call, no máximo 0,48. Cada comparação leva uns 20 ms."""
     MODELO = M / "locutor" / "wespeaker_en_voxceleb_resnet34_LM.onnx"
+    TETO = 0.40  # na prática o dono deu de 0,52 a 0,86; com 0,45 sobrava pouca folga. Outra voz pela call: até 0,48 no pior caso sintético (1% passa)
     ARQ = caminhos.DADOS / "voz_dono.npz"; NOVO = caminhos.DADOS / "voz_dono.novo.npz"  # o novo só vale quando o launcher salva a calibração
     def __init__(s): s.ex = None; s.usado = 0.0; s.dono = s.limite = None; s.trava = threading.Lock(); s.recarregar()
     def descarregar_se_parado(s, minutos):
@@ -27,7 +28,7 @@ class Locutor:
         if s.ex is not None and time.time() - s.usado > minutos * 60:
             with s.trava: s.ex = None
     def recarregar(s):
-        try: d = np.load(s.ARQ); s.dono, s.limite = d["media"], float(d["limite"])
+        try: d = np.load(s.ARQ); s.dono, s.limite = d["media"], min(float(d["limite"]), s.TETO)  # calibração antiga guardou até 0,45
         except Exception: s.dono = s.limite = None
     def pronto(s): return s.dono is not None and s.MODELO.exists()
     def impressao(s, a):
@@ -41,10 +42,10 @@ class Locutor:
     def parecido(s, a): return float(s.dono @ s.impressao(a))
     @classmethod
     def guardar(cls, impressoes, arq=None):
-        """Média das impressões; limite = a pior delas contra a média das outras, menos uma folga (entre 0,25 e 0,45)."""
+        """Média das impressões; limite = a pior delas contra a média das outras, menos uma folga (entre 0,25 e 0,40)."""
         E = np.array(impressoes); m = E.mean(0); m /= np.linalg.norm(m)
         loo = [float(E[i] @ (lambda x: x / np.linalg.norm(x))(np.delete(E, i, 0).mean(0))) for i in range(len(E))]
-        limite = float(np.clip(min(loo) - 0.15, 0.25, 0.45)); np.savez(arq or cls.NOVO, media=m, limite=limite, n=len(E)); return limite
+        limite = float(np.clip(min(loo) - 0.15, 0.25, cls.TETO)); np.savez(arq or cls.NOVO, media=m, limite=limite, n=len(E)); return limite
 
 class Ouvido:
     """Fala -> texto (Parakeet v3 int8) e detecção de fim de frase (Silero VAD)."""
