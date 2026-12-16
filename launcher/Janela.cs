@@ -578,7 +578,7 @@ class Janela : Form
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
         {   // voz: qual (Kokoro: Alex, Santa, Dora; ou a antiga do Piper), estilo, efeito "IA" e pronúncia dos nomes em inglês, numa linha só
             Rotulo(pConfig, "Voz", 10, false, Cor.Texto, S(2), y + S(2), S(120), S(20));
-            Rotulo(pConfig, "Qual, estilo, efeito, inglês", 8.5f, false, Cor.Sub, S(2), y + S(21), S(160), S(18));
+            Rotulo(pConfig, "Clique e ouça uma amostra", 8.5f, false, Cor.Sub, S(2), y + S(21), S(160), S(18));
             int bw3 = (W - S(170) - S(18)) / 4; int x0 = S(170);
             var bQual = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0, y + S(4), bw3, S(30), 9);
             var bEst = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + bw3 + S(6), y + S(4), bw3, S(30), 9);
@@ -595,10 +595,10 @@ class Janela : Form
                 int i = (qual() + 1) % ids.Length;
                 if (ids[i] == "piper") N.SalvarConfig("voz_motor", "piper");
                 else { N.SalvarConfig("voz_motor", "kokoro"); N.SalvarConfig("voz_kokoro", ids[i]); }
-                mostraVoz(); };
-            bEst.Click += (s, e) => { N.SalvarConfig("voz_estilo", calmo() ? "natural" : "calmo"); mostraVoz(); };
-            bEf.Click += (s, e) => { N.SalvarConfig("voz_efeito", !liga("voz_efeito")); mostraVoz(); };
-            bPron.Click += (s, e) => { N.SalvarConfig("voz_ingles", !misto()); mostraVoz(); };
+                mostraVoz(); N.TocarPrevia(); };
+            bEst.Click += (s, e) => { N.SalvarConfig("voz_estilo", calmo() ? "natural" : "calmo"); mostraVoz(); N.TocarPrevia(); };
+            bEf.Click += (s, e) => { N.SalvarConfig("voz_efeito", !liga("voz_efeito")); mostraVoz(); N.TocarPrevia(); };
+            bPron.Click += (s, e) => { N.SalvarConfig("voz_ingles", !misto()); mostraVoz(); N.TocarPrevia(); };
             atualizaConfig.Add(mostraVoz); y += h;
         }
 

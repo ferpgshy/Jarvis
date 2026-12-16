@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.31
+- Prévia da voz no launcher: em Configurações, cada clique na linha Voz (voz, estilo, efeito, Misto ou Tudo PT) toca uma amostra curta do jeito escolhido. Clicar de novo corta a amostra anterior.
+
 ## 1.0.30
 - Menos disparo à toa: o "Ei Jarvis" agora precisa ficar acima do limite por 2 quadros seguidos (160 ms). Um "Ei Jarvis" de verdade fica alto por 3 a 8 quadros; ruído de jogo ou call costuma ser um pico só, que agora é ignorado (e anotado no log).
 

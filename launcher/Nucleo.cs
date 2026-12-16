@@ -163,6 +163,16 @@ static class N
         return p;
     }
 
+    /// Prévia da voz (Configurações, linha Voz): toca uma amostra com a config atual. Um clique novo corta a amostra anterior.
+    static Process previa;
+    public static void TocarPrevia()
+    {
+        try { if (previa != null && !previa.HasExited) previa.Kill(); } catch { }
+        var py = Path.Combine(Py, "pythonw.exe"); var script = Path.Combine(App, "previa.py");
+        if (!File.Exists(py) || !File.Exists(script)) return;  // ainda não instalado: sem prévia
+        try { previa = Iniciar(py, "\"" + script + "\"", App, null); } catch (Exception e) { Log("prévia da voz: " + e.Message); }
+    }
+
     public static int Rodar(string exe, string args, string pasta, Action<string> linha)
     {
         using (var p = Iniciar(exe, args, pasta, linha)) { p.WaitForExit(); Log("saída " + p.ExitCode); return p.ExitCode; }

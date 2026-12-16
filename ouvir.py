@@ -75,14 +75,29 @@ def _trabalhador(tubo):
                     try: kokoro = _carrega_kokoro()
                     except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True); kokoro = False
                 if kokoro: tubo.send(("audio", _sintetiza_kokoro(kokoro, dado))); continue
-                if voz is None:
-                    from piper_tts import PiperVoice
-                    escolhida = M / "voz" / os.environ.get("JARVIS_VOZ", "")  # config.json "voz"; vazio = a primeira da pasta
-                    voz = PiperVoice.load(str(escolhida if escolhida.suffix == ".onnx" and escolhida.exists() else next((M / "voz").glob("*.onnx"))))
-                    ing = next((M / "voz_en").glob("*.onnx"), None) if os.environ.get("JARVIS_VOZ_INGLES", "1") == "1" else None
-                    voz_en = PiperVoice.load(str(ing)) if ing else None  # trechos em inglês com voz inglesa (a brasileira não sabe os sons)
+                if voz is None: voz, voz_en = _carrega_piper()
                 tubo.send(("audio", _sintetiza(voz, voz_en, dado)))
         except Exception as e: tubo.send(("erro", repr(e)))
+
+def ambiente_da_voz(cfg):
+    """Passa a escolha de voz da config pras variáveis que o processo de voz lê (o Jarvis e a prévia do launcher usam isto)."""
+    os.environ.update({"JARVIS_VOZ": cfg.get("voz", ""), "JARVIS_VOZ_INGLES": "1" if cfg.get("voz_ingles", True) else "0", "JARVIS_VOZ_ESTILO": str(cfg.get("voz_estilo", "calmo")),
+                       "JARVIS_VOZ_EFEITO": "1" if cfg.get("voz_efeito") else "0", "JARVIS_VOZ_MOTOR": str(cfg.get("voz_motor", "kokoro")), "JARVIS_VOZ_KOKORO": str(cfg.get("voz_kokoro", "pm_alex"))})
+
+def _carrega_piper():
+    from piper_tts import PiperVoice
+    escolhida = M / "voz" / os.environ.get("JARVIS_VOZ", "")  # config.json "voz"; vazio = a primeira da pasta
+    voz = PiperVoice.load(str(escolhida if escolhida.suffix == ".onnx" and escolhida.exists() else next((M / "voz").glob("*.onnx"))))
+    ing = next((M / "voz_en").glob("*.onnx"), None) if os.environ.get("JARVIS_VOZ_INGLES", "1") == "1" else None
+    return voz, (PiperVoice.load(str(ing)) if ing else None)  # trechos em inglês com voz inglesa (a brasileira não sabe os sons)
+
+def fala_audio(texto):
+    """Áudio (a, taxa) do texto com a voz escolhida: Kokoro, ou Piper se o Kokoro não abrir."""
+    try:
+        k = _carrega_kokoro()
+        if k: return _sintetiza_kokoro(k, texto)
+    except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True)
+    return _sintetiza(*_carrega_piper(), texto)
 
 KOKORO_PT, KOKORO_EN = "kokoro-v1.0.int8.onnx", "voices-v1.0.bin"
 
