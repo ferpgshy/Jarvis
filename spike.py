@@ -17,6 +17,7 @@ EXPLODE = 45.0
 ROI = (0.475, 0.012, 0.525, 0.085)  # onde fica o relógio da rodada / ícone da spike, em fração da tela (medido no print 2000x1125)
 LIMIAR = 0.06  # fração de vermelho-escuro no recorte: com a spike plantada deu 0,20; fora dela, 0
 FALAS = {"agora": "Defusa agora!", "meio": "Só se fez meia!", "nao": "Foge!"}
+SUMIU = 1.2  # o ícone sumir por menos que isso (algo passou na frente) não reinicia a contagem
 AVISO = 1.5  # "defusa agora" sai 1,5 s antes do último momento de começar o defuse inteiro
 ORDEM = ["ok", "agora", "meio", "nao", "boom"]
 CFG = {"spike_defuse": 7.0, "spike_folga": 1.0}
@@ -103,7 +104,7 @@ def passo(t, visto):
             e["visto"] = t
         else:
             e["seguidos"] = 0
-            if e["inicio"] is not None and t - e["visto"] > 0.6 and t - e["inicio"] < EXPLODE - 0.5:
+            if e["inicio"] is not None and t - e["visto"] > SUMIU and t - e["inicio"] < EXPLODE - 0.5:
                 print(f"[spike] sumiu da tela com {EXPLODE - (t - e['inicio']):.1f} s: desarmaram ou a rodada acabou"); _zera(); return None
         if e["inicio"] is None: return None
         resta = EXPLODE - (t - e["inicio"]); f = fase(resta)
@@ -176,6 +177,6 @@ def comando(ligar=True):
     return "Modo spike ligado. Quando plantarem, o tempo aparece na ilha."
 
 def regra(t):
-    if not re.search(r"\b(?:modo|moto|timer|tempo|contagem|cronometro) (?:d[ao] )?(?:spike|spaik|valorant\w*|bomba)\b", t): return None  # "moto spike": é como o reconhecimento às vezes ouve
-    if re.search(r"\b(?:deslig\w*|desativ\w*|tir\w*|sai\w*|para|pare|encerr\w*|fech\w*|cancel\w*|sem)\b", t): return ("spike", {"ligar": False})
+    if not re.search(r"\b(?:modo|mode|modi|moto|timer|tempo|contagem|cronometro) (?:d[ao] )?(?:spike|spaik|valorant\w*|bomba)\b", t): return None  # "moto spike", "mode spike": é como o reconhecimento às vezes ouve
+    if re.search(r"\b(?:deslig\w*|desativ\w*|desabilit\w*|tir\w*|sai\w*|par[aeo]r?|encerr\w*|fech\w*|cancel\w*|sem|chega|off|acab\w*|termin\w*)\b", t): return ("spike", {"ligar": False})
     return ("spike", {"ligar": True})

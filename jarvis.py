@@ -521,7 +521,7 @@ def main():
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
         musica = CFG.get("ilha_musica", False)
         ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"),
-                    contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None))
+                    contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None), fora_da_captura=lambda: spike.LIGADO[0])
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
     if not CALIBRAR:
         relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)

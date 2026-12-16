@@ -60,7 +60,9 @@ class Tempo(unittest.TestCase):
         spike.passo(0.0, True); spike.passo(0.1, False); spike.passo(0.2, False); s.assertIsNone(spike.estado(0.2))
     def test_desarmou_some(s):
         s.roda(20); s.roda(21, visto=False, de=20.1)
-        s.assertIsNone(spike.estado(21))
+        s.assertIsNotNone(spike.estado(21))  # sumiu 1 s (algo passou na frente): continua contando, sem recomeçar
+        s.roda(22, visto=True, de=21.1); s.assertAlmostEqual(spike.estado(22)["resta"], 23.0, delta=0.11)
+        s.roda(23.6, visto=False, de=22.1); s.assertIsNone(spike.estado(23.6))  # sumiu 1,5 s: desarmaram
     def test_explodiu_e_espera_o_icone_sumir(s):
         s.roda(46.6); s.assertIsNone(spike.estado(46.6)); s.assertTrue(spike._E["espera_sumir"])
         spike.passo(46.7, True); spike.passo(46.8, True); s.assertIsNone(spike.estado(46.8))  # ícone ainda na tela: não recomeça
@@ -75,7 +77,8 @@ class Tempo(unittest.TestCase):
 class Comando(unittest.TestCase):
     def test_regra(s):
         for f in ("Jarvis, modo spike", "modo Valorant", "liga o modo spike", "ativa o timer da spike", "Moto Spike.", "modo valorante", "Ativar modo valorante."): s.assertEqual(interpretar(f), [("spike", {"ligar": True})], f)
-        for f in ("desliga o modo spike", "tira o modo Valorant", "sai do modo spike"): s.assertEqual(interpretar(f), [("spike", {"ligar": False})], f)
+        for f in ("desliga o modo spike", "tira o modo Valorant", "sai do modo spike", "desabilitar mode spike.", "parar o modo spike", "para o modo spike", "chega de modo spike",
+                  "modo spike off", "tira o mode spike", "desligar modo valorante", "acaba com o modo spike"): s.assertEqual(interpretar(f), [("spike", {"ligar": False})], f)
         s.assertEqual(interpretar("abre o Valorant")[0][0], "abrir")
     def test_liga_desliga(s):
         salvo = []; spike.SALVAR[0] = salvo.append; spike.FALAR[0] = None

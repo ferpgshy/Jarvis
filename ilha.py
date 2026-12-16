@@ -46,8 +46,8 @@ def _dib(hdc, w, h):
 class Ilha:
     TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
 
-    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None):
-        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
+    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None, fora_da_captura=None):
+        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem; s.fora_da_captura = fora_da_captura  # fora_da_captura(): modo spike ligado  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
         s.nivel_mic = 0.0; s.musica = None; s.capa = None; s.capa_cor = None; s.mudo_on = False; s.extra = {}; s._escalas = {}; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
@@ -211,8 +211,9 @@ class Ilha:
             except Exception: c = None
             if c: s.estado, s.dado, s.extra = "contagem", c["texto"], c
             elif s.estado == "contagem": s.estado = "musica" if s.musica and s.musica_sempre and not s.em_jogo() else "oculto"
-        fora = s.estado == "contagem" and bool((s.extra or {}).get("spike"))
-        if fora != getattr(s, "_fora_da_captura", False):  # spike na tela: a ilha fica fora das capturas, senão ela tapa o ícone que o modo spike lê
+        try: fora = bool(s.fora_da_captura and s.fora_da_captura()) or (s.estado == "contagem" and bool((s.extra or {}).get("spike")))
+        except Exception: fora = False
+        if fora != getattr(s, "_fora_da_captura", False):  # modo spike: a ilha (em qualquer estado) fica fora das capturas, senão ela tapa o ícone que ele lê
             s._fora_da_captura = fora
             try: u32.SetWindowDisplayAffinity(s.hwnd, 0x11 if fora else 0)  # WDA_EXCLUDEFROMCAPTURE (Windows 10 2004+)
             except Exception: pass

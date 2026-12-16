@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.68
+- Modo spike: com ele ligado, a ilha fica de fora das capturas em qualquer estado (ouvindo, pensando, respostas), não só na contagem. Era ela que tapava o ícone quando você falava com o Jarvis no meio da rodada, e a contagem recomeçava.
+- Se o ícone some por menos de 1,2 s, a contagem continua em vez de recomeçar.
+- "Desabilitar mode spike", "parar o modo spike", "chega de modo spike" e "modo spike off" agora desligam (antes iam pra IA ou até ligavam).
+
 ## 1.0.67
 - "Coloca uma música" (sem dizer qual) continua de onde parou e agora diz o que está tocando e mostra a capa na ilha.
 - Modo spike: a contagem não recomeça mais sozinha. A própria ilha tapava o ícone da spike e ele achava que tinha sumido; enquanto a spike está na tela, a ilha fica de fora das capturas de tela (e das gravações).
