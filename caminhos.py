@@ -15,6 +15,9 @@ def config():
     if CONFIG_USUARIO.exists():
         try: meu = json.loads(CONFIG_USUARIO.read_text(encoding="utf-8-sig"))  # aceita arquivo salvo com BOM (Bloco de Notas antigo, PowerShell)
         except (ValueError, OSError) as e: print(f"[config] {CONFIG_USUARIO} está com erro ({e}); usando a configuração padrão."); meu = {}
+        VELHOS = {"minutos_para_descarregar_voz": 5, "minutos_ia_carregada": 10}  # padrões antigos (mais lentos): quem nunca mudou ganha o novo
+        for k, v in VELHOS.items():
+            if meu.get(k) == v: meu.pop(k)
         for k, v in meu.items():
             base[k] = {**base[k], **v} if isinstance(v, dict) and isinstance(base.get(k), dict) else v
     return base

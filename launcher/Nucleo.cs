@@ -18,13 +18,15 @@ using Microsoft.Win32;
 
 static class N
 {
-    public static readonly string Raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jarvis");
+    public static readonly string Raiz = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_RAIZ") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jarvis");  // a variável é só pra teste de tela
     public static string App { get { return Path.Combine(Raiz, "app"); } }
     public static string Runtime { get { return Path.Combine(Raiz, "runtime"); } }
     public static string Py { get { return Path.Combine(Runtime, "python"); } }
     public static string Dados { get { return Path.Combine(Raiz, "dados"); } }
     // "só a minha voz": a calibração grava a impressão de voz em voz_dono.novo.npz; só vale depois do "Salvar"
     public static string VozDono { get { return Path.Combine(Dados, "voz_dono.npz"); } }
+    /// Já calibrou a voz alguma vez? Sem isso o Jarvis não abre: a calibração é obrigatória no primeiro uso.
+    public static bool Calibrado() { return File.Exists(VozDono); }
     static string VozNova { get { return Path.Combine(Dados, "voz_dono.novo.npz"); } }
     public static void OficializaVozDono()
     {

@@ -348,7 +348,7 @@ class Janela : Form
             Extras(false); return;
         }
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
-        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
+        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Abrir" && !N.Calibrado() ? "Calibrar a voz e abrir" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
         lVersoes.Text = "Instalada: " + (inst ?? "nenhuma") + "     ·     Mais nova: " + (v ?? "sem internet agora");
         lNovTitulo.Text = (v != null ? "Novidades da " + v : "Novidades") + "  ·  clique pra ver tudo";
         lNovidades.Text = nov != null ? Cabe(Limpa(nov), lNovidades) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
@@ -357,7 +357,8 @@ class Janela : Form
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
         if (!inicio) return;  // o botão "Procurar atualização" só atualiza a tela, não repete o que veio pela linha de comando
         if (modoDesinstalar && N.Instalado()) { Mostra(pDesinstalar); if (args.Contains("/sim")) bSim.Clicar(); }
-        else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(); bComecar.Clicar(); }
+        else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(!N.Calibrado()); bComecar.Clicar(); }
+        else if (N.Instalado() && !N.Calibrado() && est == "Abrir") AbreCalibrar(true);  // nunca calibrou: começa por aqui
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
@@ -385,10 +386,12 @@ class Janela : Form
     void AcaoPrincipal()
     {
         var est = Estado();
+        if (est == "Abrir" && !N.Calibrado()) { AbreCalibrar(true); return; }  // primeiro uso: calibrar é obrigatório
         if (est == "Abrir") { N.AbrirJarvis(maisNova == null ? "Sem internet: não deu pra conferir atualização" : null); Close(); return; }
         Roda(est == "Instalar" ? "Instalando" : "Atualizando", (msg, prog) => N.InstalarOuAtualizar(maisNova, msg, prog), () =>
         {
             if (est == "Instalar" && !N.AbreComWindows()) N.DefineAbrirComWindows(true);  // padrão: abre com o Windows (dá pra desligar no botão)
+            if (!N.Calibrado()) { Extras(true); AbreCalibrar(true); return; }  // instalou: antes de abrir, calibra a voz (obrigatório)
             N.AbrirJarvis(null);
             principal.Text = "Jarvis aberto"; lStatus.Text = "Pronto! Fale \"Ei Jarvis\". Pode fechar esta janela.";
             if (fecharAoTerminar || modoAtualizar) Close();
@@ -431,7 +434,7 @@ class Janela : Form
         int b3 = (W - S(20)) / 3;
         bSalvarCal = NovoBotao(pCalibrar, "Salvar e voltar", Botao.Estilo.Normal, 0, S(436), b3, S(36), 9.5f);
         var bSoMinha = NovoBotao(pCalibrar, "", Botao.Estilo.Normal, b3 + S(10), S(436), b3, S(36), 9.5f);  // só a voz calibrada ativa o Jarvis
-        var voltar = NovoBotao(pCalibrar, "Voltar sem salvar", Botao.Estilo.Normal, 2 * (b3 + S(10)), S(436), b3, S(36), 9.5f);
+        voltar = NovoBotao(pCalibrar, "Voltar sem salvar", Botao.Estilo.Normal, 2 * (b3 + S(10)), S(436), b3, S(36), 9.5f);
         Func<bool> soMinha = () => { var v = N.ConfigEfetiva("so_minha_voz"); return v == null || Convert.ToString(v).ToLower() == "true"; };
         Action mostraSo = () => { bSoMinha.Text = soMinha() ? "✓ Só a minha voz" : "Qualquer voz"; bSoMinha.Invalidate(); };
         bSoMinha.Click += (s, e) => { N.SalvarConfig("so_minha_voz", !soMinha()); mostraSo(); }; mostraSo();
@@ -441,8 +444,14 @@ class Janela : Form
         voltar.Click += (s, e) => FechaCalibrar();
     }
 
-    void AbreCalibrar()
+    Botao voltar; bool calObrigatoria;
+    const string TEXTO_CALIB = "Clique em Começar e fale \"Ei Jarvis\" umas 6 vezes, com uma pausa entre elas. Ele também grava a sua voz, pra só você conseguir ativar ele.";
+    /// obrigatoria: primeiro uso. Sem "Voltar sem salvar"; o Jarvis só abre depois do "Salvar".
+    void AbreCalibrar(bool obrigatoria = false)
     {
+        calObrigatoria = obrigatoria; voltar.Visible = !obrigatoria; if (obrigatoria) reabrirDepois = true;
+        lCalib.Text = obrigatoria ? "Antes de usar, calibre a sua voz (1 minuto, uma vez só): clique em Começar e fale \"Ei Jarvis\" umas 6 vezes, com uma pausa entre elas." : TEXTO_CALIB;
+        bSalvarCal.Text = obrigatoria ? "Salvar e abrir o Jarvis" : "Salvar e voltar";
         notas.Valores.Clear(); var lim = N.ConfigEfetiva("sensibilidade"); notas.Limite = lim != null ? Convert.ToDouble(lim) : 0.3; notas.Invalidate();
         lSugestao.Text = ""; bSalvarCal.Enabled = false; bComecar.Enabled = true; bComecar.Text = "Começar"; Mostra(pCalibrar);
     }
@@ -452,7 +461,7 @@ class Janela : Form
         bComecar.Enabled = false; bComecar.Text = "Preparando o microfone…";
         Task.Factory.StartNew(() =>
         {
-            reabrirDepois = N.JarvisRodando(); N.FecharJarvis();  // o Jarvis aberto responderia a cada "Ei Jarvis"
+            reabrirDepois = reabrirDepois || N.JarvisRodando(); N.FecharJarvis();  // o Jarvis aberto responderia a cada "Ei Jarvis"
             procCal = N.Iniciar(Path.Combine(N.Py, "python.exe"), "\"" + Path.Combine(N.App, "jarvis.py") + "\" --calibrar-json", N.App, l => BeginInvoke((Action)(() => LinhaCalib(l))));
         });
     }
@@ -477,7 +486,8 @@ class Janela : Form
     {
         ParaCalibrar(); N.DescartaVozNova();  // sem "Salvar", a voz gravada agora não vale
         procCal = null; N.EncerraProcessosDoRuntime();
-        if (reabrirDepois) { N.AbrirJarvis(null); reabrirDepois = false; }
+        if (reabrirDepois && N.Calibrado()) { N.AbrirJarvis(null); reabrirDepois = false; if (calObrigatoria) { principal.Text = "Jarvis aberto"; lStatus.Text = "Pronto! Fale \"Ei Jarvis\". Pode fechar esta janela."; } }
+        calObrigatoria = false; voltar.Visible = true;
         Mostra(pPrincipal);
     }
 
@@ -881,7 +891,7 @@ class Janela : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (procCal != null) { try { if (!procCal.HasExited) procCal.Kill(); } catch { } N.EncerraProcessosDoRuntime(); if (reabrirDepois) N.AbrirJarvis(null); }
+        if (procCal != null) { try { if (!procCal.HasExited) procCal.Kill(); } catch { } N.EncerraProcessosDoRuntime(); if (reabrirDepois && N.Calibrado()) N.AbrirJarvis(null); }
         base.OnFormClosing(e);
     }
 
@@ -947,7 +957,7 @@ static class Programa
 
         // atalho "Jarvis" (/abrir): com o Jarvis dormindo, só acorda ele (sem janela); com ele já acordado, abre a janela
         // (onde dá pra fazer ele dormir). Também abre a janela se tiver atualização ou faltar instalar.
-        if (args.Contains("/abrir") && N.Instalado() && !N.JarvisRodando())
+        if (args.Contains("/abrir") && N.Instalado() && !N.JarvisRodando() && N.Calibrado())
         {
             var v = N.VersaoMaisNova();
             if (N.AutoAtualizar(v, args, VERSAO)) return;

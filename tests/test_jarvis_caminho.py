@@ -49,3 +49,12 @@ class Interromper(unittest.TestCase):
         g = J.GERACAO[0]; J.interromper("teste"); self.assertEqual(J.GERACAO[0], g + 1); self.assertTrue(J._valido())  # a thread principal segue valendo
 
 if __name__ == "__main__": unittest.main()
+
+
+class TextoDaIlha(unittest.TestCase):
+    """O número grande ("20°") já aparece na ilha: o texto não repete ("Liguei o ar e deixei em 20 graus")."""
+    def test_sem_repetir(self):
+        import jarvis as J
+        for t, g, esp in [("Liguei o ar e deixei em 20 graus.", "20°", "Liguei o ar."), ("Volume em 30.", "30%", "Volume"), ("Spotify em 35.", "35%", "Spotify"),
+                          ("Agora faz 24 graus, chuva fraca. Hoje máxima de 31 e mínima de 22.", "24°", "Chuva fraca. Hoje máxima de 31 e mínima de 22."), ("Tocando Numb.", None, "Tocando Numb.")]:
+            with self.subTest(t=t): self.assertEqual(J.texto_da_ilha(t, g), esp)

@@ -87,6 +87,19 @@ def muta_call(ligar):
     if ilha: ilha.mudo(bool(ligar and CFG.get("mutar_chamada_teclas")))
 ERRO = ("Deu erro", "Deu ruim", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "Não achei", "Não tem nada", "Não conheço", "Não entendi")
 
+def texto_da_ilha(t, grande):
+    """O número grande já está na ilha ("20°"): tira ele do texto pra não repetir. A voz continua falando a frase inteira.
+    "Liguei o ar e deixei em 20 graus." -> "Liguei o ar."; "Volume em 30." -> "Volume"; "Agora faz 24 graus, chuva fraca. ..." -> "Chuva fraca. ..." """
+    if not grande: return t
+    m = re.match(r"\d+(?:[.,]\d+)?", str(grande))
+    if not m: return t
+    v = float(m.group().replace(",", ".")); n = rf"{int(v)}(?:[.,]5| e meio)" if v != int(v) else str(int(v))
+    s = re.sub(rf"^Agora((?: em [^,]+?)?) faz {n} graus, (\w)", lambda x: x.group(2).upper(), t, count=1)
+    if s == t: s = re.sub(rf"(?:,\s*|\s+)(?:e\s+)?(?:deixei\s+|fica\s+|ficou\s+|est[aá]\s+)?(?:em|a|com|no|pra)\s+{n}(?:\s*graus|\s*%|\s+por cento)?(?=[\s.,!?]|$)", "", t, count=1)
+    s = re.sub(r"\s+([.,!?])", r"\1", s).strip().lstrip(",").strip()
+    if len(s.rstrip(".").split()) == 1: s = s.rstrip(".")  # sobrou só "Volume": vira rótulo do número
+    return s or t
+
 def falar(t):
     if not t or not _valido(): return  # pedido interrompido: a resposta dele não é falada
     print("Jarvis:", t)
@@ -95,7 +108,7 @@ def falar(t):
         else:
             try: d = _detalhes(t)
             except Exception as e: print("[ilha] detalhes:", repr(e)); d = {}
-            ilha.resposta(t, d.get("icone"), d.get("img"), d.get("grande"), d.get("capa", False))
+            ilha.resposta(texto_da_ilha(t, d.get("grande")), d.get("icone"), d.get("img"), d.get("grande"), d.get("capa", False))
     if TEXTO: return
     import sounddevice as sd
     import re, numpy as np
@@ -121,14 +134,15 @@ def esvaziar():
 def bip(f=880):
     import numpy as np, sounddevice as sd
     sd.play(0.15 * np.sin(2 * np.pi * f * np.arange(1600) / 16000).astype("float32"), 16000)
-def escutar(pre=None):
+def escutar(pre=None, confirmacao=False):
     if TEXTO: return input("Você: ")
     import numpy as np
     def ler():  # passa o áudio pro reconhecimento e o volume pras barrinhas da ilha
         b = fila.get()
         if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
         return b
-    r = voz.ouvir(ler, CFG.get("segundos_silencio_fim_da_fala", 0.6), pre)
+    regras = {"correcoes": CFG.get("correcoes_de_fala"), "atalhos": CFG.get("atalhos_voz"), "sim_nao": confirmacao, "cedo": CFG.get("terminar_cedo", True)}
+    r = voz.ouvir(ler, CFG.get("segundos_silencio_fim_da_fala", 0.6), pre, regras)
     if not isinstance(r, list): return r
     sem, com = r[0], tira_wake(r[1])  # fica com a versão que a regra entende; empate: a sem áudio de antes
     for t in (sem, com, tira_wake(sem)):
@@ -141,7 +155,7 @@ def confirmar(pergunta):
     try:
         falar(pergunta)
         if not TEXTO: esvaziar(); muta_call(True); bip()
-        try: r = norm(escutar())
+        try: r = norm(escutar(confirmacao=True))
         finally: muta_call(False)  # a call não ouve o "sim"/"não"
     finally: CONFIRMANDO.clear()
     print("Você:", r)
@@ -224,7 +238,7 @@ def atender(frase):
         return
     if not comandos.parece_pedido(frase):  # conversa com outra pessoa que acordou ele: fica quieto em vez de a IA inventar resposta
         print("[ignorei] não parece um pedido pra mim"); ilha and ilha.resposta("Não era comigo?", "x"); return
-    cerebro.pensar(frase, nivel(frase), CFG, executar, falar)
+    cerebro.pensar(frase, nivel(frase), CFG, executar, falar, _valido)
 
 ULTIMO_AJUSTE = {"acao": None, "args": {}, "quando": 0.0}  # o último volume/ar mexido: "mais", "de novo" continuam nele
 
@@ -480,6 +494,10 @@ def main():
             if PEDIDO[0] and PEDIDO[0].is_alive(): interromper("chamou de novo enquanto ele pensava/falava")
             quase = 0.0; muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
+            if not TEXTO:  # enquanto a pessoa fala: voz e IA já vão carregando (a resposta não espera modelo)
+                try: voz.preparar()
+                except Exception as e: print("[voz] preparar:", repr(e))
+                cerebro.aquecer(CFG)
             f = ""
             try:
                 try: f = escutar(pre)

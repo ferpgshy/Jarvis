@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 1.0.57
+- Mais rápido: comando curto ("pausa", "volume em 30", "clipa") responde ~0,4 s depois que você para de falar; reconhecimento e voz ficam carregados 30 min.
+- IA começa a falar em ~2 s (fala enquanto escreve) e já age enquanto escreve; ela também é carregada no "Ei Jarvis".
+- Ilha sem repetir o número: "20°  Liguei o ar." em vez de "...deixei em 20 graus".
+- Calibrar a voz é obrigatório no primeiro uso.
+- Trava: a IA não mexe no ar se você não falou de ar.
+
 ## 1.0.56
 - Contas: na hora por regra ("quanto é 32 vezes 1 milhão", "15% de 200", "seno de 30", "fatorial de 5") e qualquer conta de exatas pela IA, que monta a expressão e uma calculadora precisa resolve (equação, derivada, integral, limite, juros, combinatória).
 - IA local mais rápida: ~3 s em contas e ~5 s em perguntas (antes 8 a 13 s); nunca mais fica minutos escrevendo.

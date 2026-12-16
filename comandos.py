@@ -136,6 +136,8 @@ def tira_enrolacao(t):
 CUMPRIMENTO = r"(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fala|opa|salve|bom dia|boa tarde|boa noite|ou so|so|jarvis|tudo bem|beleza|blz)"
 def um(t):
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
+    if re.fullmatch(r"(?:desliga|apaga|desligar|apagar)\w* (?:o |a )?(?:monitor|tela|telas|monitores)(?: ai| pra mim)?", t):
+        return ("responder", {"texto": "Desligar o monitor eu ainda não sei fazer."})  # a IA local trocava por "desligar o ar"
     if re.fullmatch(r"(?:sei la\s*)?(?:faz|faca|fazer|faça) (?:alguma coisa|qualquer coisa|algo)(?: ai)?|sei la", t):
         return ("responder", {"texto": "Me fala o que você quer que eu faça."})  # a IA abria o Google por conta própria
     t = tira_enrolacao(t)
@@ -144,7 +146,8 @@ def um(t):
     m = re.fullmatch(rf"(?:deix|coloc|bot|po[en]|mud|ajust)\w* (?:o |a )?(?:volume|som)? ?(?:d[oa] )?({APPS_SOM}) (?:em|no|na|pra|para|a) (\d+)(?: ?%| por cento)?", t)
     if m: return ("volume", {"valor": min(int(m.group(2)), 100), "app": m.group(1)})  # "deixa o spotify em 30" (antes tocava "Spotify em 30")
     f = re.fullmatch
-    t = re.sub(r"^coloque(?:m)?\b", "coloca", t)  # "coloque" se escreve com q; só a 1ª palavra (não mexe no "coloquei" de um título)
+    t = re.sub(r"^coloque(?:m)?\b", "coloca", t)
+    t = re.sub(r"^(fech\w*|minimiz\w*|maximiz\w*) (?:tod[ao]s )?(?:as |os )?(?:janelas?|abas?) d[oa] ", r"\1 o ", t)  # "fecha todas as janelas do chrome" -> "fecha o chrome"  # "coloque" se escreve com q; só a 1ª palavra (não mexe no "coloquei" de um título)
     t = re.sub(r"\btime (?=de \w+ (?:segundos?|minutos?|horas?)\b)", "timer ", t)  # "coloque um time de 5 minutos"
     tempo = re.search(r"\b(?:em|daqui(?: a)?)\s+(.+?(?:segundos?|minutos?|horas?)(?: e meia)?)(?=\s|$)", t)
     seg = segundos(tempo.group(1)) if tempo else None
@@ -204,7 +207,9 @@ def um(t):
         return ("clima", {"quando": "amanha" if "amanha" in t else "hoje", "cidade": m.group(1) if m else ""})
     # timer / lembrete
     if tempo and re.search(r"lembr|timer|alarme|avis|cronometro", t):
-        m = re.search(r"\b(?:de|pra|para|que) (.+)$", base); return ("lembrete", {"segundos": seg, "texto": m.group(1) if m else "tempo esgotado"})
+        m = re.search(r"\b(?:de|pra|para|que) (.+)$", base)
+        txt = re.sub(r"^(?:(?:de|pra|para|que|daqui|a)\s+)+", "", m.group(1).strip()).strip() if m else ""  # "lembrete pra daqui 20 min de tirar a pizza" -> "tirar a pizza"
+        return ("lembrete", {"segundos": seg, "texto": txt or "tempo esgotado"})
     m = f(r"(?:timer|coloc\w+ (?:um )?timer|alarme) (?:de|para|pra) (.+)", t)
     if m and segundos(m.group(1)): return ("lembrete", {"segundos": segundos(m.group(1)), "texto": "tempo esgotado"})
     # YouTube: abrir o vídeo direto (antes da música, senão "toca X no youtube" vira Spotify)
