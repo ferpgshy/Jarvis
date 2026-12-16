@@ -108,13 +108,13 @@
     "epic games": "https://store.epicgames.com"
   },
   "atualizar_sozinho": true,
-  "voz_ingles": true,
-  "voz_estilo": "calmo",
-  "voz_motor": "kokoro",
+  "voz_ingles": false,
+  "voz_estilo": "natural",
+  "voz_motor": "piper",
   "voz_kokoro": "pm_alex",
-  "volume_voz": 100,
+  "volume_voz": 80,
   "so_minha_voz": true,
-  "voz_efeito": false,
+  "voz_efeito": true,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,
   "mutar_chamada_teclas": "",
@@ -122,6 +122,7 @@
   "agente": "",
   "agente_modelos": {},
   "ilha": true,
+  "tamanho_ilha": "normal",
   "ilha_musica": false,
-  "ilha_em_jogo": false
+  "ilha_em_jogo": true
 }

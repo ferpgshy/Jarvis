@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.0.35
+- Atalhos de clipe já prontos: na primeira vez, o Jarvis vê qual app de clipe está instalado (Medal, NVIDIA, AMD; sem nenhum, o Xbox Game Bar do Windows) e deixa "clipa" e "grava" com as teclas de fábrica dele. Teclas pesquisadas: Medal F8 e Alt+F7, NVIDIA Alt+F10 e Alt+F9, AMD Ctrl+Shift+S, Xbox Win+Alt+G e Win+Alt+R.
+- Launcher, Atalhos: prontos pra Medal, NVIDIA, AMD, Xbox e Steam (Ctrl+F11 grava, Ctrl+F12 marca), com as teclas de fábrica.
+- Tamanho da ilha: Pequena, Normal, Grande ou Enorme (Configurações, linha da ilha).
+- Padrão pra quem instala: voz antiga, natural, com efeito de IA, tudo em português, volume 80% e ilha por cima de jogos.
+
 ## 1.0.34
 - Só a sua voz ativa o Jarvis: a calibração (launcher, Calibrar voz) grava a sua voz, e um "Ei Jarvis" de outra pessoa (na call ou na sala) é ignorado, sem apitar nem mutar a call. Testado com 21 vozes: a mesma voz deu de 0,78 a 1; outra voz pela call, no máximo 0,48. Dá pra desligar no botão "Só a minha voz". Quem já calibrou precisa calibrar de novo uma vez.
 - Botão "Procurar atualização" no launcher, além da conferência automática.

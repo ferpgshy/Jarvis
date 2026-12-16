@@ -40,7 +40,10 @@ def _dib(hdc, w, h):
     return hb, arr
 
 class Ilha:
-    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True):
+    TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
+
+    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal"):
+        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0)
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
         s.nivel_mic = 0.0; s.musica = None; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
@@ -75,6 +78,7 @@ class Ilha:
         except (AttributeError, OSError): pass
         try: s.k = u32.GetDpiForSystem() / 96
         except AttributeError: s.k = 1.0
+        s.k *= s.tamanho  # tudo na ilha é desenhado em px x k: o tamanho escolhido escala janela, texto e espaços juntos
         s.W, s.H = int(470 * s.k), int(170 * s.k); larg = u32.GetSystemMetrics(0); s.pos = W.POINT((larg - s.W) // 2, 0)
         s._proc = WNDPROC(s._wndproc); inst = k32.GetModuleHandleW(None)
         wc = WNDCLASSEXW(ctypes.sizeof(WNDCLASSEXW), 0, s._proc, 0, 0, inst, None, None, None, None, "JarvisIlha", None); u32.RegisterClassExW(ctypes.byref(wc))

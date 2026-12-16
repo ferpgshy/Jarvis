@@ -601,7 +601,15 @@ class Janela : Form
             b.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
         };
         Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
-        chave("Ilha no topo da tela", "Mostra o que ele ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
+        chave("Ilha no topo da tela", "Mostra o que ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
+        {   // tamanho da ilha, na mesma linha: Pequena, Normal, Grande, Enorme
+            var bTam = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - bw - S(8) - S(124), y - h + S(4), S(124), S(30), 9);
+            string[] tams = { "pequena", "normal", "grande", "enorme" };
+            Func<int> tam = () => { int i = Array.IndexOf(tams, Convert.ToString(N.ConfigEfetiva("tamanho_ilha") ?? "normal").ToLower()); return i < 0 ? 1 : i; };
+            Action mostraTam = () => { var t = tams[tam()]; bTam.Text = "Tamanho: " + char.ToUpper(t[0]) + t.Substring(1); bTam.Invalidate(); };
+            bTam.Click += (s, e) => { N.SalvarConfig("tamanho_ilha", tams[(tam() + 1) % tams.Length]); mostraTam(); };
+            atualizaConfig.Add(mostraTam); bTam.BringToFront();  // o rótulo da linha é largo e ficaria por cima
+        }
         chave("Ilha por cima de jogos", "Aparece mesmo com jogo em tela cheia", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
         chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
         chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
@@ -741,9 +749,12 @@ class Janela : Form
     void MostraModo() { bModo.Text = ModoMudo() == "segurar" ? "Modo: Segurar" : "Modo: Alternar"; bModo.Invalidate(); }
     Panel pAtalhos; readonly List<TextBox> aFrase = new List<TextBox>(); readonly List<CapturaTecla> aTecla = new List<CapturaTecla>(); Botao bEmJogo;
     static readonly Dictionary<string, string[][]> PRONTOS = new Dictionary<string, string[][]> {
-        { "Medal", new[] { new[] { "clipa|clipe|salva o clipe", "alt+f8" }, new[] { "marca|marcador", "f8" }, new[] { "grava|começa a gravar|para de gravar", "alt+f7" } } },
-        { "NVIDIA", new[] { new[] { "clipa|clipe|salva o replay", "alt+f10" }, new[] { "grava|começa a gravar|para de gravar", "alt+f9" }, new[] { "print|tira um print", "alt+f1" } } },
-        { "Xbox Game Bar", new[] { new[] { "clipa|clipe|grava isso", "win+alt+g" }, new[] { "grava|começa a gravar|para de gravar", "win+alt+r" }, new[] { "print|tira um print", "win+alt+printscreen" } } } };
+        // teclas de FÁBRICA de cada app (pesquisado em dez/2026); a pessoa ajusta se mudou no app dela
+        { "Medal", new[] { new[] { "clipa|clipe|salva o clipe|clipa isso", "f8" }, new[] { "grava|começa a gravar|para de gravar", "alt+f7" } } },
+        { "NVIDIA", new[] { new[] { "clipa|clipe|clipa isso|salva o clipe|salva o replay", "alt+f10" }, new[] { "grava|começa a gravar|para de gravar", "alt+f9" } } },
+        { "AMD", new[] { new[] { "clipa|clipe|clipa isso|salva o clipe|salva o replay", "ctrl+shift+s" } } },
+        { "Xbox", new[] { new[] { "clipa|clipe|clipa isso|salva o clipe|grava isso", "win+alt+g" }, new[] { "grava|começa a gravar|para de gravar", "win+alt+r" } } },
+        { "Steam", new[] { new[] { "grava|começa a gravar|para de gravar", "ctrl+f11" }, new[] { "marca|marca isso|marcador", "ctrl+f12" } } } };
 
     void MontaAtalhos()
     {
@@ -752,9 +763,10 @@ class Janela : Form
         Rotulo(pAtalhos, "Fale a frase depois do \"Ei Jarvis\" e ele aperta as teclas. Use | pra variações.\nPra marcar a tecla: clique no campo e aperte a combinação. Iguais às do seu app de clipe.", 9, false, Cor.Sub, S(2), S(48), W, S(38));
         Rotulo(pAtalhos, "Prontos:", 9.5f, false, Cor.Texto, S(2), S(98), S(70), S(24));
         int px = S(76);
-        foreach (var nome in new[] { "Medal", "NVIDIA", "Xbox Game Bar" })
+        int pw = (W - S(76) - 4 * S(6)) / 5;
+        foreach (var nome in new[] { "Medal", "NVIDIA", "AMD", "Xbox", "Steam" })
         {
-            var n = nome; var b = NovoBotao(pAtalhos, n, Botao.Estilo.Normal, px, S(92), n.Length > 6 ? S(130) : S(90), S(30), 9); px += (n.Length > 6 ? S(130) : S(90)) + S(8);
+            var n = nome; var b = NovoBotao(pAtalhos, n, Botao.Estilo.Normal, px, S(92), pw, S(30), 9); px += pw + S(6);
             b.Click += (s, e) => { var p = PRONTOS[n]; for (int i = 0; i < aFrase.Count; i++) { aFrase[i].Text = i < p.Length ? p[i][0] : ""; aTecla[i].Combo = i < p.Length ? p[i][1] : ""; } SalvaAtalhos(); };
         }
         Rotulo(pAtalhos, "Frase", 8.5f, false, Cor.Sub, S(2), S(130), S(200), S(18)); Rotulo(pAtalhos, "Teclas", 8.5f, false, Cor.Sub, W - S(232), S(130), S(150), S(18));

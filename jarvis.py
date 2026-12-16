@@ -246,11 +246,16 @@ def main():
     codigo_mudou()  # marca a versão do código que está rodando
     if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start()
     n_apps = acoes.iniciar(CFG, falar) if not CALIBRAR else 0  # calibrar não precisa da lista de programas
+    if n_apps and not CFG.get("atalhos_voz") and not CFG.get("atalhos_preset"):  # 1ª vez: "clipa" e "grava" já prontos pro app de clipe instalado
+        global _versao, _visto
+        nome, lista = acoes.atalhos_de_clipe(); caminhos.salvar_config(atalhos_voz=lista, atalhos_preset=nome); CFG["atalhos_voz"], CFG["atalhos_preset"] = lista, nome
+        _versao, _visto = None, 0; codigo_mudou()  # a config mudou por nós: não reiniciar por isso
+        print(f"[atalhos] deixei prontos os atalhos do {nome}: " + ", ".join(f"{a['frase'].split('|')[0]} = {a['teclas']}" for a in lista))
     if CFG.get("ilha", True) and not CALIBRAR:
         from ilha import Ilha
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
         musica = CFG.get("ilha_musica", False)
-        ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica)
+        ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"))
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])

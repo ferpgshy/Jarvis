@@ -42,6 +42,20 @@ def indexar():
     if novo: APPS.clear(); APPS.update(novo)
     return len(APPS)
 
+# ---------- atalhos de clipe prontos ----------
+# Teclas de FÁBRICA de cada app (pesquisado em dez/2026): Medal F8 / Alt+F7 (suporte do Medal); NVIDIA Alt+F10 / Alt+F9;
+# AMD Ctrl+Shift+S (gravar não tem consenso, fica de fora); Xbox Game Bar Win+Alt+G / Win+Alt+R (suporte da Microsoft).
+# Print fica de fora de propósito: o "tira print" do próprio Jarvis já funciona em qualquer PC.
+CLIPE = [("medal", "Medal", [("clipa|clipe|salva o clipe|clipa isso", "f8"), ("grava|começa a gravar|para de gravar", "alt+f7")]),
+         ("nvidia app|geforce experience", "NVIDIA", [("clipa|clipe|clipa isso|salva o clipe|salva o replay", "alt+f10"), ("grava|começa a gravar|para de gravar", "alt+f9")]),
+         ("amd software|radeon software", "AMD", [("clipa|clipe|clipa isso|salva o clipe|salva o replay", "ctrl+shift+s")]),
+         ("", "Xbox Game Bar", [("clipa|clipe|clipa isso|salva o clipe|grava isso", "win+alt+g"), ("grava|começa a gravar|para de gravar", "win+alt+r")])]
+
+def atalhos_de_clipe():
+    """(nome do app, atalhos) do app de clipe instalado, na ordem: Medal, NVIDIA, AMD; sem nenhum, o Xbox Game Bar (vem no Windows)."""
+    for chave, nome, lista in CLIPE:
+        if not chave or any(k in n for k in chave.split("|") for n in APPS): return nome, [{"frase": f, "teclas": t} for f, t in lista]
+
 # ---------- janelas ----------
 def janelas():
     out = []
