@@ -783,7 +783,21 @@ class Janela : Form
         foreach (var nome in new[] { "Medal", "NVIDIA", "AMD", "Xbox", "Steam" })
         {
             var n = nome; var b = NovoBotao(pAtalhos, n, Botao.Estilo.Normal, px, S(92), pw, S(30), 9); px += pw + S(6);
-            b.Click += (s, e) => { var p = PRONTOS[n]; for (int i = 0; i < aFrase.Count; i++) { aFrase[i].Text = i < p.Length ? p[i][0] : ""; aTecla[i].Combo = i < p.Length ? p[i][1] : ""; } SalvaAtalhos(); };
+            b.Click += (s, e) =>
+            {
+                var p = PRONTOS[n];
+                var atuais = Enumerable.Range(0, aFrase.Count).Where(i => aFrase[i].Text.Trim().Length > 0 && aTecla[i].Combo.Length > 0)
+                    .Select(i => "  " + aFrase[i].Text.Trim().Split('|')[0] + " = " + aTecla[i].Combo.ToUpper()).ToList();
+                if (atuais.Count > 0)  // nunca apaga os atalhos da pessoa sem perguntar (já trocou Alt+F8 do usuário por F8 de fábrica)
+                {
+                    var novos = string.Join("\n", p.Select(x => "  " + x[0].Split('|')[0] + " = " + x[1].ToUpper()));
+                    var msg = "Trocar os seus atalhos pelos de FÁBRICA do " + n + "?\n\nSaem:\n" + string.Join("\n", atuais) + "\n\nEntram:\n" + novos +
+                              "\n\nSe você mudou as teclas no " + n + ", as de fábrica não vão funcionar.";
+                    if (MessageBox.Show(this, msg, "Atalhos prontos", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                }
+                for (int i = 0; i < aFrase.Count; i++) { aFrase[i].Text = i < p.Length ? p[i][0] : ""; aTecla[i].Combo = i < p.Length ? p[i][1] : ""; }
+                SalvaAtalhos();
+            };
         }
         Rotulo(pAtalhos, "Frase", 8.5f, false, Cor.Sub, S(2), S(130), S(200), S(18)); Rotulo(pAtalhos, "Teclas", 8.5f, false, Cor.Sub, W - S(232), S(130), S(150), S(18));
         for (int i = 0; i < 5; i++)
@@ -920,6 +934,7 @@ static class Programa
                 if (v != null && N.Compara(v, N.VersaoInstalada()) > 0)
                 {
                     bool acordado = N.JarvisRodando();
+                    N.FecharLaunchersAbertos();  // a janela velha aberta não fica rodando código antigo
                     N.InstalarOuAtualizar(v, m => N.Log("  " + m), p => { });
                     if (acordado) N.AbrirJarvis(null);
                     N.Log("atualizado em segundo plano para " + v);

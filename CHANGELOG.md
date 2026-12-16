@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.46
+- Atalhos "Prontos" (Medal, NVIDIA…) perguntam antes de trocar os seus, mostrando o que sai e o que entra (antes apagavam sem perguntar).
+- A atualização fecha o launcher que estiver aberto (a janela velha gravava config com as regras antigas).
+- Atalhos apertam a tecla pelo código físico e seguram 150 ms: app de clipe dentro de jogo pega melhor.
+
 ## 1.0.45
 - Atalhos de voz na hora mesmo com enrolação: "clipe isso", "clipa aí", "faz um clipe", "salva o clipe agora". Antes iam pra IA, que demorava.
 

@@ -394,10 +394,12 @@ def _mudo_alternar(ligar):
         if not _MUDO.get("atexit"): atexit.register(lambda: _mudo_alternar(False)); _MUDO["atexit"] = True
 
 def _manda_tecla(v, solta):
+    """Aperta/solta uma tecla pelo CÓDIGO FÍSICO (scan code), como um teclado de verdade: app de jogo e de clipe costuma ler assim."""
     class KI(ctypes.Structure): _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("f", wintypes.DWORD), ("t", wintypes.DWORD), ("x", ctypes.c_size_t)]
     class IN(ctypes.Structure): _fields_ = [("type", wintypes.DWORD), ("ki", KI), ("pad", ctypes.c_ubyte * 8)]
-    f = (2 if solta else 0) | (1 if v in {91, 92, 37, 38, 39, 40, 45, 46, 36, 35, 33, 34} else 0)
-    e = IN(1, KI(v, u32.MapVirtualKeyW(v, 0), f, 0, 0)); u32.SendInput(1, ctypes.byref(e), ctypes.sizeof(IN))
+    sc = u32.MapVirtualKeyW(v, 0)
+    f = (2 if solta else 0) | (1 if v in {91, 92, 37, 38, 39, 40, 45, 46, 36, 35, 33, 34} else 0) | (8 if sc else 0)  # 8 = KEYEVENTF_SCANCODE
+    e = IN(1, KI(0 if sc else v, sc, f, 0, 0)); u32.SendInput(1, ctypes.byref(e), ctypes.sizeof(IN))
 
 def atalho(teclas, nome=""):
     """Atalho de voz que a PRÓPRIA pessoa cadastrou no launcher (ex.: "clipa" = Alt+F8 do Medal).
@@ -407,15 +409,10 @@ def atalho(teclas, nome=""):
         return "Tem jogo na tela e os atalhos em jogo estão desligados no launcher."
     vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()]
     if not vk or None in vk: return f"Não conheço a tecla do atalho {nome or teclas}."
-    class KI(ctypes.Structure): _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("f", wintypes.DWORD), ("t", wintypes.DWORD), ("x", ctypes.c_size_t)]
-    class IN(ctypes.Structure): _fields_ = [("type", wintypes.DWORD), ("ki", KI), ("pad", ctypes.c_ubyte * 8)]
-    ESTENDIDA = {91, 92, 37, 38, 39, 40, 45, 46, 36, 35, 33, 34}  # win, setas, insert/delete, home/end, page up/down
-    def manda(v, solta):
-        f = (2 if solta else 0) | (1 if v in ESTENDIDA else 0)
-        e = IN(1, KI(v, u32.MapVirtualKeyW(v, 0), f, 0, 0)); u32.SendInput(1, ctypes.byref(e), ctypes.sizeof(IN))
-    for v in vk: manda(v, False); time.sleep(0.02)
-    time.sleep(0.05)  # segura um instante: alguns apps de clipe ignoram toque rápido demais
-    for v in reversed(vk): manda(v, True); time.sleep(0.02)
+    for v in vk: _manda_tecla(v, False); time.sleep(0.03)
+    time.sleep(0.15)  # segura 150 ms: app de clipe que confere o teclado de tempos em tempos perde toque rápido (o Medal só grava longo com 1 s)
+    for v in reversed(vk): _manda_tecla(v, True); time.sleep(0.03)
+    print(f"[atalho] apertei {teclas} ({nome}){' com jogo na tela' if em_jogo() else ' (sem jogo em tela cheia: o app de clipe pode não estar gravando)'}")
     return ""
 
 def digitar(texto):
