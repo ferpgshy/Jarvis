@@ -225,3 +225,20 @@ class NaoEraComVoce(unittest.TestCase):
         for frase in ["faça nada", "não faz nada", "faz nada não", "nada", "não era com você", "não tô falando com você", "foi sem querer", "te chamei sem querer", "pode voltar a dormir"]:
             with self.subTest(frase=frase): self.assertEqual(interpretar(frase), [("parar", {})])
         self.assertEqual(interpretar("dormir"), [("dormir", {})])  # "dormir" sozinho continua fechando o Jarvis
+
+
+class MusicaComVolume(unittest.TestCase):
+    """"toque A Lot de 21 Savage com 15% de altura": o volume virava parte do nome da música."""
+    def test_volume_separado(self):
+        r = interpretar("toque a lote de twin one savage com 15% de altura")
+        self.assertEqual([c for c, _ in r], ["tocar", "volume"]); self.assertEqual(r[1][1], {"valor": 15, "app": "spotify"})
+        self.assertNotIn("15", r[0][1]["busca"])
+        for frase, v in (("toca numb com volume em 20", 20), ("toca numb no volume 30", 30), ("toca numb a 50%", 50)):
+            with self.subTest(frase=frase): self.assertEqual(interpretar(frase)[-1], ("volume", {"valor": v, "app": "spotify"}))
+        self.assertEqual(interpretar("toca 15 anos"), [("tocar", {"busca": "15 anos", "tipo": "track"})])  # número sem "%"/"volume" é nome
+
+    def test_numero_em_ingles(self):
+        import spotify
+        self.assertEqual(spotify.numeros_en("lote de twin one savage"), "lote de 21 savage")
+        self.assertEqual(spotify.numeros_en("in da club do fifty cent"), "in da club do 50 cent")
+        self.assertEqual(spotify.numeros_en("twin peaks"), "twin peaks")

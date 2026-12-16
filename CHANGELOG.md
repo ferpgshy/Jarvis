@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.54
+- "Toca A Lot do 21 Savage com 15% de volume": toca a música certa e deixa o Spotify em 15 (antes o volume entrava no nome e tocava outra coisa).
+- Nomes com número em inglês ("twenty one", "fifty") e "música de artista" acham a faixa do artista certo.
+
 ## 1.0.53
 - "Faça nada", "não era com você", "foi sem querer", "pode voltar a dormir": ele para na hora (antes ia pra IA e demorava).
 

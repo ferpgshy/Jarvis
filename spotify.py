@@ -96,6 +96,7 @@ def _buscar(cid, busca, tipo, dito=None):
         m = re.search(r"\bd[aeo]s? (.+)$", norm(busca))  # "melhores do black sabbat": nenhuma playlist bate -> as mais famosas do artista
         art = _procura(cid, m.group(1) if m else chave, "artist")
         return art[0] if art else (boa or None)
+    if numeros_en(norm(busca)) != norm(busca): busca = numeros_en(norm(busca))
     itens = _procura(cid, busca, tipo)
     if tipo != "track" or not itens: return itens[0] if itens else None
     q = norm(busca); titulo = lambda i: norm(re.split(r" - | \(", i["name"])[0])
@@ -115,6 +116,43 @@ def _buscar(cid, busca, tipo, dito=None):
             if fuzz.ratio(nome, titulo(i)) >= 85 and bate_art(i): return i
     comeca = [i for i in itens if titulo(i).startswith(q)]
     return max(comeca or itens, key=lambda i: _nota_faixa(q, i))  # antes: o 1º da lista, que às vezes era uma versão slowed de artista desconhecido
+
+_UNI = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
+_DEZ = {"twenty": 20, "twin": 20, "twen": 20, "tuenti": 20, "tuenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60}
+def numeros_en(t):
+    """Número falado em inglês vira algarismo: "twin one savage" (21 Savage mal ouvido) -> "21 savage", "fifty cent" -> "50 cent"."""
+    def n(m):
+        d, u = m.group(1), m.group(2)
+        if d in ("twin", "twen") and not u: return m.group(0)  # "twin" sozinho é palavra
+        return str(_DEZ[d] + (_UNI[u] if u else 0))
+    return re.sub(rf"\b({'|'.join(_DEZ)})(?:[ -]({'|'.join(_UNI)}))?\b", n, t)
+
+def _bate_de(busca, it, titulo):
+    """"X de ARTISTA": a faixa achada se chama X e é desse artista?"""
+    m = re.match(r"(.+) (?:de|do|da|dos|das|by) (.+)$", numeros_en(norm(busca)))
+    if not m: return False
+    nome, art = m.groups()
+    return fuzz.ratio(som(nome), som(norm(titulo))) >= 80 and any(fuzz.ratio(som(art), som(norm(a["name"]))) >= 80 or art in norm(a["name"]) for a in it.get("artists", []))
+
+def _por_artista(cid, busca, dito=None):
+    """"X de ARTISTA" quando a busca normal não bateu: o que vem depois do "de" é um artista de verdade?"""
+    for alvo in dict.fromkeys(numeros_en(norm(x)) for x in (dito, busca) if x):
+        m = re.match(r"(.+) (?:de|do|da|dos|das|by) (.+)$", alvo)
+        achou = m and _musica_do_artista(cid, *m.groups())
+        if achou: return achou
+    return None
+
+def _musica_do_artista(cid, nome, art):
+    """"a lote de 21 savage": acha o artista primeiro e, nas músicas dele, a que mais soa como o nome pedido."""
+    artistas = [a for a in _procura(cid, art, "artist")[:3] if fuzz.ratio(som(art), som(norm(a["name"]))) >= 80]
+    if not artistas: return None
+    a = artistas[0]; nomes = {nome, re.sub(r"^(?:a|o|the) ", "", nome)}
+    itens = [i for q in (f'{nome} artist:"{a["name"]}"', f'artist:"{a["name"]}"') for i in _procura(cid, q, "track") if any(x["id"] == a["id"] for x in i["artists"])]
+    titulo = lambda i: norm(re.split(r" - | \(", i["name"])[0])
+    nota = lambda i: max(fuzz.ratio(som(x), som(titulo(i))) for x in nomes)
+    boa = max(itens, key=lambda i: (nota(i), -bool(VARIANTE.search(i["name"]))), default=None)
+    if boa and nota(boa) >= 70: boa = dict(boa); boa["_certo"] = True; return boa  # bateu artista + nome parecido: não troca por playlist de tema
+    return None
 
 GENERICAS = r"as|os|a|o|de|do|da|dos|das|melhores|maiores|sucessos|hits|top|musicas|musica|playlist|classicos|mais|tocadas|ouvidas|so|pra|para|e"
 
@@ -221,7 +259,10 @@ def tocar(busca, tipo, cid, dito=None):
         if not it:
             it = _buscar(cid, busca, tipo, dito)
             titulo = (it or {}).get("name", "").split(" - ")[0].split(" (")[0]
-            if busca and tipo in ("track", "artist") and (not it or fuzz.ratio(som(busca), som(titulo)) < 80):
+            if it and tipo == "track" and _bate_de(busca, it, titulo): it = dict(it); it["_certo"] = True  # "numb de linkin park" achou Numb do Linkin Park: está certo
+            if busca and tipo == "track" and not (it or {}).get("_certo") and (not it or fuzz.ratio(som(busca), som(titulo)) < 80):
+                it = _por_artista(cid, busca, dito) or it  # "a lote de twin one savage": a música "A Lot" do 21 Savage
+            if busca and tipo in ("track", "artist") and not (it or {}).get("_certo") and (not it or fuzz.ratio(som(busca), som(titulo)) < 80):
                 # nenhuma música/artista com esse nome ("músicas de negões"): é um TEMA -> playlist sua, senão a playlist que mais bate
                 it = _minha_playlist(cid, busca, parcial=True) or _buscar(cid, busca, "playlist") or it
     if not it: return f"Não achei {busca} no Spotify."

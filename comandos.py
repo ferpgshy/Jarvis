@@ -361,6 +361,11 @@ def _interpretar(texto, correcoes=None):
     t = norm(texto)
     for a, b in (correcoes or {}).items(): t = re.sub(rf"\b{re.escape(norm(a))}\b", norm(b), t)
     t = traduz_ingles(t)
+    vol = None  # "toca X com 15% de altura / no volume 30": o número é volume, não parte do nome da música
+    m = re.search(r"(?:,?\s+(?:com|no|em|e|a|de)\s+(?:o |a )?(?:volume|som|altura)?\s*(?:em|no|de|a|pra)?\s*(\d{1,3})\s*(?:%|por cento)(?:\s+de\s+(?:volume|altura|som))?"
+                  r"|,?\s+(?:com|no|em|e)\s+(?:o |a )?(?:volume|som|altura)\s+(?:em |no |de |a |pra )?(\d{1,3})(?:\s*%|\s+por cento)?)\s*$", t)
+    if m and re.match(r"(?:toc|toqu|coloc|bot|poe|ponha|quero ouvir|play|reproduz)", t):
+        vol = min(int(m.group(1) or m.group(2)), 100); t = t[:m.start()].strip()
     musica.PROTEGIDOS = {norm(b) for b in (correcoes or {}).values()}
     if not t or sum(c.isascii() and c.isalnum() for c in t) < 2: return []
     partes = re.split(rf"\s+(?:e|depois|e depois|e ai)\s+(?={VERBO}(?:\s|$))", t)
@@ -376,7 +381,9 @@ def _interpretar(texto, correcoes=None):
     cru = re.search(r"(?i)\b(?:digit|escrev)\w+\s+(.+)", texto)
     if len(r) == 1 and r[0] and r[0][0] == "digitar" and cru: r[0][1]["texto"] = cru.group(1).strip()
     if not all(r): return None
-    return [x for a in r for x in (a[1] if a[0] == "multi" else [a])]  # "multi": um pedido que vira duas ações
+    r = [x for a in r for x in (a[1] if a[0] == "multi" else [a])]  # "multi": um pedido que vira duas ações
+    if vol is not None and any(a == "tocar" for a, _ in r): r.append(("volume", {"valor": vol, "app": "spotify"}))  # depois do play: o Spotify já está aberto no mixer
+    return r
 
 PESADO = r"analis|compar|planej|\bcodigo|script|program\w* um|detalhad|estrateg|organiz|refator|depur|debug|por que .* (?:nao|erro)|passo a passo|pesquisa completa|relatorio"
 MAXIMO = r"pensa (?:bem|muito)|capricha|no maximo|modo (?:alto|turbo|maximo|pesado)|esforco (?:alto|maximo)"
