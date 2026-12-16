@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.33
+- Corrigido: o "Ei Jarvis" voltou a ativar de primeira. A regra da 1.0.30 (2 quadros seguidos) barrava "Ei Jarvis" de verdade que dava um pico curto. Pra barrar voz de outras pessoas e ruído vem aí o filtro "só a minha voz".
+
 ## 1.0.32
 - Volume da voz do Jarvis: no launcher, Configurações, linha "Microfone e volume", botões − e + (de 10% a 100%). Cada clique toca a amostra no volume novo.
 
