@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.34
+- Só a sua voz ativa o Jarvis: a calibração (launcher, Calibrar voz) grava a sua voz, e um "Ei Jarvis" de outra pessoa (na call ou na sala) é ignorado, sem apitar nem mutar a call. Testado com 21 vozes: a mesma voz deu de 0,78 a 1; outra voz pela call, no máximo 0,48. Dá pra desligar no botão "Só a minha voz". Quem já calibrou precisa calibrar de novo uma vez.
+- Botão "Procurar atualização" no launcher, além da conferência automática.
+- Música: prefere a versão original e mais popular; slowed, sped up, remix, cover e afins só quando você pede.
+
 ## 1.0.33
 - Corrigido: o "Ei Jarvis" voltou a ativar de primeira. A regra da 1.0.30 (2 quadros seguidos) barrava "Ei Jarvis" de verdade que dava um pico curto. Pra barrar voz de outras pessoas e ruído vem aí o filtro "só a minha voz".
 

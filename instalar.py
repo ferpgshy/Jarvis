@@ -7,7 +7,8 @@ SH = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"; OW = "https://g
 HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/"  # voz inglesa (oficial do Piper): nomes e títulos em inglês
 SOLTOS = {M / "wake" / n: OW + n for n in ("hey_jarvis_v0.1.onnx", "melspectrogram.onnx", "embedding_model.onnx")} | {M / "vad" / "silero_vad.onnx": SH + "asr-models/silero_vad.onnx"} \
        | {M / "voz_en" / n: HF + n for n in ("en_US-ryan-medium.onnx", "en_US-ryan-medium.onnx.json")} \
-       | {M / "kokoro" / n: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/" + n for n in ("kokoro-v1.0.int8.onnx", "voices-v1.0.bin")}  # voz principal (Kokoro)
+       | {M / "kokoro" / n: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/" + n for n in ("kokoro-v1.0.int8.onnx", "voices-v1.0.bin")} \
+       | {M / "locutor" / "wespeaker_en_voxceleb_resnet34_LM.onnx": SH + "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx"}  # "só a minha voz" (o nome da pasta no GitHub é assim mesmo)
 PACOTES = {M / "parakeet": (SH + "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2", (".int8.onnx", "tokens.txt")),
            M / "voz": (SH + "tts-models/vits-piper-pt_BR-faber-medium.tar.bz2", ("faber-medium.onnx", "faber-medium.onnx.json"))}
 

@@ -113,6 +113,7 @@
   "voz_motor": "kokoro",
   "voz_kokoro": "pm_alex",
   "volume_voz": 100,
+  "so_minha_voz": true,
   "voz_efeito": false,
   "atalhos_voz": [],
   "atalhos_em_jogo": true,

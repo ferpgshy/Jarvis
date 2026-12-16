@@ -22,7 +22,15 @@ static class N
     public static string App { get { return Path.Combine(Raiz, "app"); } }
     public static string Runtime { get { return Path.Combine(Raiz, "runtime"); } }
     public static string Py { get { return Path.Combine(Runtime, "python"); } }
-    public static string Dados { get { return Path.Combine(Raiz, "dados"); } }          // preservado ao desinstalar
+    public static string Dados { get { return Path.Combine(Raiz, "dados"); } }
+    // "só a minha voz": a calibração grava a impressão de voz em voz_dono.novo.npz; só vale depois do "Salvar"
+    public static string VozDono { get { return Path.Combine(Dados, "voz_dono.npz"); } }
+    static string VozNova { get { return Path.Combine(Dados, "voz_dono.novo.npz"); } }
+    public static void OficializaVozDono()
+    {
+        try { if (File.Exists(VozNova)) { if (File.Exists(VozDono)) File.Delete(VozDono); File.Move(VozNova, VozDono); } } catch (Exception e) { Log("voz do dono: " + e.Message); }
+    }
+    public static void DescartaVozNova() { try { if (File.Exists(VozNova)) File.Delete(VozNova); } catch { } }          // preservado ao desinstalar
     public static string Modelos { get { return Path.Combine(Raiz, "modelos"); } }
     public static string ExeInstalado { get { return Path.Combine(Raiz, "Jarvis-Launcher.exe"); } }
     public static string LogPath { get { return Path.Combine(Raiz, "launcher.log"); } }

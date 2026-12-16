@@ -64,6 +64,17 @@ def _erro(r):
     if r.status_code == 404: return "O Spotify não achou um aparelho tocando. Abre o Spotify e pede de novo."
     return None if r.ok else f"O Spotify deu erro {r.status_code}."
 
+VARIANTE = re.compile(r"slowed|sped ?up|speed ?up|nightcore|reverb|\b8d\b|remix|karaok|instrumental|\bcover\b|lo-?fi|bass ?boost|tiktok", re.I)
+
+def _nota_faixa(q, i):
+    """Quanto a faixa bate com o pedido: nome (e artista) parecido + popularidade. Versão slowed/remix/cover só se foi pedida."""
+    t = norm(i["name"]); art = " ".join(norm(a["name"]) for a in i.get("artists", []))
+    n = max(fuzz.token_set_ratio(q, t), fuzz.token_set_ratio(q, f"{t} {art}"))
+    pediu, tem = VARIANTE.search(q), VARIANTE.search(i["name"])
+    if tem and not pediu: n -= 40
+    elif pediu and tem and pediu.group().lower() in i["name"].lower(): n += 30  # pediu "slowed" e esta é a slowed
+    return n + 0.3 * (i.get("popularity") or 0)
+
 def _buscar(cid, busca, tipo):
     """Melhor resultado: nas suas playlists primeiro, depois na busca do Spotify (que já ordena por popularidade)."""
     if tipo == "curtidas": return {"uri": f"spotify:user:{_api(cid, 'GET', '/me').json()['id']}:collection", "name": "suas músicas curtidas"}
@@ -75,14 +86,15 @@ def _buscar(cid, busca, tipo):
     itens = _procura(cid, busca, tipo)
     if tipo != "track" or not itens: return itens[0] if itens else None
     q = norm(busca); titulo = lambda i: norm(re.split(r" - | \(", i["name"])[0])
-    exato = next((i for i in itens if titulo(i) == q), None)  # "ai calica": prefere quem se chama exatamente assim
-    if exato: return exato
+    exatos = [i for i in itens if titulo(i) == q]  # "ai calica": prefere quem se chama exatamente assim (a original antes da slowed)
+    if exatos: return max(exatos, key=lambda i: _nota_faixa(q, i))
     m = re.match(r"(.+) (?:de|do|da|dos|das) (.+)$", q)  # "ai calica de jhow": música + artista
     if m:
         nome, art = m.groups(); bate_art = lambda i: any(art in norm(a["name"]) or fuzz.ratio(art, norm(a["name"])) >= 85 for a in i["artists"])
         for i in _procura(cid, f'track:"{nome}" artist:"{art}"', "track") + itens:
             if fuzz.ratio(nome, titulo(i)) >= 85 and bate_art(i): return i
-    return next((i for i in itens if titulo(i).startswith(q)), itens[0])
+    comeca = [i for i in itens if titulo(i).startswith(q)]
+    return max(comeca or itens, key=lambda i: _nota_faixa(q, i))  # antes: o 1º da lista, que às vezes era uma versão slowed de artista desconhecido
 
 def _procura(cid, q, tipo):
     r = _api(cid, "GET", "/search", params={"q": q, "type": tipo, "limit": 10}); r.raise_for_status()  # sem market: vale o país da conta

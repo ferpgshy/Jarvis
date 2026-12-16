@@ -199,12 +199,23 @@ def status(n_apps, mic_nome):
 
 def calibrar_json(wake):
     """--calibrar-json: usado pelo launcher. Escreve PRONTO e depois uma linha "NOTA x" por "Ei Jarvis" ouvido. Roda até ser fechado."""
+    import collections, numpy as np
+    from ouvir import Locutor
+    loc = Locutor() if Locutor.MODELO.exists() else None; janela = collections.deque(maxlen=20); melhor = None; impressoes = []
     print("PRONTO", flush=True); pico, ultimo = 0.0, 0.0
     while True:
-        try: n = wake.passo(fila.get(timeout=1))
+        try: b = fila.get(timeout=1)
         except queue.Empty: continue
-        if n > 0.05: pico = max(pico, n); ultimo = time.time()
-        elif pico and time.time() - ultimo > 0.6: print(f"NOTA {pico:.3f}", flush=True); pico = 0.0; wake.reset()
+        janela.append(b); n = wake.passo(b)
+        if n > 0.05:
+            if n > pico: melhor = np.concatenate(janela).astype(np.float32) / 32768  # o áudio do "Ei Jarvis" (1,6 s até o pico), igual ao que o Jarvis compara
+            pico = max(pico, n); ultimo = time.time()
+        elif pico and time.time() - ultimo > 0.6:
+            print(f"NOTA {pico:.3f}", flush=True)
+            if loc and pico >= 0.15 and melhor is not None:  # impressão de voz: a partir de 3 "Ei Jarvis", vale (quando o launcher salvar)
+                impressoes.append(loc.impressao(melhor))
+                if len(impressoes) >= 3: Locutor.guardar(impressoes); print(f"VOZ {len(impressoes)}", flush=True)
+            pico = 0.0; melhor = None; wake.reset()
 
 def calibrar(wake):
     """--calibrar: mostra a nota de cada "Ei Jarvis" e sugere o limite pra sua voz. Não executa nada."""
@@ -265,18 +276,28 @@ def main():
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok] + ([aviso] if aviso else []))
         quase, quase_hora = 0.0, 0.0
         import collections; recentes = collections.deque(maxlen=8)  # 0,64 s de áudio antes do disparo
+        janela = collections.deque(maxlen=20)  # 1,6 s: o "Ei Jarvis" inteiro, pra conferir de quem é a voz
+        import numpy as np
+        from ouvir import Locutor
+        locutor = Locutor()
+        so_dono = CFG.get("so_minha_voz", True) and locutor.pronto()
+        if so_dono: print(f"[voz] só a voz do dono ativa (precisa parecer {locutor.limite:.2f})")
         while True:
             if SAIR.is_set(): voz.desligar(); print("Fechando a pedido do launcher."); sys.exit(0)
             try: b = fila.get(timeout=1)
             except queue.Empty: continue
-            recentes.append(b); nota = wake.passo(b)
+            recentes.append(b); janela.append(b); nota = wake.passo(b)
             if nota < CFG["sensibilidade"]:
                 if nota > 0.12: quase, quase_hora = max(quase, nota), time.time()  # chegou perto do "Ei Jarvis"
                 elif quase and time.time() - quase_hora > 0.6: tela.quase(quase, CFG["sensibilidade"]); quase = 0.0  # mostra uma vez, quando a fala acaba
-                voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
+                voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"]); locutor.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
                 if codigo_mudou(): reiniciar_jarvis()
                 continue
-            print(f"[wake] ouvi \"Ei Jarvis\" com nota {nota:.2f} (limite {CFG['sensibilidade']})")  # pra investigar disparo à toa
+            print(f"[wake] ouvi \"Ei Jarvis\" com nota {nota:.2f} (limite {CFG['sensibilidade']})")
+            if so_dono:
+                p = locutor.parecido(np.concatenate(janela).astype(np.float32) / 32768)
+                if p < locutor.limite: print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset(); continue
+                print(f"[voz] é você (parece {p:.2f})")  # pra investigar disparo à toa
             quase = 0.0; acoes.mudo_chamada(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
             try:

@@ -16,6 +16,36 @@ class Wake:
         s.emb = np.concatenate([s.emb, s.e.run(None, {"input_1": s.mel[None, :, :, None]})[0].reshape(1, 96)])[-16:]
         return float(s.k.run(None, {s.n: s.emb[None]})[0].ravel()[0])
 
+class Locutor:
+    """Só a voz do dono ativa: a calibração guarda a impressão de voz (vários "Ei Jarvis") e cada disparo é comparado com ela.
+    Medido em 21 vozes: a mesma voz dá de 0,78 a 1; outra voz pela call, no máximo 0,48. Cada comparação leva uns 20 ms."""
+    MODELO = M / "locutor" / "wespeaker_en_voxceleb_resnet34_LM.onnx"
+    ARQ = caminhos.DADOS / "voz_dono.npz"; NOVO = caminhos.DADOS / "voz_dono.novo.npz"  # o novo só vale quando o launcher salva a calibração
+    def __init__(s): s.ex = None; s.usado = 0.0; s.dono = s.limite = None; s.trava = threading.Lock(); s.recarregar()
+    def descarregar_se_parado(s, minutos):
+        """O modelo ocupa uns 85 MB: carrega no "Ei Jarvis" (0,13 s) e sai depois de um tempo parado, como a voz."""
+        if s.ex is not None and time.time() - s.usado > minutos * 60:
+            with s.trava: s.ex = None
+    def recarregar(s):
+        try: d = np.load(s.ARQ); s.dono, s.limite = d["media"], float(d["limite"])
+        except Exception: s.dono = s.limite = None
+    def pronto(s): return s.dono is not None and s.MODELO.exists()
+    def impressao(s, a):
+        """a: float32 16 kHz. Devolve o vetor da voz, normalizado."""
+        with s.trava:
+            if s.ex is None:
+                import sherpa_onnx as so
+                s.ex = so.SpeakerEmbeddingExtractor(so.SpeakerEmbeddingExtractorConfig(model=str(s.MODELO), num_threads=1))
+            s.usado = time.time(); st = s.ex.create_stream(); st.accept_waveform(16000, np.concatenate([np.zeros(1600, np.float32), a / (np.abs(a).max() + 1e-9) * 0.5]).astype(np.float32)); st.input_finished()
+            e = np.array(s.ex.compute(st)); return e / (np.linalg.norm(e) + 1e-9)
+    def parecido(s, a): return float(s.dono @ s.impressao(a))
+    @classmethod
+    def guardar(cls, impressoes, arq=None):
+        """Média das impressões; limite = a pior delas contra a média das outras, menos uma folga (entre 0,25 e 0,45)."""
+        E = np.array(impressoes); m = E.mean(0); m /= np.linalg.norm(m)
+        loo = [float(E[i] @ (lambda x: x / np.linalg.norm(x))(np.delete(E, i, 0).mean(0))) for i in range(len(E))]
+        limite = float(np.clip(min(loo) - 0.15, 0.25, 0.45)); np.savez(arq or cls.NOVO, media=m, limite=limite, n=len(E)); return limite
+
 class Ouvido:
     """Fala -> texto (Parakeet v3 int8) e detecção de fim de frase (Silero VAD)."""
     def __init__(s): s.rec = None; s.usado = 0; s.trava = threading.Lock(); s.prefixo = None

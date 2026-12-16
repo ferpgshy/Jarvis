@@ -163,6 +163,7 @@ class Janela : Form
 
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
+    Botao bProcurar;
     Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bAr, bDesinstalar, bAbrirWin, bDormir, bConfig; Label lFale; bool? acordado; bool dormindo;
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
@@ -236,7 +237,9 @@ class Janela : Form
         pPrincipal = Pagina(); var W = pPrincipal.Width;
         lTitulo = Rotulo(pPrincipal, "Jarvis", 30, true, Cor.Texto, 0, S(6), W, S(60));
         lSub = Rotulo(pPrincipal, "Assistente de voz que controla o seu PC", 12, false, Cor.Sub, S(2), S(66), W, S(28));
-        lVersoes = Rotulo(pPrincipal, "Conferindo versões…", 10, false, Cor.Sub, S(2), S(104), W, S(22));
+        lVersoes = Rotulo(pPrincipal, "Conferindo versões…", 10, false, Cor.Sub, S(2), S(104), W - S(190), S(22));
+        bProcurar = NovoBotao(pPrincipal, "Procurar atualização", Botao.Estilo.Normal, W - S(180), S(99), S(180), S(30), 9);
+        bProcurar.Click += (s, e) => ProcurarAtualizacao();
         novidades = new Panel { Location = new Point(0, S(138)), Size = new Size(W, S(168)), BackColor = Cor.Fundo }; pPrincipal.Controls.Add(novidades);
         novidades.Paint += (s, e) => { Desenho.Suave(e.Graphics); using (var p = Desenho.Arredondado(new RectangleF(0, 0, novidades.Width - 1, novidades.Height - 1), S(14))) using (var b = new SolidBrush(Cor.Cartao)) using (var c = new Pen(Cor.Linha)) { e.Graphics.FillPath(b, p); e.Graphics.DrawPath(c, p); } };
         lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(14), W - S(36), S(22)); lNovTitulo.BackColor = Cor.Cartao;
@@ -312,8 +315,26 @@ class Janela : Form
         return "Abrir";
     }
 
+    /// Botão "Procurar atualização": confere agora (além da conferência automática) e mostra o resultado.
+    void ProcurarAtualizacao()
+    {
+        if (ocupado) return;
+        bProcurar.Enabled = false; bProcurar.Text = "Procurando…"; bProcurar.Invalidate();
+        Task.Factory.StartNew(() =>
+        {
+            var v = N.VersaoMaisNova(); var nov = v != null ? N.Novidades(v) : null;
+            Invoke((Action)(() =>
+            {
+                MostraEstado(v, nov, false);
+                var inst = N.VersaoInstalada();
+                lStatus.Text = v == null ? "Sem internet agora: não deu pra conferir." : inst != null && N.Compara(v, inst) > 0 ? "Tem versão nova (" + v + "). Clique em \"" + principal.Text + "\"." : "Você já está na versão mais nova.";
+                bProcurar.Text = "Procurar atualização"; bProcurar.Enabled = true; bProcurar.Invalidate();
+            }));
+        });
+    }
+
     bool esperandoInstalacao;
-    void MostraEstado(string v, string nov)
+    void MostraEstado(string v, string nov, bool inicio = true)
     {
         if (!ocupado && N.InstalandoAgora())  // a pasta está sendo trocada: não mostrar "Instalada: nenhuma"
         {
@@ -329,6 +350,7 @@ class Janela : Form
         lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Instala em " + N.Raiz + ". Não precisa de administrador." : "";
         Extras(inst != null && N.Instalado());
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
+        if (!inicio) return;  // o botão "Procurar atualização" só atualiza a tela, não repete o que veio pela linha de comando
         if (modoDesinstalar && N.Instalado()) { Mostra(pDesinstalar); if (args.Contains("/sim")) bSim.Clicar(); }
         else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(); bComecar.Clicar(); }
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
@@ -386,15 +408,20 @@ class Janela : Form
     {
         pCalibrar = Pagina(); var W = pCalibrar.Width;
         Rotulo(pCalibrar, "Calibrar a voz", 24, true, Cor.Texto, 0, S(6), W, S(48));
-        lCalib = Rotulo(pCalibrar, "Clique em Começar e fale \"Ei Jarvis\" umas 6 vezes, com uma pausa entre elas. Se puder, teste também com música tocando.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(48));
+        lCalib = Rotulo(pCalibrar, "Clique em Começar e fale \"Ei Jarvis\" umas 6 vezes, com uma pausa entre elas. Ele também grava a sua voz, pra só você conseguir ativar ele.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(48));
         notas = new Notas { Location = new Point(0, S(118)), Size = new Size(W, S(190)) }; pCalibrar.Controls.Add(notas);
         lSugestao = Rotulo(pCalibrar, "", 10.5f, false, Cor.Texto, S(2), S(318), W, S(44));
         bComecar = NovoBotao(pCalibrar, "Começar", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
-        bSalvarCal = NovoBotao(pCalibrar, "Salvar e voltar", Botao.Estilo.Normal, 0, S(436), (W - S(10)) / 2, S(36), 9.5f);
-        var voltar = NovoBotao(pCalibrar, "Voltar sem salvar", Botao.Estilo.Normal, (W + S(10)) / 2, S(436), (W - S(10)) / 2, S(36), 9.5f);
+        int b3 = (W - S(20)) / 3;
+        bSalvarCal = NovoBotao(pCalibrar, "Salvar e voltar", Botao.Estilo.Normal, 0, S(436), b3, S(36), 9.5f);
+        var bSoMinha = NovoBotao(pCalibrar, "", Botao.Estilo.Normal, b3 + S(10), S(436), b3, S(36), 9.5f);  // só a voz calibrada ativa o Jarvis
+        var voltar = NovoBotao(pCalibrar, "Voltar sem salvar", Botao.Estilo.Normal, 2 * (b3 + S(10)), S(436), b3, S(36), 9.5f);
+        Func<bool> soMinha = () => { var v = N.ConfigEfetiva("so_minha_voz"); return v == null || Convert.ToString(v).ToLower() == "true"; };
+        Action mostraSo = () => { bSoMinha.Text = soMinha() ? "✓ Só a minha voz" : "Qualquer voz"; bSoMinha.Invalidate(); };
+        bSoMinha.Click += (s, e) => { N.SalvarConfig("so_minha_voz", !soMinha()); mostraSo(); }; mostraSo();
         bSalvarCal.Enabled = false;
         bComecar.Click += (s, e) => ComecaCalibrar();
-        bSalvarCal.Click += (s, e) => { N.SalvarConfig("sensibilidade", sugerido); FechaCalibrar(); };
+        bSalvarCal.Click += (s, e) => { ParaCalibrar(); N.SalvarConfig("sensibilidade", sugerido); N.OficializaVozDono(); FechaCalibrar(); };
         voltar.Click += (s, e) => FechaCalibrar();
     }
 
@@ -417,6 +444,7 @@ class Janela : Form
     void LinhaCalib(string l)
     {
         if (l.StartsWith("PRONTO")) { bComecar.Text = "Ouvindo… fale \"Ei Jarvis\""; return; }
+        if (l.StartsWith("VOZ ")) { lSugestao.Text += "\nSua voz foi gravada (" + l.Substring(4).Trim() + " vezes): com \"Só a minha voz\", outra pessoa não ativa ele."; return; }
         if (!l.StartsWith("NOTA ")) return;
         double n; if (!double.TryParse(l.Substring(5), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out n)) return;
         if (n < 0.15) return;  // som parecido, não um "Ei Jarvis"
@@ -427,9 +455,11 @@ class Janela : Form
         bSalvarCal.Enabled = notas.Valores.Count >= 3;
     }
 
+    void ParaCalibrar() { try { if (procCal != null && !procCal.HasExited) { procCal.Kill(); procCal.WaitForExit(2000); } } catch { } }
+
     void FechaCalibrar()
     {
-        try { if (procCal != null && !procCal.HasExited) procCal.Kill(); } catch { }
+        ParaCalibrar(); N.DescartaVozNova();  // sem "Salvar", a voz gravada agora não vale
         procCal = null; N.EncerraProcessosDoRuntime();
         if (reabrirDepois) { N.AbrirJarvis(null); reabrirDepois = false; }
         Mostra(pPrincipal);
