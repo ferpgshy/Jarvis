@@ -90,21 +90,66 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 ::-webkit-scrollbar{width:11px;height:11px}::-webkit-scrollbar-track{background:var(--bg)}
 ::-webkit-scrollbar-thumb{background:#232a31;border-radius:10px;border:3px solid var(--bg)}::-webkit-scrollbar-thumb:hover{background:var(--ciano)}
 ::selection{background:#22d3ee44}
+/* ---- 2027: reação, movimento e interação ---- */
+.lado{display:flex;flex-direction:column;gap:14px;min-width:0}
+.teste{display:flex;gap:10px;align-items:center;background:#101015;border:1px solid var(--linha);border-radius:16px;padding:8px 8px 8px 16px;transition:border-color .2s,box-shadow .2s}
+.teste:focus-within{border-color:#22d3ee88;box-shadow:0 0 0 4px #22d3ee14}
+.teste input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--txt);font:inherit;font-size:16px}
+.teste button{background:var(--ciano);color:#00151b;border:0;border-radius:11px;padding:10px 16px;font-weight:700;font-size:15px;cursor:pointer}
+.teste button:hover{filter:brightness(1.1)}
+.sugest{display:flex;flex-wrap:wrap;gap:6px}.sugest button,.cat .fala{cursor:pointer;transition:border-color .15s,background .15s}
+.sugest button{font-family:Consolas,monospace;font-size:13px;color:var(--sub);background:#0f0f12;border:1px solid var(--linha);border-radius:999px;padding:4px 11px}
+.sugest button:hover,.cat .fala:hover{border-color:var(--ciano);color:var(--txt);background:#0d2026}
+.ilhad .ic{display:flex;flex:none}.ilhad .grande{font-size:1.45em;font-weight:700;letter-spacing:-.5px}
+.ilhad .app{width:1.6em;height:1.6em;border-radius:.42em;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85em;color:#fff;flex:none}
+.ilhad .spin{width:1.05em;height:1.05em;border-radius:50%;border:.16em solid #3c2a08;border-top-color:#ffb547;animation:gira .8s linear infinite;flex:none}
+@keyframes gira{to{transform:rotate(360deg)}}
+.ilhad .pens{background:linear-gradient(90deg,#8a6a3a,#ffd9a0,#8a6a3a);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brilho 1.3s linear infinite}
+@keyframes brilho{from{background-position:200% 0}to{background-position:0 0}}
+.card{position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),#22d3ee1c,transparent 45%)}
+.card:hover::before{opacity:1}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)}
+.reveal.vis{opacity:1;transform:none}
+#nucleo .nuc{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:4vw;align-items:center}
+@media(max-width:1000px){#nucleo .nuc{grid-template-columns:1fr}}
+.palco{position:relative;height:min(520px,70vw);border-radius:24px;border:1px solid #1a2028;background:radial-gradient(60% 60% at 50% 50%,#0b1820,#050608 70%);overflow:hidden}
+.palco canvas{position:absolute;inset:0;width:100%;height:100%}
+.palco .est{position:absolute;left:18px;top:16px;font:600 13px/1 "Segoe UI",system-ui;letter-spacing:.12em;text-transform:uppercase;color:#7b8b98}
+.palco .est b{color:var(--ciano)}
+.botoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.botoes button{font:500 14px "Segoe UI",system-ui;color:#c9d6e2;background:#0f1318;border:1px solid var(--linha);border-radius:999px;padding:9px 16px;cursor:pointer;transition:all .15s}
+.botoes button:hover,.botoes button.on{border-color:var(--ciano);color:#fff;background:#0d2026}
+.botoes .mic{background:var(--ciano);color:#00151b;border-color:var(--ciano);font-weight:700}
+.botoes .mic.on{background:#ff4d5e;border-color:#ff4d5e;color:#fff}
+.nota-mic{font-size:13px;color:var(--sub);margin-top:10px}
+.busca-cmd{display:flex;align-items:center;gap:10px;background:#101015;border:1px solid var(--linha);border-radius:14px;padding:10px 16px;margin:0 0 22px;max-width:620px}
+.busca-cmd:focus-within{border-color:#22d3ee88}.busca-cmd input{flex:1;background:none;border:0;outline:0;color:var(--txt);font:inherit;font-size:16px}
+.busca-cmd span{color:var(--sub);font-size:13px;white-space:nowrap}
+.cat.some{display:none}.cat mark{background:#22d3ee33;color:inherit;border-radius:3px;padding:0 2px}
+.fluxo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;position:relative}
+@media(max-width:1100px){.fluxo{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.fluxo{grid-template-columns:1fr}}
+.etapa{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:22px 22px 18px;position:relative;animation:acende 8s infinite;animation-delay:calc(var(--i)*2s)}
+@keyframes acende{0%,22%{border-color:#22d3ee;box-shadow:0 0 0 1px #22d3ee33,0 10px 40px #22d3ee18}30%,100%{border-color:var(--linha);box-shadow:none}}
+.etapa .n{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:#0b2530;color:var(--ciano);font-weight:700;margin-bottom:10px}
+.etapa h3{margin:0 0 6px;font-size:18px}.etapa p{margin:0 0 10px;color:var(--sub);font-size:15px}
+.etapa ul{margin:0;padding:0;list-style:none;font-size:13.5px;color:#c9d6e2}.etapa li{padding:5px 0;border-top:1px solid #1f242b}.etapa li b{color:var(--txt)}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.etapa,.ilhad .spin,.ilhad .pens,.orb,.bars i,.notch{animation:none}}
 @media(max-width:640px){.passos{grid-template-columns:1fr}.passo{padding-left:64px}h1{font-size:38px}.lead{font-size:17px}nav a{margin-left:12px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<nav><b>Jarvis</b><div><a href="#comandos">Comandos</a><a href="#desempenho">Desempenho</a><a href="#como">Como funciona</a><a href="#ajuda">Ajuda</a></div></nav>
+<nav><b>Jarvis</b><div><a href="#nucleo">Núcleo</a><a href="#comandos">Comandos</a><a href="#desempenho">Desempenho</a><a href="#como">Como funciona</a><a href="#ajuda">Ajuda</a></div></nav>
 
-<header class="hero">
+<header class="hero" id="topo">
   <div>
     <h1>Fala "Ei Jarvis".<br>O seu PC obedece.</h1>
     <p class="lead">Assistente de voz em português que controla o seu PC inteiro: abre programas, organiza janelas, procura vídeos e sites, cuida do volume e da música, lembra de coisas, diz o clima e responde perguntas. Roda no seu computador, leve e sem usar a placa de vídeo.</p>
     <a class="btn" href="https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe">Baixar para Windows</a>
     <p class="mini">Windows 10 ou 11 · um arquivo só · instala sem precisar de administrador</p>
   </div>
-  <div class="demo" aria-label="Demonstração da ilha do Jarvis no topo da tela">
+  <div class="lado"><div class="demo" aria-label="Demonstração da ilha do Jarvis no topo da tela">
     <div class="wj ativa" style="left:5%;top:13%;width:52%;height:63%"><div class="tit"><span class="ico" style="background:#5865f2"></span>Discord<span class="ctl"><span>&#8212;</span><span><em class="max"></em></span><span>&#10005;</span></span></div><div class="corpo"><i style="width:40%"></i><i style="width:75%"></i><i style="width:60%"></i><i style="width:82%"></i><i style="width:50%"></i><i style="width:68%"></i></div></div>
     <div class="wj" style="right:5%;top:18%;width:36%;height:33%"><div class="tit"><span class="ico" style="background:#1db954"></span>Spotify<span class="ctl"><span>&#8212;</span><span><em class="max"></em></span><span>&#10005;</span></span></div><div class="corpo"><i style="width:55%"></i><i style="width:70%"></i></div></div>
     <div class="wj" style="right:5%;top:55%;width:36%;height:29%"><div class="tit"><span class="ico" style="background:#fb542b"></span>Brave<span class="ctl"><span>&#8212;</span><span><em class="max"></em></span><span>&#10005;</span></span></div><div class="corpo"><i style="width:62%"></i><i style="width:44%"></i></div></div>
@@ -113,13 +158,29 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
     <div class="ilhad" id="ilhad"></div>
     <div class="legenda" id="legenda"></div>
   </div>
+  <form class="teste" id="teste" autocomplete="off"><label for="pedido" style="position:absolute;left:-9999px">Experimente um pedido</label>
+    <input id="pedido" placeholder='Experimente: "toca Numb", "ar em 22", "vai chover amanhã?"' maxlength="90"><button type="submit">Falar</button></form>
+  <div class="sugest" id="sugest"><button type="button">abre o Discord</button><button type="button">clipa isso</button><button type="button">você pode me falar que horas são</button><button type="button">pesquisa pra mim no google preço da RTX</button><button type="button">dá um skip</button><button type="button">qual a capital da Austrália?</button></div>
+  </div>
 </header>
 <div class="numeros">
-  <div class="num"><b>15</b><span>tipos de tarefa, do clipe ao ar-condicionado</span></div>
-  <div class="num"><b>380+</b><span>jeitos de pedir testados</span></div>
+  <div class="num"><b data-alvo="15">15</b><span>tipos de tarefa, do clipe ao ar-condicionado</span></div>
+  <div class="num"><b data-alvo="36733">36.733</b><span>jeitos de pedir testados, com enrolação, gíria e inglês misturado</span></div>
   <div class="num"><b>~1 s</b><span>do fim da sua fala até ele entender</span></div>
   <div class="num"><b>0 MB</b><span>de placa de vídeo usada</span></div>
 </div>
+
+<section id="nucleo">
+  <div class="nuc">
+    <div>
+      <h2>O núcleo reage a você</h2>
+      <p class="sec-sub">Uma esfera de rede neural que flutua na sua área de trabalho e mostra o que o Jarvis está fazendo. Ligue o microfone e fale: ela ondula com a sua voz, aqui mesmo no navegador.</p>
+      <div class="botoes" id="botoes-nuc"><button type="button" class="mic" id="mic">Ligar o microfone</button><button type="button" data-e="parado" class="on">Parado</button><button type="button" data-e="ouvindo">Ouvindo</button><button type="button" data-e="pensando">Pensando</button><button type="button" data-e="falando">Falando</button><button type="button" data-e="erro">Erro</button></div>
+      <p class="nota-mic">O áudio do microfone fica no seu navegador: nada é gravado nem enviado. No Jarvis, abre com "Ei Jarvis, mostra o núcleo".</p>
+    </div>
+    <div class="palco"><canvas id="cv-nucleo" aria-label="Esfera de rede neural animada" role="img"></canvas><div class="est">Núcleo · <b id="est-nuc">parado</b></div></div>
+  </div>
+</section>
 
 <section>
   <h2>Feito pra ficar quietinho</h2>
@@ -147,7 +208,8 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 
 <section id="comandos">
   <h2>Tudo que ele faz</h2>
-  <p class="sec-sub">Sempre começando com "Ei Jarvis". Pode falar do seu jeito: ele entende variações, gírias e até erros de pronúncia.</p>
+  <p class="sec-sub">Chame de "Ei Jarvis", "Eaê Jarvis", "Olá Jarvis"... e fale do seu jeito: com "pra mim", "aí", "por favor", em inglês no meio ("dá um skip"). Clique num exemplo pra ver ele responder lá em cima.</p>
+  <label class="busca-cmd"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="busca-cmd" placeholder="Procure: música, ar, clipe, janela..." aria-label="Procurar comandos"><span id="conta-cmd"></span></label>
   <div class="grid cats">
     <div class="card cat"><h3>Programas e pastas</h3><p>Abre qualquer programa instalado, mesmo falando o nome pela metade, e entende apelidos. Se um programa se atualizar e mudar de pasta, ele percebe sozinho.</p><div class="exemplos"><span class="fala">abre o Discord</span><span class="fala">abre o zap</span><span class="fala">abre o Valorant</span><span class="fala">fecha o Steam</span><span class="fala">força o fechamento do Chrome</span><span class="fala">abre a pasta Downloads</span></div></div>
     <div class="card cat"><h3>Janelas e tela</h3><p>Organiza a tela sem você tirar a mão do mouse ou do controle.</p><div class="exemplos"><span class="fala">minimiza tudo</span><span class="fala">mostra a área de trabalho</span><span class="fala">maximiza essa janela</span><span class="fala">fecha essa janela</span><span class="fala">tira um print</span></div></div>
@@ -169,13 +231,19 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 
 <section id="como">
   <h2>Como funciona</h2>
-  <p class="sec-sub">Três camadas, da mais rápida pra mais esperta. Tudo no seu PC.</p>
-  <div class="grid">
-    <div class="card"><h3>1. Ele ouve só o "Ei Jarvis"</h3><p>Fica dormindo, ouvindo só a palavra de ativação, com quase nada de processador. Não grava nem manda nada enquanto você não chama.</p></div>
-    <div class="card"><h3>2. Entende o comando na hora</h3><p>A sua fala vira texto no próprio PC e centenas de regras entendem o pedido em milissegundos: abrir, fechar, volume, janelas, vídeos, sites, clima, lembretes.</p></div>
-    <div class="card"><h3>3. Pensa quando precisa</h3><p>Se for algo fora do comum, uma inteligência artificial local, rodando só no processador, entende o pedido. Ele nunca promete o que não sabe fazer.</p></div>
-    <div class="card"><h3>Seguro por padrão</h3><p>Desligar, reiniciar, apagar ou fechar à força: ele sempre pergunta antes. Com jogo em tela cheia, a IA não mexe no teclado; só os atalhos de voz que você cadastrou.</p></div>
+  <p class="sec-sub">Quatro etapas, da mais leve pra mais esperta. Tudo no seu PC, só no processador; a nuvem só entra se você escolher.</p>
+  <div class="fluxo">
+    <div class="etapa" style="--i:0"><span class="n">1</span><h3>Ouve o chamado</h3><p>Dorme ouvindo só o seu nome, com quase nada de processador.</p>
+      <ul><li><b>"Ei Jarvis"</b>: detector de palavra de ativação</li><li><b>"Jarvis" em qualquer frase</b>: detector de 3,3 milhões de parâmetros, ~1% de um núcleo</li><li><b>Só a sua voz</b>: impressão de voz, 29 ms pra conferir</li><li><b>Interrompe</b>: chamar no meio corta a fala e escuta de novo</li></ul></div>
+    <div class="etapa" style="--i:1"><span class="n">2</span><h3>Entende na hora</h3><p>A fala vira texto no próprio PC e regras entendem o pedido em milissegundos.</p>
+      <ul><li><b>Reconhecimento</b>: Parakeet v3 (int8), só processador</li><li><b>~1 s</b> do fim da fala até entender</li><li><b>36.733 frases testadas</b>: enrolação, gíria, inglês misturado</li><li><b>Sem internet</b> pra ouvir e mexer no PC</li><li><b>Lembra o último ajuste</b>: "aumenta mais" depois do Spotify continua no Spotify</li></ul></div>
+    <div class="etapa" style="--i:2"><span class="n">3</span><h3>Pensa quando precisa</h3><p>Fora do comum, vai pra uma IA. Ele nunca promete o que não sabe fazer.</p>
+      <ul><li><b>IA local</b> (opcional): Qwen 3.5 4B pelo Ollama, fica carregada 10 min</li><li><b>Claude na nuvem</b> (opcional): Haiku, Sonnet ou Opus, até 60 chamadas por dia</li><li><b>Mandar fazer</b>: Claude Code, Codex, Antigravity ou Copilot, com a sua conta</li><li><b>Plano primeiro</b>, e só executa depois do seu "sim"</li></ul></div>
+    <div class="etapa" style="--i:3"><span class="n">4</span><h3>Responde</h3><p>Fala, mostra na ilha e faz, sem roubar o foco do jogo.</p>
+      <ul><li><b>Voz</b>: Faber (padrão) ou Kokoro (Alex, Santa, Dora), só processador</li><li><b>Ilha</b>: ícone real dos apps e capa da música, 60 quadros/s</li><li><b>Núcleo</b>: esfera reativa na área de trabalho</li><li><b>Cancela</b>: "esquece", "para de falar", "chega"</li></ul></div>
   </div>
+  <div class="grid" style="margin-top:18px"><div class="card"><h3>Seguro por padrão</h3><p>Desligar, reiniciar, apagar ou fechar à força: ele sempre pergunta antes. Com jogo em tela cheia, a IA não mexe no teclado; só os atalhos de voz que você cadastrou. Saída de comando é dado, nunca instrução.</p></div>
+    <div class="card"><h3>Sem gastar com IA sem você pedir</h3><p>Nada de API paga ligada por padrão. A nuvem só entra se você escolher, e com teto diário de chamadas.</p></div></div>
 </section>
 
 <section id="ajuda">
@@ -212,7 +280,7 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 </div></details>
   <div class="grid">
     <div class="card"><h3>O Windows disse que o arquivo não é reconhecido</h3><p>O Jarvis ainda não tem assinatura digital paga, então o SmartScreen avisa. Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. A página de download no GitHub mostra o código SHA-256 do arquivo, pra você conferir que é o original.</p></div>
-    <div class="card"><h3>Ele não me escuta</h3><p>Fale "Ei Jarvis" com o h puxado, como no inglês ("Rêi Djárvis"). Música alta atrapalha: baixe um pouco ou chegue mais perto do microfone.</p></div>
+    <div class="card"><h3>Ele não me escuta</h3><p>Fale "Ei Jarvis" com o h puxado, como no inglês ("Rêi Djárvis"), ou chame com "Eaê", "Olá", "Fala Jarvis". Música alta atrapalha: baixe um pouco ou chegue mais perto do microfone. Se ele não reconhecer a sua voz, refaça a calibração no launcher.</p></div>
     <div class="card"><h3>Ele acorda sem eu chamar</h3><p>Calibre a voz no launcher: ele grava a sua voz e, com "Só a minha voz" ligado, ignora o "Ei Jarvis" de outras pessoas, inclusive de quem está na call. Fone de ouvido também ajuda.</p></div>
     <div class="card"><h3>Ele entendeu uma palavra errada</h3><p>Nomes em inglês são os mais difíceis. Fale o nome do artista junto, por exemplo "toca Payphone do Maroon 5".</p></div>
     <div class="card"><h3>Precisa de internet?</h3><p>Pra entender a sua voz e mexer no PC, não. Precisa só pra Spotify, YouTube, sites e clima.</p></div>
@@ -222,28 +290,128 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 <footer><div class="cred">Criado por <a href="https://github.com/ferpgshy" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>ferpgshy</a> · <a href="https://github.com/ferpgshy/Jarvis/issues/new" target="_blank" rel="noopener">Reportar um problema ou sugerir</a> · <a href="https://github.com/ferpgshy/Jarvis" target="_blank" rel="noopener">código no GitHub</a></div>Jarvis · projeto independente, sem ligação com a Marvel, o Spotify ou a Microsoft.</footer>
 </div>
 <script>
-const ponto=c=>`<i style="width:9px;height:9px;border-radius:50%;background:${c};flex:none"></i>`;
+/* ===== ilha da demonstração: ícones, estados e simulador ===== */
+const SV=(p,c)=>`<svg class="ic" viewBox="0 0 24 24" width="1.45em" height="1.45em" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const ICO={check:SV('<path d="M5 12.5l5 5 9-10"/>','#30d158'),chuva:SV('<path d="M7 15a4 4 0 0 1 .9-7.9A6 6 0 0 1 19 9a3.5 3.5 0 0 1 0 6z" fill="#c9d6e2" stroke="none"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>','#7fe3ff'),
+ sol:SV('<circle cx="12" cy="12" r="4.5" fill="#ffc24a" stroke="none"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>','#ffc24a'),
+ floco:SV('<path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/>','#7fe3ff'),relogio:SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>','#ffb547'),
+ gravar:SV('<circle cx="12" cy="12" r="9" stroke="#6e1e28"/><circle cx="12" cy="12" r="5" fill="#ff4d5e" stroke="none"/>','#ff4d5e'),
+ falante:SV('<path d="M4 9h4l5-4v14l-5-4H4z" fill="#f5f5f7" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>','#f5f5f7'),
+ nota:SV('<circle cx="8" cy="17" r="3" fill="#30d158" stroke="none"/><path d="M11 17V5l7 2v3"/>','#30d158'),globo:SV('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>','#7fe3ff'),
+ camera:SV('<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-2.5h5L16 7"/>','#f5f5f7'),alerta:SV('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>','#ffd60a'),
+ x:SV('<path d="M6 6l12 12M18 6L6 18"/>','#8e8e93'),power:SV('<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>','#7fe3ff'),estrela:SV('<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3" fill="#ffb547" stroke="none"/>','#ffb547'),
+ pausa:SV('<path d="M8 5v14M16 5v14"/>','#f5f5f7'),prox:SV('<path d="M5 5l9 7-9 7zM18 5v14"/>','#f5f5f7')};
 const ouv='<i class="orb"></i><b style="flex:1;text-align:center">Ouvindo</b><span class="bars"><i></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i></span>';
-const C=[
- ['Programas','abre o discord','Abrindo Discord.','#30d158'],
- ['YouTube','coloca um vídeo do casimiro','Abrindo CASIMIRO REAGE: o menino-imã.','#30d158'],
- ['Clima','vai chover amanhã?','Amanhã: máxima de 26 graus e 81% de chance de chuva.','#30d158'],
- ['Volume','abaixa a música pra 30','Spotify em 30.','#30d158'],
- ['Lembretes','me lembra de tirar a pizza em 15 minutos','Beleza, te aviso em 15 minutos.','#30d158'],
- ['Seu PC','como tá o pc?','Processador em 16%, placa de vídeo em 51 graus.','#30d158'],
- ['Música','toca cabelo de sol',null,'#30d158'],
- ['Sistema, sempre com confirmação','desliga o pc em 1 hora','Desligar o PC em 1 hora, confirma?','#ffd60a'],
- ['Sites','abre o site do tiktok','Abrindo o site tiktok.','#30d158']];
 const il=document.getElementById('ilhad'),lg=document.getElementById('legenda');
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function mostra(w,h,html){il.style.width=(w/15)+'em';il.style.height=(h/15)+'em';il.style.padding=w?'0 1.2em':'0';il.innerHTML=html}
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
-async function ciclo(){for(let n=0;;n++){const[cat,disse,resp,cor]=C[n%C.length];lg.textContent=cat;
- mostra(250,42,ouv);await espera(1300);
- mostra(Math.min(440,Math.max(300,disse.length*8.2+60)),64,`<div><span class="sub">Você disse</span>${disse}</div>`);await espera(1700);
- if(resp)mostra(Math.min(470,Math.max(280,resp.length*8+70)),46,ponto(cor)+`<span>${resp}</span>`);
- else mostra(380,76,'<div class="capa">&#9835;</div><div style="flex:1"><b>Cabelo de Sol</b><span class="sub">Léo Foguete</span></div><span class="bars"><i></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i></span>');
- await espera(2400);mostra(0,0,'');await espera(900)}}
-ciclo();
+const N=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\s%]/g,' ').replace(/\s+/g,' ').trim();
+const cap=t=>t.replace(/\b\w/g,c=>c.toUpperCase());
+const corDe=t=>['#5865f2','#1db954','#e4405f','#ff9500','#0a84ff','#bf5af2','#30b0c7','#ff453a'][[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%8];
+function tiraEnrolacao(t){ // a mesma ideia do Jarvis: "você pode", "pra mim", "aí", "por favor", "valeu" não mudam o pedido
+ for(let k=0;k<3;k++){
+  t=t.replace(/^(?:(?:ei|hey|rei|e ai|eai|eae|ola|oi|fala|opa|bom dia|boa tarde|boa noite) )?(?:jarvis )?/,'')
+   .replace(/^(?:(?:por favor|voce pode|vc pode|pode|tem como|consegue|da pra|eu quero que voce|faz o seguinte|me fala|me diz|voce pode me falar) )+/,'')
+   .replace(/^(\w+) (?:pra mim|para mim|rapidinho|por favor) /,'$1 ').replace(/ (?:por favor|pra mim|para mim|ai|agora|mano|valeu|rapidinho|now|please)+$/,'').trim();
+  t=t.replace(/^(?:da|faz) um (skip|search|print|mute)\b/,(m,v)=>({skip:'proxima',search:'pesquisa',print:'tira um print',mute:'muta'}[v])).replace(/^open\b/,'abre').replace(/^close\b/,'fecha').replace(/^skip\b/,'proxima').replace(/^volume up\b/,'aumenta o volume')}
+ return t}
+function entender(original){
+ const t=tiraEnrolacao(N(original)),h=new Date();let m;
+ const r=(icone,texto,extra={})=>({icone,texto,...extra});
+ if(/^(esquece|deixa pra la|para de falar|cala a boca|chega|silencio|nada nao)/.test(t))return r('x','Beleza, parei.');
+ if(/nucleo|rede neural/.test(t))return r('estrela','Mostrando o núcleo.',{nucleo:1});
+ if(/^(clipa|clipe|salva o clipe)/.test(t))return r('gravar','Clipe salvo.');
+ if(/print|screenshot/.test(t))return r('camera','Print salvo na pasta Imagens.');
+ if(/que horas|what time/.test(t))return r('relogio',`${h.getHours()} e ${String(h.getMinutes()).padStart(2,'0')}.`);
+ if(/que dia/.test(t))return r('relogio',h.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'.');
+ if((m=t.match(/(?:lembra|lembrete|timer|avisa).*?(\d+|um|uma|dois|cinco|dez|quinze|vinte|trinta) (minutos?|segundos?|horas?)/)))return r('relogio',`Beleza, te aviso em ${m[1]} ${m[2]}.`);
+ if(/\bar\b|ar condicionado|\bac\b/.test(t)){if((m=t.match(/(\d{2})/)))return r('floco',`Ar em ${m[1]} graus.`,{grande:m[1]+'°'});if(/deslig/.test(t))return r('power','Desligando o ar.');return r('power','Ligando o ar.')}
+ if(/chov|chuva|clima|previsao|tempo hoje|como ta o tempo|temperatura/.test(t))return r('chuva','Chuva fraca à tarde. Máxima de 31 e mínima de 22.',{grande:'24°'});
+ if((m=t.match(/volume (?:em |pra |no )?(\d+)/)))return r('falante',`Volume em ${m[1]}.`,{grande:m[1]+'%'});
+ if(/aument|sobe|mais alto/.test(t)&&/volume|som/.test(t))return r('falante','Volume em 60.',{grande:'60%'});
+ if(/abaix|diminu|mais baixo/.test(t)&&/volume|som/.test(t))return r('falante','Volume em 40.',{grande:'40%'});
+ if(/^(pausa|para a musica|stop)/.test(t))return r('pausa','Pausado.');
+ if(/^(proxima|pula)/.test(t))return r('prox','Próxima.');
+ if(/^desliga (o )?(pc|computador)/.test(t))return r('alerta','Desligar o PC em 15 segundos? Confirma?');
+ if((m=t.match(/^(?:pesquisa|procura|search)(?: no (google|youtube))? (.+)/)))return r('globo',`Pesquisando ${m[2]}${m[1]==='youtube'?' no YouTube':''}.`);
+ if((m=t.match(/^(?:abre|abrir|abra) (?:o |a )?site d[oa] (.+)/)))return r('globo',`Abrindo o site ${m[1]}.`);
+ if((m=t.match(/^(?:toca|tocar|coloca|bota|play|quero ouvir) (?:a musica |a playlist |o album )?(.*)/))){const q=m[1].replace(/^(o|a) /,'');return q?r('capa',`Tocando ${cap(q)}.`,{capa:q}):r('nota','Tocando de onde parou.')}
+ if((m=t.match(/^(?:abre|abrir|abra|inicia) (?:o |a )?(.+)/)))return r('app',`Abrindo ${cap(m[1])}.`,{app:m[1]});
+ if((m=t.match(/^(?:fecha|fechar) (?:o |a )?(.+)/)))return r('x',`Fechando ${cap(m[1])}.`);
+ return r('estrela','Pergunta livre: a IA local responde no seu PC.',{pensa:1})}
+function ilhaResposta(x){
+ const ic=x.icone==='app'?`<span class="app" style="background:${corDe(x.app)}">${esc(x.app[0].toUpperCase())}</span>`:x.icone==='capa'?`<span class="capa" style="width:2.1em;height:2.1em;border-radius:.45em;background:linear-gradient(135deg,${corDe(x.capa)},#111)">&#9835;</span>`:ICO[x.icone];
+ const g=x.grande?`<b class="grande">${esc(x.grande)}</b>`:'';const w=Math.min(500,Math.max(220,x.texto.length*7.6+(x.grande?140:80)));
+ mostra(w,x.grande||x.icone==='capa'?60:48,ic+g+`<span>${esc(x.texto)}</span>`)}
+let ocupado=false,usuario=0;
+async function simular(frase,auto=false){
+ if(ocupado&&auto)return;ocupado=true;const x=entender(frase);
+ lg.textContent=auto?(x.cat||''):'';
+ nucleoEstado('ouvindo');mostra(250,42,ouv);await espera(900);
+ mostra(Math.min(460,Math.max(280,frase.length*7.4+60)),64,`<div><span class="sub">Você disse</span>${esc(frase)}</div>`);await espera(1200);
+ if(x.pensa){nucleoEstado('pensando');mostra(210,42,'<span class="spin"></span><b class="pens">Pensando</b>');await espera(1300)}
+ nucleoEstado('falando');ilhaResposta(x);if(x.nucleo&&!auto)document.getElementById('nucleo').scrollIntoView({behavior:'smooth'});
+ await espera(2800);nucleoEstado('parado');mostra(0,0,'');await espera(600);ocupado=false}
+const DEMO=[['Programas','abre o discord'],['Clima','vai chover amanhã?'],['Música','toca Cabelo de Sol'],['Ar-condicionado','deixa o ar em 22'],['Atalhos de voz','clipa isso'],['Fala natural','você pode me falar que horas são'],['Volume','volume em 30'],['Inglês no meio','dá um skip'],['Perguntas livres','qual a capital da Austrália?']];
+DEMO.forEach(d=>{d.cat=d[0]});
+setTimeout(async function ciclo(){for(let n=0;;n++){if(Date.now()-usuario<12000||ocupado){await espera(1000);continue}const[cat,frase]=DEMO[n%DEMO.length];lg.textContent=cat;await simular(frase,true)}},300);  // começa depois que a página (e a esfera) terminou de montar
+function pedir(frase){frase=(frase||'').trim();if(!frase)return;usuario=Date.now();ocupado=false;lg.textContent='';simular(frase)}
+document.getElementById('teste').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('pedido');pedir(i.value);i.select()});
+document.getElementById('sugest').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pedir(b.textContent)});
+document.querySelectorAll('.cat .fala').forEach(f=>{f.setAttribute('role','button');f.tabIndex=0;f.title='Clique pra ver o Jarvis responder';
+ const vai=()=>{document.getElementById('topo').scrollIntoView({behavior:'smooth'});setTimeout(()=>pedir(f.textContent),450)};f.addEventListener('click',vai);f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();vai()}})});
+
+/* ===== núcleo ao vivo (canvas), reage ao microfone e à demonstração ===== */
+const NUC=(function(){
+ const cv=document.getElementById('cv-nucleo');if(!cv)return null;const ctx=cv.getContext('2d');
+ const E={parado:[63,215,255,.15,.02,.55,.86,0,0],ouvindo:[63,215,255,.35,.05,.75,.86,.25,0],pensando:[255,181,71,1.6,.05,.9,.8,1,0],falando:[120,230,255,.45,.03,.8,.9,.35,0],erro:[255,90,95,.25,.02,.6,.84,0,1]};
+ const Np=520,g=Math.PI*(3-Math.sqrt(5)),P=[];for(let i=0;i<Np;i++){const y=1-i/(Np-1)*2,r=Math.sqrt(1-y*y),a=g*i;P.push([Math.cos(a)*r,y,Math.sin(a)*r])}
+ const V=P.map((p,i)=>P.map((q,j)=>[j,(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2]).filter(([j])=>j>i).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([j])=>j));
+ let est='parado',cur=E.parado.slice(),ang=0,t0=performance.now(),mic=0,micAlvo=0,fala=0,visivel=true;
+ const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ new IntersectionObserver(es=>{visivel=es[0].isIntersecting}).observe(cv);
+ function tam(){const d=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=r.width*d;cv.height=r.height*d}addEventListener('resize',tam);tam();
+ function quadro(agora){requestAnimationFrame(quadro);if(!visivel)return;const dt=Math.min(.05,(agora-t0)/1000);t0=agora;const t=agora/1000;
+  const A=E[est];for(let i=0;i<A.length;i++)cur[i]+=(A[i]-cur[i])*(1-Math.pow(i<3?.0005:.03,dt));
+  const[cr,cg,cb,gira,onda,linhas,raio,aneis,tremor]=cur;mic+=(micAlvo-mic)*.3;
+  fala+=((est==='falando'?Math.max(0,Math.sin(t*13))*(.6+.4*Math.sin(t*3.7)):0)-fala)*.35;
+  ang+=(rm?.2:gira)*dt;const W=cv.width,H=cv.height,cx=W/2,cy=H/2;
+  ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(5,6,8,.4)';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+  const cor=a=>`rgba(${cr|0},${cg|0},${cb|0},${a})`,R=Math.min(W,H)*.36*raio*(1+.03*Math.sin(t*1.3)+.1*fala+.12*mic);
+  const ca=Math.cos(ang),sa=Math.sin(ang),c2=Math.cos(.35),s2=Math.sin(.35);
+  const Q=P.map(p=>{const o=1+onda*Math.sin(p[0]*6+t*3)*Math.cos(p[1]*5-t*2)+.14*mic*Math.sin(p[1]*9+t*14)+(tremor>.02?(Math.random()-.5)*.06*tremor:0);
+   const x=p[0]*o,y=p[1]*o,z=p[2]*o,x1=x*ca+z*sa,z1=-x*sa+z*ca,y1=y*c2-z1*s2,z2=y*s2+z1*c2,k=600/(600-z2*R*.9);return[cx+x1*R*k,cy+y1*R*k,z2]});
+  ctx.lineWidth=Math.max(1,W/900);
+  for(let i=0;i<Q.length;i++)for(const j of V[i]){const a=Q[i],b=Q[j],d=(a[2]+b[2])/2;ctx.strokeStyle=cor(linhas*(.2+.6*(d+1)/2));ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
+  for(const[x,y,z]of Q){const f=(z+1)/2;ctx.fillStyle=cor(.25+.75*f);ctx.beginPath();ctx.arc(x,y,(.6+1.6*f)*W/900,0,6.283);ctx.fill()}
+  const nu=ctx.createRadialGradient(cx,cy,0,cx,cy,R*.9);nu.addColorStop(0,cor(.3+.4*fala+.35*mic));nu.addColorStop(.4,cor(.07));nu.addColorStop(1,cor(0));ctx.fillStyle=nu;ctx.beginPath();ctx.arc(cx,cy,R*.9,0,6.283);ctx.fill();
+  if(aneis>.02)for(let n=0;n<3;n++){const rx=R*(1.25+n*.14),ry=R*(.32+n*.1),rot=ang*(n%2?-1.3:1)+n;ctx.strokeStyle=cor(.35*aneis);ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,rot,0,6.283);ctx.stroke();
+   const p=ang*3*(n+1),ex=rx*Math.cos(p),ey=ry*Math.sin(p);ctx.fillStyle=cor(.9*aneis);ctx.beginPath();ctx.arc(cx+ex*Math.cos(rot)-ey*Math.sin(rot),cy+ex*Math.sin(rot)+ey*Math.cos(rot),3*W/900,0,6.283);ctx.fill()}}
+ requestAnimationFrame(quadro);
+ return{estado(e){if(!E[e])return;est=e;document.getElementById('est-nuc').textContent=e;document.querySelectorAll('#botoes-nuc [data-e]').forEach(b=>b.classList.toggle('on',b.dataset.e===e))},nivel(v){micAlvo=v}}})();
+function nucleoEstado(e){if(NUC&&!micLigado)NUC.estado(e)}
+let micLigado=false,micStream=null,micCtx=null;
+document.getElementById('botoes-nuc')?.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!NUC)return;
+ if(b.dataset.e){NUC.estado(b.dataset.e);return}
+ if(micLigado){micStream.getTracks().forEach(t=>t.stop());micCtx.close();micLigado=false;NUC.nivel(0);NUC.estado('parado');b.textContent='Ligar o microfone';b.classList.remove('on');return}
+ try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});micCtx=new AudioContext();const an=micCtx.createAnalyser();an.fftSize=1024;micCtx.createMediaStreamSource(micStream).connect(an);
+  const buf=new Float32Array(an.fftSize);micLigado=true;b.textContent='Desligar o microfone';b.classList.add('on');let falando=0;
+  (function loop(){if(!micLigado)return;an.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;const rms=Math.sqrt(s/buf.length),nv=Math.min(1,rms*18);
+   NUC.nivel(nv);if(nv>.12)falando=performance.now();NUC.estado(performance.now()-falando<700?'ouvindo':'parado');requestAnimationFrame(loop)})()}
+ catch(err){b.textContent='Sem acesso ao microfone';setTimeout(()=>b.textContent='Ligar o microfone',2500)}});
+
+/* ===== busca nos comandos ===== */
+(function(){const inp=document.getElementById('busca-cmd'),conta=document.getElementById('conta-cmd');if(!inp)return;const cards=[...document.querySelectorAll('.cat')];
+ cards.forEach(c=>c.dataset.txt=N(c.textContent));const atual=()=>{const q=N(inp.value);let n=0;cards.forEach(c=>{const ok=!q||q.split(' ').every(w=>c.dataset.txt.includes(w));c.classList.toggle('some',!ok);n+=ok});conta.textContent=q?`${n} de ${cards.length}`:`${cards.length} tipos`};
+ inp.addEventListener('input',atual);atual()})();
+
+/* ===== entrada ao rolar, brilho no mouse e números contando ===== */
+(function(){const alvos=document.querySelectorAll('section h2,section .sec-sub,.card,.etapa,.graf,.num,.palco,.busca-cmd,.destaques');alvos.forEach(a=>a.classList.add('reveal'));
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('vis');io.unobserve(e.target);
+  const b=e.target.querySelector?.('b[data-alvo]');if(b&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const fim=+b.dataset.alvo,t0=performance.now();(function anima(a){const p=Math.min(1,(a-t0)/1400),v=Math.round(fim*(1-Math.pow(1-p,3)));b.textContent=v.toLocaleString('pt-BR');if(p<1)requestAnimationFrame(anima)})(t0)}}),{threshold:.12});
+ alvos.forEach(a=>io.observe(a));
+ document.addEventListener('pointermove',e=>{const c=e.target.closest?.('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')})})();
 function copiar(id, b){navigator.clipboard.writeText(document.getElementById(id).textContent).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1500)})}
 
 const PERF={apps:['Jarvis','WhatsApp','Steam','Discord','Spotify','Brave'],

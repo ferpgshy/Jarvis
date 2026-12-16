@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.51
+- Continua no mesmo alvo: "aumenta mais", "mais um pouco", "abaixa", "de novo" logo depois de mexer no volume do Spotify (ou do ar) continuam nele, não no volume do sistema.
+- "Deixa o Spotify em 30" ajusta o volume do Spotify (antes tentava tocar uma música).
+
 ## 1.0.50
 - Playlist: "quero uma playlist de X" funciona; "músicas de X" e "toca X", quando X não é artista nem música, tocam a playlist (sua primeiro). Quando a IA pede pra tocar playlist, também.
 - Comando em inglês no meio do português: "close spotify" (antes RETOMAVA a música), "open discord", "dá um skip", "volume up", "unmute", "liga o AC", "search no google X", "lock no pc".

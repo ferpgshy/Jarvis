@@ -201,9 +201,33 @@ def atender(frase):
         for parte in reversed([p for p in re.split(r"[.!?;]+", frase) if p.strip()]):
             c = interpretar(parte, CFG["correcoes_de_fala"])
             if c: cmds = c; break
+    cmds = _continua(frase, cmds)  # "aumenta mais" logo depois de "aumenta o Spotify": continua no Spotify
     if cmds == []: falar("Não entendi."); return
-    if cmds: [executar(a, g) for a, g in cmds]; return
+    if cmds:
+        for a, g in cmds:
+            executar(a, g)
+            if a in ("volume", "ar"): ULTIMO_AJUSTE.update(acao=a, args=dict(g), quando=time.time())
+        return
     cerebro.pensar(frase, nivel(frase), CFG, executar, falar)
+
+ULTIMO_AJUSTE = {"acao": None, "args": {}, "quando": 0.0}  # o último volume/ar mexido: "mais", "de novo" continuam nele
+
+def _continua(frase, cmds):
+    """Pedido curto de continuação ("aumenta mais", "mais um pouco", "abaixa", "de novo", "menos") até 90 s depois de um ajuste
+    vale pro MESMO alvo: o volume do Spotify continua sendo do Spotify; o ar continua sendo o ar."""
+    u = ULTIMO_AJUSTE
+    if not u["acao"] or time.time() - u["quando"] > 90: return cmds
+    t = comandos.tira_enrolacao(norm(frase))
+    m = re.fullmatch(r"(?:(aument\w*|sob\w*|mais alto|abaix\w*|diminu\w*|baix\w*|mais baixo)\s*)?(?:(?:o |a )?(?:volume|som))?\s*(mais|menos|um pouco|um pouco mais|mais um pouco|um pouquinho|de novo|outra vez|ainda mais|mais ainda)?(?: (?:o |a )?(?:volume|som))?", t)
+    if not m or not (m.group(1) or m.group(2)) or (m.group(1) is None and m.group(2) is None): return cmds
+    verbo, quanto = m.group(1) or "", m.group(2) or ""
+    sobe = bool(re.match(r"aument|sob|mais alto", verbo)) or (not verbo and quanto != "menos")
+    if re.match(r"abaix|diminu|baix|mais baixo", verbo) or quanto == "menos": sobe = False
+    if not verbo and quanto in ("de novo", "outra vez"):  # repete o último no mesmo sentido
+        sobe = (u["args"].get("delta") or 1) > 0 if u["acao"] == "volume" else u["args"].get("cmd") != "menos"
+    if u["acao"] == "volume": return [("volume", {"delta": 10 if sobe else -10, "app": u["args"].get("app")})]
+    if u["acao"] == "ar" and u["args"].get("cmd") in ("temp", "mais", "menos"): return [("ar", {"cmd": "mais" if sobe else "menos"})]
+    return cmds
 
 # ---------- um Jarvis só ----------
 _MUTEX = None

@@ -135,6 +135,8 @@ def tira_enrolacao(t):
 
 def um(t):
     t = tira_enrolacao(t)
+    m = re.fullmatch(rf"(?:deix|coloc|bot|po[en]|mud|ajust)\w* (?:o |a )?(?:volume|som)? ?(?:d[oa] )?({APPS_SOM}) (?:em|no|na|pra|para|a) (\d+)(?: ?%| por cento)?", t)
+    if m: return ("volume", {"valor": min(int(m.group(2)), 100), "app": m.group(1)})  # "deixa o spotify em 30" (antes tocava "Spotify em 30")
     f = re.fullmatch
     t = re.sub(r"^coloque(?:m)?\b", "coloca", t)  # "coloque" se escreve com q; só a 1ª palavra (não mexe no "coloquei" de um título)
     t = re.sub(r"\btime (?=de \w+ (?:segundos?|minutos?|horas?)\b)", "timer ", t)  # "coloque um time de 5 minutos"
