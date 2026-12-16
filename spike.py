@@ -2,7 +2,7 @@
 Como sabe: lê 10 vezes por segundo SÓ um recorte pequeno do topo da tela (onde o relógio da rodada vira o ícone vermelho da spike).
 Não toca no jogo, não lê memória e só roda com o Valorant na frente e o modo ligado ("Jarvis, modo spike").
 Atenção: a Riot não permite timer de spike em partida. Vem desligado; quem liga assume o risco."""
-import ctypes, re, threading, time
+import ctypes, pathlib, re, struct, threading, time, zlib
 from ctypes import wintypes
 import numpy as np
 
@@ -38,12 +38,46 @@ def captura(roi=ROI):
     finally:
         g32.SelectObject(dc, velho); g32.DeleteObject(bmp); g32.DeleteDC(dc); u32.ReleaseDC(None, tela)
 
+def _mascara(img):
+    R, G, B = (img[..., i].astype(np.int16) for i in range(3))
+    return (R >= 85) & (G <= 40) & (B <= 45) & (R >= 3 * np.maximum(G, B) + 30)
+
 def vermelho(img):
     """Fração do recorte em vermelho-escuro (o ícone da spike: ~#780000 com contorno branco)."""
-    R, G, B = (img[..., i].astype(np.int16) for i in range(3))
-    return float(((R >= 85) & (G <= 40) & (B <= 45) & (R >= 3 * np.maximum(G, B) + 30)).mean())
+    return float(_mascara(img).mean())
 
-def tem_spike(img): return img is not None and vermelho(img) >= LIMIAR
+# Formato do ícone (triângulo vermelho com anel branco no meio), tirado do print com a spike plantada.
+# Não basta ter vermelho: o vermelho precisa ter esse formato, senão menu, placar ou tela de morte disparavam o timer.
+_TH, _TW, _C = 82, 100, 6  # tamanho do recorte de referência (print 2000x1125) e da célula da grade
+_MOLDE = np.array([int(c) for c in "0000000000000000000122220222210000196998289968000046083010460820000785143416860000049230003492000000833001346000000023034302100000000661016500000000029989910000000000582850000000000018881000000000000362000000"], np.float32).reshape(13, 16) / 9
+_MOLDE -= _MOLDE.mean(); _NM = float(np.sqrt((_MOLDE * _MOLDE).sum()))
+_YY, _XX = np.mgrid[:_TH, :_TW]; _D2 = (_YY - 36) ** 2 + (_XX - 50) ** 2; _ANEL = (_D2 < 22 ** 2) & (_D2 > 13 ** 2)
+_DESLOCA = [(dy, dx) for dy in range(-8, 9, 2) for dx in range(-8, 9, 2)]  # o HUD pode estar uns pixels pra lá ou pra cá
+FORMATO_MIN, ANEL_MIN = 0.75, 0.25  # spike de verdade: 0,96 a 1,0 e anel 0,51; círculo/triângulo cheio/faixa vermelha: até 0,54 e anel 0
+
+def _normaliza(img):
+    """Qualquer resolução vira o tamanho do recorte de referência (o recorte é em fração da tela)."""
+    h, w = img.shape[:2]
+    if (h, w) == (_TH, _TW): return img
+    return img[(np.arange(_TH) * h // _TH)[:, None], (np.arange(_TW) * w // _TW)[None, :]]
+
+def formato(img):
+    """Quanto o vermelho do recorte parece o ícone da spike (0 a 1) e onde está o anel branco."""
+    m = _mascara(img); melhor, onde = -1.0, (0, 0)
+    for dy, dx in _DESLOCA:
+        g = np.roll(np.roll(m, dy, 0), dx, 1)[:78, :96].reshape(13, _C, 16, _C).mean(axis=(1, 3)); g = g - g.mean()
+        d = float(np.sqrt((g * g).sum())) * _NM
+        c = float((g * _MOLDE).sum() / d) if d else 0.0
+        if c > melhor: melhor, onde = c, (dy, dx)
+    anel = np.roll(np.roll(_ANEL, -onde[0], 0), -onde[1], 1)
+    return melhor, float((img.min(axis=2) >= 160)[anel].mean())
+
+def tem_spike(img):
+    if img is None: return False
+    img = _normaliza(img)
+    if vermelho(img) < LIMIAR: return False  # sem vermelho nenhum: nem compara (quase todo quadro para aqui)
+    f, anel = formato(img)
+    return f >= FORMATO_MIN and anel >= ANEL_MIN
 
 # ---------- tempo e fases ----------
 def fase(resta):
@@ -109,10 +143,23 @@ def _laco():
             pretas += 1
             if pretas == 50: print("[spike] a captura da tela está vindo preta com o Valorant na frente (modo tela cheia exclusiva?). Tenta o modo janela sem bordas.")
         else: pretas = 0
-        passo(t0, tem_spike(img))
+        antes = _E["inicio"]; passo(t0, tem_spike(img))
+        if antes is None and _E["inicio"] is not None and img is not None: _guarda(img)
         time.sleep(max(0.0, 0.1 - (time.time() - t0)))
 
-def iniciar(cfg, falar, ligado):
+PASTA = [None]  # dados/spike: o recorte de cada vez que achou a spike (as 10 últimas), pra conferir disparo errado
+def _guarda(img):
+    if not PASTA[0]: return
+    try:
+        PASTA[0].mkdir(parents=True, exist_ok=True); h, w = img.shape[:2]
+        raw = b"".join(b"\x00" + img[y].tobytes() for y in range(h))
+        bloco = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+        (PASTA[0] / time.strftime("plantada_%Y%m%d_%H%M%S.png")).write_bytes(b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + bloco(b"IDAT", zlib.compress(raw, 6)) + bloco(b"IEND", b""))
+        for velho in sorted(PASTA[0].glob("plantada_*.png"))[:-10]: velho.unlink()
+    except OSError: pass
+
+def iniciar(cfg, falar, ligado, pasta=None):
+    if pasta: PASTA[0] = pathlib.Path(pasta)
     CFG.update({k: cfg[k] for k in ("spike_defuse", "spike_folga") if k in cfg}); FALAR[0] = falar; LIGADO[0] = bool(ligado)
     if not _LACO[0]: _LACO[0] = threading.Thread(target=_laco, daemon=True, name="spike"); _LACO[0].start()
 

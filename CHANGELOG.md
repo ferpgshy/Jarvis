@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.64
+- Modo spike: o timer não dispara mais sozinho. Agora ele só conta quando vê o formato do ícone da spike (triângulo com o anel branco), não qualquer vermelho no topo da tela.
+- Cada vez que ele acha a spike, guarda o recorte em dados/spike (os 10 últimos), pra conferir se foi disparo errado.
+
 ## 1.0.63
 - Modo spike (Valorant): "modo spike" e, quando plantarem, os 45 s aparecem na ilha com "Defusa agora!", "Só se fez meia!" e "Foge!" na voz. A Riot não permite timer de spike em partida: vem desligado e é por sua conta.
 

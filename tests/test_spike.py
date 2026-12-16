@@ -14,6 +14,23 @@ class Detector(unittest.TestCase):
         s.assertFalse(spike.tem_spike(REC["parede"])); s.assertFalse(spike.tem_spike(np.zeros((82, 100, 3), np.uint8))); s.assertFalse(spike.tem_spike(None))
         relogio = np.full((82, 100, 3), 30, np.uint8); relogio[30:52, 20:80:6] = (200, 30, 30)  # números finos em vermelho (relógio acabando): pouco vermelho
         s.assertFalse(spike.tem_spike(relogio))
+    def test_vermelho_sem_formato_de_spike_nao_conta(s):
+        yy, xx = np.mgrid[:82, :100]; base = np.full((82, 100, 3), 60, np.uint8)
+        for m in ((yy - 40) ** 2 + (xx - 50) ** 2 < 30 ** 2, (yy > 10) & (yy < 75) & (abs(xx - 50) < (75 - yy) * 0.55), yy < 30, np.ones((82, 100), bool)):
+            img = base.copy(); img[m] = (130, 10, 10); s.assertFalse(spike.tem_spike(img))  # círculo, triângulo cheio, faixa, tela toda
+    def test_spike_deslocada_ou_outra_resolucao(s):
+        p = REC["plantada"]
+        for dy, dx in ((5, -7), (-7, 7), (8, 8)): s.assertTrue(spike.tem_spike(np.roll(np.roll(p, dy, 0), dx, 1)))
+        grande = p[(np.arange(105) * 82 // 105)[:, None], (np.arange(128) * 100 // 128)[None, :]]  # o mesmo recorte em 2560x1440
+        s.assertTrue(spike.tem_spike(np.ascontiguousarray(grande)))
+    def test_guarda_recorte(s):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            spike.PASTA[0] = pathlib.Path(d)
+            try:
+                for i in range(12): spike._guarda(REC["plantada"]); (pathlib.Path(d) / f"plantada_0000_{i:02}.png").touch()
+                s.assertLessEqual(len(list(pathlib.Path(d).glob("plantada_*.png"))), 11)
+            finally: spike.PASTA[0] = None
     def test_captura_de_verdade(s):
         img = spike.captura(); s.assertIsNotNone(img); s.assertEqual(img.ndim, 3); s.assertEqual(img.shape[2], 3)
 

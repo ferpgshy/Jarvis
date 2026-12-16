@@ -527,7 +527,7 @@ def main():
         relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)
         notas.iniciar(DADOS / "notas.json"); transferencia.iniciar(acoes.copiar, acoes.colado)
         diario.iniciar(DADOS / "diario", acoes.em_jogo, acoes.musica_info); sensores.vigiar(CFG, aviso_temperatura)
-        spike.iniciar(CFG, fala_spike, CFG.get("modo_spike", False)); spike.SALVAR[0] = _salva_modo_spike
+        spike.iniciar(CFG, fala_spike, CFG.get("modo_spike", False), DADOS / "spike"); spike.SALVAR[0] = _salva_modo_spike
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
