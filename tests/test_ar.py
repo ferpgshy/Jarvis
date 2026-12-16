@@ -10,6 +10,11 @@ class Frases(unittest.TestCase):
                             ("coloca o ar no modo frio", {"cmd": "modo", "valor": "COOL"}), ("deixa o ar no seco", {"cmd": "modo", "valor": "AIR_DRY"}),
                             ("ventilação do ar no alto", {"cmd": "vento", "valor": "HIGH"}), ("como tá o ar", {"cmd": "status"})]:
             self.assertEqual(comandos.interpretar(f), [("ar", esperado)], f)
+    def test_qualquer_verbo(self):  # "deixar a temperatura do ar-condicionado em 24 graus" ia pro clima
+        for t, v in [("deixar a temperatura do ar-condicionado em 24 graus", 24), ("quero o ar condicionado a 23 graus", 23), ("colocar a temperatura do ar em 25", 25), ("ajustar o ar para 21", 21), ("Ei Jarvis, deixar o ar em 24 graus por favor", 24)]:
+            self.assertEqual(comandos.interpretar(t), [("ar", {"cmd": "temp", "valor": v})], t)
+        for t in ["qual a temperatura hoje", "temperatura em São Paulo", "quantos graus tá lá fora"]: self.assertEqual(comandos.interpretar(t)[0][0], "clima", t)
+
     def test_nao_e_ar(self):
         for f in ["desliga o pc", "toca arca de noé", "abre a área de trabalho", "volume em 30"]:
             self.assertNotEqual((comandos.interpretar(f) or [("", {})])[0][0], "ar", f)

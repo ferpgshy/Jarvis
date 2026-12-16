@@ -53,6 +53,9 @@ def um(t):
     if f(rf"(?:liga|ligar|ligue|acende|acenda)\s+{AR}", t): return ("ar", {"cmd": "ligar"})
     if f(rf"(?:desliga|desligar|desligue|apaga|apague)\s+{AR}", t): return ("ar", {"cmd": "desligar"})
     TEMP_AR = rf"(?:a\s+)?temperatura\s+d[oa]\s+ar(?:\s*-?\s*condicionado)?"  # "a temperatura do ar-condicionado" (o reconhecimento escreve com hífen)
+    if re.search(r"\bar\s*-?\s*condicionado\b|\btemperatura d[oa] ar\b|\bo ar\b", t):  # qualquer verbo: "deixar a temperatura do ar em 24", "quero o ar a 23 graus"
+        m = re.search(r"\b(?:em|pra|para|a|no|na)\s+(\d+|[a-z]+(?:\s+e\s+[a-z]+)?)(?:\s*graus?)?\s*$", t); v = numero(m.group(1)) if m else None
+        if v is not None and 10 <= v <= 35: return ("ar", {"cmd": "temp", "valor": v})
     m = f(rf"(?:(?:coloca|coloque|bota|poe|deixa|muda|mude|altera|altere|troca|troque|ajusta|ajuste|seta|configura|liga)\s+)?(?:{TEMP_AR}|{AR})\s+(?:em|pra|para|no|na|a)?\s*(.+?)(?:\s*graus?)?", t)
     if m and numero(m.group(1)) is not None and 10 <= numero(m.group(1)) <= 35: return ("ar", {"cmd": "temp", "valor": numero(m.group(1))})
     if f(rf"(?:aumenta|sobe|esquenta)\s+(?:a\s+temperatura\s+d)?{AR}(?:\s+um pouco)?|(?:aumenta|sobe)\s+{TEMP_AR}", t): return ("ar", {"cmd": "mais"})
@@ -85,7 +88,7 @@ def um(t):
     if re.search(r"quant[oa]s? .*(?:token|chamada|gast)", t): return ("gasto", {})
     if re.search(r"previs\w* do tempo|\bclima\b|guarda.?chuva|\bvent(?:o|ando|ar)\b|\bumidade\b|\bcasaco\b|(?:a )?(?:maxima|minima) (?:d[eo] |pra |para )?(?:hoje|amanha)|\b(?:vai|ta|esta|vai ter|pode) (?:chover|chovendo|chuva)|^chov\w*|\bchov(?:er|endo|eu)\b|\b(?:d[oe]|o|pro|pelo) tempo\b|(?:temperatura|quantos graus)(?! d\w* (?:gpu|placa|cpu|processador|pc))|"
                  r"\b(?:frio|calor|guarda.?chuva|umidade|garoa|tempestade|sol)\b.*\b(?:vai|ta|esta|faz|fazendo|hoje|amanha|la fora|precis\w*)\b|\b(?:vai|ta|esta) (?:fazer |fazendo )?(?:frio|calor|sol|so)\b(?=.*\b(?:hoje|amanha|agora|la fora)\b|$)|vai (?:esquentar|esfriar|esf\w*ar)\b", t) \
-       and not re.search(r"\b(?:quanto|qual o) tempo\b|\btempo (?:de|que|pra|para) (?:jogo|falta|leva|demora)|timer|lembr|\b(?:musicas?|playlist|som|sons)\b|^(?:toc|toque|coloc|bot|poe|quero ouvir|reproduz)", t):
+       and not re.search(r"\bar\s*-?\s*condicionado\b|\btemperatura d[oa] ar\b|\b(?:quanto|qual o) tempo\b|\btempo (?:de|que|pra|para) (?:jogo|falta|leva|demora)|timer|lembr|\b(?:musicas?|playlist|som|sons)\b|^(?:toc|toque|coloc|bot|poe|quero ouvir|reproduz)", t):
         sem_dia = re.sub(r"(?: (?:neste|nesse|este|esse|no|de|pro|para o|pra) fim de semana| (?:essa|nessa|esta|nesta) semana| semana que vem| (?:agora )?a (?:tarde|noite)| de manha| hoje| amanha| agora)+$", "", t)
         m = re.search(r"\b(?:em|de|para|pra|no|na) (?!(?:hoje|amanha|agora|tempo|mim|voce|nos|a gente|aqui|ca|casa|minha cidade|la fora|fora|ar|sol|frio|calor|chuva|guarda chuva|guarda-chuva|fim de semana|semana)\b)([a-z][a-z ]+?)$", sem_dia)
         return ("clima", {"quando": "amanha" if "amanha" in t else "hoje", "cidade": m.group(1) if m else ""})

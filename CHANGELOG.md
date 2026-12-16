@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.36
+- Ar LG: a temperatura do ar funciona com qualquer verbo ("deixar a temperatura do ar-condicionado em 24 graus" ia pra previsão do tempo; "quero o ar a 23", "ajustar o ar para 21" não faziam nada). Frase com ar-condicionado nunca cai no clima.
+
 ## 1.0.35
 - Atalhos de clipe já prontos: na primeira vez, o Jarvis vê qual app de clipe está instalado (Medal, NVIDIA, AMD; sem nenhum, o Xbox Game Bar do Windows) e deixa "clipa" e "grava" com as teclas de fábrica dele. Teclas pesquisadas: Medal F8 e Alt+F7, NVIDIA Alt+F10 e Alt+F9, AMD Ctrl+Shift+S, Xbox Win+Alt+G e Win+Alt+R.
 - Launcher, Atalhos: prontos pra Medal, NVIDIA, AMD, Xbox e Steam (Ctrl+F11 grava, Ctrl+F12 marca), com as teclas de fábrica.
