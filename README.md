@@ -17,7 +17,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 ## O que o launcher faz
 
 - **Instalar / Abrir / Atualizar e abrir**: o botão muda conforme o estado e mostra as novidades da versão nova.
-- **Calibrar voz**: você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo).
+- **Calibrar voz** (obrigatório no primeiro uso, leva 1 minuto): você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo).
 - **Voz do Jarvis**: Faber (padrão) ou Kokoro (Alex, Santa, Dora), com prévia, estilo e volume de 5 em 5.
 - **Ver o núcleo**: abre a esfera de rede neural na área de trabalho, que reage ao que ele está fazendo (ouvindo, pensando, falando). Também por voz: "mostra o núcleo".
 - **Procurar atualização**: confere na hora, além da verificação automática.

@@ -204,7 +204,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 <div class="numeros">
   <div class="num"><b data-alvo="15">15</b><span>tipos de tarefa, do clipe ao ar-condicionado</span></div>
   <div class="num"><b data-alvo="36733">36.733</b><span>jeitos de pedir testados, com enrolação, gíria e inglês misturado</span></div>
-  <div class="num"><b>~1 s</b><span>do fim da sua fala até ele entender</span></div>
+  <div class="num"><b>~0,4 s</b><span>do fim da sua fala até ele fazer um comando curto</span></div>
   <div class="num"><b>0 MB</b><span>de placa de vídeo usada</span></div>
 </div>
 
@@ -296,9 +296,9 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
     <div class="etapa" style="--i:0"><span class="n">1</span><h3>Ouve o chamado</h3><p>Dorme ouvindo só o seu nome, com quase nada de processador.</p>
       <ul><li><b>"Ei Jarvis"</b>: detector de palavra de ativação</li><li><b>"Jarvis" em qualquer frase</b>: detector de 3,3 milhões de parâmetros, ~1% de um núcleo</li><li><b>Só a sua voz</b>: impressão de voz, 29 ms pra conferir</li><li><b>Interrompe</b>: chamar no meio corta a fala e escuta de novo</li><li><b>Não se mete na conversa</b>: falar "Jarvis" papeando com alguém não vira pedido</li></ul></div>
     <div class="etapa" style="--i:1"><span class="n">2</span><h3>Entende na hora</h3><p>A fala vira texto no próprio PC e regras entendem o pedido em milissegundos.</p>
-      <ul><li><b>Reconhecimento</b>: Parakeet v3 (int8), só processador</li><li><b>~1 s</b> do fim da fala até entender</li><li><b>36.733 frases testadas</b>: enrolação, gíria, inglês misturado</li><li><b>Sem internet</b> pra ouvir e mexer no PC</li><li><b>Lembra o último ajuste</b>: "aumenta mais" depois do Spotify continua no Spotify</li></ul></div>
+      <ul><li><b>Reconhecimento</b>: Parakeet v3 (int8), só processador</li><li><b>~0,4 s</b> num comando curto: ele percebe que você terminou sem esperar o silêncio todo</li><li><b>36.733 frases testadas</b>: enrolação, gíria, inglês misturado</li><li><b>Sem internet</b> pra ouvir e mexer no PC</li><li><b>Lembra o último ajuste</b>: "aumenta mais" depois do Spotify continua no Spotify</li></ul></div>
     <div class="etapa" style="--i:2"><span class="n">3</span><h3>Pensa quando precisa</h3><p>Fora do comum, vai pra uma IA. Ele nunca promete o que não sabe fazer.</p>
-      <ul><li><b>IA local</b> (opcional): Qwen 3.5 4B pelo Ollama, fica carregada 10 min; ~3 s numa conta, ~5 s numa pergunta</li><li><b>Calculadora exata</b>: a IA monta a conta, o Jarvis calcula (equação, derivada, integral, limite)</li><li><b>Claude na nuvem</b> (opcional): Haiku, Sonnet ou Opus, até 60 chamadas por dia</li><li><b>Mandar fazer</b>: Claude Code, Codex, Antigravity ou Copilot, com a sua conta</li><li><b>Plano primeiro</b>, e só executa depois do seu "sim"</li></ul></div>
+      <ul><li><b>IA local</b> (opcional): Qwen 3.5 4B pelo Ollama, fica carregada 30 min; começa a falar em ~2 s, enquanto ainda escreve</li><li><b>Calculadora exata</b>: a IA monta a conta, o Jarvis calcula (equação, derivada, integral, limite)</li><li><b>Claude na nuvem</b> (opcional): Haiku, Sonnet ou Opus, até 60 chamadas por dia</li><li><b>Mandar fazer</b>: Claude Code, Codex, Antigravity ou Copilot, com a sua conta</li><li><b>Plano primeiro</b>, e só executa depois do seu "sim"</li></ul></div>
     <div class="etapa" style="--i:3"><span class="n">4</span><h3>Responde</h3><p>Fala, mostra na ilha e faz, sem roubar o foco do jogo.</p>
       <ul><li><b>Voz</b>: Faber (padrão) ou Kokoro (Alex, Santa, Dora), só processador</li><li><b>Ilha</b>: ícone real dos apps e capa da música, 60 quadros/s</li><li><b>Núcleo</b>: esfera reativa na área de trabalho</li><li><b>Cancela</b>: "esquece", "para de falar", "não era com você"</li></ul></div>
   </div>
@@ -313,7 +313,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
       <h2>Tudo num launcher só</h2>
       <p class="sec-sub">Dois cliques e ele instala, atualiza e abre. Sem tela preta, sem administrador, sem instalar Python à mão.</p>
       <ul class="lista-lan">
-        <li><b>Calibrar voz e Só a minha voz</b>: ajusta ao seu jeito de falar e ignora outras pessoas na call.</li>
+        <li><b>Calibrar voz e Só a minha voz</b>: obrigatório no primeiro uso (1 minuto); ajusta ao seu jeito de falar e ignora outras pessoas na call.</li>
         <li><b>Voz do Jarvis</b>: Faber ou Kokoro (Alex, Santa, Dora), com prévia e volume de 5 em 5.</li>
         <li><b>Atalhos de voz</b>: prontos pra Medal, NVIDIA, AMD, Xbox e Steam; ele pergunta antes de trocar os seus.</li>
         <li><b>Ilha e núcleo</b>: tamanho pequeno, normal ou grande; o núcleo acompanha.</li>
