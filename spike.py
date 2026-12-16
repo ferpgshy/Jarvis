@@ -137,10 +137,16 @@ def _valorant_na_frente():
         import psutil; return psutil.Process(pid.value).name().lower().startswith("valorant")
     except Exception: return False
 
+VAVA = [False]  # o Valorant está na frente (o laço atualiza)
+def desvio():
+    """Px pra ilha descer: logo abaixo do recorte do relógio/ícone, só com o modo ligado e o Valorant na frente (senão ela tapa o ícone que ele lê)."""
+    return int(u32.GetSystemMetrics(1) * (ROI[3] + 0.012)) if LIGADO[0] and VAVA[0] else 0
+
 def _laco():
     pretas = 0
     while True:
-        if not LIGADO[0] or not _valorant_na_frente():
+        VAVA[0] = LIGADO[0] and _valorant_na_frente()
+        if not VAVA[0]:
             if _E["inicio"] is not None and not LIGADO[0]: _zera()
             time.sleep(1); continue
         t0 = time.time(); img = captura()

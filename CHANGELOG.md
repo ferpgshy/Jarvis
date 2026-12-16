@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.69
+- Modo spike: a ilha não pisca mais. Com o modo ligado e o Valorant na frente, ela desce e fica logo abaixo do relógio do jogo, sem tapar o ícone da spike (nem o relógio e o placar).
+- A ilha volta a aparecer em transmissões e gravações (a 1.0.67 e a 1.0.68 escondiam).
+
 ## 1.0.68
 - Modo spike: com ele ligado, a ilha fica de fora das capturas em qualquer estado (ouvindo, pensando, respostas), não só na contagem. Era ela que tapava o ícone quando você falava com o Jarvis no meio da rodada, e a contagem recomeçava.
 - Se o ícone some por menos de 1,2 s, a contagem continua em vez de recomeçar.

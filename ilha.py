@@ -27,7 +27,7 @@ u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, ctypes.c
 u32.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
 u32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 u32.UpdateLayeredWindow.argtypes = [W.HWND, W.HDC, ctypes.POINTER(W.POINT), ctypes.POINTER(W.SIZE), W.HDC, ctypes.POINTER(W.POINT), W.DWORD, ctypes.POINTER(BLENDFUNCTION), W.DWORD]
-u32.GetDC.restype = W.HDC; u32.GetDC.argtypes = [W.HWND]; u32.SetWindowDisplayAffinity.argtypes = [W.HWND, W.DWORD]; u32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]; u32.SetTimer.argtypes = [W.HWND, ctypes.c_size_t, W.UINT, ctypes.c_void_p]
+u32.GetDC.restype = W.HDC; u32.GetDC.argtypes = [W.HWND]; u32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]; u32.SetTimer.argtypes = [W.HWND, ctypes.c_size_t, W.UINT, ctypes.c_void_p]
 u32.GetMessageW.argtypes = [ctypes.POINTER(MSG), W.HWND, W.UINT, W.UINT]; u32.DispatchMessageW.argtypes = [ctypes.POINTER(MSG)]; u32.TranslateMessage.argtypes = [ctypes.POINTER(MSG)]
 u32.DrawTextW.argtypes = [W.HDC, W.LPCWSTR, ctypes.c_int, ctypes.POINTER(W.RECT), W.UINT]
 g32.CreateCompatibleDC.restype = W.HDC; g32.CreateCompatibleDC.argtypes = [W.HDC]
@@ -46,8 +46,8 @@ def _dib(hdc, w, h):
 class Ilha:
     TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
 
-    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None, fora_da_captura=None):
-        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem; s.fora_da_captura = fora_da_captura  # fora_da_captura(): modo spike ligado  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
+    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None, desce=None):
+        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem; s.desce = desce  # desce(): px pra baixo (modo spike com o Valorant na frente: não tapa o relógio/ícone da spike)  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
         s.nivel_mic = 0.0; s.musica = None; s.capa = None; s.capa_cor = None; s.mudo_on = False; s.extra = {}; s._escalas = {}; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
@@ -211,12 +211,9 @@ class Ilha:
             except Exception: c = None
             if c: s.estado, s.dado, s.extra = "contagem", c["texto"], c
             elif s.estado == "contagem": s.estado = "musica" if s.musica and s.musica_sempre and not s.em_jogo() else "oculto"
-        try: fora = bool(s.fora_da_captura and s.fora_da_captura()) or (s.estado == "contagem" and bool((s.extra or {}).get("spike")))
-        except Exception: fora = False
-        if fora != getattr(s, "_fora_da_captura", False):  # modo spike: a ilha (em qualquer estado) fica fora das capturas, senão ela tapa o ícone que ele lê
-            s._fora_da_captura = fora
-            try: u32.SetWindowDisplayAffinity(s.hwnd, 0x11 if fora else 0)  # WDA_EXCLUDEFROMCAPTURE (Windows 10 2004+)
-            except Exception: pass
+        try: y = int(s.desce()) if s.desce else 0
+        except Exception: y = 0
+        if y != s.pos.y: s.pos.y = y; s._ultimo = None  # mudou de lugar: redesenha (solta, com os 4 cantos redondos)
         tw, th = s._alvo()
         # mola com leve passar do ponto, em passos fixos de 1/60 s: o movimento não depende de quantas batidas chegaram
         p = time.perf_counter(); dt = p - getattr(s, "_ultimo_passo", p); s._ultimo_passo = p
@@ -249,10 +246,12 @@ class Ilha:
         if bx1 <= bx0 or by1 <= 1: s._envia(); return
         X, Y = s.X[:by1, bx0:bx1], s.Y[:by1, bx0:bx1]
         r = min(h / 2, 18 * k)
-        A = s._rret(X, Y, x0, -40 * k, x1, h, r)  # corpo: topo fora da tela, só os cantos de baixo arredondados
-        for borda, lado in ((x0, -1), (x1, 1)):  # orelhinhas: canto côncavo ligando o notch à borda de cima
-            ccx = borda + lado * e; dentro = ((X - borda) * lado >= 0) & ((X - ccx) * lado <= 0) & (Y <= e)
-            A = np.maximum(A, np.where(dentro, np.clip(np.hypot(X - ccx, Y - e) - e + 0.5, 0, 1), 0))
+        if s.pos.y > 0: A = s._rret(X, Y, x0, 0, x1, h, r)  # descida (modo spike): pílula solta, cantos redondos em cima e embaixo
+        else:
+            A = s._rret(X, Y, x0, -40 * k, x1, h, r)  # corpo: topo fora da tela, só os cantos de baixo arredondados
+            for borda, lado in ((x0, -1), (x1, 1)):  # orelhinhas: canto côncavo ligando o notch à borda de cima
+                ccx = borda + lado * e; dentro = ((X - borda) * lado >= 0) & ((X - ccx) * lado <= 0) & (Y <= e)
+                A = np.maximum(A, np.where(dentro, np.clip(np.hypot(X - ccx, Y - e) - e + 0.5, 0, 1), 0))
         C = np.zeros(A.shape + (3,), np.float32)  # cor pré-multiplicada; o notch é preto
         s.camada = (X, Y, C, A, bx0, by1)
         if w >= tw * 0.9 and h >= th * 0.82: s._conteudo(x0, x1, h)  # conteúdo só quando já abriu quase tudo
