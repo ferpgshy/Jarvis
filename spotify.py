@@ -174,6 +174,23 @@ def _baixa_capa(it):
         CAPA["pronta"].set()
     threading.Thread(target=baixa, daemon=True).start()
 
+_PLAYLISTS = [0.0, []]
+def _minha_playlist(cid, busca, parcial=False):
+    """Playlist da própria pessoa com esse nome (pelo som): ganha de música/artista com nome parecido.
+    parcial: vale também se o pedido for PARTE do nome ("negões" numa playlist de 3 palavras)."""
+    try:
+        if time.time() - _PLAYLISTS[0] > 600:
+            _PLAYLISTS[:] = [time.time(), [p for p in _api(cid, "GET", "/me/playlists", params={"limit": 50}).json().get("items", []) if p]]
+        q = som(busca); limpo = lambda x: som(re.sub(rf"\b(?:{GENERICAS})\b", " ", norm(x))).strip(); ql = limpo(busca)
+        for p in _PLAYLISTS[1]:
+            n = som(p.get("name", ""))
+            if n and (n == q or (len(q) >= 4 and fuzz.ratio(n, q) >= 90)): return p
+        if parcial and len(ql) >= 4:
+            boas = [p for p in _PLAYLISTS[1] if fuzz.token_set_ratio(ql, limpo(p.get("name", ""))) >= 95]
+            if boas: return boas[0]
+    except Exception as e: print("[spotify] playlists:", repr(e))
+    return None
+
 def capa(espera=1.0):
     """Bytes da capa do último pedido (ou None), esperando no máximo `espera` segundos."""
     return CAPA["dados"] if CAPA["pronta"].wait(espera) else None
@@ -199,7 +216,14 @@ def tocar(busca, tipo, cid, dito=None):
         atual = _tocando(cid)
         if not atual: return "Não tem nada tocando no Spotify pra eu saber de quem é."
         it = atual["artists"][0] if tipo == "artista_atual" else atual["album"]; tipo = "artist" if tipo == "artista_atual" else "album"
-    else: it = _buscar(cid, busca, tipo, dito)
+    else:
+        it = _minha_playlist(cid, busca, parcial=tipo in ("artist", "playlist")) if busca and tipo in ("track", "artist", "album", "playlist") else None
+        if not it:
+            it = _buscar(cid, busca, tipo, dito)
+            titulo = (it or {}).get("name", "").split(" - ")[0].split(" (")[0]
+            if busca and tipo in ("track", "artist") and (not it or fuzz.ratio(som(busca), som(titulo)) < 80):
+                # nenhuma música/artista com esse nome ("músicas de negões"): é um TEMA -> playlist sua, senão a playlist que mais bate
+                it = _minha_playlist(cid, busca, parcial=True) or _buscar(cid, busca, "playlist") or it
     if not it: return f"Não achei {busca} no Spotify."
     _baixa_capa(it)
     tipo = it.get("type") or tipo  # "playlist de melhores do X" sem playlist boa vira o artista X
@@ -229,6 +253,8 @@ def volume(cid, valor=None, delta=None):
 def controle(cmd, busca, cid):
     """fila, aleatorio, sem_aleatorio, repetir, sem_repetir, curtir."""
     if not cid: return "Pra isso falta configurar o client id do Spotify."
+    tipos = {"tocar": "track", "play": "track", "musica": "track", "track": "track", "playlist": "playlist", "artista": "artist", "artist": "artist", "album": "album"}
+    if cmd in tipos and busca: return tocar(busca, tipos[cmd], cid)  # a IA às vezes manda "tocar a playlist X" por aqui
     if cmd == "fila":
         it = _buscar(cid, busca, "track")
         if not it: return f"Não achei {busca} no Spotify."

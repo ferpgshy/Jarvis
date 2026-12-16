@@ -102,6 +102,8 @@ def entender(t):
     t = re.sub(r"(?<=\w) (?:me|te) (?=\w)", " ", t, count=1) if re.match(r"\w+ (?:me|te) ", t) else t
     t = re.sub(r"(?<!^)\bpara\b(?! de )", "pra", t); t = re.sub(r"\bpra o\b", "pro", t); t = re.sub(r"\bpra a\b", "pra", t)
     if not t: return None
+    m = re.search(r"^(?:(?:eu )?(?:quero|queria)(?: (?:ouvir|escutar|uma musica|musica|um som))?|bota|coloca|toca|poe|ouvir|escutar)\b.*?\b(?:uma |a |minha |aquela )?playlist (?:d[aeo]s? |chamada |que se chama )?(.+)$", t)
+    if m and not re.search(r"\b(?:curtidas|favoritas)\b", m.group(1)): return ("tocar", {"busca": m.group(1).strip(), "tipo": "playlist"})
     # "trocar X" quase sempre é "tocar X" mal ouvido (o r a mais). "troca de música"/"troca essa" continua sendo próxima.
     m = f(r"troca (?!(?:de|a|o|essa|esse|isso|pra|pela|por)\b|musica|faixa|som\b)(.+)", t)
     if m: return _resto(m.group(1))

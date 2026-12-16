@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.50
+- Playlist: "quero uma playlist de X" funciona; "músicas de X" e "toca X", quando X não é artista nem música, tocam a playlist (sua primeiro). Quando a IA pede pra tocar playlist, também.
+- Comando em inglês no meio do português: "close spotify" (antes RETOMAVA a música), "open discord", "dá um skip", "volume up", "unmute", "liga o AC", "search no google X", "lock no pc".
+
 ## 1.0.49
 - "Me fala que dia é hoje", "me diz como tá o tempo" e cumprimentos ("Eaê Jarvis", "Bom dia Jarvis") antes do pedido entendidos.
 

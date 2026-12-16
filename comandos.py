@@ -91,9 +91,37 @@ _ENR_COMECO = re.compile(r"^(?:(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fal
                          r"(?:voce|vc)\s+(?:pode|poderia|podia|consegue|conseguiria)|pode|poderia|podia|consegue|conseguiria|tem como|teria como|da pra|da para|"
                          r"sera que (?:voce |vc )?(?:pode|consegue)|(?:eu )?(?:quero|queria|preciso|gostaria) que (?:voce|vc)|me faz um favor|faz um favor|"
                          r"me (?:fala|falar|diz|dizer|conta|contar|informa|responde)(?= (?:que|qual|quais|quanto|quantos|quantas|como|quando|onde|se|o que)\b))\s+)*")
-_ENR_FIM = re.compile(r"(?:\s+(?:por favor|por gentileza|pfv|pf|(?:pra|para) (?:mim|gente|nos|a gente)|ai|ae|agora|ja|mano|cara|vei|rapidinho|rapido|valeu|obrigado|obrigada|brigado|tmj|ai mano|ai pra mim))+$")
+_ENR_FIM = re.compile(r"(?:\s+(?:por favor|por gentileza|pfv|pf|please|pls|plz|now|bro|man|that|this|(?:pra|para) (?:mim|gente|nos|a gente)|ai|ae|agora|ja|mano|cara|vei|rapidinho|rapido|valeu|obrigado|obrigada|brigado|tmj|ai mano|ai pra mim))+$")
 _ENR_MEIO = re.compile(r"^(\w+) (?:(?:pra|para) (?:mim|gente|nos|a gente)|rapidinho|por favor|(?:ai|ae)(?: (?:pra|para) mim)?)\s+")
 _MUSICA = re.compile(r"^(?:toc\w*|toque|coloc\w*|bot[ae]|poe|ponha)$")
+
+# ---------- fala misturada (português + inglês) ----------
+# Traduz o COMANDO, nunca o resto: "close spotify" -> "fecha spotify", mas "toca Shape of You" continua igual.
+_EN_FRASE = [(r"\bwhat time is it\b", "que horas sao"), (r"\bwhat day is (?:it|today)\b", "que dia e hoje"), (r"\b(?:what'?s|whats) the weather\b|\bweather\b", "previsao do tempo"),
+             (r"\bvolume up\b", "aumenta o volume"), (r"\bvolume down\b", "abaixa o volume"), (r"\bturn (?:on|up)\b", "liga"), (r"\bturn (?:off|down)\b", "desliga"),
+             (r"\b(?:shut ?down|power off)\b", "desliga"), (r"\bremind me\b", "me lembra"), (r"\bfull screen\b", "tela cheia"),
+             (r"\b(?:next|proxima|proximo) (?:music|musica|track|song|faixa|som)\b", "proxima musica"), (r"\b(?:previous|last|anterior) (?:music|track|song)\b", "musica anterior"),
+             (r"\b(?:the )?(?:a ?c|air conditioner|air)\b(?= *$| (?:em|pra|para|no|na|de|do|a|ao|com)\b)", "ar"), (r"\bthe (?=ar\b)", "o ")]
+_DA_UM = {"skip": "proxima", "play": "toca", "pause": "pausa", "pausa": "pausa", "stop": "pausa", "mute": "muta", "unmute": "desmuta", "print": "tira um print", "screenshot": "tira um print",
+          "like": "curte essa musica", "lock": "bloqueia o pc", "search": "pesquisa", "google": "pesquisa", "shuffle": "modo aleatorio", "next": "proxima", "replay": "repete"}
+_EN_VERBO = {"open": "abre", "launch": "abre", "start": "abre", "close": "fecha", "quit": "fecha", "exit": "fecha", "kill": "fecha", "play": "toca", "pause": "pausa", "stop": "pausa",
+             "skip": "proxima", "next": "proxima", "previous": "anterior", "back": "volta", "mute": "muta", "unmute": "desmuta", "search": "pesquisa", "google": "pesquisa",
+             "lock": "bloqueia", "restart": "reinicia", "reboot": "reinicia", "minimize": "minimiza", "maximize": "maximiza", "like": "curte", "shuffle": "modo aleatorio", "set": "coloca"}
+
+def traduz_ingles(t):
+    """'close spotify' -> 'fecha spotify', 'da um skip' -> 'proxima', 'volume up' -> 'aumenta o volume', 'liga o AC' -> 'liga o ar'."""
+    for a, b in _EN_FRASE: t = re.sub(a, b, t)
+    m = re.match(rf"^((?:(?:ei|eai|e ai|ola|fala|opa|jarvis)\s+)*)(?:da|de|dar|manda|faz|faca|bota)\s+(?:um|uma|o|a)\s+({'|'.join(_DA_UM)})\b(?:\s+(?:no|na|nessa|nesse|nisso|de|do|da|em)\b)?\s*(.*)$", t)
+    if m and not (m.group(2) == "play" and m.group(3)): t = (m.group(1) + _DA_UM[m.group(2)] + " " + m.group(3)).strip()  # "dá um play em X" já tem regra (mantém o "ai" de "Ai Se Eu Te Pego")
+    m = re.match(rf"^((?:(?:ei|eai|e ai|ola|fala|opa|jarvis)\s+)*)({'|'.join(_EN_VERBO)})\b\s*(.*)$", t)
+    if m:
+        resto = re.sub(r"^(?:the|a|an|my)\s+", "", m.group(3))
+        verbo = _EN_VERBO[m.group(2)]
+        if verbo == "bloqueia" and re.fullmatch(r"(?:(?:no|o|do|the)\s+)?(?:pc|computador|computer|tela|screen)?", resto): resto = "o pc"
+        if verbo == "pausa" and re.fullmatch(r"(?:(?:no|o|a|na|the)\s+)?(?:play|music|musica|song)?", resto): resto = ""
+        t = (m.group(1) + verbo + (" " + resto if resto else "")).strip()
+    t = re.sub(r"^((?:\w+\s+)?)para o play\b", r"\1pausa", t)
+    return t
 
 def tira_enrolacao(t):
     """'você pode abrir pra mim o discord rapidinho, valeu' -> 'abrir o discord'. "toca aí X" fica: o "aí" pode ser do nome (Ai Calica)."""
@@ -188,7 +216,7 @@ def um(t):
     # volume
     if f(r"(?:(?:deixa |coloca |bota )?(?:o som |o volume )?mais (alto|baixo)|(?:ta|esta) (?:muito |meio )?(alto|baixo)(?: nao (?:to|estou) ouvindo)?|nao (?:to|estou) ouvindo)", t):
         return ("volume", {"delta": -10 if re.search(r"mais baixo|^(?:ta|esta) (?:muito |meio )?alto", t) else 10, "app": None})
-    if re.search(r"\bvolume\b|\bsom\b|\bmut|\bmudo\b|silenci", t) or re.fullmatch(rf"(?:abaix|aument|diminu|sob[ea]|baix)\w* (?:o |a )?(?:{APPS_SOM})\b.*", t):
+    if re.search(r"\bvolume\b|\bsom\b|\bmut|desmut|\bmudo\b|silenci", t) or re.fullmatch(rf"(?:abaix|aument|diminu|sob[ea]|baix)\w* (?:o |a )?(?:{APPS_SOM})\b.*", t):
         m = re.search(r"(?:volume|som) d[oa] (?!pc|computador|som|sistema|windows)(.+?)(?: (?:em|pra|para|no|a) .*| \d+.*)?$", t)
         app = m.group(1).strip() if m else None
         if not app:  # "deixa o spotify em 10% de som": app citado em outro lugar da frase
@@ -291,7 +319,7 @@ def atalho_de_voz(texto, atalhos):
     from rapidfuzz import fuzz
     t = re.sub(r"^(?:(?:ei|hey|ok)\s+)?jarvis\s+", "", norm(texto)).strip(" .,!?")
     # enrolação no fim e no começo não conta: "clipe isso", "clipa ai", "salva o clipe agora", "faz um clipe", "da uma clipada"
-    fim = r"(?:\s+(?:isso|isto|ai|ae|agora|ja|logo|rapido|pra mim|para mim|por favor|mano|cara|ai mano|isso ai|isso aqui|aqui))+$"
+    fim = r"(?:\s+(?:isso|isto|ai|ae|agora|ja|logo|rapido|pra mim|para mim|por favor|mano|cara|ai mano|isso ai|isso aqui|aqui|that|this|now|please|bro))+$"
     sem_fim = re.sub(fim, "", t)
     sem_comeco = re.sub(r"^(?:(?:faz|faca|fazer|da|de|dar|tira|tire|salva|salve|grava|grave)\s+(?:um|uma|o|a)\s+)", "", sem_fim)
     variantes = list(dict.fromkeys([t, sem_fim, sem_comeco]))
@@ -326,6 +354,7 @@ def _interpretar(texto, correcoes=None):
     if ag: return [ag]
     t = norm(texto)
     for a, b in (correcoes or {}).items(): t = re.sub(rf"\b{re.escape(norm(a))}\b", norm(b), t)
+    t = traduz_ingles(t)
     musica.PROTEGIDOS = {norm(b) for b in (correcoes or {}).values()}
     if not t or sum(c.isascii() and c.isalnum() for c in t) < 2: return []
     partes = re.split(rf"\s+(?:e|depois|e depois|e ai)\s+(?={VERBO}(?:\s|$))", t)
