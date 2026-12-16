@@ -175,7 +175,9 @@ class Janela : Form
     public Janela(string[] a)
     {
         args = a; modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
-        using (var g = CreateGraphics()) k = g.DpiX / 96f;
+        // 15% mais espaço que antes (botões, margens, janela); o texto continua do mesmo tamanho, então nada fica espremido.
+        // Nunca maior que 88% da altura da tela (notebook com escala alta).
+        using (var g = CreateGraphics()) k = Math.Min(g.DpiX / 96f * 1.15f, Screen.PrimaryScreen.WorkingArea.Height * 0.88f / 580f);
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(860), S(580)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -890,7 +892,8 @@ static class Programa
         try { SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);
-        if (!criado && !args.Contains("/atualizar") && !args.Contains("/silencioso"))  // só um launcher por vez: traz pra frente o que já está aberto
+        bool soPrint = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_PRINT") == "1";  // teste de tela (área de trabalho escondida): não mexe no launcher aberto
+        if (!criado && !soPrint && !args.Contains("/atualizar") && !args.Contains("/silencioso"))  // só um launcher por vez: traz pra frente o que já está aberto
         {
             var eu = Process.GetCurrentProcess();
             foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero) { ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }

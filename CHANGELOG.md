@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.41
+- Launcher maior e menos espremido: janela, botões e espaços 15% maiores, texto do mesmo tamanho.
+
 ## 1.0.40
 - Corrigido: na 1.0.39 o Jarvis fechava a cada "Ei Jarvis". Atualize.
 - Launcher: as novidades não abrem mais uma faixa gigante ao passar o mouse; clique no quadro pra ler tudo.
