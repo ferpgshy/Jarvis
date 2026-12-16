@@ -261,11 +261,15 @@ def atalho_de_voz(texto, atalhos):
     """("atalho", {...}) se a frase é um atalho cadastrado no launcher. Frase pode ter variações separadas por | ("clipa|clipe|salva o clipe")."""
     from rapidfuzz import fuzz
     t = re.sub(r"^(?:(?:ei|hey|ok)\s+)?jarvis\s+", "", norm(texto)).strip(" .,!?")
-    t = re.sub(r"\s+(?:por favor|ai|agora)$", "", t)
+    # enrolação no fim e no começo não conta: "clipe isso", "clipa ai", "salva o clipe agora", "faz um clipe", "da uma clipada"
+    fim = r"(?:\s+(?:isso|isto|ai|ae|agora|ja|logo|rapido|pra mim|para mim|por favor|mano|cara|ai mano|isso ai|isso aqui|aqui))+$"
+    sem_fim = re.sub(fim, "", t)
+    sem_comeco = re.sub(r"^(?:(?:faz|faca|fazer|da|de|dar|tira|tire|salva|salve|grava|grave)\s+(?:um|uma|o|a)\s+)", "", sem_fim)
+    variantes = list(dict.fromkeys([t, sem_fim, sem_comeco]))
     for a in atalhos or []:
         for f in str(a.get("frase", "")).split("|"):
             f = norm(f).strip()
-            if f and (t == f or (len(f) >= 4 and fuzz.ratio(t, f) >= 88)): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
+            if f and any(v == f or (len(f) >= 4 and fuzz.ratio(v, f) >= 88) for v in variantes): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
     return None
 
 CAMPOS_FALADOS = ("nome", "texto", "busca", "cidade")  # o que pode voltar na resposta falada ("Abrindo área de trabalho")

@@ -13,4 +13,15 @@ class Atalhos(unittest.TestCase):
             self.assertIsNone(comandos.atalho_de_voz(f, AT), f)
     def test_sem_atalhos(self): self.assertIsNone(comandos.atalho_de_voz("clipa", []))
 
+
+
+class Enrolacao(unittest.TestCase):  # "clipe isso" ia pra IA (lenta, e quis digitar "clique"); tem que ser o atalho, na hora
+    def test_com_enrolacao(self):
+        from comandos import atalho_de_voz
+        meus = [{"frase": "clipa|clipe|salva o clipe", "teclas": "alt+f8"}]
+        for t in ["clipe isso.", "Clipa aí", "clipa isso aí", "Ei Jarvis, clipe isso", "salva o clipe agora", "faz um clipe", "clipa pra mim"]:
+            self.assertEqual((atalho_de_voz(t, meus) or [None, {}])[1].get("teclas"), "alt+f8", t)
+        for t in ["tira print", "toca clipe de Numb", "abre o clipe", "clipes do youtube", "fecha isso"]:
+            self.assertIsNone(atalho_de_voz(t, meus), t)
+
 if __name__ == "__main__": unittest.main()
