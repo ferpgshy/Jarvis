@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.67
+- "Coloca uma música" (sem dizer qual) continua de onde parou e agora diz o que está tocando e mostra a capa na ilha.
+- Modo spike: a contagem não recomeça mais sozinha. A própria ilha tapava o ícone da spike e ele achava que tinha sumido; enquanto a spike está na tela, a ilha fica de fora das capturas de tela (e das gravações).
+- "Moto spike" (como o reconhecimento às vezes ouve) também liga o modo spike.
+
 ## 1.0.66
 - Modo spike: a ilha ganhou uma barra dos últimos 12 s com as marcas "inteiro" e "meia", e uma frase dizendo quanto tempo ainda dá pra cada uma ("inteiro até 21,9 s", "só com meia · 1,9 s").
 

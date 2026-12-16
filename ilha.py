@@ -27,7 +27,7 @@ u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, ctypes.c
 u32.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
 u32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 u32.UpdateLayeredWindow.argtypes = [W.HWND, W.HDC, ctypes.POINTER(W.POINT), ctypes.POINTER(W.SIZE), W.HDC, ctypes.POINTER(W.POINT), W.DWORD, ctypes.POINTER(BLENDFUNCTION), W.DWORD]
-u32.GetDC.restype = W.HDC; u32.GetDC.argtypes = [W.HWND]; u32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]; u32.SetTimer.argtypes = [W.HWND, ctypes.c_size_t, W.UINT, ctypes.c_void_p]
+u32.GetDC.restype = W.HDC; u32.GetDC.argtypes = [W.HWND]; u32.SetWindowDisplayAffinity.argtypes = [W.HWND, W.DWORD]; u32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]; u32.SetTimer.argtypes = [W.HWND, ctypes.c_size_t, W.UINT, ctypes.c_void_p]
 u32.GetMessageW.argtypes = [ctypes.POINTER(MSG), W.HWND, W.UINT, W.UINT]; u32.DispatchMessageW.argtypes = [ctypes.POINTER(MSG)]; u32.TranslateMessage.argtypes = [ctypes.POINTER(MSG)]
 u32.DrawTextW.argtypes = [W.HDC, W.LPCWSTR, ctypes.c_int, ctypes.POINTER(W.RECT), W.UINT]
 g32.CreateCompatibleDC.restype = W.HDC; g32.CreateCompatibleDC.argtypes = [W.HDC]
@@ -211,6 +211,11 @@ class Ilha:
             except Exception: c = None
             if c: s.estado, s.dado, s.extra = "contagem", c["texto"], c
             elif s.estado == "contagem": s.estado = "musica" if s.musica and s.musica_sempre and not s.em_jogo() else "oculto"
+        fora = s.estado == "contagem" and bool((s.extra or {}).get("spike"))
+        if fora != getattr(s, "_fora_da_captura", False):  # spike na tela: a ilha fica fora das capturas, senão ela tapa o ícone que o modo spike lê
+            s._fora_da_captura = fora
+            try: u32.SetWindowDisplayAffinity(s.hwnd, 0x11 if fora else 0)  # WDA_EXCLUDEFROMCAPTURE (Windows 10 2004+)
+            except Exception: pass
         tw, th = s._alvo()
         # mola com leve passar do ponto, em passos fixos de 1/60 s: o movimento não depende de quantas batidas chegaram
         p = time.perf_counter(); dt = p - getattr(s, "_ultimo_passo", p); s._ultimo_passo = p

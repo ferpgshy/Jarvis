@@ -74,7 +74,7 @@ class Tempo(unittest.TestCase):
 
 class Comando(unittest.TestCase):
     def test_regra(s):
-        for f in ("Jarvis, modo spike", "modo Valorant", "liga o modo spike", "ativa o timer da spike"): s.assertEqual(interpretar(f), [("spike", {"ligar": True})], f)
+        for f in ("Jarvis, modo spike", "modo Valorant", "liga o modo spike", "ativa o timer da spike", "Moto Spike.", "modo valorante", "Ativar modo valorante."): s.assertEqual(interpretar(f), [("spike", {"ligar": True})], f)
         for f in ("desliga o modo spike", "tira o modo Valorant", "sai do modo spike"): s.assertEqual(interpretar(f), [("spike", {"ligar": False})], f)
         s.assertEqual(interpretar("abre o Valorant")[0][0], "abrir")
     def test_liga_desliga(s):

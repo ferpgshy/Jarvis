@@ -306,7 +306,10 @@ def tocar(busca, tipo, cid, dito=None):
             SEM_PREMIUM = True; return "" if _retomar_sem_premium() else "Abri o Spotify. Dá o play nele e eu cuido do resto."
         if r.ok:
             time.sleep(0.8); estado = _api(cid, "GET", "/me/player")
-            if estado.status_code == 200 and estado.content and estado.json().get("item"): return ""
+            it = estado.json().get("item") if estado.status_code == 200 and estado.content else None
+            if it:  # diz o que está tocando e mostra a capa, como nos outros pedidos
+                _baixa_capa(it); quem = (it.get("artists") or [{}])[0].get("name") or (it.get("show") or {}).get("name")
+                return f"Tocando {it['name']}, de {quem}." if quem else f"Tocando {it['name']}."
         return tocar("", "curtidas", cid)
     if tipo in ("artista_atual", "album_atual"):  # "toca mais desse artista", "toca o álbum dessa música"
         atual = _tocando(cid)

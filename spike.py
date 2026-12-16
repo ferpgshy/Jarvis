@@ -176,6 +176,6 @@ def comando(ligar=True):
     return "Modo spike ligado. Quando plantarem, o tempo aparece na ilha."
 
 def regra(t):
-    if not re.search(r"\b(?:modo|timer|tempo|contagem|cronometro) (?:d[ao] )?(?:spike|valorant|bomba)\b|\bmodo spike\b|\bmodo valorant\b", t): return None
+    if not re.search(r"\b(?:modo|moto|timer|tempo|contagem|cronometro) (?:d[ao] )?(?:spike|spaik|valorant\w*|bomba)\b", t): return None  # "moto spike": é como o reconhecimento às vezes ouve
     if re.search(r"\b(?:deslig\w*|desativ\w*|tir\w*|sai\w*|para|pare|encerr\w*|fech\w*|cancel\w*|sem)\b", t): return ("spike", {"ligar": False})
     return ("spike", {"ligar": True})

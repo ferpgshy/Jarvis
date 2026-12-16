@@ -222,6 +222,20 @@ class MusicaAleatoria(unittest.TestCase):
             s.assertEqual(um(f), ("tocar", {"busca": "", "tipo": "aleatoria"}), f)
         s.assertEqual(um("toca aleatória do DJ Patrick")[1]["tipo"], "track")  # a música que se chama "Aleatória"
         s.assertEqual(um("toca alguma coisa")[1]["tipo"], "retomar")
+    def test_retomar_diz_o_que_toca_e_mostra_a_capa(s):
+        import spotify
+        class R:
+            def __init__(s2, st, d): s2.status_code, s2._d, s2.ok, s2.content = st, d, st < 300, b"x"
+            def json(s2): return s2._d
+        def api(cid, metodo, caminho, **k):
+            if caminho == "/me/player": return R(200, {"item": {"name": "Faixa", "artists": [{"name": "Artista"}], "album": {"images": []}}})
+            return R(204, {})
+        capas = []; velhos = spotify._api, spotify._dispositivo, spotify._baixa_capa, spotify.SEM_PREMIUM, spotify.time.sleep
+        spotify._api, spotify._dispositivo, spotify._baixa_capa, spotify.SEM_PREMIUM, spotify.time.sleep = api, lambda c: "dev", capas.append, False, lambda x: None
+        try: r = spotify.tocar("", "retomar", "cid")
+        finally: spotify._api, spotify._dispositivo, spotify._baixa_capa, spotify.SEM_PREMIUM, spotify.time.sleep = velhos
+        s.assertEqual(r, "Tocando Faixa, de Artista."); s.assertEqual(len(capas), 1)
+        s.assertEqual(um("coloque uma música pra mim"), ("tocar", {"busca": "", "tipo": "retomar"}))
     def test_sorteia_das_curtidas_e_liga_aleatorio(s):
         import spotify, json as J
         chamadas = []
