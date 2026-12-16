@@ -69,7 +69,8 @@ class Tempo(unittest.TestCase):
         s.roda(1); spike.LIGADO[0] = False; s.assertIsNone(spike.estado(1))
     def test_rotulos(s):
         spike.passo(0.0, True); spike.passo(0.1, True)
-        s.assertEqual([spike.estado(t)["rotulo"] for t in (10, 36, 38, 41, 45.2)], ["spike", "DEFUSA AGORA", "só com meia", "FOGE", "explodiu"])
+        s.assertEqual([spike.estado(t)["rotulo"] for t in (10, 36, 38, 41, 45.2)], ["inteiro até 26,9 s", "DEFUSA AGORA", "só com meia · 2,4 s", "FOGE", "explodiu"])
+        e = spike.estado(38); s.assertEqual((e["inteiro"], e["meia"]), (8.0, 4.5)); s.assertAlmostEqual(e["resta"], 6.9, delta=0.051)
 
 class Comando(unittest.TestCase):
     def test_regra(s):

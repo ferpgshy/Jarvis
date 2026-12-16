@@ -171,6 +171,7 @@ class Ilha:
             return MAXW, th2 + 38 * k, lv, 0
         if e == "pensando":
             tw = s._mede("Pensando", 10.5, True)[0]; return 2 * P + 16 * k + V + tw, 36 * k, tw, 16 * k + V
+        if e == "contagem" and (s.extra or {}).get("spike"): return 300 * k, 66 * k, 0, 0  # spike: tempo + frase em cima, barra dos últimos 12 s embaixo
         if e == "contagem":
             ex = s.extra or {}; G = 16 * k; rot = ex.get("rotulo") or ""
             forte = ex.get("fase") in ("nao", "boom", "agora")
@@ -388,6 +389,39 @@ class Ilha:
         cor = CAPAS[zlib.crc32((titulo or "").encode()) % len(CAPAS)]; s._ret(x, y, x + lado, y + lado, lado * 0.2, cor)
         return cor
 
+    def _tri_spike(s, cx, cy, G, cor, p):
+        """O triângulo da spike com o anel do tempo em volta (p = fração que falta)."""
+        k = s.k; s._anel(cx, cy, G / 2 + 2 * k, 1.8 * k, (58, 58, 60)); s._anel(cx, cy, G / 2 + 2 * k, 1.8 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p or 0)))
+        u = G / 24
+        for (ax, ay), (bx, by) in (((12, 5), (19.5, 18)), ((19.5, 18), (4.5, 18)), ((4.5, 18), (12, 5))): s._linha(cx + (ax - 12) * u, cy + (ay - 12) * u, cx + (bx - 12) * u, cy + (by - 12) * u, 2 * u, cor)
+        s._circ(cx, cy + 1.5 * u, 2.2 * u, cor)
+
+    def _spike(s, x0, x1, h, ex):
+        """Spike: tempo e frase de contexto em cima; embaixo a barra dos últimos 12 s com os marcos "inteiro" e "meia"."""
+        k = s.k; UMA, MEIO_V, DIR, CENTRO = 0x20 | 0x8000, 0x04, 0x02, 0x01; JAN = 12.0
+        fz = ex.get("fase"); r = max(0.0, ex.get("resta", 0.0)); I_, M_ = ex.get("inteiro", 8.0), ex.get("meia", 4.5)
+        cor = {"ok": BRANCO, "agora": VERDE, "meio": AMBAR, "nao": VERMELHO, "boom": VERMELHO}.get(fz, BRANCO); R = min(h / 2, 18 * k)
+        if fz == "agora":  # último momento pra começar o defuse inteiro: fundo verde pulsando
+            a = 0.5 + 0.5 * math.sin(time.time() * 18); s._ret(x0 + 3 * k, 0, x1 - 3 * k, h - 2 * k, R, (int(10 + 25 * a), int(60 + 80 * a), int(25 + 35 * a)))
+        elif fz == "nao":  # não dá mais: fundo vermelho pulsando (e a ilha treme)
+            a = 0.5 + 0.5 * math.sin(time.time() * 14); s._ret(x0 + 3 * k, 0, x1 - 3 * k, h - 2 * k, R, (int(90 + 110 * a), int(12 + 10 * a), int(8 + 8 * a)))
+        elif fz == "boom": s._ret(x0 + 3 * k, 0, x1 - 3 * k, h - 2 * k, R, (215, 40, 28) if (time.time() * 6) % 2 < 1 else (70, 10, 8))
+        forte = fz in ("agora", "nao", "boom")
+        if forte: cor = BRANCO
+        G = 16 * k; xl = x0 + 20 * k; s._tri_spike(xl + G / 2, 18 * k, G, cor, ex.get("prog"))
+        s._texto([(s.dado or "", xl + G + 8 * k, 4 * k, xl + G + 70 * k, 32 * k, 12, True, cor, UMA | MEIO_V),
+                  (ex.get("rotulo") or "", xl + G + 62 * k, 4 * k, x1 - 18 * k, 32 * k, 10 if forte else 8.5, forte, BRANCO if forte else CINZA, UMA | MEIO_V | DIR)])
+        xa, xb, y = x0 + 20 * k, x1 - 20 * k, 44 * k; pos = lambda t: xa + (xb - xa) * min(1.0, max(0.0, t) / JAN)
+        s._ret(xa, y - 3 * k, xb, y + 3 * k, 3 * k, (52, 52, 56))
+        for a_, b_, c_ in ((0, M_, (110, 30, 26)), (M_, I_, (110, 80, 30)), (I_, I_ + 1.5, (24, 95, 45))): s._ret(pos(a_), y - 3 * k, pos(b_), y + 3 * k, 0, c_)  # zonas: foge, só com meia, defusa agora
+        if r > 0: s._ret(xa, y - 3 * k, max(xa + 6 * k, pos(r)), y + 3 * k, 3 * k, cor)  # o que falta
+        for t_ in (M_, I_): s._ret(pos(t_) - 0.8 * k, y - 6 * k, pos(t_) + 0.8 * k, y + 6 * k, 0, BRANCO)
+        if r > 0: s._circ(pos(r), y, 5 * k, BRANCO)
+        cinza = BRANCO if forte else CINZA
+        s._texto([("meia", pos(M_) - 22 * k, 50 * k, pos(M_) + 22 * k, 62 * k, 7.5, False, cinza, UMA | CENTRO),
+                  ("inteiro", pos(I_) - 24 * k, 50 * k, pos(I_) + 24 * k, 62 * k, 7.5, False, cinza, UMA | CENTRO)]
+                 + ([("12 s+", xb - 34 * k, 50 * k, xb, 62 * k, 7.5, False, cinza, UMA | DIR)] if r > JAN else []))
+
     def _conteudo(s, x0, x1, h):
         k = s.k; t = time.time() - s.t0; meio = h / 2; e = s.estado
         UMA, MEIO_V, DIR, QUEBRA, RET = 0x20 | 0x8000, 0x04, 0x02, 0x10, 0x8000 | 0x2000  # SINGLELINE|END_ELLIPSIS, VCENTER, RIGHT, WORDBREAK, END_ELLIPSIS|EDITCONTROL
@@ -433,6 +467,7 @@ class Ilha:
             else:
                 th = min(s._mede(s.dado, 10.5, False, tw)[1], s._mede(s.dado, 10.5, False)[1] * 2); itens.append((s.dado, tx0, meio - th / 2, tx1, meio + th / 2 + 2, 10.5, False, BRANCO, QUEBRA | RET))
             s._texto(itens)
+        elif e == "contagem" and (s.extra or {}).get("spike"): s._spike(x0, x1, h, s.extra)
         elif e == "contagem":
             ex = s.extra or {}; _, _, tw, esq_ = s._layout(); esq = (x0 + x1) / 2 - (esq_ + tw) / 2; G = 16 * k
             fim = ex.get("fim"); pausa = ex.get("pausado"); fz = ex.get("fase")
@@ -447,10 +482,7 @@ class Ilha:
             elif fim and int(time.time() * 2) % 2: cor = (120, 40, 34)  # acabou: pisca até alguém responder
             p = ex.get("prog")
             if ex.get("spike"):  # o triângulo da spike, com o anel do tempo em volta
-                s._anel(esq + G / 2, meio, G / 2 + 2 * k, 1.8 * k, (58, 58, 60)); s._anel(esq + G / 2, meio, G / 2 + 2 * k, 1.8 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p or 0)))
-                u = G / 24; cx_, cy_ = esq + G / 2, meio
-                for (ax, ay), (bx, by) in (((12, 5), (19.5, 18)), ((19.5, 18), (4.5, 18)), ((4.5, 18), (12, 5))): s._linha(cx_ + (ax - 12) * u, cy_ + (ay - 12) * u, cx_ + (bx - 12) * u, cy_ + (by - 12) * u, 2 * u, cor)
-                s._circ(cx_, cy_ + 1.5 * u, 2.2 * u, cor)
+                s._tri_spike(esq + G / 2, meio, G, cor, p)
             elif p is not None: s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, (58, 58, 60)); s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p)))
             else: s._icone("relogio", esq + G / 2, meio, G, cor)
             nw = s._mede("8" * len(s.dado), 12, True)[0]; tx = esq + G + V

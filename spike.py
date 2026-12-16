@@ -122,8 +122,12 @@ def estado(t=None):
         if _E["inicio"] is None or not LIGADO[0]: return None
         resta = EXPLODE - ((t or time.time()) - _E["inicio"])
     f = fase(resta); r = max(0.0, int(resta * 10) / 10)  # arredonda pra baixo: nunca mostra mais tempo do que tem
-    return {"texto": f"{r:.1f}".replace(".", ","), "rotulo": {"ok": "spike", "agora": "DEFUSA AGORA", "meio": "só com meia", "nao": "FOGE", "boom": "explodiu"}[f],
-            "spike": True, "fase": f, "prog": r / EXPLODE, "fim": f == "boom"}
+    d, fo = CFG.get("spike_defuse", 7.0), CFG.get("spike_folga", 1.0); inteiro, meia = d + fo, d / 2 + fo
+    rot = {"ok": f"inteiro até {_num(resta - inteiro)} s", "agora": "DEFUSA AGORA", "meio": f"só com meia · {_num(resta - meia)} s", "nao": "FOGE", "boom": "explodiu"}[f]
+    return {"texto": _num(resta), "rotulo": rot, "spike": True, "fase": f, "prog": r / EXPLODE, "fim": f == "boom",
+            "resta": r, "inteiro": inteiro, "meia": meia}
+
+def _num(x): return f"{max(0.0, int(x * 10) / 10):.1f}".replace(".", ",")  # 38,2 (pra baixo)
 
 # ---------- laço ----------
 def _valorant_na_frente():

@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`95429C76BE01B70C8A796999E3453E72365FFD0512B5233D99292B77DAC90D02` (versão 1.0.65)<!--/sha-->
+<!--sha-->`598412164AFD28D55C79C5E82F4816B812FB94D703DED658FCA4C6E0C0ED4F21` (versão 1.0.66)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -55,7 +55,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Ditado:** "Ei Jarvis, escreve" e ele digita tudo que você falar onde estiver o cursor, até você dizer "pronto". "Apaga isso" desfaz a última frase, "nova linha" pula linha. Com jogo em tela cheia, não digita.
 - **Mensagens:** "manda no Discord pro João que tô chegando", "manda no zap pra Maria: bom dia". Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord confere se abriu a conversa certa; fora de jogo apenas.
 - **Resumo do dia:** "o que eu fiz hoje?", "quanto tempo eu joguei hoje?", "o que eu mais ouvi hoje?", "e ontem?". Ele anota o programa da frente a cada 15 s (parado não conta) e a música tocando, em `dados/diario`, só no seu PC, por 30 dias.
-- **Modo spike (Valorant):** "modo spike" liga, "desliga o modo spike" desliga. Com o Valorant na frente, ele lê só o topo da tela (10 vezes por segundo, ~0,3 ms de processador cada) e, quando aparece o ícone da spike plantada (ele confere o formato do ícone, não só a cor), mostra os 45 s na ilha: "DEFUSA AGORA" (último momento de começar o defuse inteiro), "só com meia" e "FOGE", com a voz avisando cada um. Tempos em `spike_defuse` (7) e `spike_folga` (1). Use o Valorant em janela sem bordas ou tela cheia comum. **A Riot não permite timer de spike em partida: pode dar punição na conta. Vem desligado e é por sua conta.**
+- **Modo spike (Valorant):** "modo spike" liga, "desliga o modo spike" desliga. Com o Valorant na frente, ele lê só o topo da tela (10 vezes por segundo, ~0,3 ms de processador cada) e, quando aparece o ícone da spike plantada (ele confere o formato do ícone, não só a cor), mostra os 45 s na ilha, com uma barra dos últimos 12 s marcando até quando dá pra desarmar inteiro e com meia, e uma frase com o tempo que sobra pra cada um: "DEFUSA AGORA" (último momento de começar o defuse inteiro), "só com meia" e "FOGE", com a voz avisando cada um. Tempos em `spike_defuse` (7) e `spike_folga` (1). Use o Valorant em janela sem bordas ou tela cheia comum. **A Riot não permite timer de spike em partida: pode dar punição na conta. Vem desligado e é por sua conta.**
 - **Música aleatória:** "toca uma música aleatória" sorteia uma das suas curtidas e liga o aleatório. Na primeira vez o Spotify pede pra você autorizar a leitura das curtidas.
 - **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).
 

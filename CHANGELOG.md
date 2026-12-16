@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.66
+- Modo spike: a ilha ganhou uma barra dos últimos 12 s com as marcas "inteiro" e "meia", e uma frase dizendo quanto tempo ainda dá pra cada uma ("inteiro até 21,9 s", "só com meia · 1,9 s").
+
 ## 1.0.65
 - Chamar o Jarvis falha menos: a conferência da sua voz estava exigente demais com jogo e call ligados (te recusava e você tinha que repetir). Outras vozes continuam ignoradas.
 - Quando o "Ei Jarvis" fica por pouco abaixo da sensibilidade e a voz é claramente a sua, ele atende.
