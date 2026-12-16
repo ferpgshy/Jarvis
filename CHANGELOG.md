@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.30
+- Menos disparo à toa: o "Ei Jarvis" agora precisa ficar acima do limite por 2 quadros seguidos (160 ms). Um "Ei Jarvis" de verdade fica alto por 3 a 8 quadros; ruído de jogo ou call costuma ser um pico só, que agora é ignorado (e anotado no log).
+
 ## 1.0.29
 - Voz nova: Kokoro (voz Alex, calma). Bem mais natural que a antiga e ainda só na CPU, sem placa de vídeo. A antiga (Piper) fica de reserva.
 - Medido nas 155 frases que o Jarvis fala, com reconhecimento de voz: 97,9% das palavras certas (a antiga: 91%); frases com algum erro caíram de 50 para 17.

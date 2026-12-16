@@ -263,20 +263,23 @@ def main():
         itens = status(n_apps, mic_nome[:30]); tela.banner(itens)
         aviso = os.environ.get("JARVIS_AVISO")  # o launcher avisa, por exemplo, que estava sem internet
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok] + ([aviso] if aviso else []))
-        quase, quase_hora = 0.0, 0.0
+        quase, quase_hora, seguidos, primeira = 0.0, 0.0, 0, 0.0
         import collections; recentes = collections.deque(maxlen=8)  # 0,64 s de áudio antes do disparo
         while True:
             if SAIR.is_set(): voz.desligar(); print("Fechando a pedido do launcher."); sys.exit(0)
             try: b = fila.get(timeout=1)
             except queue.Empty: continue
             recentes.append(b); nota = wake.passo(b)
+            seguidos = seguidos + 1 if nota >= CFG["sensibilidade"] else 0
+            if 0 < seguidos < 2: primeira = nota; continue  # "Ei Jarvis" de verdade fica alto por 3 a 8 quadros de 80 ms; ruído costuma ser um pico só
+            if seguidos == 0 and primeira: print(f"[wake] ignorei um pico só ({primeira:.2f}): ruído"); primeira = 0.0
             if nota < CFG["sensibilidade"]:
                 if nota > 0.12: quase, quase_hora = max(quase, nota), time.time()  # chegou perto do "Ei Jarvis"
                 elif quase and time.time() - quase_hora > 0.6: tela.quase(quase, CFG["sensibilidade"]); quase = 0.0  # mostra uma vez, quando a fala acaba
                 voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
                 if codigo_mudou(): reiniciar_jarvis()
                 continue
-            print(f"[wake] ouvi \"Ei Jarvis\" com nota {nota:.2f} (limite {CFG['sensibilidade']})")  # pra investigar disparo à toa
+            seguidos = 0; print(f"[wake] ouvi \"Ei Jarvis\" com nota {nota:.2f} por 2 quadros seguidos (limite {CFG['sensibilidade']})")  # pra investigar disparo à toa
             quase = 0.0; acoes.mudo_chamada(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
             try:
