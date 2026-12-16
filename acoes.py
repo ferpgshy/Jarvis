@@ -439,7 +439,67 @@ def ar(cmd, valor=None):
     import lg
     return lg.controle(cmd, valor)
 
-FUNCOES = {"atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
+def copiar(texto):
+    """Põe o texto na área de transferência (Ctrl+V cola)."""
+    k32.GlobalAlloc.restype = ctypes.c_void_p; k32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    k32.GlobalLock.restype = ctypes.c_void_p; k32.GlobalLock.argtypes = [ctypes.c_void_p]; k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    u32.SetClipboardData.restype = ctypes.c_void_p; u32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]; u32.OpenClipboard.argtypes = [wintypes.HWND]
+    dados = (texto + "\0").encode("utf-16-le")
+    for _ in range(10):  # outro programa pode estar com a área de transferência aberta: tenta de novo
+        if u32.OpenClipboard(None): break
+        time.sleep(0.05)
+    else: return False
+    try:
+        u32.EmptyClipboard(); h = k32.GlobalAlloc(0x0002, len(dados))  # GMEM_MOVEABLE
+        p = k32.GlobalLock(h); ctypes.memmove(p, dados, len(dados)); k32.GlobalUnlock(h)
+        return bool(u32.SetClipboardData(13, h))  # CF_UNICODETEXT; a partir daqui o Windows é dono da memória
+    finally: u32.CloseClipboard()
+
+def colado():
+    """Texto que está na área de transferência (None se não for texto)."""
+    k32.GlobalLock.restype = ctypes.c_void_p; k32.GlobalLock.argtypes = [ctypes.c_void_p]; k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    u32.GetClipboardData.restype = ctypes.c_void_p; u32.OpenClipboard.argtypes = [wintypes.HWND]
+    if not u32.OpenClipboard(None): return None
+    try:
+        h = u32.GetClipboardData(13)
+        if not h: return None
+        p = k32.GlobalLock(h)
+        try: return ctypes.wstring_at(p)
+        finally: k32.GlobalUnlock(h)
+    finally: u32.CloseClipboard()
+
+NAVEGADORES = {"brave.exe", "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "vivaldi.exe", "arc.exe"}
+MEET = re.compile(r"\b([a-z]{3}-[a-z]{4}-[a-z]{3})\b")
+def reuniao(espera=25.0):
+    """Reunião nova no Google Meet (meet.google.com/new, na sua conta do navegador) e o link copiado.
+    O código da sala aparece no título da aba ("Meet - abc-defg-hij"); os que já estavam abertos não contam."""
+    antes = {c for _, t, _ in janelas() for c in MEET.findall(t)}
+    os.startfile("https://meet.google.com/new")
+    ini = time.time(); fim = ini + espera; tentou_barra = False
+    while time.time() < fim:
+        time.sleep(0.3)
+        for _, t, _ in janelas():
+            for c in MEET.findall(t):
+                if c not in antes:
+                    link = f"https://meet.google.com/{c}"
+                    print(f"[meet] {link} (pelo título da aba)")
+                    return "Reunião criada. O link está copiado, é só colar." if copiar(link) else f"Reunião criada, mas não consegui copiar. O código é {' '.join(c)}."
+        # plano B: o título não mostrou o código -> copia o endereço da aba do Meet que está na frente (Ctrl+L, Ctrl+C)
+        if not tentou_barra and time.time() - ini > 6:
+            h = u32.GetForegroundWindow(); n = u32.GetWindowTextLengthW(h); b = ctypes.create_unicode_buffer(n + 1); u32.GetWindowTextW(h, b, n + 1)
+            pid = wintypes.DWORD(); u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+            try: proc = psutil.Process(pid.value).name().lower()
+            except psutil.Error: proc = ""
+            if proc in NAVEGADORES and "meet" in b.value.lower() and not em_jogo():
+                tentou_barra = True
+                for combo in ("ctrl+l", "ctrl+c"): tecla(combo); time.sleep(0.2)
+                tecla("esc"); m = re.search(r"meet\.google\.com/([a-z]{3}-[a-z]{4}-[a-z]{3})", colado() or "")
+                if m and m.group(1) not in antes:
+                    print(f"[meet] https://meet.google.com/{m.group(1)} (pela barra de endereço)")
+                    copiar(f"https://meet.google.com/{m.group(1)}"); return "Reunião criada. O link está copiado, é só colar."
+    return "Abri o Meet, mas não peguei o link. Se ele pediu login, entra na sua conta Google e me pede de novo."
+
+FUNCOES = {"reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
            "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 

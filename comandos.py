@@ -133,9 +133,24 @@ def tira_enrolacao(t):
         if fim and (len(fim.split()) >= 2 or not _MUSICA.match(fim)): t = fim  # "pausa aí" -> "pausa"; "toca agora" fica (pode ser a música "Agora")
     return t.strip()
 
+def _pede_reuniao(t):
+    """"cria uma reunião", "me dá um link do meet", "quero fazer uma call rapidinho", "new meeting"... (não: "marca pra amanhã", "entra/sai/cancela a reunião", "abre o meet")."""
+    t = tira_enrolacao(t)
+    if re.search(r"\b(?:amanha|hoje|depois|as \d|dia \d|segunda|terca|quarta|quinta|sexta|sabado|domingo|semana|mes|agend\w*|marc\w*|cancel\w*|entr[ao]\w*|sai|sair|fech\w*|quando|qual|minha|tocar?|toque)\b", t): return False
+    for _ in range(3):
+        t = re.sub(r"\s+(?:e|pra|para)\s+(?:me\s+)?(?:copia|passa|manda|da|envia|coloca)\w*\s+(?:o\s+)?link(?:\s+(?:pra mim|ai))?$", "", t)
+        t = re.sub(r"\s+(?:rapid[ao]|rapidinho|agora|ai|pra mim|para mim|ja|urgente|por favor)$", "", t).strip()
+    t = re.sub(r"^(?:me|eu|a gente|nos)\s+", "", t)
+    t = re.sub(r"^(?:quero|queria|preciso(?:\s+de)?|vamos|bora)\s+(?:fazer\s+|criar\s+|abrir\s+|comecar\s+|ter\s+|um[a]?\s+(?=link))?", "cria ", t)
+    return re.fullmatch(r"(?:(?:cri|abr|fa[zc]|faz|inici|comec|ger|mont|bot|po[ei]|d[ae]|mand|envi|start|create|make|open|new)\w*\s+)?"
+                        r"(?:um[a]?\s+|a\s+(?=meeting)|an?\s+)?(?:nov[ao]\s+|outr[ao]\s+|new\s+)?"
+                        r"(?:reuniao|call|chamada de video|videochamada|sala|meet|meeting|link\s+(?:do|de|da|pra|pro|para)\s+(?:o\s+|a\s+|uma\s+)?(?:meet|reuniao|call))"
+                        r"(?:\s+(?:nov[ao]|rapida))?(?:\s+(?:no|do|pelo|pro|de|on)\s+(?:google\s+)?meet)?", t) is not None and not re.fullmatch(r"(?:meet|reuniao|call|sala|meeting)", t)
+
 CUMPRIMENTO = r"(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fala|opa|salve|bom dia|boa tarde|boa noite|ou so|so|jarvis|tudo bem|beleza|blz)"
 def um(t):
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
+    if _pede_reuniao(t): return ("reuniao", {})  # Meet novo + link copiado (marcar com data e hora é outra coisa: vai pra IA)
     if re.fullmatch(r"(?:desliga|apaga|desligar|apagar)\w* (?:o |a )?(?:monitor|tela|telas|monitores)(?: ai| pra mim)?", t):
         return ("responder", {"texto": "Desligar o monitor eu ainda não sei fazer."})  # a IA local trocava por "desligar o ar"
     if re.fullmatch(r"(?:sei la\s*)?(?:faz|faca|fazer|faça) (?:alguma coisa|qualquer coisa|algo)(?: ai)?|sei la", t):

@@ -75,6 +75,7 @@ def _detalhes(texto):
         return {"icone": "nota"}
     if acao == "volume":
         v = re.search(r"(\d+)", texto); return {"icone": "falante", "grande": f"{v.group(1)}%" if v else None}
+    if acao == "reuniao": return {"icone": "camera" if t.startswith("reuniao criada") else "alerta"}
     if acao == "atalho":
         return {"icone": "gravar" if re.search(r"clip|grav|replay", norm(str(args.get("nome", "")) + " " + t)) else "teclado"}
     return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "hora": "relogio", "data": "relogio",

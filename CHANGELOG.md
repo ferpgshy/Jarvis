@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.58
+- "Cria uma reunião": abre uma reunião nova no Google Meet (na sua conta do navegador) e deixa o link copiado, é só colar. Entende "faz uma call no meet", "me dá um link de reunião", "nova reunião", "new meeting"...
+
 ## 1.0.57
 - Mais rápido: comando curto ("pausa", "volume em 30", "clipa") responde ~0,4 s depois que você para de falar; reconhecimento e voz ficam carregados 30 min.
 - IA começa a falar em ~2 s (fala enquanto escreve) e já age enquanto escreve; ela também é carregada no "Ei Jarvis".
