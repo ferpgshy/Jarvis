@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.52
+- "Aumenta mais", "abaixa um pouco" sem dizer o quê: resposta na hora por regra (antes ia pra IA e demorava).
+- "Aumenta o volume do Spotify" sobe o Spotify (antes tocava uma música chamada "Volume").
+
 ## 1.0.51
 - Continua no mesmo alvo: "aumenta mais", "mais um pouco", "abaixa", "de novo" logo depois de mexer no volume do Spotify (ou do ar) continuam nele, não no volume do sistema.
 - "Deixa o Spotify em 30" ajusta o volume do Spotify (antes tentava tocar uma música).

@@ -135,6 +135,8 @@ def tira_enrolacao(t):
 
 def um(t):
     t = tira_enrolacao(t)
+    m = re.fullmatch(rf"(aument\w*|sob\w*|abaix\w*|diminu\w*|baix\w*)(?: (?:o |a )?(?:volume|som))?(?: d[oa] ({APPS_SOM}))?(?: (?:mais|mais um pouco|um pouco|um pouquinho|um pouco mais|mais ainda|ainda mais))?", t)
+    if m: return ("volume", {"delta": 10 if re.match(r"aument|sob", m.group(1)) else -10, "app": m.group(2)})  # "aumenta o volume do spotify" antes TOCAVA a música "Volume"  # "aumenta mais" sem dizer o quê: regra, não IA (lenta)
     m = re.fullmatch(rf"(?:deix|coloc|bot|po[en]|mud|ajust)\w* (?:o |a )?(?:volume|som)? ?(?:d[oa] )?({APPS_SOM}) (?:em|no|na|pra|para|a) (\d+)(?: ?%| por cento)?", t)
     if m: return ("volume", {"valor": min(int(m.group(2)), 100), "app": m.group(1)})  # "deixa o spotify em 30" (antes tocava "Spotify em 30")
     f = re.fullmatch

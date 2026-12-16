@@ -207,3 +207,13 @@ class Parar(unittest.TestCase):  # comandos de cancelar o que ele está fazendo 
         for t in ["esquece", "esquece isso", "deixa pra lá", "para de falar", "cala a boca", "silêncio", "chega", "nada não", "cancela isso", "para o que você está fazendo", "Ei Jarvis, esquece", "deixa quieto"]:
             self.assertEqual(interpretar(t), [("parar", {})], t)
         self.assertEqual(interpretar("cancela")[0][0], "cancelar"); self.assertEqual(interpretar("para a música")[0][0], "midia")
+
+
+class VolumeSemObjeto(unittest.TestCase):
+    """"Aumenta mais" ia pra IA (segundos); "aumenta o volume do spotify" tocava a música "Volume"."""
+    def test_regra(self):
+        casos = {"aumenta mais": ("volume", {"delta": 10, "app": None}), "abaixa um pouco": ("volume", {"delta": -10, "app": None}),
+                 "aumenta o volume do spotify": ("volume", {"delta": 10, "app": "spotify"}), "abaixa o som do discord": ("volume", {"delta": -10, "app": "discord"}),
+                 "deixa o spotify em 30": ("volume", {"valor": 30, "app": "spotify"})}
+        for frase, esperado in casos.items():
+            with self.subTest(frase=frase): self.assertEqual(interpretar(frase), [esperado])
