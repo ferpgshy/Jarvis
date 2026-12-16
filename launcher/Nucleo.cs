@@ -192,6 +192,15 @@ static class N
     [DllImport("kernel32")] static extern bool SetEvent(IntPtr h);
     [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
 
+    /// Abre/fecha o núcleo (esfera) no Jarvis que está rodando, pelo evento com nome que ele escuta. false: Jarvis não está rodando.
+    public static bool AlternarNucleo()
+    {
+        EventWaitHandle ev;
+        if (!EventWaitHandle.TryOpenExisting("Local\\JarvisNucleo", out ev)) return false;
+        using (ev) ev.Set();
+        return true;
+    }
+
     public static bool JarvisRodando()
     {
         var h = OpenMutex(0x00100000, false, "Local\\JarvisAssistenteVoz");

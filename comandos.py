@@ -97,6 +97,8 @@ def um(t):
     base = (t[:tempo.start()] + t[tempo.end():]).strip() if tempo else t
     # ar-condicionado (LG ThinQ)
     AR = r"(?:o\s+)?ar(?:\s*-?\s*condicionado)?"
+    if re.search(r"\bnucleo\b|\brede neural\b|\besfera\b", t) and not re.search(r"\b(?:toca|tocar|pesquis|procur|google|youtube)\b", t):  # "mostra o núcleo", "fecha a esfera"
+        return ("nucleo", {"abrir": not re.search(r"\b(?:fech|escond|tira|some|sai|desativ|deslig)\w*", t)})
     r = _ar(t, seg)
     if r: return r
     if f(rf"(?:liga|ligar|ligue|acende|acenda)\s+{AR}", t): return ("ar", {"cmd": "ligar"})

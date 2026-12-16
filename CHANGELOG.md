@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.39
+- Ilha nova: ícone pra cada tipo de resposta (clima com chuva ou sol, ar com floco ou vento, timer, clipe, volume, música, YouTube, erro…), número em destaque ("24°", "22°", "30%"), o ícone REAL do programa que ele abriu e a capa real da música. "Pensando" em âmbar quando a resposta demora e aviso de call mutada enquanto ele ouve.
+- Núcleo: uma esfera de rede neural que flutua na área de trabalho e reage ao vivo: ondula com o volume do seu microfone, fica âmbar e gira com anéis enquanto pensa, pulsa com cada sílaba da fala e treme em vermelho no erro. Abre com "Ei Jarvis, mostra o núcleo" ou no botão "Ver o núcleo" do launcher; arrasta com o mouse, duplo clique fecha. Sem placa de vídeo: 30 quadros/s com cerca de 1% do processador, e fechada não gasta nada.
+
 ## 1.0.38
 - Ar LG completo, conferido no perfil do aparelho na API: modo (frio, quente, ventilar, secar), ventilação (baixa a alta, automática, vento natural, nível 1 a 5), aleta subindo e descendo, luz do painel, meio grau ("ar em 22 e meio"), desligar daqui a X tempo, ligar e desligar num horário ("às 7 da manhã", "às 11 da noite") e cancelar o timer.
 - Qualquer jeito de falar: testado com 22.145 frases geradas (verbos, ordem, "por favor", "Ei Jarvis", hífen, sem acento). "Mudar o modo do ar-condicionado para ventilador" ia pra IA, demorava e falhava.

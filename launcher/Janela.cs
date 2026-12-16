@@ -164,7 +164,7 @@ class Janela : Form
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
     Botao bProcurar;
-    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bAr, bDesinstalar, bAbrirWin, bDormir, bConfig; Label lFale; bool? acordado; bool dormindo;
+    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bAr, bDesinstalar, bAbrirWin, bDormir, bConfig, bNucleo; Label lFale; bool? acordado; bool dormindo;
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
 
@@ -224,8 +224,10 @@ class Janela : Form
 
     void MontaPrincipal()
     {
-        orbe = new Orbe { Location = new Point(S(28), S(80)), Size = new Size(S(280), S(280)), BackColor = Cor.Fundo }; Controls.Add(orbe);
-        lFale = Rotulo(this, "Fale \"Ei Jarvis\"", 11, false, Cor.Sub, S(28), S(380), S(280), S(26)); lFale.TextAlign = ContentAlignment.MiddleCenter;
+        orbe = new Orbe { Location = new Point(S(43), S(76)), Size = new Size(S(250), S(250)), BackColor = Cor.Fundo }; Controls.Add(orbe);
+        lFale = Rotulo(this, "Fale \"Ei Jarvis\"", 11, false, Cor.Sub, S(28), S(340), S(280), S(26)); lFale.TextAlign = ContentAlignment.MiddleCenter;
+        bNucleo = NovoBotao(this, "Ver o núcleo", Botao.Estilo.Normal, S(64), S(386), S(208), S(34), 9); bNucleo.Visible = false;  // esfera na área de trabalho
+        bNucleo.Click += (s, e) => { if (!N.AlternarNucleo()) lStatus.Text = "O Jarvis precisa estar acordado pra mostrar o núcleo."; };
         bAbrirWin = NovoBotao(this, "", Botao.Estilo.Normal, S(64), S(430), S(208), S(34), 9); bAbrirWin.Visible = false;
         bAbrirWin.Click += (s, e) => { N.DefineAbrirComWindows(!N.AbreComWindows()); AtualizaAbrirWin(); };
         bDormir = NovoBotao(this, "Fazer o Jarvis dormir", Botao.Estilo.Normal, S(64), S(474), S(208), S(34), 9); bDormir.Visible = false;
@@ -266,7 +268,7 @@ class Janela : Form
         if (acordado.HasValue && r == acordado.Value && bDormir.Visible == (r && !ocupado)) return;
         acordado = r; orbe.Ativo = r || !N.Instalado();
         lFale.Text = !N.Instalado() ? "Fale \"Ei Jarvis\"" : r ? "Acordado: fale \"Ei Jarvis\"" : "Dormindo";
-        bDormir.Visible = r && !ocupado;
+        bDormir.Visible = r && !ocupado; bNucleo.Visible = r && !ocupado;
     }
 
     /// Fecha só o Jarvis (igual a falar "Ei Jarvis, dormir"); o PC não é tocado.

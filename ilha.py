@@ -8,6 +8,10 @@ from ctypes import wintypes as W
 import numpy as np
 
 BRANCO, CINZA, CIANO, VERDE, VERMELHO, AMARELO = (245, 245, 247), (142, 142, 147), (34, 211, 238), (48, 209, 88), (255, 69, 58), (255, 214, 10)
+AMBAR, LARANJA, GELO, NUVEM, SOL = (255, 181, 71), (255, 138, 92), (127, 227, 255), (201, 214, 226), (255, 194, 74)
+COR_ICONE = {"check": VERDE, "sol": SOL, "sol_nuvem": SOL, "nuvem": NUVEM, "chuva": GELO, "tempestade": AMARELO, "floco": GELO, "vento": GELO, "gota": GELO,
+             "power": GELO, "nota": VERDE, "falante": BRANCO, "relogio": AMBAR, "gravar": (255, 77, 94), "teclado": BRANCO, "camera": BRANCO, "globo": GELO,
+             "play": (255, 77, 94), "janela": BRANCO, "x": CINZA, "alerta": VERMELHO, "estrela": AMBAR, "mic_off": LARANJA, "lua": GELO}
 CAPAS = [(216, 90, 48), (127, 119, 221), (29, 158, 117), (212, 83, 126), (55, 138, 221), (186, 117, 23)]
 FONTE = "Segoe UI Variable Text"
 
@@ -45,7 +49,7 @@ class Ilha:
     def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal"):
         s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0)
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
-        s.nivel_mic = 0.0; s.musica = None; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
+        s.nivel_mic = 0.0; s.musica = None; s.capa = None; s.capa_cor = None; s.mudo_on = False; s.extra = {}; s._escalas = {}; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
         if info_musica: threading.Thread(target=s._vigia_musica, daemon=True, name="ilha-musica").start()
 
@@ -57,9 +61,11 @@ class Ilha:
     def ouvindo(s): s._poe("ouvindo", "")
     def nivel(s, v): s.nivel_mic = v
     def entendi(s, texto): s._poe("entendi", texto)
-    def resposta(s, texto):
-        if texto: s._poe("resposta", texto)
-    def erro(s, texto): s._poe("erro", texto)
+    def resposta(s, texto, icone=None, img=None, grande=None):
+        """icone: nome de COR_ICONE (desenhado); img: numpy RGBA (ícone real do app); grande: número em destaque ("24°")."""
+        if texto: s._poe("resposta", (texto, {"icone": icone, "img": img, "grande": grande}))
+    def erro(s, texto, *_a, **_k): s._poe("erro", (texto, {"icone": "alerta"}))
+    def mudo(s, ligado): s.mudo_on = bool(ligado)  # call mutada: aparece um aviso enquanto ele ouve
     def ocioso(s, depois=2.5): s._poe("ocioso", depois)
 
     def _vigia_musica(s):
@@ -69,6 +75,13 @@ class Ilha:
             except Exception: m = None
             s.musica = m if m and m.get("tocando") else None
             chave = (m or {}).get("titulo")
+            if s.musica and chave != ultimo:
+                try:
+                    import icones
+                    img = icones.de_bytes(m.get("capa"), 160)
+                    s.capa = icones.arredonda(img, 160 * 0.2) if img is not None else None
+                    s.capa_cor = tuple(int(v) for v in (img[..., :3].reshape(-1, 3).mean(0) * 255 * 1.4).clip(60, 255)) if img is not None else None
+                except Exception: s.capa = s.capa_cor = None
             if s.musica and chave != ultimo: s.q.put(("musica_nova", "")); ultimo = chave
             time.sleep(2)
 
@@ -142,22 +155,27 @@ class Ilha:
         if e == "online":
             sub = " · ".join(s.dado) if s.dado else ""; t1 = s._mede("Jarvis online", 10.5, True); t2 = s._mede(sub, 8.5, False) if sub else (0, 0)
             tw = min(max(t1[0], t2[0]), MAXW - 2 * P - D - V); w = max(s.MIN * k, 2 * P + D + V + tw)
-            return w, (56 if sub else 34) * k, tw
+            return w, (56 if sub else 34) * k, tw, D + V
         if e in ("resposta", "erro"):
-            lv = MAXW - 2 * P - D - V; tw, th = s._mede(s.dado, 10.5, False)
-            if tw <= lv: return max(s.MIN * k, 2 * P + D + V + tw), 38 * k, tw
+            ex = s.extra or {}; G = (30 if ex.get("grande") else 24 if ex.get("img") is not None else 20) * k
+            esq = G + V + ((s._mede(ex["grande"], 17, True)[0] + V) if ex.get("grande") else 0)
+            base = (54 if ex.get("grande") else 44 if ex.get("img") is not None else 38) * k
+            lv = MAXW - 2 * P - esq; tw, th = s._mede(s.dado, 10.5, False)
+            if tw <= lv: return max(s.MIN * k, 2 * P + esq + tw), base, tw, esq
             th2 = min(s._mede(s.dado, 10.5, False, lv)[1], th * 2)  # no máximo 2 linhas
-            return MAXW, th2 + 22 * k, lv
+            return MAXW, max(base, th2 + 22 * k), lv, esq
         if e == "entendi":
             lv = MAXW - 2 * P; tw, th = s._mede(s.dado, 10.5, False); lw = s._mede("Você disse", 8.5, False)[0]
-            if max(tw, lw) <= lv: return max(s.MIN * k, 2 * P + max(tw, lw)), 56 * k, max(tw, lw)
+            if max(tw, lw) <= lv: return max(s.MIN * k, 2 * P + max(tw, lw)), 56 * k, max(tw, lw), 0
             th2 = min(s._mede(s.dado, 10.5, False, lv)[1], th * 2)
-            return MAXW, th2 + 38 * k, lv
-        return 0.0, 0.0, 0.0
+            return MAXW, th2 + 38 * k, lv, 0
+        if e == "pensando":
+            tw = s._mede("Pensando", 10.5, True)[0]; return 2 * P + 16 * k + V + tw, 36 * k, tw, 16 * k + V
+        return 0.0, 0.0, 0.0, 0
 
     def _alvo(s):
         k, e = s.k, s.estado
-        if e in ("online", "resposta", "erro", "entendi"): return s._layout()[:2]
+        if e in ("online", "resposta", "erro", "entendi", "pensando"): return s._layout()[:2]
         if e == "ouvindo": return 240 * k, 36 * k
         if e == "musica_expandida": return 380 * k, 112 * k
         if e == "musica": return 260 * k, 32 * k
@@ -174,8 +192,11 @@ class Ilha:
             if ev == "musica_nova":
                 if s.estado in ("oculto", "musica"): s.estado, s.ate, s.t0 = "musica_expandida", agora + 4, agora
                 continue
+            s.extra = {}
+            if isinstance(dado, tuple): dado, s.extra = dado
             s.estado, s.dado, s.t0 = ev, dado, agora
             s.ate = (agora + (6 if dado else 2.5)) if ev == "online" else 0.0  # só a abertura some sozinha; o resto espera o "ocioso"
+        if s.estado == "entendi" and agora - s.t0 > 1.1: s.estado, s.t0 = "pensando", agora  # demorou: é a IA pensando
         if s.ate and agora >= s.ate: s.estado, s.ate = ("musica" if s.musica and s.musica_sempre else "oculto"), 0.0
         if s.estado == "musica" and not s.musica: s.estado = "oculto"
         if s.estado == "oculto" and s.musica and s.musica_sempre and not s.em_jogo(): s.estado = "musica"
@@ -190,7 +211,7 @@ class Ilha:
         if s.estado == "oculto" and s.w < 6 and abs(s.vw) < 0.5:
             s.w = s.h = s.vw = s.vh = 0.0; s._mostra(False); s._timer(100); return
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
-        anima = s.estado in ("ouvindo", "musica", "musica_expandida")
+        anima = s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi")
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
@@ -241,6 +262,83 @@ class Ilha:
     def _ret(s, x0, y0, x1, y1, r, cor):
         X, Y = s.camada[0], s.camada[1]; s._pinta(s._rret(X, Y, x0, y0, x1, y1, r), cor)
 
+    def _linha(s, x0, y0, x1, y1, esp, cor):
+        """Traço com pontas redondas (distância ao segmento): bordas lisas."""
+        X, Y = s.camada[0], s.camada[1]; dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy or 1e-6
+        t = np.clip(((X - x0) * dx + (Y - y0) * dy) / L2, 0, 1)
+        s._pinta(np.clip(0.5 - (np.hypot(X - (x0 + t * dx), Y - (y0 + t * dy)) - esp / 2), 0, 1), cor)
+
+    def _anel(s, cx, cy, r, esp, cor, a0=None, a1=None):
+        """Anel (ou arco de a0 a a1, em radianos, sentido horário a partir das 3h)."""
+        X, Y = s.camada[0], s.camada[1]; m = np.clip(0.5 - (np.abs(np.hypot(X - cx, Y - cy) - r) - esp / 2), 0, 1)
+        if a0 is not None:
+            ang = np.mod(np.arctan2(Y - cy, X - cx) - a0, 2 * math.pi); m = m * (ang <= np.mod(a1 - a0, 2 * math.pi))
+        s._pinta(m, cor)
+
+    def _imagem(s, x, y, img, lado):
+        """Compõe uma imagem RGBA pré-multiplicada (ícone do app, capa) com o canto em (x, y), no tamanho lado x lado."""
+        chave = (id(img), int(lado))
+        if chave not in s._escalas:
+            import icones
+            if len(s._escalas) > 24: s._escalas.clear()
+            s._escalas[chave] = icones.redimensiona(img, int(lado))
+        im = s._escalas[chave]; X, Y, C, A, bx0, by1 = s.camada
+        ix, iy = int(round(x)) - bx0, int(round(y)); h, w = im.shape[:2]
+        x0, y0, x1, y1 = max(ix, 0), max(iy, 0), min(ix + w, C.shape[1]), min(iy + h, C.shape[0])
+        if x1 <= x0 or y1 <= y0: return
+        sub = im[y0 - iy:y1 - iy, x0 - ix:x1 - ix]; a = sub[..., 3:]
+        C[y0:y1, x0:x1] = sub[..., :3] + C[y0:y1, x0:x1] * (1 - a); A[y0:y1, x0:x1] = a[..., 0] + A[y0:y1, x0:x1] * (1 - a[..., 0])
+
+    def _icone(s, nome, cx, cy, tam, cor=None):
+        """Ícones de traço desenhados por distância (bordas lisas), numa grade de 24 como os ícones de UI."""
+        u = tam / 24; cor = cor or COR_ICONE.get(nome, BRANCO); e = 2.1 * u; L = lambda x0, y0, x1, y1, c=cor, es=e: s._linha(cx + (x0 - 12) * u, cy + (y0 - 12) * u, cx + (x1 - 12) * u, cy + (y1 - 12) * u, es, c)
+        O = lambda x, y, r, c=cor: s._circ(cx + (x - 12) * u, cy + (y - 12) * u, r * u, c)
+        R = lambda x, y, r, c=cor, es=e, a0=None, a1=None: s._anel(cx + (x - 12) * u, cy + (y - 12) * u, r * u, es, c, a0, a1)
+        Q = lambda x0, y0, x1, y1, r, c=cor: s._ret(cx + (x0 - 12) * u, cy + (y0 - 12) * u, cx + (x1 - 12) * u, cy + (y1 - 12) * u, r * u, c)
+        def nuvem(dy=0, c=NUVEM): O(8.5, 14 + dy, 4.2, c); O(13.5, 11.5 + dy, 5.3, c); O(17.5, 14.5 + dy, 3.6, c); Q(6, 14 + dy, 20, 18.2 + dy, 2.1, c)
+        if nome == "check": L(5, 12.5, 10, 17.5, es=2.6 * u); L(10, 17.5, 19, 7, es=2.6 * u)
+        elif nome == "sol":
+            O(12, 12, 4.6)
+            for i in range(8): a = i * math.pi / 4; L(12 + 7.2 * math.cos(a), 12 + 7.2 * math.sin(a), 12 + 9.6 * math.cos(a), 12 + 9.6 * math.sin(a))
+        elif nome == "sol_nuvem":
+            O(8.5, 8.5, 3.6, SOL)
+            for i in range(6): a = math.pi * (0.75 + i * 0.3); L(8.5 + 5.6 * math.cos(a), 8.5 + 5.6 * math.sin(a), 8.5 + 7.4 * math.cos(a), 8.5 + 7.4 * math.sin(a), SOL)
+            nuvem(2)
+        elif nome == "nuvem": nuvem()
+        elif nome == "chuva":
+            nuvem(-3)
+            for x in (8, 12, 16): L(x, 18.5, x - 1.2, 21.5, GELO)
+        elif nome == "tempestade": nuvem(-3); L(13, 15.5, 10.5, 19.5, AMARELO); L(10.5, 19.5, 13.5, 19.5, AMARELO); L(13.5, 19.5, 11, 23, AMARELO)
+        elif nome == "floco":
+            L(12, 2.5, 12, 21.5); L(3.8, 7.3, 20.2, 16.7); L(20.2, 7.3, 3.8, 16.7)
+            for a in range(6):
+                t = a * math.pi / 3 - math.pi / 2; px, py = 12 + 6.5 * math.cos(t), 12 + 6.5 * math.sin(t)
+                for d in (-0.6, 0.6): L(px, py, px + 2.6 * math.cos(t + math.pi + d), py + 2.6 * math.sin(t + math.pi + d), es=1.6 * u)
+        elif nome == "vento": L(3, 8, 15, 8); L(3, 12, 19, 12); L(3, 16, 12, 16); R(15, 5.5, 2.5, a0=-math.pi / 2, a1=math.pi / 2); R(19, 9.5, 2.5, a0=-math.pi / 2, a1=math.pi / 2)
+        elif nome == "gota": O(12, 15, 5.2); L(12, 3.5, 7.3, 13, es=2.4 * u); L(12, 3.5, 16.7, 13, es=2.4 * u); Q(9.5, 7, 14.5, 13, 1, cor)
+        elif nome == "power": R(12, 13, 7.5, a0=-math.pi / 2 + 0.75, a1=-math.pi / 2 - 0.75); L(12, 3, 12, 11)
+        elif nome == "nota": O(8, 17.5, 3.4); L(11, 17.5, 11, 4.5); L(11, 4.5, 18, 6.5); L(18, 6.5, 18, 9.5)
+        elif nome == "falante":
+            Q(3.5, 9, 8, 15, 1); L(8, 9.5, 13, 5); L(13, 5, 13, 19); L(13, 19, 8, 14.5); Q(7, 8.5, 12.5, 15.5, 0.5)
+            R(13, 12, 4.5, a0=-0.8, a1=0.8); R(13, 12, 8, a0=-0.8, a1=0.8)
+        elif nome == "relogio": R(12, 12, 8.8); L(12, 12, 12, 7); L(12, 12, 15.5, 14)
+        elif nome == "gravar": R(12, 12, 9, c=(110, 30, 40)); O(12, 12, 5.5)
+        elif nome == "teclado":
+            Q(2.5, 6, 21.5, 18, 2.5); Q(4.3, 7.8, 19.7, 16.2, 1.2, (0, 0, 0))
+            for y in (10, 13):
+                for x in (6.5, 9.5, 12.5, 15.5, 18): O(x, y, 0.9)
+            L(8, 15.6, 16, 15.6, es=1.4 * u)
+        elif nome == "camera": Q(2.5, 7, 21.5, 19, 2.5); Q(4.3, 8.8, 19.7, 17.2, 1.2, (0, 0, 0)); Q(8, 4.5, 16, 8, 1); R(12, 13, 3.6)
+        elif nome == "globo": R(12, 12, 9); L(3.5, 12, 20.5, 12, es=1.6 * u); L(12, 3, 12, 21, es=1.6 * u); R(12, 12, 4.5, es=1.6 * u, a0=-math.pi / 2, a1=math.pi / 2); R(12, 12, 4.5, es=1.6 * u, a0=math.pi / 2, a1=3 * math.pi / 2)
+        elif nome == "play": Q(2.5, 5.5, 21.5, 18.5, 5); L(10, 8.8, 10, 15.2, BRANCO, 2.4 * u); L(10, 8.8, 15.5, 12, BRANCO, 2.4 * u); L(10, 15.2, 15.5, 12, BRANCO, 2.4 * u); Q(10, 10, 12.5, 14, 0.5, BRANCO)
+        elif nome == "janela": Q(3, 4.5, 21, 19.5, 2.5); Q(4.8, 8.6, 19.2, 17.7, 1, (0, 0, 0))
+        elif nome == "x": L(6, 6, 18, 18, es=2.6 * u); L(18, 6, 6, 18, es=2.6 * u)
+        elif nome == "alerta": L(12, 3.5, 21, 19.5); L(21, 19.5, 3, 19.5); L(3, 19.5, 12, 3.5); L(12, 9.5, 12, 14); O(12, 16.8, 1.3)
+        elif nome == "estrela": L(12, 3, 12, 21, es=2.4 * u); L(3, 12, 21, 12, es=2.4 * u); O(12, 12, 3.2); L(6.5, 6.5, 17.5, 17.5, es=1.2 * u); L(17.5, 6.5, 6.5, 17.5, es=1.2 * u)
+        elif nome == "mic_off": Q(9, 3, 15, 15, 3); R(12, 11, 7, a0=0, a1=math.pi); L(12, 18, 12, 21); L(4, 4, 20, 20, es=2.4 * u)
+        elif nome == "lua": O(12, 12, 8.5); O(16, 8.5, 7.5, (0, 0, 0))
+        else: L(5, 12.5, 10, 17.5, es=2.6 * u); L(10, 17.5, 19, 7, es=2.6 * u)
+
     def _texto(s, itens):
         """itens: (texto, x0, y0, x1, y1, tam, negrito, cor, flags). Desenha branco no buffer de texto e usa como máscara (suavizado pelo Windows)."""
         por_cor = {}
@@ -266,17 +364,23 @@ class Ilha:
         k = s.k; t = time.time() - s.t0; meio = h / 2; e = s.estado
         UMA, MEIO_V, DIR, QUEBRA, RET = 0x20 | 0x8000, 0x04, 0x02, 0x10, 0x8000 | 0x2000  # SINGLELINE|END_ELLIPSIS, VCENTER, RIGHT, WORDBREAK, END_ELLIPSIS|EDITCONTROL
         P, D, V = s.PAD * k, s.PONTO * k, s.VAO * k; CENTRO = 0x01
-        if e in ("online", "resposta", "erro"):
-            _, _, tw = s._layout(); esq = (x0 + x1) / 2 - (D + V + tw) / 2  # grupo ponto + texto centralizado
-            tx0, tx1 = esq + D + V, esq + D + V + tw + 2
+        if e in ("online", "resposta", "erro", "pensando"):
+            _, _, tw, lado_esq = s._layout(); esq = (x0 + x1) / 2 - (lado_esq + tw) / 2  # grupo ícone + texto centralizado
+            tx0, tx1 = esq + lado_esq, esq + lado_esq + tw + 2
         if e == "online":
             cor = VERDE if not s.dado else AMARELO; y1 = 17 * k if s.dado else meio
             s._circ(esq + D / 2, y1, D / 2 + 0.5 * k, cor)
             itens = [("Jarvis online", tx0, y1 - 11 * k, tx1, y1 + 11 * k, 10.5, True, BRANCO, UMA | MEIO_V)]
             if s.dado: itens.append((" · ".join(s.dado), tx0, 29 * k, tx1, 47 * k, 8.5, False, CINZA, UMA | MEIO_V))
             s._texto(itens)
+        elif e == "pensando":
+            ang = t * 7; s._anel(esq + 8 * k, meio, 6.5 * k, 2.2 * k, (60, 42, 12)); s._anel(esq + 8 * k, meio, 6.5 * k, 2.2 * k, AMBAR, ang, ang + 1.9)
+            brilho = 0.55 + 0.45 * math.sin(t * 4.5); cor = tuple(int(c * (0.6 + 0.4 * brilho)) for c in (255, 217, 160))
+            s._texto([("Pensando", tx0, 0, tx1, h, 10.5, True, cor, UMA | MEIO_V)])
         elif e == "ouvindo":
             raio = (5.5 + 1.8 * math.sin(t * 6)) * k; s._circ(x0 + 25 * k, meio, raio, CIANO)
+            s._anel(x0 + 25 * k, meio, raio + (3 + 4 * ((t * 1.4) % 1)) * k, 1.4 * k, tuple(int(c * (1 - (t * 1.4) % 1)) for c in CIANO))  # onda saindo do ponto
+            if s.mudo_on: s._icone("mic_off", x0 + 48 * k, meio, 15 * k)  # a call está mutada enquanto você fala
             s._texto([("Ouvindo", x0, 0, x1, h, 10.5, True, BRANCO, UMA | MEIO_V | 0x01)])  # 0x01 = centro
             alvo = min(1.0, s.nivel_mic * 14)
             for i in range(5):
@@ -287,16 +391,29 @@ class Ilha:
             s._texto([("Você disse", x0 + P, 10 * k, x1 - P, 26 * k, 8.5, False, CINZA, UMA | CENTRO),
                       (s.dado, x0 + P, 28 * k, x1 - P, h - 6 * k, 10.5, False, BRANCO, QUEBRA | RET | CENTRO)])
         elif e in ("resposta", "erro"):
-            uma = h < 50 * k; s._circ(esq + D / 2, meio if uma else 21 * k, D / 2, VERDE if e == "resposta" else VERMELHO)
-            s._texto([(s.dado, tx0, 0 if uma else 11 * k, tx1, h if uma else h - 9 * k, 10.5, False, BRANCO, (UMA | MEIO_V) if uma else (QUEBRA | RET))])
+            ex = s.extra or {}; G = (30 if ex.get("grande") else 24 if ex.get("img") is not None else 20) * k
+            uma = s._mede(s.dado, 10.5, False)[0] <= tw + 1
+            if ex.get("img") is not None: s._imagem(esq, meio - G / 2, ex["img"], G)
+            else: s._icone(ex.get("icone") or ("alerta" if e == "erro" else "check"), esq + G / 2, meio, G)
+            itens = []
+            if ex.get("grande"):
+                gw = s._mede(ex["grande"], 17, True)[0]; itens.append((ex["grande"], esq + G + V, 0, esq + G + V + gw + 2, h, 17, True, BRANCO, UMA | MEIO_V))
+            if uma: itens.append((s.dado, tx0, 0, tx1, h, 10.5, False, BRANCO, UMA | MEIO_V))
+            else:
+                th = min(s._mede(s.dado, 10.5, False, tw)[1], s._mede(s.dado, 10.5, False)[1] * 2); itens.append((s.dado, tx0, meio - th / 2, tx1, meio + th / 2 + 2, 10.5, False, BRANCO, QUEBRA | RET))
+            s._texto(itens)
         elif e == "musica" and s.musica:
-            lado = 20 * k; cor = s._capa(x0 + 12 * k, meio - lado / 2, lado, s.musica.get("titulo"))
-            s._texto([("♪", x0 + 12 * k, meio - lado / 2, x0 + 12 * k + lado, meio + lado / 2, 8, True, BRANCO, UMA | MEIO_V | 0x01)])
+            lado = 20 * k
+            if s.capa is not None: s._imagem(x0 + 12 * k, meio - lado / 2, s.capa, lado); cor = s.capa_cor or CIANO
+            else:
+                cor = s._capa(x0 + 12 * k, meio - lado / 2, lado, s.musica.get("titulo"))
+                s._texto([("♪", x0 + 12 * k, meio - lado / 2, x0 + 12 * k + lado, meio + lado / 2, 8, True, BRANCO, UMA | MEIO_V | 0x01)])
             s._onda(x1 - 34 * k, meio, cor, t)
         elif e == "musica_expandida" and s.musica:
-            m = s.musica; lado = 52 * k; cor = s._capa(x0 + 18 * k, 12 * k, lado, m.get("titulo"))
-            s._texto([("♪", x0 + 18 * k, 12 * k, x0 + 18 * k + lado, 12 * k + lado, 18, True, BRANCO, UMA | MEIO_V | 0x01),
-                      (m.get("titulo", ""), x0 + 82 * k, 16 * k, x1 - 60 * k, 36 * k, 10.5, True, BRANCO, UMA),
+            m = s.musica; lado = 52 * k
+            if s.capa is not None: s._imagem(x0 + 18 * k, 12 * k, s.capa, lado); cor = s.capa_cor or CIANO; nota = []
+            else: cor = s._capa(x0 + 18 * k, 12 * k, lado, m.get("titulo")); nota = [("♪", x0 + 18 * k, 12 * k, x0 + 18 * k + lado, 12 * k + lado, 18, True, BRANCO, UMA | MEIO_V | 0x01)]
+            s._texto(nota + [(m.get("titulo", ""), x0 + 82 * k, 16 * k, x1 - 60 * k, 36 * k, 10.5, True, BRANCO, UMA),
                       (m.get("artista", ""), x0 + 82 * k, 37 * k, x1 - 60 * k, 55 * k, 8.5, False, CINZA, UMA)])
             s._onda(x1 - 44 * k, 36 * k, cor, t)
             pos, fim = m.get("pos") or 0, m.get("fim") or 0

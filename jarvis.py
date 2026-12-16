@@ -16,13 +16,62 @@ import acoes, agente, cerebro, tela
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
-fila, trava, voz, ilha = queue.Queue(), threading.RLock(), None, None
+fila, trava, voz, ilha, nucleo = queue.Queue(), threading.RLock(), None, None, None
+CONTEXTO = {"acao": None, "args": {}}  # o que está sendo feito agora: a ilha escolhe o ícone da resposta por isso
+
+class _Telas:
+    """Manda cada aviso (ouvindo, nível do mic, resposta, erro...) pra ilha E pro núcleo, cada um usa o que quiser."""
+    def __init__(s, *alvos): s.alvos = [a for a in alvos if a]
+    def __getattr__(s, nome):
+        def chama(*a, **k):
+            for x in s.alvos:
+                f = getattr(x, nome, None)
+                if f:
+                    try: f(*a, **k)
+                    except Exception as e: print(f"[tela] {nome}: {e!r}")
+        return chama
+
+def _detalhes(texto):
+    """Ícone, imagem (ícone real do app) e número em destaque pra resposta na ilha."""
+    acao, args = CONTEXTO["acao"], CONTEXTO["args"] or {}; t = norm(texto); grande = None
+    m = re.search(r"(\d+(?:[.,]5)?) graus", texto)
+    if acao == "clima":
+        ic = "tempestade" if "trovo" in t or "tempestade" in t else "chuva" if re.search(r"chuv|garoa|chuvisco", t) else "nuvem" if re.search(r"nublad|encoberto|nuvens", t) else "sol_nuvem" if "parcial" in t else "sol"
+        return {"icone": ic, "grande": f"{m.group(1)}°" if m else None}
+    if acao == "ar":
+        cmd, val = args.get("cmd"), args.get("valor")
+        ic = {"HEAT": "sol", "FAN": "vento", "AIR_DRY": "gota"}.get(val, "power" if cmd in ("ligar", "desligar") else "relogio" if cmd and ("_em" in cmd or "_as" in cmd or "timer" in cmd) else "vento" if cmd and cmd.startswith("vento") else "floco")
+        return {"icone": ic, "grande": f"{m.group(1)}°" if m and cmd in ("temp", "mais", "menos", "status") else None}
+    if acao == "abrir":
+        try:
+            import icones
+            img = icones.do_app(acoes.ULTIMO_APP, 64) if acoes.ULTIMO_APP and str(args.get("nome", "")).lower()[:3] in texto.lower() else None
+        except Exception: img = None
+        acoes.ULTIMO_APP = None
+        return {"img": img, "icone": "janela"}
+    if acao == "volume":
+        v = re.search(r"(\d+)", texto); return {"icone": "falante", "grande": f"{v.group(1)}%" if v else None}
+    if acao == "atalho":
+        return {"icone": "gravar" if re.search(r"clip|grav|replay", norm(str(args.get("nome", "")) + " " + t)) else "teclado"}
+    return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "hora": "relogio", "data": "relogio",
+                      "print": "camera", "pesquisar": "globo", "site": "globo", "youtube": "play", "fechar": "x", "desligar": "power", "reiniciar": "power", "bloquear": "power",
+                      "agente": "estrela", "nucleo": "estrela", "dormir": "lua"}.get(acao, "check")}
+
+def muta_call(ligar):
+    """Muta/desmuta a call (tecla do Discord) e avisa na ilha enquanto ela está mutada."""
+    muta_call(ligar)
+    if ilha: ilha.mudo(bool(ligar and CFG.get("mutar_chamada_teclas")))
 ERRO = ("Deu erro", "Deu ruim", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "Não achei", "Não tem nada", "Não conheço", "Não entendi")
 
 def falar(t):
     if not t: return
     print("Jarvis:", t)
-    if ilha: (ilha.erro if t.startswith(ERRO) else ilha.resposta)(t)
+    if ilha:
+        if t.startswith(ERRO): ilha.erro(t)
+        else:
+            try: d = _detalhes(t)
+            except Exception as e: print("[ilha] detalhes:", repr(e)); d = {}
+            ilha.resposta(t, d.get("icone"), d.get("img"), d.get("grande"))
     if TEXTO: return
     import sounddevice as sd
     import re, numpy as np
@@ -33,6 +82,7 @@ def falar(t):
             a, prox = prox, None
             if a:
                 sd.wait(); ultima = i == len(frases) - 1
+                if nucleo: nucleo.fala(a[0], a[1])  # a esfera pulsa com o volume desta frase
                 sd.play(a[0] if ultima else np.concatenate([a[0], np.zeros(int(a[1] * 0.22), np.float32)]), a[1])  # respiro entre frases
             if i + 1 < len(frases): prox = voz.audio(frases[i + 1])
         sd.wait()
@@ -59,9 +109,9 @@ def escutar(pre=None):
 
 def confirmar(pergunta):
     falar(pergunta)
-    if not TEXTO: esvaziar(); acoes.mudo_chamada(True); bip()
+    if not TEXTO: esvaziar(); muta_call(True); bip()
     try: r = norm(escutar())
-    finally: acoes.mudo_chamada(False)  # a call não ouve o "sim"/"não"
+    finally: muta_call(False)  # a call não ouve o "sim"/"não"
     print("Você:", r)
     return bool(re.search(r"\b(?:sim|confirm\w*|pode|manda|isso|claro|com certeza|vai)\b", r)) and not re.search(r"\b(?:nao|cancel\w*|para|deixa)\b", r)
 
@@ -72,6 +122,11 @@ def executar(acao, args, quieto=False):
         if voz: voz.desligar()
         if ilha: time.sleep(1.2)  # dá tempo da ilha mostrar
         sys.exit(4)
+    if acao == "nucleo":  # esfera de rede neural na área de trabalho
+        CONTEXTO.update(acao=acao, args=args)
+        r = nucleo.abrir() if args.get("abrir", True) else nucleo.fechar()
+        if not quieto: falar(r)
+        return r
     if acao == "atualizar_jarvis":  # abre o launcher no modo atualizar; ele fecha este Jarvis com segurança e abre de novo
         if quieto: return "atualizar só vale por regra"
         lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
@@ -85,6 +140,7 @@ def executar(acao, args, quieto=False):
     if acao == "gasto": g = cerebro.gasto(); r = f"Hoje foram {g['chamadas']} chamadas e {g['tokens']} tokens."
     elif acao not in acoes.FUNCOES: r = f"ação desconhecida: {acao}"
     else:
+        CONTEXTO.update(acao=acao, args=args)
         p = acoes.pergunta_antes(acao, args, do_cerebro=quieto)
         if p:
             if acao == "powershell": print("\n>>> COMANDO:", args.get("comando"), "\n")
@@ -99,6 +155,7 @@ FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anteri
          "pular_segundos": "Pulei", "bloquear": "Bloqueado", "digitar": "Digitado", "tecla": "Feito", "janela": "Feito"}
 
 def atender(frase):
+    CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
     if at: executar(*at); return
     cmds = interpretar(frase, CFG["correcoes_de_fala"])
@@ -132,6 +189,17 @@ def um_jarvis_so():
     threading.Thread(target=espera, daemon=True).start()
 
 SAIR = threading.Event()
+def ouve_pedido_do_nucleo():
+    """O botão "Ver o núcleo" do launcher abre/fecha a esfera por um evento com nome (o Jarvis já está rodando)."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateEventW.restype = ctypes.c_void_p
+    ev = k.CreateEventW(None, False, False, "Local\\JarvisNucleo")  # auto-reset: um sinal = uma troca
+    def espera():
+        while True:
+            k.WaitForSingleObject(ctypes.c_void_p(ev), 0xFFFFFFFF)
+            try: print("[nucleo]", nucleo.alternar())
+            except Exception as e: print("[nucleo]", repr(e))
+    threading.Thread(target=espera, daemon=True).start()
+
 def ouve_pedido_de_sair():
     """O launcher pede pra fechar (antes de atualizar ou calibrar) por um evento com nome: fecha limpo, sem matar no meio."""
     k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateEventW.restype = ctypes.c_void_p
@@ -251,11 +319,17 @@ def main():
         nome, lista = acoes.atalhos_de_clipe(); caminhos.salvar_config(atalhos_voz=lista, atalhos_preset=nome); CFG["atalhos_voz"], CFG["atalhos_preset"] = lista, nome
         _versao, _visto = None, 0; codigo_mudou()  # a config mudou por nós: não reiniciar por isso
         print(f"[atalhos] deixei prontos os atalhos do {nome}: " + ", ".join(f"{a['frase'].split('|')[0]} = {a['teclas']}" for a in lista))
+    global nucleo
+    if not CALIBRAR:
+        from nucleo import Nucleo
+        nucleo = Nucleo(tamanho={"pequena": 0.8, "grande": 1.25, "enorme": 1.5}.get(CFG.get("tamanho_ilha"), 1.0))
+        if not TEXTO: ouve_pedido_do_nucleo()
     if CFG.get("ilha", True) and not CALIBRAR:
         from ilha import Ilha
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
         musica = CFG.get("ilha_musica", False)
         ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"))
+    if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
@@ -303,18 +377,18 @@ def main():
                 p = locutor.parecido(np.concatenate(janela).astype(np.float32) / 32768)
                 if p < locutor.limite: print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset(); continue
                 print(f"[voz] é você (parece {p:.2f})")  # pra investigar disparo à toa
-            quase = 0.0; acoes.mudo_chamada(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
+            quase = 0.0; muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
             try:
                 try: f = escutar(pre)
-                finally: acoes.mudo_chamada(False)  # entendeu o pedido: a call volta a ouvir antes dele executar e responder
+                finally: muta_call(False)  # entendeu o pedido: a call volta a ouvir antes dele executar e responder
                 print("Você:", f if f else "(nada: disparo à toa ou fala muito baixa)")
                 if f:
                     if ilha: ilha.entendi(f)
                     atender(f)
             except SystemExit: raise
             except Exception as e: print("[erro]", repr(e)); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
-            finally: acoes.mudo_chamada(False)
+            finally: muta_call(False)
             if ilha: ilha.ocioso(3)
             esvaziar(); wake.reset()
 

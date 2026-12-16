@@ -115,6 +115,8 @@ _GENERICAS = {"classic", "classico", "launcher", "app", "desktop", "beta", "clie
 _PALAVRAS_VAZIAS = {"o", "a", "os", "as", "de", "do", "da", "dos", "das", "e", "meu", "minha", "meus", "minhas", "app", "aplicativo", "programa", "jogo"}
 def _palavras(t): return [w for w in re.findall(r"[a-z0-9]+", t) if w not in _PALAVRAS_VAZIAS]
 
+ULTIMO_APP = None  # id do último programa aberto (a ilha mostra o ícone real dele)
+
 def acha_app(n, inteiro=False):
     """Programa instalado com esse nome, ou None. Toda palavra dita tem que bater com uma palavra do nome do programa
     (igual, começo de palavra ou quase igual): "riot client" acha "Cliente Riot", mas "banco do brasil" NÃO acha "Configuração do Sistema"."""
@@ -149,7 +151,7 @@ def abrir(nome):
     if not app: return site(n)  # não é programa: abre o site oficial (1º resultado), nunca a página de pesquisa
     if ":\\" in app[1] and not os.path.exists(app[1].split("|")[0]):  # programa atualizou e mudou de pasta (ex.: Roblox): refaz a lista e tenta de novo
         indexar(); app = acha_app(n) or app
-    subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]])
+    subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]]); global ULTIMO_APP; ULTIMO_APP = app[1]  # pra ilha mostrar o ícone dele
     if _jogo_riot(app[0]):  # a Riot desligou a abertura automática ("autoLaunch.disabled"): o atalho só abre o cliente na página do jogo
         return f"Abrindo o {app[0]} no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho."
     return f"Abrindo {app[0]}."
@@ -284,8 +286,19 @@ def musica_info():
         s = await _sessao()
         if not s: return None
         p = await s.try_get_media_properties_async(); tl = s.get_timeline_properties(); st = s.get_playback_info().playback_status
-        return {"titulo": p.title, "artista": p.artist, "tocando": int(st) == 4, "pos": tl.position.total_seconds() if tl else 0, "fim": tl.end_time.total_seconds() if tl else 0}
+        chave = (p.title, p.artist)
+        if _CAPA[0] != chave:  # a capa só é lida quando a música muda (o resto é consultado a cada 2 s)
+            dados = None
+            try:
+                if p.thumbnail:
+                    from winrt.windows.storage.streams import DataReader
+                    fl = await p.thumbnail.open_read_async(); n = fl.size; rd = DataReader(fl.get_input_stream_at(0)); await rd.load_async(n)
+                    buf = bytearray(n); rd.read_bytes(buf); dados = bytes(buf)
+            except Exception: dados = None
+            _CAPA[:] = [chave, dados]
+        return {"titulo": p.title, "artista": p.artist, "tocando": int(st) == 4, "pos": tl.position.total_seconds() if tl else 0, "fim": tl.end_time.total_seconds() if tl else 0, "capa": _CAPA[1]}
     return asyncio.run(go())
+_CAPA = [None, None]  # (título, artista) -> bytes da capa (PNG/JPEG) da música atual
 
 def tocar(busca, tipo="track"): return spotify.tocar(busca, tipo, CFG["spotify_client_id"])
 def spotify_cmd(cmd, busca=""): return spotify.controle(cmd, busca, CFG["spotify_client_id"])
