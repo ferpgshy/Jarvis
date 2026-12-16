@@ -11,7 +11,8 @@ BASES = [("abre o discord", 1), ("fecha o spotify", 1), ("pesquisa quanto tá o 
          ("timer de 5 minutos", 0), ("tira um print", 1), ("minimiza tudo", 1), ("bloqueia o computador", 1), ("liga o ar", 1), ("desliga o ar", 1),
          ("deixa o ar em 22", 1), ("coloca o ar no modo frio", 1), ("abre o site do github", 1), ("que música é essa", 0), ("curte essa música", 1),
          ("abre a calculadora", 1), ("mostra o núcleo", 1), ("abre a pasta downloads", 1), ("toca o álbum meteora", 1), ("toca a playlist de rock", 1), ("muta", 1)]
-COMECO = ["", "Ei Jarvis, ", "Jarvis ", "por favor ", "você pode ", "tem como ", "consegue ", "eu quero que você ", "dá pra ", "faz o seguinte, "]
+COMECO = ["", "Ei Jarvis, ", "Jarvis ", "por favor ", "você pode ", "tem como ", "consegue ", "eu quero que você ", "dá pra ", "faz o seguinte, ", "Eaê Jarvis, ", "Olá Jarvis, "]
+PERGUNTA = ["me fala ", "você pode me falar ", "me diz ", "me conta "]  # só antes de pergunta ("me fala que horas são")
 MEIO = ["", "pra mim ", "aí ", "rapidinho ", "pra gente "]
 FIM = ["", " por favor", " pra mim", " aí", " agora", " mano", " rapidinho", " valeu", " por favor, valeu"]
 
@@ -19,7 +20,8 @@ def _sem_aux(r): return None if r is None else [(a, {k: v for k, v in g.items() 
 
 def variacoes(base, verbo):
     v0, _, resto = base.partition(" ")
-    for c, m, f in itertools.product(COMECO, MEIO if verbo else [""], FIM):
+    pergunta = base.split()[0] in ("que", "qual", "como", "quanto", "vai")
+    for c, m, f in itertools.product(COMECO + (PERGUNTA if pergunta else []), MEIO if verbo else [""], FIM):
         meio = f"{v0} {m}{resto}".strip() if resto else f"{v0} {m}".strip()
         yield (c + meio + f).strip()
 

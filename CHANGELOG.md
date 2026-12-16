@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.49
+- "Me fala que dia é hoje", "me diz como tá o tempo" e cumprimentos ("Eaê Jarvis", "Bom dia Jarvis") antes do pedido entendidos.
+
 ## 1.0.48
 - Chamar de outros jeitos: além de "Ei Jarvis", "Eaê", "Olá", "Fala", "Opa", "Bom dia Jarvis". Detector de "Jarvis" em qualquer frase, cerca de 1% de um núcleo.
 - Interromper: chamar "Ei Jarvis" enquanto ele pensa ou fala corta na hora e escuta o pedido novo; o anterior é descartado.

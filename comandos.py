@@ -87,9 +87,10 @@ def limpa(t):
     return re.sub(r"\s+(?:por favor|(?:pra|para) (?:mim|nos|a gente)|ai|agora|mano|cara)$", "", t)
 
 # Enrolação que NÃO muda o pedido (testado em milhares de variações: tests/test_naturalidade.py)
-_ENR_COMECO = re.compile(r"^(?:(?:ei|hey|e ai|eai|ok|oi|ola|fala|opa)\s+)?(?:jarvis\s+)?(?:(?:por favor|pfv|pf|mano|cara|ei|e ai|faz o seguinte|faca o seguinte|o seguinte|seguinte|"
+_ENR_COMECO = re.compile(r"^(?:(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fala|opa|salve|bom dia|boa tarde|boa noite)\s+)?(?:jarvis\s+)?(?:(?:por favor|pfv|pf|mano|cara|ei|e ai|faz o seguinte|faca o seguinte|o seguinte|seguinte|"
                          r"(?:voce|vc)\s+(?:pode|poderia|podia|consegue|conseguiria)|pode|poderia|podia|consegue|conseguiria|tem como|teria como|da pra|da para|"
-                         r"sera que (?:voce |vc )?(?:pode|consegue)|(?:eu )?(?:quero|queria|preciso|gostaria) que (?:voce|vc)|me faz um favor|faz um favor)\s+)*")
+                         r"sera que (?:voce |vc )?(?:pode|consegue)|(?:eu )?(?:quero|queria|preciso|gostaria) que (?:voce|vc)|me faz um favor|faz um favor|"
+                         r"me (?:fala|falar|diz|dizer|conta|contar|informa|responde)(?= (?:que|qual|quais|quanto|quantos|quantas|como|quando|onde|se|o que)\b))\s+)*")
 _ENR_FIM = re.compile(r"(?:\s+(?:por favor|por gentileza|pfv|pf|(?:pra|para) (?:mim|gente|nos|a gente)|ai|ae|agora|ja|mano|cara|vei|rapidinho|rapido|valeu|obrigado|obrigada|brigado|tmj|ai mano|ai pra mim))+$")
 _ENR_MEIO = re.compile(r"^(\w+) (?:(?:pra|para) (?:mim|gente|nos|a gente)|rapidinho|por favor|(?:ai|ae)(?: (?:pra|para) mim)?)\s+")
 _MUSICA = re.compile(r"^(?:toc\w*|toque|coloc\w*|bot[ae]|poe|ponha)$")
