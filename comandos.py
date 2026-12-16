@@ -3,7 +3,7 @@ import re, unicodedata
 import musica
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
-       "dez":10,"quinze":15,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
+       "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
        "oitenta":80,"noventa":90,"cem":100,"meia":30}
 
 def norm(t):
@@ -17,6 +17,53 @@ def numero(t):
     if m: return int(m.group())
     achados = [NUM[p] for p in t.split() if p in NUM]
     return sum(achados) if achados else None
+
+MODOS_AR = (("vent", "FAN"), ("sec|desumid|dry|umidade", "AIR_DRY"), ("quent|aquec|calor|heat|esquent", "HEAT"), ("fri|gel|resfri|esfri|refriger|cool", "COOL"), ("auto", "AUTO"))
+
+def _hora_do_dia(t):
+    """"as 23", "as 7 da manha", "as 10 da noite", "as seis e meia", "as 23h30" -> minutos desde meia-noite."""
+    m = re.search(r"\bas (\d{1,2}|[a-z]+)(?:\s*h(?:oras?)?)?(?:\s*(?:e\s*)?(?!d[ae]\b)(\d{1,2}|meia|[a-z]+))?(?:\s*(?:da|de)\s*(manha|tarde|noite|madrugada))?\b", t)
+    if not m: return None
+    h = numero(m.group(1)); mi = 30 if m.group(2) == "meia" else (numero(m.group(2)) if m.group(2) and m.group(2) not in ("da", "de") else 0) or 0
+    if h is None or h > 23 or mi > 59: return None
+    if m.group(3) in ("tarde", "noite") and h < 12: h += 12
+    return h * 60 + mi
+
+def _ar(t, seg):
+    """Comandos do ar que valem com qualquer verbo e ordem: basta a frase falar do ar (ou de algo que só o ar tem, como a aleta)."""
+    fala_ar = re.search(r"\bar\s*-?\s*condicionado\b|\b(?:d|n|pr|pel)[oa] ar\b|\bo ar\b|^ar\b", t)
+    so_do_ar = re.search(r"\b(?:swing|aleta|palheta|vento natural)\b", t)
+    if not (fala_ar or so_do_ar) or re.search(r"\b(?:lembr|alarme|avis)", t): return None  # "me lembra de ligar o ar" é lembrete
+    desl, lig = re.search(r"\bdeslig", t), re.search(r"\b(?:lig|acend)", t)
+    # timers: "desliga o ar daqui a 2 horas", "liga o ar as 7 da manha", "cancela o timer do ar"
+    if re.search(r"\b(?:cancel|tira|remov)\w*\b.*\b(?:timer|temporizador|programa\w*|agendamento)\b", t): return ("ar", {"cmd": "cancelar_timer"})
+    hora = _hora_do_dia(t)
+    if hora is not None and (desl or lig): return ("ar", {"cmd": "desligar_as" if desl else "ligar_as", "valor": hora})
+    if seg and (desl or lig): return ("ar", {"cmd": "desligar_em" if desl else "ligar_em", "valor": seg})
+    # aleta (swing) e luz do painel
+    if re.search(r"\b(?:swing|aleta|palheta)", t):
+        parar = re.search(r"\b(?:deslig|para|parar|pare|trava|travar|fixa|fixar|tira)\w*", t)
+        return ("ar", {"cmd": "swing", "valor": not parar})
+    if re.search(r"\b(?:luz|display|visor|painel|tela)\b", t) and fala_ar:
+        return ("ar", {"cmd": "luz", "valor": "OFF" if re.search(r"\b(?:deslig|apag|tira)", t) else "ON"})
+    # ventilação: "vento natural", "ventilacao no nivel 3", "vento alto"
+    if re.search(r"\bvento natural\b", t): return ("ar", {"cmd": "vento_detalhe", "valor": "NATURE"})
+    m = re.search(r"\b(?:vento|ventilacao|velocidade|forca)\b.*?\bnivel\s+(\d|[a-z]+)$", t)
+    if m and numero(m.group(1)): return ("ar", {"cmd": "vento_nivel", "valor": numero(m.group(1))})
+    # ventilação (sem "modo"): "ventilacao do ar no automatico", "vento do ar alto"
+    if not re.search(r"\bmodo\b", t) and re.search(r"\b(?:vento|ventilacao|velocidade|forca)\b", t):
+        m = re.search(r"\b(alt|maxim|medi|baix|minim|auto)\w*", t)
+        if m: return ("ar", {"cmd": "vento", "valor": {"alt": "HIGH", "maxim": "HIGH", "medi": "MID", "baix": "LOW", "minim": "LOW", "auto": "AUTO"}[m.group(1)]})
+    # modo: "muda o modo do ar para ventilador", "modo frio no ar", "ar no frio", "coloca o ar pra desumidificar"
+    m = re.search(r"\b(?:no|pra|pro|para|em)\s+(?:o\s+)?(ventila\w*|seco|secar|desumidif\w*|quente|aquec\w*|frio|gelar|resfriar|refriger\w*|automatico)$", t)
+    if re.search(r"\bmodo\b", t) or m:
+        depois = re.split(r"\bmodo\b", t)[-1] if re.search(r"\bmodo\b", t) else m.group(1)
+        for k, v in MODOS_AR:
+            if re.search(rf"\b(?:{k})", depois): return ("ar", {"cmd": "modo", "valor": v})
+    # temperatura com meio grau: "ar em 22 e meio", "22,5"
+    m = re.search(r"\b(?:em|pra|para|a|no|na)\s+(\d{2}|[a-z]+(?:\s+e\s+[a-z]+)?)\s*(?:e mei[oa]|5|ponto cinco|virgula cinco)(?:\s*graus?)?\s*$", t)
+    if m and numero(m.group(1)) is not None and 10 <= numero(m.group(1)) <= 35 and re.search(r"e mei|\d 5|cinco", t[m.start():]): return ("ar", {"cmd": "temp", "valor": numero(m.group(1)) + 0.5})
+    return None
 
 def segundos(t):
     if re.search(r"\bmeia hora\b", t): return 1800
@@ -50,6 +97,8 @@ def um(t):
     base = (t[:tempo.start()] + t[tempo.end():]).strip() if tempo else t
     # ar-condicionado (LG ThinQ)
     AR = r"(?:o\s+)?ar(?:\s*-?\s*condicionado)?"
+    r = _ar(t, seg)
+    if r: return r
     if f(rf"(?:liga|ligar|ligue|acende|acenda)\s+{AR}", t): return ("ar", {"cmd": "ligar"})
     if f(rf"(?:desliga|desligar|desligue|apaga|apague)\s+{AR}", t): return ("ar", {"cmd": "desligar"})
     TEMP_AR = rf"(?:a\s+)?temperatura\s+d[oa]\s+ar(?:\s*-?\s*condicionado)?"  # "a temperatura do ar-condicionado" (o reconhecimento escreve com hífen)

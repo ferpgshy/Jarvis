@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.0.38
+- Ar LG completo, conferido no perfil do aparelho na API: modo (frio, quente, ventilar, secar), ventilação (baixa a alta, automática, vento natural, nível 1 a 5), aleta subindo e descendo, luz do painel, meio grau ("ar em 22 e meio"), desligar daqui a X tempo, ligar e desligar num horário ("às 7 da manhã", "às 11 da noite") e cancelar o timer.
+- Qualquer jeito de falar: testado com 22.145 frases geradas (verbos, ordem, "por favor", "Ei Jarvis", hífen, sem acento). "Mudar o modo do ar-condicionado para ventilador" ia pra IA, demorava e falhava.
+- Com o ar desligado, pedir modo, ventilação ou temperatura liga e ajusta. Pedir temperatura no modo ventilar passa pro frio (nesse modo a LG recusa temperatura).
+- Só manda o que o aparelho aceita: "modo automático" num ar que não tem responde quais modos ele tem, em vez de dar erro.
+
 ## 1.0.37
 - "Só a minha voz" com mais folga: o mínimo pra reconhecer o dono caiu de 0,45 pra 0,40 (na prática o dono deu de 0,52 a 0,86). Vale também pra quem já calibrou, sem calibrar de novo.
 
