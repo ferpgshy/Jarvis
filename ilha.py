@@ -46,8 +46,8 @@ def _dib(hdc, w, h):
 class Ilha:
     TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
 
-    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None, desce=None):
-        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem; s.desce = desce  # desce(): px pra baixo (modo spike com o Valorant na frente: não tapa o relógio/ícone da spike)  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
+    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None):
+        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
         s.nivel_mic = 0.0; s.musica = None; s.capa = None; s.capa_cor = None; s.mudo_on = False; s.extra = {}; s._escalas = {}; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
@@ -211,9 +211,6 @@ class Ilha:
             except Exception: c = None
             if c: s.estado, s.dado, s.extra = "contagem", c["texto"], c
             elif s.estado == "contagem": s.estado = "musica" if s.musica and s.musica_sempre and not s.em_jogo() else "oculto"
-        try: y = int(s.desce()) if s.desce else 0
-        except Exception: y = 0
-        if y != s.pos.y: s.pos.y = y; s._ultimo = None  # mudou de lugar: redesenha (solta, com os 4 cantos redondos)
         tw, th = s._alvo()
         # mola com leve passar do ponto, em passos fixos de 1/60 s: o movimento não depende de quantas batidas chegaram
         p = time.perf_counter(); dt = p - getattr(s, "_ultimo_passo", p); s._ultimo_passo = p
@@ -246,12 +243,10 @@ class Ilha:
         if bx1 <= bx0 or by1 <= 1: s._envia(); return
         X, Y = s.X[:by1, bx0:bx1], s.Y[:by1, bx0:bx1]
         r = min(h / 2, 18 * k)
-        if s.pos.y > 0: A = s._rret(X, Y, x0, 0, x1, h, r)  # descida (modo spike): pílula solta, cantos redondos em cima e embaixo
-        else:
-            A = s._rret(X, Y, x0, -40 * k, x1, h, r)  # corpo: topo fora da tela, só os cantos de baixo arredondados
-            for borda, lado in ((x0, -1), (x1, 1)):  # orelhinhas: canto côncavo ligando o notch à borda de cima
-                ccx = borda + lado * e; dentro = ((X - borda) * lado >= 0) & ((X - ccx) * lado <= 0) & (Y <= e)
-                A = np.maximum(A, np.where(dentro, np.clip(np.hypot(X - ccx, Y - e) - e + 0.5, 0, 1), 0))
+        A = s._rret(X, Y, x0, -40 * k, x1, h, r)  # corpo: topo fora da tela, só os cantos de baixo arredondados
+        for borda, lado in ((x0, -1), (x1, 1)):  # orelhinhas: canto côncavo ligando o notch à borda de cima
+            ccx = borda + lado * e; dentro = ((X - borda) * lado >= 0) & ((X - ccx) * lado <= 0) & (Y <= e)
+            A = np.maximum(A, np.where(dentro, np.clip(np.hypot(X - ccx, Y - e) - e + 0.5, 0, 1), 0))
         C = np.zeros(A.shape + (3,), np.float32)  # cor pré-multiplicada; o notch é preto
         s.camada = (X, Y, C, A, bx0, by1)
         if w >= tw * 0.9 and h >= th * 0.82: s._conteudo(x0, x1, h)  # conteúdo só quando já abriu quase tudo

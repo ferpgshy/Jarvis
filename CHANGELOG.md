@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.70
+- A ilha volta pro topo no Valorant, como sempre foi. Enquanto ela está aberta por cima do ícone da spike, o modo spike lê a janela do jogo (que vem sem a ilha) em vez da tela, 5 vezes por segundo.
+
 ## 1.0.69
 - Modo spike: a ilha não pisca mais. Com o modo ligado e o Valorant na frente, ela desce e fica logo abaixo do relógio do jogo, sem tapar o ícone da spike (nem o relógio e o placar).
 - A ilha volta a aparecer em transmissões e gravações (a 1.0.67 e a 1.0.68 escondiam).

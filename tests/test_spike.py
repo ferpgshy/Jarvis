@@ -74,15 +74,10 @@ class Tempo(unittest.TestCase):
         s.assertEqual([spike.estado(t)["rotulo"] for t in (10, 36, 38, 41, 45.2)], ["inteiro até 26,9 s", "DEFUSA AGORA", "só com meia · 2,4 s", "FOGE", "explodiu"])
         e = spike.estado(38); s.assertEqual((e["inteiro"], e["meia"]), (8.0, 4.5)); s.assertAlmostEqual(e["resta"], 6.9, delta=0.051)
 
-class IlhaDesce(unittest.TestCase):
-    def test_desce_abaixo_do_recorte_so_no_valorant(s):
-        velho = spike.LIGADO[0], spike.VAVA[0]
-        try:
-            spike.LIGADO[0], spike.VAVA[0] = True, True
-            H = spike.u32.GetSystemMetrics(1); s.assertGreater(spike.desvio(), H * spike.ROI[3])  # não tapa o ícone que ele lê
-            spike.VAVA[0] = False; s.assertEqual(spike.desvio(), 0)  # fora do Valorant: no topo, como sempre
-            spike.LIGADO[0], spike.VAVA[0] = False, True; s.assertEqual(spike.desvio(), 0)
-        finally: spike.LIGADO[0], spike.VAVA[0] = velho
+class JanelaDoJogo(unittest.TestCase):
+    def test_captura_janela_devolve_o_recorte(s):
+        img = spike.captura_janela()  # a janela da frente (aqui não é o jogo): só confere o formato
+        if img is not None: s.assertEqual(img.ndim, 3); s.assertEqual(img.shape[2], 3); s.assertGreater(img.shape[0], 10)
 
 class Comando(unittest.TestCase):
     def test_regra(s):

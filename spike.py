@@ -39,6 +39,26 @@ def captura(roi=ROI):
     finally:
         g32.SelectObject(dc, velho); g32.DeleteObject(bmp); g32.DeleteDC(dc); u32.ReleaseDC(None, tela)
 
+u32.GetForegroundWindow.restype = wintypes.HWND; u32.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]; u32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+_JAN = {"tam": None, "dc": None, "bmp": None}
+def captura_janela(roi=ROI):
+    """O recorte tirado da janela do jogo (PrintWindow), sem nada que esteja por cima dela, como a ilha.
+    Mais caro que a captura da tela (uns 22 ms de processador): só usado enquanto a ilha está aberta tapando o ícone."""
+    hwnd = u32.GetForegroundWindow(); r = wintypes.RECT()
+    if not hwnd or not u32.GetClientRect(hwnd, ctypes.byref(r)) or r.right < 64 or r.bottom < 64: return None
+    W, H = r.right, r.bottom; tela = u32.GetDC(None)
+    try:
+        if _JAN["tam"] != (W, H):
+            if _JAN["bmp"]: g32.DeleteObject(_JAN["bmp"]); g32.DeleteDC(_JAN["dc"])
+            _JAN["dc"] = g32.CreateCompatibleDC(tela); _JAN["bmp"] = g32.CreateCompatibleBitmap(tela, W, H); g32.SelectObject(_JAN["dc"], _JAN["bmp"]); _JAN["tam"] = (W, H)
+        if not u32.PrintWindow(hwnd, _JAN["dc"], 3): return None  # PW_CLIENTONLY | PW_RENDERFULLCONTENT
+        x0, y0, x1, y1 = int(W * roi[0]), int(H * roi[1]), int(W * roi[2]), int(H * roi[3])
+        class BIH(ctypes.Structure): _fields_ = [("s", wintypes.DWORD), ("w", wintypes.LONG), ("h", wintypes.LONG), ("p", wintypes.WORD), ("b", wintypes.WORD), ("c", wintypes.DWORD), ("si", wintypes.DWORD), ("x", wintypes.LONG), ("y", wintypes.LONG), ("u", wintypes.DWORD), ("i", wintypes.DWORD)]
+        bi = BIH(ctypes.sizeof(BIH), W, H, 1, 32, 0, 0, 0, 0, 0, 0); n = y1 - y0; buf = (ctypes.c_ubyte * (W * n * 4))()  # de baixo pra cima: só as linhas do recorte
+        g32.GetDIBits(_JAN["dc"], _JAN["bmp"], H - y1, n, buf, ctypes.byref(bi), 0)
+        return np.frombuffer(buf, np.uint8).reshape(n, W, 4)[::-1, x0:x1, 2::-1].copy()
+    finally: u32.ReleaseDC(None, tela)
+
 def _mascara(img):
     R, G, B = (img[..., i].astype(np.int16) for i in range(3))
     return (R >= 85) & (G <= 40) & (B <= 45) & (R >= 3 * np.maximum(G, B) + 30)
@@ -89,7 +109,7 @@ def fase(resta):
     if resta > d / 2 + f: return "meio"
     return "nao"
 
-def passo(t, visto):
+def passo(t, visto, intervalo=0.1):
     """Máquina de estados, chamada 10x/s. A spike conta a partir do 1º quadro com o ícone (confirmado no 2º)."""
     e = _E; fala = None
     with _T:
@@ -100,7 +120,7 @@ def passo(t, visto):
             if e["inicio"] is None:
                 e["seguidos"] += 1
                 if e["seguidos"] == 1: e["primeiro"] = t
-                if e["seguidos"] >= 2: e["inicio"] = e["primeiro"] - 0.05; e["fase"] = "ok"; print("[spike] plantada: contando 45 s")
+                if e["seguidos"] >= 2: e["inicio"] = e["primeiro"] - intervalo / 2; e["fase"] = "ok"; print("[spike] plantada: contando 45 s")  # plantou, em média, meio intervalo antes do 1º quadro
             e["visto"] = t
         else:
             e["seguidos"] = 0
@@ -137,26 +157,27 @@ def _valorant_na_frente():
         import psutil; return psutil.Process(pid.value).name().lower().startswith("valorant")
     except Exception: return False
 
-VAVA = [False]  # o Valorant está na frente (o laço atualiza)
-def desvio():
-    """Px pra ilha descer: logo abaixo do recorte do relógio/ícone, só com o modo ligado e o Valorant na frente (senão ela tapa o ícone que ele lê)."""
-    return int(u32.GetSystemMetrics(1) * (ROI[3] + 0.012)) if LIGADO[0] and VAVA[0] else 0
+COBERTA = [lambda: False]  # a ilha está aberta no topo, tapando o ícone (jarvis preenche)
 
 def _laco():
     pretas = 0
     while True:
-        VAVA[0] = LIGADO[0] and _valorant_na_frente()
-        if not VAVA[0]:
+        if not LIGADO[0] or not _valorant_na_frente():
             if _E["inicio"] is not None and not LIGADO[0]: _zera()
             time.sleep(1); continue
-        t0 = time.time(); img = captura()
+        t0 = time.time(); coberta = False
+        try: coberta = bool(COBERTA[0]())
+        except Exception: pass
+        img = captura_janela() if coberta else captura()  # ilha por cima: lê a janela do jogo (sem a ilha), 5 vezes por segundo
+        if coberta and (img is None or img.max() < 8): img = None  # a janela veio vazia: esse quadro não conta (nem como "sumiu")
         if img is not None and img.max() < 8:
             pretas += 1
             if pretas == 50: print("[spike] a captura da tela está vindo preta com o Valorant na frente (modo tela cheia exclusiva?). Tenta o modo janela sem bordas.")
         else: pretas = 0
-        antes = _E["inicio"]; passo(t0, tem_spike(img))
+        if img is None and coberta: time.sleep(0.2); continue
+        antes = _E["inicio"]; passo(t0, tem_spike(img), 0.2 if coberta else 0.1)
         if antes is None and _E["inicio"] is not None and img is not None: _guarda(img)
-        time.sleep(max(0.0, 0.1 - (time.time() - t0)))
+        time.sleep(max(0.0, (0.2 if coberta else 0.1) - (time.time() - t0)))
 
 PASTA = [None]  # dados/spike: o recorte de cada vez que achou a spike (as 10 últimas), pra conferir disparo errado
 def _guarda(img):
