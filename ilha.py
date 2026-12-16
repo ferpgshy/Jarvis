@@ -404,8 +404,11 @@ class Ilha:
                 bx = x1 - (21 + (4 - i) * 6) * k; bh = (5 + 15 * s.barras[i]) * k  # mesmo respiro dos dois lados
                 s._ret(bx, meio - bh / 2, bx + 3 * k, meio + bh / 2, 1.5 * k, CIANO)
         elif e == "entendi":
-            s._texto([("Você disse", x0 + P, 10 * k, x1 - P, 26 * k, 8.5, False, CINZA, UMA | CENTRO),
-                      (s.dado, x0 + P, 28 * k, x1 - P, h - 6 * k, 10.5, False, BRANCO, QUEBRA | RET | CENTRO)])
+            # largura e altura do texto FIXAS (as do tamanho final), não as da animação: com a largura mudando fração de pixel
+            # a cada quadro, a última palavra pulava de linha ou virava "..." e voltava: o fim da frase piscava
+            lw, lh, tw, _ = s._layout(); cx = round((x0 + x1) / 2); tx0, tx1 = cx - int(tw / 2) - 2, cx + int(tw / 2) + 3
+            s._texto([("Você disse", tx0, 10 * k, tx1, 26 * k, 8.5, False, CINZA, UMA | CENTRO),
+                      (s.dado, tx0, 28 * k, tx1, int(lh - 6 * k), 10.5, False, BRANCO, QUEBRA | RET | CENTRO)])
         elif e in ("resposta", "erro"):
             ex = s.extra or {}; G = (40 if ex.get("capa") else 30 if ex.get("grande") else 24 if ex.get("img") is not None else 20) * k
             uma = s._mede(s.dado, 10.5, False)[0] <= tw + 1

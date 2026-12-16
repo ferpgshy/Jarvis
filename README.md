@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`473DADFC7229AE76B3C3B7E8AF6419F331A0C73D6EA790E9FF1309273FC94492` (versão 1.0.55)<!--/sha-->
+<!--sha-->`AE6D6283EAFEC0746D05B0787CDBE03B7C72F5BE3C9A446D7C5DBE19220CE741` (versão 1.0.56)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -44,6 +44,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 ## Dicas
 
 - **Interromper:** chame "Ei Jarvis" enquanto ele pensa ou fala e ele corta na hora pra te ouvir. "Esquece", "para de falar", "chega" e "cancela" param o que ele estiver fazendo.
+- **Contas:** "quanto é 32 vezes 1500", "15% de 200", "seno de 30" respondem na hora. Conta mais difícil (equação, derivada, integral, limite, juros) vai pra IA, que monta a expressão; quem calcula é o Jarvis, sem chute.
 - **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).
 
 - **Não ativa ou ativa sozinho:** no launcher, **Calibrar voz**. Música alta por cima é o que mais atrapalha.

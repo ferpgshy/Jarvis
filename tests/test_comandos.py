@@ -262,5 +262,26 @@ class DoSeuRegistro(unittest.TestCase):
         from comandos import parece_pedido
         for f in ("mas e um nome americano nao e", "Ele vai trazer qualquer um. Dormir ouviado.", "mas não falou alguna aqui, nada.", "tipo, sabe aquele filme", "o Jarvis é muito bom né", "esse jarvis é doido"):
             with self.subTest(f=f): self.assertFalse(parece_pedido(f))
-        for f in ("qual a capital da Austrália", "explica o que é um buraco negro", "e amanhã, vai chover?", "eu quero saber quem ganhou o jogo", "conta uma piada", "isso aí é verdade?", "quem descobriu o Brasil"):
+        for f in ("qual a capital da Austrália", "explica o que é um buraco negro", "e amanhã, vai chover?", "eu quero saber quem ganhou o jogo", "conta uma piada", "isso aí é verdade?", "quem descobriu o Brasil", "Como você criaria um agente, supondo que você fosse um criador de personagens do Valorant, né?"):
             with self.subTest(f=f): self.assertTrue(parece_pedido(f))
+
+
+class Contas(unittest.TestCase):
+    """"Quanto é 32 vezes 1 milhão..." ia pra IA, que dizia "não consigo calcular"."""
+    def test_regra(self):
+        casos = {"quanto que é 32 vezes 1 milhão 932.01010?": "32.029.824,32", "quanto é 15% de 200": "dá 30.", "raiz quadrada de 144": "dá 12.",
+                 "quanto é seno de 30": "dá 0,5.", "fatorial de 5": "dá 120.", "2 mais 2": "dá 4.", "quanto é 10 dividido por 0": "dividir por zero"}
+        for frase, trecho in casos.items():
+            with self.subTest(frase=frase): self.assertIn(trecho, interpretar(frase)[0][1]["texto"])
+        for frase in ("quanto é o dólar", "toca 15 anos", "volume em 30"):
+            with self.subTest(frase=frase): self.assertNotEqual((interpretar(frase) or [("", {})])[0][0], "responder")
+
+    def test_motor_da_ia(self):
+        import conta
+        casos = {"raizes(x**2-5*x+6)": "As soluções são 2, 3.", "solve(2*x+3-7, x)": "A solução é 2.", "deriva(x**3, 2)": "12", "integrate(x**2, (x, 0, 3))": "9",
+                 "comb(10,3)": "120", "combin(10, 3)": "120", "limite(lambda x: sin(x)/x, 0)": "1", "juros_compostos(1000, 0.01, 12)": "1.126,83", "raizes(x**2+1)": "Não tem solução real."}
+        for e, r in casos.items():
+            with self.subTest(e=e): self.assertEqual(conta.resolve(e), r)
+        self.assertEqual(conta.resolve("sin(45)*sqrt(2)", "seno de 45 graus vezes raiz de 2"), "1")
+        for e in ('__import__("os")', "(lambda: 1)()", "open('x')", "10**10**10"):
+            with self.subTest(e=e): self.assertFalse(conta.resolve(e)[:1].isdigit())

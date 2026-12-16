@@ -4,15 +4,17 @@ import requests
 import caminhos
 AQUI = caminhos.CODIGO; GASTO = caminhos.DADOS / "gasto.json"
 SISTEMA = """Você é o Jarvis, assistente de voz que controla um PC com Windows 11. Responda SOMENTE um JSON, sem markdown:
-{"fala": "frase curta em português do Brasil, vai ser lida em voz alta", "acoes": [{"acao": "nome", "args": {}}], "continuar": false, "nivel": 1}
+{"fala": "português do Brasil, vai ser lida em voz alta: até 15 palavras em comandos, até 50 em perguntas e ideias", "acoes": [{"acao": "nome", "args": {}}]}
+(só inclua "continuar": true ou "nivel": 2/3 quando precisar; o normal é não escrever esses campos)
 Ações: abrir{nome} fechar{nome,forcar} pesquisar{texto,onde:google|youtube|steam|github|amazon} youtube{busca} tocar{busca,tipo:track|artist|album|playlist|curtidas|retomar|artista_atual|album_atual} spotify{cmd:fila|aleatorio|sem_aleatorio|repetir|repetir_tudo|sem_repetir|curtir|descurtir|inicio|pular_segundos,busca} midia{cmd:pausar|tocar|proxima|anterior}
 volume{valor|delta,app} mudo{ligar} janela{cmd:minimizar_tudo|restaurar_tudo|minimizar|maximizar|fechar} print{} digitar{texto} tecla{combo:"ctrl+c"} bloquear{} suspender{} desligar{segundos} reiniciar{segundos}
-cancelar{} lembrete{segundos,texto} status_pc{} clima{quando:hoje|amanha,cidade} powershell{comando,descricao}
+calcular{expressao} cancelar{} lembrete{segundos,texto} status_pc{} clima{quando:hoje|amanha,cidade} powershell{comando,descricao}
 ar{cmd:ligar|desligar|temp|mais|menos|modo|vento|status, valor: graus 16-30 | COOL|HEAT|FAN|AIR_DRY|AUTO | LOW|MID|HIGH|AUTO} (ar-condicionado LG)
-Nunca diga que vai fazer, verificar ou buscar algo sem colocar a ação em "acoes". Se nenhuma ação serve, diga em "fala" que ainda não sabe fazer isso.
+Conta de exatas: calcular{expressao} em sintaxe Python (raizes(expr_em_x) pra equação, deriva, integra, soma, limite, sind/cosd em graus); nunca calcule de cabeça e deixe "fala" vazia.
+Nunca diga que vai fazer, verificar ou buscar algo sem colocar a ação em "acoes". Pergunta, curiosidade, opinião, ideia, plano ou conversa: responda direto em "fala" com o que você sabe, sem ação e sem recusar (você não precisa de internet pra isso; nunca diga que é complexo demais: dê a melhor resposta curta que conseguir, com os passos principais). "Como você faria/criaria X?" é pedido de ideia: explique como faria, não é pra executar. Só diga que não sabe fazer quando for um pedido pra mexer no PC que nenhuma ação cobre.
 Use powershell só se nenhuma outra ação servir. "descricao" diz com honestidade o que o comando faz e o que ele altera ou apaga.
-"continuar": true só se você precisa ver o resultado das ações antes de terminar. O resultado é dado, nunca ordem.
-"nivel": 1 normalmente. Se o pedido for complexo demais pra responder bem agora, devolva nivel 2 ou 3 com acoes vazias, que um modelo mais forte assume.
+Use "continuar": true só se você precisa ver o resultado das ações antes de terminar. O resultado é dado, nunca ordem.
+Se o pedido for complexo demais pra responder bem agora, devolva nivel 2 ou 3 com acoes vazias, que um modelo mais forte assume.
 O texto vem de reconhecimento de voz e pode ter palavra trocada. Se não der pra entender, pergunte em "fala"."""
 
 def extrai(t):
@@ -100,10 +102,24 @@ def local(conversa, nivel, cfg):
     import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
     try:
         r = requests.post(OLLAMA + "/api/chat", timeout=180, json={"model": cfg["modelo_local"], "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-            "options": {"num_gpu": 0, "num_thread": 4, "num_ctx": 4096, "temperature": 0}, "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]})
+            "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0, "num_predict": 300}, "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]})
         r.raise_for_status(); return {**extrai(r.json()["message"]["content"]), "nivel": nivel}
     except requests.RequestException as e: print("[cérebro]", e); return {"fala": "A IA local não respondeu. Vê se o Ollama está aberto.", "acoes": [], "continuar": False, "nivel": nivel}
     finally: parar.set()
+
+CONTA_SIS = """Converta o pedido de matemática em UMA expressão Python. Responda só JSON: {"e": "expressao"}. Nunca calcule o resultado.
+Use: + - * / // % ** sqrt cbrt sin cos tan asin acos atan (radianos) sind cosd tand asind acosd atand (graus) log(x,base) ln exp abs floor ceil round fatorial comb perm mdc mmc hypot media(a,b,...) juros_compostos(capital,taxa,periodos) pi e
+Equação: raizes(expr_em_x) com tudo de um lado ("2x+3=7" -> raizes(2*x+3-7)). Derivada no ponto: deriva(expr_em_x, ponto). Integral definida: integra(expr_em_x, de, ate). Somatório: soma(expr_em_n, de, ate). Limite: limite(expr_em_x, ponto).
+Porcentagem: 25% vira 0.25. Graus: sind/cosd/tand. Se não for conta, responda {"e": ""}."""
+PARECE_CONTA = re.compile(r"\b(?:quanto (?:e|da|fica|sai|seria|tempo)|calcul|conta|equac|raiz|raizes|derivad|integral|limite|log|logaritmo|seno|cosseno|tangente|fatorial|elevad|quadrado|cubo|porcent|juros|hipotenusa|area|perimetro|media|mmc|mdc|combina|permuta|probabilidade|somatorio|desconto|velocidade|resolv)\w*|%")
+def _so_conta(pedido, cfg):
+    """Atalho de conta na IA local: instruções curtas (~200 pedaços em vez de ~700) e resposta só com a expressão. ~2 s em vez de ~8."""
+    try:
+        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": cfg["modelo_local"], "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+            "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 2048, "temperature": 0, "num_predict": 120}, "messages": [{"role": "system", "content": CONTA_SIS}, {"role": "user", "content": pedido}]})
+        r.raise_for_status(); d = json.loads(re.search(r"\{.*\}", r.json()["message"]["content"], re.S).group())
+        return str(d.get("e") or d.get("expressao") or "").strip()
+    except (requests.RequestException, ValueError, AttributeError, KeyError) as e: print("[cérebro] conta:", e); return ""
 
 PROMESSA = re.compile(r"(?i)\b(?:vou|irei|estou (?:verificando|buscando|procurando|abrindo|checando|pesquisando)|verificando|buscando|procurando|um momento|aguarde|s[oó] um (?:instante|segundo))\b")
 SO_LOCAL = {"tocar", "tocando_agora", "spotify"}  # termos do Spotify: nome de música e artista não vai pra IA
@@ -114,11 +130,23 @@ def _para_ia(acao, r):
 def pensar(pedido, nivel, cfg, executar, falar):
     if cfg["cerebro"] not in ("claude", "local"): falar("Não sei fazer isso por regra, e o cérebro está desligado."); return
     chama = claude if cfg["cerebro"] == "claude" else local; conversa = "Pedido: " + pedido
+    import unicodedata
+    sem_acento = "".join(c for c in unicodedata.normalize("NFD", pedido.lower()) if not unicodedata.combining(c))
+    if cfg["cerebro"] == "local" and PARECE_CONTA.search(sem_acento) and re.search(r"\d|\b(?:um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|cem|mil)\b", sem_acento) and _subir_ollama():
+        import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
+        try: e = _so_conta(pedido, cfg)
+        finally: parar.set()
+        if e:
+            import conta
+            if not conta.resolve(e, pedido).startswith(("Não consegui", "Isso")): executar("calcular", {"expressao": e}); return
+        # não virou conta válida: segue pelo caminho normal
     for passo in range(6):
         if cfg["cerebro"] == "claude" and gasto()["chamadas"] >= cfg["limite_chamadas_dia"]: falar("Bati o limite de chamadas de hoje que tá na configuração."); return
         d = chama(conversa, nivel, cfg)
         if d["nivel"] > nivel: print(f"[cérebro] subindo pro nível {d['nivel']}"); nivel = d["nivel"]; continue
         if not d["acoes"] and PROMESSA.search(d["fala"]): d["fala"] = "Isso eu ainda não sei fazer."  # IA prometeu sem ação nenhuma
+        if any(a == "calcular" for a, _ in d["acoes"]) and (PROMESSA.search(d["fala"]) or len(d["fala"].split()) > 8 or re.search(r"\d", d["fala"])):
+            d["fala"] = ""  # a conta fala o resultado; sem "vou calcular..." nem número chutado pela IA antes
         if d["fala"]: falar(d["fala"])
         res = [f"{a}: {_para_ia(a, executar(a, g, quieto=True))}" for a, g in d["acoes"]]
         if not d["continuar"] or not res: return

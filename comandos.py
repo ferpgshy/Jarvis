@@ -345,6 +345,7 @@ def parece_pedido(texto):
     """Sem regra nenhuma, isto ainda é um pedido pro Jarvis? "Mas é um nome americano, né?" (conversa com outra pessoa) não é: não chama a IA."""
     t = norm(texto)
     if not t or len(t.split()) <= 1 and not texto.strip().endswith("?"): return False
+    if texto.strip().endswith("?") and not re.match(r"(?:mas|ele|ela|eles|elas|a gente)\b", t): return True  # pergunta (mesmo com "né?") é pra ele
     if re.match(r"(?:o que|que|qual|quais|quanto|quantos|quantas|como|quando|onde|quem|por que|pq que|sera|voce|vc|me|explica|pesquisa|procura|faz|faca|cria|escreve|traduz|calcula|resume|abre|toca|manda|pede)\b", tira_enrolacao(t)): return True
     if re.match(_CONVERSA, t) and not texto.strip().endswith("?"): return False
     if re.search(r"\b(?:o|esse|este|do|no|pro|com o) jarvis\b", t) or re.search(r"\b(?:ne|né)$", t): return False  # falando DELE com alguém ("o Jarvis é bom, né")
@@ -373,6 +374,9 @@ def interpretar(texto, correcoes=None):
 def _interpretar(texto, correcoes=None):
     ag = agente(texto)
     if ag: return [ag]
+    import conta
+    r = conta.calcula(texto)  # "quanto é 32 vezes 1 milhão", "seno de 30": na hora, sem IA
+    if r: return [("responder", {"texto": r})]
     t = norm(texto)
     for a, b in (correcoes or {}).items(): t = re.sub(rf"\b{re.escape(norm(a))}\b", norm(b), t)
     t = traduz_ingles(t)

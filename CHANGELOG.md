@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.0.56
+- Contas: na hora por regra ("quanto é 32 vezes 1 milhão", "15% de 200", "seno de 30", "fatorial de 5") e qualquer conta de exatas pela IA, que monta a expressão e uma calculadora precisa resolve (equação, derivada, integral, limite, juros, combinatória).
+- IA local mais rápida: ~3 s em contas e ~5 s em perguntas (antes 8 a 13 s); nunca mais fica minutos escrevendo.
+- A IA responde pergunta, curiosidade, opinião e ideia ("como você criaria um agente do Valorant?") em vez de recusar.
+- Ilha: o fim da sua frase em "Você disse" não pisca mais.
+
 ## 1.0.55
 - Conversa com outra pessoa que acorda ele ("mas é um nome americano, né", "o Jarvis é bom, né") não vai mais pra IA: ele fica quieto.
 - Respondem na hora: "não", "que não", "novo clipe", "clipa de novo", só "Olá Jarvis", "sei lá, faz alguma coisa" e "... Jarvis, dormir" no fim da frase.

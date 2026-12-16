@@ -176,6 +176,11 @@ def executar(acao, args, quieto=False):
         return agente.fazer(args.get("tarefa", ""), args.get("ia", ""), CFG, falar, confirmar, lambda t: ilha.entendi(t) if ilha else None)
     if acao == "cancelar" and agente.ocupado():
         agente.cancelar(); falar("Parei a IA."); return "parei"
+    if acao == "calcular":  # a IA monta a conta, aqui calcula com precisão e fala (mesmo vindo da IA: é a resposta)
+        import conta
+        r = conta.resolve(args.get("expressao", ""), PEDIDO_TEXTO[0])
+        falar(r if not r[:1].isdigit() and not r.startswith("-") else f"Dá {r}.")
+        return r
     if acao == "responder":
         if not quieto: falar(args.get("texto", ""))
         return args.get("texto", "")
@@ -196,7 +201,9 @@ def executar(acao, args, quieto=False):
 FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anterior": "Anterior", "retomar": "Tocando", "mudo": "Mudo", "inicio": "Do começo",
          "pular_segundos": "Pulei", "bloquear": "Bloqueado", "digitar": "Digitado", "tecla": "Feito", "janela": "Feito"}
 
+PEDIDO_TEXTO = [""]  # o que a pessoa falou (a conta da IA precisa saber se era em graus)
 def atender(frase):
+    PEDIDO_TEXTO[0] = frase
     CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
     if at: executar(*at); return
