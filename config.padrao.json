@@ -24,6 +24,10 @@
   "minutos_para_descarregar_voz": 30,
   "segundos_silencio_fim_da_fala": 0.6,
   "terminar_cedo": true,
+  "contagem_na_ilha": true,
+  "avisar_temperatura": true,
+  "limite_temp_gpu": 85,
+  "limite_temp_cpu": 90,
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",
   "apelidos_apps": {

@@ -96,7 +96,7 @@ CASOS = {
     "que horas são": [("hora", {})],
     "que dia é hoje": [("data", {})],
     "como tá o pc": [("status_pc", {})],
-    "temperatura da gpu": [("status_pc", {})],
+    "temperatura da gpu": [("sensor", {"cmd": "temperatura"})], "como tá o pc": [("status_pc", {})],
     "quantos tokens eu gastei hoje": [("gasto", {})],
     "Qual a previsão do tempo hoje?": [("clima", {"quando": "hoje", "cidade": ""})],
     "vai chover amanhã?": [("clima", {"quando": "amanha", "cidade": ""})],

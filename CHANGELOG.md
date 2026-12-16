@@ -1,5 +1,15 @@
 # Novidades do Jarvis
 
+## 1.0.61
+- Timer e cronômetro aparecem rodando na ilha, até por cima do jogo.
+- Anotações por voz ("anota: comprar ração", "o que eu anotei?", "apaga a última").
+- Área de transferência: "lê o que eu copiei", "o que eu copiei antes?", "copia de novo o anterior", "copia o que você falou".
+- "Quantos FPS?", "qual o ping?", temperatura da placa e do processador; avisa sozinho se esquentar demais.
+- "Abre o último download", "mostra onde salvou", "procura o arquivo X".
+- Ditado: "escreve" e ele digita o que você falar até "pronto".
+- Resumo do dia: "o que eu fiz hoje?", "quanto tempo eu joguei?".
+- Mensagem no Discord e no WhatsApp, sempre com "Mando?" antes de enviar.
+
 ## 1.0.60
 - Relógio: timer (com nome, vários de uma vez, pausa, "adiciona 2 minutos", "quanto falta?"), despertador (uma vez, todo dia ou dias úteis, com soneca), lembrete com hora ("me lembra às 3 de ligar pro João") e cronômetro com voltas. Toca um som e fala; "ok" desliga. Fechou ou atualizou o Jarvis? Continua marcado.
 

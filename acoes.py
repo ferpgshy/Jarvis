@@ -4,7 +4,7 @@ from ctypes import wintypes
 import psutil
 from rapidfuzz import fuzz, process
 from comandos import norm
-import spotify, relogio
+import spotify, relogio, sensores, notas, transferencia, arquivos, diario
 
 u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
 u32.GetForegroundWindow.restype = wintypes.HWND
@@ -338,12 +338,17 @@ def clima(quando="hoje", cidade=""):
     return f"Agora{onde} faz {a['temp_C']} graus, {desc}. Hoje máxima de {dia['maxtempC']} e mínima de {dia['mintempC']}{chuva_txt}."
 
 def status_pc():
-    f = f"Processador em {psutil.cpu_percent(0.5):.0f} por cento, memória em {psutil.virtual_memory().percent:.0f} por cento"
+    f = f"Processador em {psutil.cpu_percent(0.5):.0f} por cento"; tg, tc = sensores.temperaturas()
+    if tc: f += f" e {tc} graus"
+    f += f", memória em {psutil.virtual_memory().percent:.0f} por cento"
     try:
         g = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"], capture_output=True, text=True, creationflags=SEM_JANELA).stdout.split(",")
         f += f", placa de vídeo em {round(float(g[0]))} por cento e {round(float(g[1]))} graus"  # driver novo manda temperatura com casas decimais
     except (OSError, ValueError, IndexError): pass
     return f + "."
+def area(cmd):
+    if cmd == "copiar_selecao": return transferencia.copiar_selecao(em_jogo, lambda: tecla("ctrl+c"))
+    return getattr(transferencia, cmd)()
 
 # ---------- teclado (travado com jogo aberto, por causa de anti-cheat) ----------
 TECLAS = {"enter": 13, "esc": 27, "escape": 27, "tab": 9, "espaco": 32, "ctrl": 17, "control": 17, "shift": 16, "alt": 18, "win": 91, "windows": 91, "delete": 46, "backspace": 8, "apagar": 8, "home": 36, "end": 35,
@@ -428,7 +433,10 @@ def tirar_print():
     r = ps("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; Add-Type '[DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware();' -Name D -Namespace W; [void][W.D]::SetProcessDPIAware(); "
        "$b=[Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); "
        "$d=[Environment]::GetFolderPath('MyPictures')+'\\Jarvis'; [void](mkdir $d -Force); $i.Save($d+'\\print_'+(Get-Date -f 'yyyyMMdd_HHmmss')+'.png')")
-    return "Não consegui tirar o print." if "ERRO" in r else "Print salvo na pasta Imagens, Jarvis."
+    if "ERRO" in r: return "Não consegui tirar o print."
+    try: arquivos.ULTIMO_SALVO[0] = max((arquivos.pasta(arquivos.IMAGENS) / "Jarvis").glob("print_*.png"), key=lambda x: x.stat().st_mtime)  # "onde salvou"
+    except (ValueError, OSError, TypeError): pass
+    return "Print salvo na pasta Imagens, Jarvis."
 
 # ---------- PowerShell livre (só o cérebro usa) ----------
 LEITURA = re.compile(r"^Get-(Process|Service|PSDrive|Volume|Date|ComputerInfo|NetIPAddress|NetAdapter|CimInstance|StartApps|HotFix)\b[^;&<>`$(){}|\n]*(\|\s*(Select|Sort|Measure|Format)-\w+[^;&<>`$(){}|\n]*)*$", re.I)
@@ -526,12 +534,16 @@ def reuniao(espera=25.0):
 
 FUNCOES = {"reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
-           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
+           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "sensor": sensores.comando, "nota": notas.comando, "area": area, "arquivo": arquivos.comando, "diario": diario.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 
 def pergunta_antes(acao, args, do_cerebro=False):
     """Devolve a pergunta de confirmação, ou None se pode ir direto."""
     if acao in ("desligar", "reiniciar", "sair_da_conta") and CFG["confirmar_desligar"]: return {"desligar": "Desligar o PC", "reiniciar": "Reiniciar o PC", "sair_da_conta": "Sair da conta"}[acao] + ", confirma?"
     if acao == "esvaziar_lixeira": return "Esvaziar a lixeira apaga de vez. Confirma?"
+    if acao == "nota" and args.get("qual") == "todas": return "Apagar todas as anotações? Confirma?"
+    if acao == "arquivo" and args.get("cmd") == "ultimo" and args.get("acao") == "abrir":
+        p = arquivos.ultimo_download()
+        if p and arquivos.perigoso(p): return f"O último download é um programa, {p.name}. Abrir mesmo?"
     if acao == "fechar" and args.get("forcar"): return f"Forçar o fechamento de {args['nome']}? O que não foi salvo se perde."
     if do_cerebro and acao in ("digitar", "tecla"): return f"Vou {'digitar' if acao == 'digitar' else 'apertar'} {args.get('texto') or args.get('combo')}. Confirma?"
     if acao == "powershell" and not LEITURA.match(args.get("comando", "").strip()): return f"Preciso rodar um comando: {args.get('descricao') or 'sem descrição'}. Tá escrito na tela. Confirma?"

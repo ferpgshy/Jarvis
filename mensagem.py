@@ -1,0 +1,97 @@
+"""Mandar mensagem por voz no Discord ou no WhatsApp (os apps do PC, com a sua conta).
+Seguro: com jogo em tela cheia não faz nada; ele abre a conversa, ESCREVE sem mandar e pergunta "Mando?". Só aperta Enter depois do seu "sim".
+No Discord ele confere pelo título da janela se abriu a conversa certa; no WhatsApp confere se o cursor está na busca antes de digitar o nome."""
+import ctypes, os, re, time, unicodedata
+from ctypes import wintypes
+
+u32 = ctypes.windll.user32
+APPS = {"discord": ({"discord.exe"}, "discord://-/channels/@me"), "whatsapp": ({"whatsapp.exe", "whatsapp.root.exe"}, "whatsapp://")}
+NOME_APP = {"discord": "Discord", "whatsapp": "WhatsApp"}
+
+def _n(t): return re.sub(r"[^a-z0-9 ]+", " ", "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")).strip()
+
+def janela(exes, janelas):
+    """A maior janela visível do app (janelas = acoes.janelas: [(hwnd, título, exe)])."""
+    achadas = [(h, t) for h, t, e in janelas() if e.lower() in exes and t.strip()]
+    if not achadas: return None, ""
+    def area(h):
+        r = wintypes.RECT(); u32.GetWindowRect(h, ctypes.byref(r)); return (r.right - r.left) * (r.bottom - r.top)
+    return max(achadas, key=lambda x: area(x[0]))
+
+def focar(h):
+    if u32.IsIconic(h): u32.ShowWindow(h, 9)  # SW_RESTORE
+    u32.keybd_event(0x12, 0, 0, 0); u32.keybd_event(0x12, 0, 2, 0)  # Alt solto: o Windows deixa trocar a janela da frente
+    u32.SetForegroundWindow(h); time.sleep(0.35)
+    return u32.GetForegroundWindow() == h
+
+def _focado_uia():
+    """(nome, tipo) do campo com o cursor, pela Automação da Interface do Windows (só lê)."""
+    try:
+        import comtypes, comtypes.client
+        comtypes.CoInitialize()
+        comtypes.client.GetModule("UIAutomationCore.dll")
+        from comtypes.gen.UIAutomationClient import CUIAutomation, IUIAutomation
+        ui = comtypes.client.CreateObject(CUIAutomation, interface=IUIAutomation); e = ui.GetFocusedElement()
+        return (e.CurrentName or ""), e.CurrentControlType
+    except Exception: return "", 0
+
+def enviar(app, nome, texto, confirmar, em_jogo, janelas, digitar, tecla, espera=0.9):
+    if em_jogo(): return "Tem jogo na tela. Mensagem só fora do jogo, porque eu teria que mexer no teclado."
+    if not nome or not texto: return "Fala pra quem e o quê. Por exemplo: manda no Discord pro João, tô chegando."
+    exes, url = APPS[app]; h, titulo = janela(exes, janelas)
+    if not h:
+        os.startfile(url)
+        for _ in range(30):
+            time.sleep(0.5); h, titulo = janela(exes, janelas)
+            if h: break
+        else: return f"O {NOME_APP[app]} não abriu."
+        time.sleep(2.5)
+    if not focar(h): return f"Não consegui trazer o {NOME_APP[app]} pra frente. Não mandei nada."
+    if app == "discord":
+        tecla("ctrl+k"); time.sleep(0.5); digitar(nome); time.sleep(espera); tecla("enter"); time.sleep(1.0)
+        _, titulo = janela(exes, janelas); alvo = _n(nome).split()
+        if not alvo or not all(w in _n(titulo) for w in alvo[:1]):
+            tecla("esc"); return f"Não achei a conversa com {nome} no Discord. Não mandei nada."
+        conversa = re.sub(r"\s*[-|]\s*Discord\s*$", "", titulo).strip(" @#") or nome
+    else:
+        tecla("ctrl+f"); time.sleep(0.6)
+        campo, tipo = _focado_uia()
+        if not re.search(r"(?i)pesquis|search|busca", campo):
+            tecla("esc"); return "Não consegui abrir a busca do WhatsApp. Não mandei nada."
+        digitar(nome); time.sleep(espera + 0.6); tecla("enter"); time.sleep(1.0)
+        campo, tipo = _focado_uia()
+        if re.search(r"(?i)pesquis|search|busca", campo):  # o cursor continuou na busca: não abriu conversa nenhuma
+            tecla("esc"); return f"Não achei {nome} no WhatsApp. Não mandei nada."
+        conversa = nome
+    digitar(texto)
+    fim = "" if texto.rstrip().endswith(("?", "!", ".")) else "."
+    if confirmar(f"Escrevi pra {conversa} no {NOME_APP[app]}: {texto}{fim} Mando?"):
+        if u32.GetForegroundWindow() != h: return "A janela mudou antes de mandar. Deixei a mensagem escrita lá, sem mandar."
+        tecla("enter"); return "Mandei."
+    return "Beleza, não mandei. A mensagem ficou escrita lá, é só apagar ou mandar você mesmo."
+
+APP_RE = r"\b(?:n[oa]|pelo|pela|via|no meu|lá no)\s+(discord|whatsapp|whats app|whats|zap zap|zapzap|zap|wpp|uats|uatsap)\b"
+PARA = r"(?:pro|pra|para o|para a|para|ao)"
+def regra(t):
+    m = re.search(APP_RE, t)
+    if not m: return None
+    app = "discord" if m.group(1) == "discord" else "whatsapp"
+    s = re.sub(r"\s+", " ", (t[:m.start()] + " " + t[m.end():])).strip()
+    s = re.sub(r"^(?:jarvis\s+)?", "", s)
+    pads = [
+        rf"^(?:mand|envi|mand)\w*\s+(?:uma?\s+)?(?:mensagem|msg|mensagi|recado|zap)\s+{PARA}\s+(?P<c>.+?)\s+(?:dizendo|falando|escrevendo|com o texto|que)\s+(?P<t>.+)$",
+        rf"^(?:mand|envi)\w*\s+{PARA}\s+(?P<c>.+?)\s+(?:dizendo|falando|escrevendo|a mensagem|uma mensagem|que)\s+(?P<t>.+)$",
+        rf"^(?:fal|diz|dig|avis|cont|pergunt)\w*\s+{PARA}\s+(?P<c>.+?)\s+(?:que|se)\s+(?P<t>.+)$",
+        rf"^{PARA}\s+(?P<c>.+?)\s+(?:que|se)\s+(?P<t>.+)$",  # "fala" some na limpeza da enrolação ("fala pro Pedro no Discord que...")
+        rf"^(?:respond\w*|responda)\s+(?:o |a |pro |pra |ao )?(?P<c>.+?)\s+(?:dizendo|falando|com|que|escrevendo)\s+(?P<t>.+)$",
+        rf"^(?:mand|envi)\w*\s+(?:um|uma)\s+(?P<t>.+?)\s+{PARA}\s+(?P<c>\S+(?:\s+\S+)?)$",
+        rf"^(?:mand|envi)\w*\s+(?:uma?\s+)?(?:mensagem|msg|recado)?\s*{PARA}\s+(?P<c>\S+)\s+(?P<t>.+)$",
+    ]
+    for p in pads:
+        x = re.match(p, s)
+        if x:
+            c = re.sub(r"^(?:o|a)\s+", "", x.group("c")).strip(); txt = re.sub(r"^que\s+", "", x.group("t").strip())
+            if s.startswith("pergunt") and not txt.endswith("?"): txt += "?"
+            if c and txt: return ("mensagem", {"app": app, "nome": c, "texto": txt})
+    if re.match(r"^(?:mand|envi|respond|escrev)\w*", s): return ("mensagem", {"app": app, "nome": "", "texto": ""})
+    return None

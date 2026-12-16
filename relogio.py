@@ -252,6 +252,27 @@ def passo(t=None):
         else: threading.Thread(target=_AVISAR[0], args=(txt,), daemon=True, name="relogio-toque").start()
     return [txt for _, txt in tocar]
 
+def _relogio_curto(seg):
+    seg = max(0, int(seg + 0.999)); h, r = divmod(seg, 3600); m, x = divmod(r, 60)
+    return f"{h}:{m:02d}:{x:02d}" if h else f"{m}:{x:02d}"
+def contagem():
+    """Pra ilha: o timer mais perto de acabar (ou o cronômetro rodando), já formatado. None se não tem nada correndo."""
+    with _T:
+        t = agora()
+        if TOCANDO and TOCANDO[0]["aviso"]["tipo"] == "timer":
+            a = TOCANDO[0]["aviso"]; return {"texto": "0:00", "rotulo": a.get("nome") or "acabou", "fim": True}
+        ts = [a for a in AVISOS if a["tipo"] == "timer"]
+        if ts:
+            a = min(ts, key=lambda x: x["pausa"] if x.get("pausa") is not None else x["fim"] - t)
+            resto = a["pausa"] if a.get("pausa") is not None else max(0.0, a["fim"] - t)
+            rot = a.get("nome") or ("pausado" if a.get("pausa") is not None else "")
+            if len(ts) > 1: rot = (rot + " " if rot else "") + f"+{len(ts) - 1}"
+            return {"texto": _relogio_curto(resto), "rotulo": rot, "prog": resto / max(1, a["dur"]), "pausado": a.get("pausa") is not None, "pouco": resto <= 10}
+        if CRONO["inicio"]:
+            seg = int(_crono_total()); h, r = divmod(seg, 3600); m, x = divmod(r, 60)
+            return {"texto": f"{h}:{m:02d}:{x:02d}" if h else f"{m}:{x:02d}", "rotulo": "cronômetro", "crono": True}
+    return None
+
 def silenciar():
     """Para as repetições do toque (falou com ele, "para", "desliga o alarme"). True se estava tocando."""
     with _T:

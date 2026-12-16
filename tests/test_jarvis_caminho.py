@@ -83,3 +83,16 @@ class Relogio(unittest.TestCase):
         self.assertEqual(self.ditos[0], "Pronto, o cronômetro está valendo."); self.assertIn("te lembro de tirar o bolo", self.ditos[1]); self.assertIn("alarme pras 7 da manhã", self.ditos[2])
         J.acoes.FUNCOES["cancelar"].__globals__["relogio"].cancelar_curtos()  # o "cancela" solto (sem rodar o shutdown /a do teste)
         self.assertEqual([a["tipo"] for a in self.R.AVISOS], ["alarme"])
+
+class FuncoesNovas(unittest.TestCase):
+    """Pedido -> regra -> executar -> resposta, das funções novas (só as que não mexem em nada fora do teste)."""
+    def test_caminho(self):
+        import notas, sensores, diario
+        ditos = []; velho = J.falar; J.falar = ditos.append; v_fps = sensores.fps_apps; sensores.fps_apps = lambda: [(7, "VALORANT-Win64-Shipping.exe", 240.0)]
+        notas.ARQ[0] = None; notas._MEM["notas"].clear(); diario.PASTA[0] = None; diario.DIA.clear()
+        try:
+            for f in ("anota testar o Jarvis amanhã", "o que eu anotei?", "quantos fps", "o que eu fiz hoje"): J.atender(f)
+        finally: J.falar = velho; sensores.fps_apps = v_fps
+        self.assertEqual(ditos[0], "Anotado. Você tem 1 anotação."); self.assertEqual(ditos[1], "Você tem 1 anotação: Testar o Jarvis amanhã.")
+        self.assertEqual(ditos[2], "Valorant a 240 FPS."); self.assertEqual(ditos[3], "Hoje eu ainda não tenho quase nada anotado.")
+        self.assertEqual(diario.DIA.get("pedidos"), 4)

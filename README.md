@@ -1,6 +1,6 @@
 # Jarvis
 
-Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou "Eaê Jarvis", "Olá Jarvis", ou só "Jarvis" no meio da frase) e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, clipar o jogo, ar-condicionado, timer, alarme, cronômetro, lembretes, clima e perguntas livres. Fale do seu jeito, com "pra mim", "por favor" ou inglês no meio ("dá um skip"). Roda no seu computador, leve e sem usar a placa de vídeo.
+Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou "Eaê Jarvis", "Olá Jarvis", ou só "Jarvis" no meio da frase) e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, clipar o jogo, ar-condicionado, timer, alarme, cronômetro, lembretes, anotações, ditado, mensagens no Discord e no WhatsApp, FPS e temperatura, clima e perguntas livres. Fale do seu jeito, com "pra mim", "por favor" ou inglês no meio ("dá um skip"). Roda no seu computador, leve e sem usar a placa de vídeo.
 
 ### [⬇ Baixar o Jarvis para Windows](https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe)
 
@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`FFB0C5E93E84889EE75C7026C7513A95E7B395CB8E41D344E7D49BC2DF9A9918` (versão 1.0.60)<!--/sha-->
+<!--sha-->`AEA5FE18A3B2C5AF9EFF27EFFBB3DED8161CD904E117410B3E4017AFBB0AC0CA` (versão 1.0.61)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -47,6 +47,14 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Reunião:** "cria uma reunião" abre um Meet novo e deixa o link copiado (Ctrl+V cola).
 - **Contas:** "quanto é 32 vezes 1500", "15% de 200", "seno de 30" respondem na hora. Conta mais difícil (equação, derivada, integral, limite, juros) vai pra IA, que monta a expressão; quem calcula é o Jarvis, sem chute.
 - **Relógio:** "timer de 5 minutos pro miojo", "quanto falta?", "pausa o timer", "adiciona 2 minutos no timer". "Me acorda às 7", "alarme de segunda a sexta às 6", "alarme todo dia às 7"; quando tocar, "soneca" ou "mais 5 minutos" adiam e "ok" ou "desliga o alarme" param. "Me lembra às 3 de ligar pro João", "me lembra de tirar a pizza em 15 minutos". Cronômetro: "inicia o cronômetro", "marca uma volta", "quanto tempo passou?", "para o cronômetro", "zera". "Quais alarmes eu tenho?" lista tudo. Timers e alarmes continuam marcados se o Jarvis fechar ou atualizar.
+- **Contagem na ilha:** com timer ou cronômetro rodando, a ilha mostra o tempo no topo da tela, até por cima do jogo (dá pra desligar: `contagem_na_ilha` na config).
+- **Anotações:** "anota: comprar ração", "o que eu anotei?", "apaga a última anotação", "apaga a anotação do boleto". Ficam em `dados/notas.json`.
+- **Área de transferência:** "lê o que eu copiei", "o que eu copiei antes?", "copia de novo o anterior", "copia isso" (o selecionado), "copia o que você falou". O histórico (10 últimos) fica só na memória; senha copiada de gerenciador de senhas é ignorada.
+- **Jogo e PC:** "quantos FPS?" (lê o RivaTuner/MSI Afterburner, sem tocar no jogo), "qual o ping?", "temperatura da placa de vídeo". Avisa sozinho se a placa passar de 85 graus ou o processador de 90 (`limite_temp_gpu`, `limite_temp_cpu`, `avisar_temperatura`).
+- **Arquivos:** "abre o último download" (programa baixado só abre depois do seu sim), "qual foi o último download?", "mostra onde salvou", "procura o arquivo relatório final".
+- **Ditado:** "Ei Jarvis, escreve" e ele digita tudo que você falar onde estiver o cursor, até você dizer "pronto". "Apaga isso" desfaz a última frase, "nova linha" pula linha. Com jogo em tela cheia, não digita.
+- **Mensagens:** "manda no Discord pro João que tô chegando", "manda no zap pra Maria: bom dia". Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord confere se abriu a conversa certa; fora de jogo apenas.
+- **Resumo do dia:** "o que eu fiz hoje?", "quanto tempo eu joguei hoje?", "o que eu mais ouvi hoje?", "e ontem?". Ele anota o programa da frente a cada 15 s (parado não conta) e a música tocando, em `dados/diario`, só no seu PC, por 30 dias.
 - **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).
 
 - **Não ativa ou ativa sozinho:** no launcher, **Calibrar voz**. Música alta por cima é o que mais atrapalha.

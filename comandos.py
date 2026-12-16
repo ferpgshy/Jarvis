@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import musica, relogio
+import musica, relogio, sensores, notas, transferencia, arquivos, diario, mensagem
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -147,6 +147,7 @@ def _pede_reuniao(t):
                         r"(?:reuniao|call|chamada de video|videochamada|sala|meet|meeting|link\s+(?:do|de|da|pra|pro|para)\s+(?:o\s+|a\s+|uma\s+)?(?:meet|reuniao|call))"
                         r"(?:\s+(?:nov[ao]|rapida))?(?:\s+(?:no|do|pelo|pro|de|on)\s+(?:google\s+)?meet)?", t) is not None and not re.fullmatch(r"(?:meet|reuniao|call|sala|meeting)", t)
 
+DITADO = r"(?:(?:modo|abre o|liga o|comeca o|inicia o|ativa o|faz um|vamos fazer um) )?ditado|(?:escreve|escreva|escrever|digita|digite|digitar)(?: (?:o que eu (?:falar|disser|ditar)|tudo que eu (?:falar|disser)|enquanto eu falo|que eu vou falar))?|vou (?:te )?ditar(?: (?:um texto|uma mensagem|algo))?|(?:quero|vou) ditar"
 CUMPRIMENTO = r"(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fala|opa|salve|bom dia|boa tarde|boa noite|ou so|so|jarvis|tudo bem|beleza|blz)"
 def um(t):
     r = relogio.silencio(tira_enrolacao(t))  # alarme tocando: "ok", "valeu", "já acordei" desligam (não é cumprimento)
@@ -168,6 +169,10 @@ def um(t):
     t = re.sub(r"\btime (?=de \w+ (?:segundos?|minutos?|horas?)\b)", "timer ", t)  # "coloque um time de 5 minutos"
     r = relogio.regra(t)  # timer, alarme, lembrete, soneca, cronômetro
     if r: return r
+    for mod in (mensagem, sensores, notas, transferencia, arquivos, diario):  # mensagem, FPS/ping/temperatura, anotações, área de transferência, arquivos, resumo do dia
+        r = mod.regra(t)
+        if r: return r
+    if f(DITADO, t): return ("ditado", {})
     tempo = re.search(r"\b(?:em|daqui(?: a)?)\s+(.+?(?:segundos?|minutos?|horas?)(?: e meia)?)(?=\s|$)", t)
     seg = segundos(tempo.group(1)) if tempo else None
     base = (t[:tempo.start()] + t[tempo.end():]).strip() if tempo else t
@@ -369,7 +374,7 @@ def parece_pedido(texto):
     return True
 
 CAMPOS_FALADOS = ("nome", "texto", "busca", "cidade")  # o que pode voltar na resposta falada ("Abrindo área de trabalho")
-def _com_acento(trecho, original):
+def _com_acento(trecho, original, manter=False):
     """O trecho veio do texto normalizado (sem acento); devolve as mesmas palavras como a pessoa falou, com acento (minúsculas).
     Sem achar a sequência igual (ex.: passou por correção de fala), fica como está."""
     alvo = trecho.split()
@@ -377,15 +382,15 @@ def _com_acento(trecho, original):
     pals = [p for p in re.findall(r"[^\s,.;:!?]+(?:\.[^\s,.;:!?]+)*", original) if norm(p)]
     normed = [norm(p) for p in pals]
     for i in range(len(normed) - len(alvo) + 1):
-        if normed[i:i + len(alvo)] == alvo: return " ".join(pals[i:i + len(alvo)]).lower()
+        if normed[i:i + len(alvo)] == alvo: j = " ".join(pals[i:i + len(alvo)]); return j if manter else j.lower()
     return trecho
 
 def interpretar(texto, correcoes=None):
     r = _interpretar(texto, correcoes)
     if not r: return r
-    for _, args in r:
-        for k in CAMPOS_FALADOS:
-            if isinstance(args.get(k), str) and args[k]: args[k] = _com_acento(args[k], texto)
+    for a, args in r:
+        for k in CAMPOS_FALADOS:  # anotação e mensagem guardam do jeito que você falou (João, Jarvis); o resto vai em minúsculas
+            if isinstance(args.get(k), str) and args[k]: args[k] = _com_acento(args[k], texto, manter=a in ("nota", "mensagem"))
     return r
 
 def _interpretar(texto, correcoes=None):

@@ -46,8 +46,8 @@ def _dib(hdc, w, h):
 class Ilha:
     TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
 
-    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal"):
-        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0)
+    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None):
+        s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
         s.nivel_mic = 0.0; s.musica = None; s.capa = None; s.capa_cor = None; s.mudo_on = False; s.extra = {}; s._escalas = {}; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
@@ -171,11 +171,15 @@ class Ilha:
             return MAXW, th2 + 38 * k, lv, 0
         if e == "pensando":
             tw = s._mede("Pensando", 10.5, True)[0]; return 2 * P + 16 * k + V + tw, 36 * k, tw, 16 * k + V
+        if e == "contagem":
+            ex = s.extra or {}; G = 16 * k; rot = ex.get("rotulo") or ""
+            tw = s._mede("8" * len(s.dado or "0:00"), 12, True)[0] + (V + s._mede(rot, 8.5, False)[0] if rot else 0)  # largura pelos dígitos mais largos: não pula a cada segundo
+            return max(120 * k, 2 * P + G + V + tw), 34 * k, tw, G + V
         return 0.0, 0.0, 0.0, 0
 
     def _alvo(s):
         k, e = s.k, s.estado
-        if e in ("online", "resposta", "erro", "entendi", "pensando"): return s._layout()[:2]
+        if e in ("online", "resposta", "erro", "entendi", "pensando", "contagem"): return s._layout()[:2]
         if e == "ouvindo": return 240 * k, 36 * k
         if e == "musica_expandida": return 380 * k, 112 * k
         if e == "musica": return 260 * k, 32 * k
@@ -200,6 +204,11 @@ class Ilha:
         if s.ate and agora >= s.ate: s.estado, s.ate = ("musica" if s.musica and s.musica_sempre else "oculto"), 0.0
         if s.estado == "musica" and not s.musica: s.estado = "oculto"
         if s.estado == "oculto" and s.musica and s.musica_sempre and not s.em_jogo(): s.estado = "musica"
+        if s.contagem and s.estado in ("oculto", "musica", "contagem"):  # timer/cronômetro rodando: fica no topo, até por cima do jogo
+            try: c = s.contagem()
+            except Exception: c = None
+            if c: s.estado, s.dado, s.extra = "contagem", c["texto"], c
+            elif s.estado == "contagem": s.estado = "musica" if s.musica and s.musica_sempre and not s.em_jogo() else "oculto"
         tw, th = s._alvo()
         # mola com leve passar do ponto, em passos fixos de 1/60 s: o movimento não depende de quantas batidas chegaram
         p = time.perf_counter(); dt = p - getattr(s, "_ultimo_passo", p); s._ultimo_passo = p
@@ -211,7 +220,7 @@ class Ilha:
         if s.estado == "oculto" and s.w < 6 and abs(s.vw) < 0.5:
             s.w = s.h = s.vw = s.vh = 0.0; s._mostra(False); s._timer(100); return
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
-        anima = s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi")
+        anima = s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (s.extra or {}).get("fim"))
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
@@ -420,6 +429,18 @@ class Ilha:
             if uma: itens.append((s.dado, tx0, 0, tx1, h, 10.5, False, BRANCO, UMA | MEIO_V))
             else:
                 th = min(s._mede(s.dado, 10.5, False, tw)[1], s._mede(s.dado, 10.5, False)[1] * 2); itens.append((s.dado, tx0, meio - th / 2, tx1, meio + th / 2 + 2, 10.5, False, BRANCO, QUEBRA | RET))
+            s._texto(itens)
+        elif e == "contagem":
+            ex = s.extra or {}; _, _, tw, esq_ = s._layout(); esq = (x0 + x1) / 2 - (esq_ + tw) / 2; G = 16 * k
+            fim = ex.get("fim"); pausa = ex.get("pausado")
+            cor = VERMELHO if fim else CINZA if pausa else AMBAR if ex.get("pouco") else CIANO if ex.get("crono") else BRANCO
+            if fim and int(time.time() * 2) % 2: cor = (120, 40, 34)  # acabou: pisca até alguém responder
+            p = ex.get("prog")
+            if p is not None: s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, (58, 58, 60)); s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p)))
+            else: s._icone("relogio", esq + G / 2, meio, G, cor)
+            nw = s._mede("8" * len(s.dado), 12, True)[0]; tx = esq + G + V
+            itens = [(s.dado, tx, 0, tx + nw + 2, h, 12, True, cor, UMA | MEIO_V)]
+            if ex.get("rotulo"): itens.append((ex["rotulo"], tx + nw + V, 0, tx + tw + 2, h, 8.5, False, CINZA, UMA | MEIO_V))
             s._texto(itens)
         elif e == "musica" and s.musica:
             lado = 20 * k

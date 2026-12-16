@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, cerebro, relogio, tela
+import acoes, agente, cerebro, relogio, tela, notas, transferencia, diario, sensores, mensagem
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -76,9 +76,10 @@ def _detalhes(texto):
     if acao == "volume":
         v = re.search(r"(\d+)", texto); return {"icone": "falante", "grande": f"{v.group(1)}%" if v else None}
     if acao == "reuniao": return {"icone": "alerta" if t.startswith(("abri", "reuniao criada, mas")) else "camera"}
+    if acao == "sensor_alerta": return {"icone": "alerta"}
     if acao == "atalho":
         return {"icone": "gravar" if re.search(r"clip|grav|replay", norm(str(args.get("nome", "")) + " " + t)) else "teclado"}
-    return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "relogio": "relogio", "hora": "relogio", "data": "relogio",
+    return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "relogio": "relogio", "diario": "relogio", "nota": "teclado", "ditado": "teclado", "mensagem": "teclado", "area": "check", "arquivo": "janela", "sensor": "estrela", "hora": "relogio", "data": "relogio",
                       "print": "camera", "pesquisar": "globo", "site": "globo", "youtube": "play", "fechar": "x", "desligar": "power", "reiniciar": "power", "bloquear": "power",
                       "agente": "estrela", "nucleo": "estrela", "dormir": "lua"}.get(acao, "check")}
 
@@ -104,6 +105,7 @@ def texto_da_ilha(t, grande):
 def falar(t):
     if not t or not _valido(): return  # pedido interrompido: a resposta dele não é falada
     print("Jarvis:", t)
+    if not t.startswith(("O que está copiado é:", "Antes você copiou:")): transferencia.ULTIMA_FALA[0] = t  # "copia o que você falou"
     if ilha:
         if t.startswith(ERRO): ilha.erro(t)
         else:
@@ -145,6 +147,56 @@ def aviso_relogio(texto):
         try: toque()
         except Exception as e: print("[relogio] som:", repr(e))
         falar(texto)
+
+FIM_DITADO = re.compile(r"(?:^|(?<=[.!?,])\s*)(?:pronto|terminei|acabou|fim do ditado|para de escrever|pode parar|chega)[.!]?\s*$", re.I)
+def ditar(limite=600):
+    """"Ei Jarvis, escreve": digita tudo que você falar, frase por frase, onde estiver o cursor, até "pronto". "Apaga isso" desfaz a última frase; "nova linha" pula linha."""
+    if acoes.em_jogo(): falar("Tem jogo na tela, não digito por causa do anti-cheat."); return "jogo"
+    falar("Pode falar, eu escrevo onde estiver o cursor. Pra terminar, diz pronto.")
+    CONFIRMANDO.set(); escritas, vazios, fim = [], 0, time.time() + limite
+    try:
+        while time.time() < fim and _valido():
+            if TEXTO: f = input("Ditado: ")
+            else:
+                esvaziar()
+                if ilha: ilha.ouvindo()
+                import numpy as np
+                def ler():
+                    b = fila.get()
+                    if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
+                    return b
+                r = voz.ouvir(ler, max(1.0, CFG.get("segundos_silencio_fim_da_fala", 0.6) + 0.4), None, {"correcoes": None, "atalhos": None, "sim_nao": False, "cedo": False})
+                f = r[0] if isinstance(r, list) else r
+            f = (f or "").strip()
+            if not f:
+                vazios += 1
+                if vazios >= 3: break  # uns 30 s calado: acabou
+                continue
+            vazios = 0; n = norm(f)
+            if re.fullmatch(r"(?:apaga|apague|desfaz|desfaca|tira)(?: (?:isso|essa|a ultima(?: frase)?|o ultimo|o que eu falei))?", n):
+                if escritas:
+                    if acoes.em_jogo(): break
+                    for _ in range(len(escritas.pop())): acoes.tecla("backspace")
+                continue
+            if re.fullmatch(r"(?:nova linha|pula (?:uma )?linha|proxima linha|novo paragrafo|paragrafo|enter)", n):
+                if acoes.em_jogo(): break
+                acoes.tecla("enter"); escritas.append(""); continue
+            parar = FIM_DITADO.search(f)
+            if parar: f = f[:parar.start()].strip().rstrip(",").strip()
+            if f:
+                if acoes.em_jogo(): falar("Entrou jogo na tela, parei de escrever."); return "jogo"
+                txt = ("" if not escritas or escritas[-1] == "" else " ") + f
+                acoes.digitar(txt); escritas.append(txt)
+                if ilha: ilha.entendi(f)
+            if parar: break
+    finally: CONFIRMANDO.clear()
+    n = len([e for e in escritas if e])
+    r = f"Pronto, escrevi {n} frase{'s' if n != 1 else ''}." if n else "Não escrevi nada."
+    falar(r); return r
+
+def aviso_temperatura(texto):
+    with trava:
+        CONTEXTO.update(acao="sensor_alerta", args={}); falar(texto)
 
 def esvaziar():
     while not fila.empty(): fila.get_nowait()
@@ -207,6 +259,14 @@ def executar(acao, args, quieto=False):
         return agente.fazer(args.get("tarefa", ""), args.get("ia", ""), CFG, falar, confirmar, lambda t: ilha.entendi(t) if ilha else None)
     if acao == "cancelar" and agente.ocupado():
         agente.cancelar(); falar("Parei a IA."); return "parei"
+    if acao == "ditado":
+        if quieto: return "ditado só vale por pedido de voz"
+        return ditar()
+    if acao == "mensagem":
+        if quieto: return "mensagem só vale por pedido de voz"  # a IA nunca manda mensagem sozinha
+        CONTEXTO.update(acao=acao, args=args)
+        r = mensagem.enviar(args.get("app", "discord"), args.get("nome", ""), args.get("texto", ""), confirmar, acoes.em_jogo, acoes.janelas, acoes.digitar, acoes.tecla)
+        falar(r); return r
     if acao == "reuniao" and not quieto: CONTEXTO.update(acao=acao, args=args); falar("Criando a reunião.")  # leva uns segundos: avisa já, em vez de ficar calado
     if acao == "calcular":  # a IA monta a conta, aqui calcula com precisão e fala (mesmo vindo da IA: é a resposta)
         import conta
@@ -235,7 +295,7 @@ FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anteri
 
 PEDIDO_TEXTO = [""]  # o que a pessoa falou (a conta da IA precisa saber se era em graus)
 def atender(frase):
-    PEDIDO_TEXTO[0] = frase
+    PEDIDO_TEXTO[0] = frase; diario.pedido()
     CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
     if at: executar(*at); return
@@ -447,9 +507,13 @@ def main():
         from ilha import Ilha
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
         musica = CFG.get("ilha_musica", False)
-        ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"))
+        ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"),
+                    contagem=relogio.contagem if CFG.get("contagem_na_ilha", True) else None)
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
-    if not CALIBRAR: relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)
+    if not CALIBRAR:
+        relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)
+        notas.iniciar(DADOS / "notas.json"); transferencia.iniciar(acoes.copiar, acoes.colado)
+        diario.iniciar(DADOS / "diario", acoes.em_jogo, acoes.musica_info); sensores.vigiar(CFG, aviso_temperatura)
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
