@@ -27,3 +27,11 @@ class JarvisPt(unittest.TestCase):
         d = np.load(p); self.assertEqual(d["W1"].shape[0], 16 * 96); self.assertEqual(d["mu"].shape, (16 * 96,))
 
 if __name__ == "__main__": unittest.main()
+
+
+class Confere(unittest.TestCase):
+    def test_parece_jarvis(self):
+        for t in ("Jarvis.", "Olá, Jarvis.", "Fala Jaravis", "garavis", "Djárvis", "jervis toca", "e aí, jarvis?"):
+            self.assertTrue(ouvir.parece_jarvis(t), t)
+        for t in ("já vi isso", "o jardim está bonito", "já é", "garagem", "travessa", ""):
+            self.assertFalse(ouvir.parece_jarvis(t), t)

@@ -1,6 +1,6 @@
 # Jarvis
 
-Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou "Eaê Jarvis", "Olá Jarvis", ou só "Jarvis" no meio da frase) e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, clipar o jogo, ar-condicionado, timer, alarme, cronômetro, lembretes, anotações, ditado, mensagens no Discord e no WhatsApp, FPS e temperatura, clima e perguntas livres. Fale do seu jeito, com "pra mim", "por favor" ou inglês no meio ("dá um skip"). Roda no seu computador, leve e sem usar a placa de vídeo.
+Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou "Eaê Jarvis", "Olá Jarvis", "Fala Jarvis", "Coé Jarvis", até "Djárvis" ou "Jarvis?": um detector próprio treinado no português, com conferência pela transcrição) e peça: abrir programas, organizar janelas, abrir vídeos e sites, mexer no volume e na música, clipar o jogo, ar-condicionado, timer, alarme, cronômetro, lembretes, anotações, ditado, mensagens no Discord e no WhatsApp, FPS e temperatura, clima e perguntas livres. Fale do seu jeito, com "pra mim", "por favor" ou inglês no meio ("dá um skip"). Roda no seu computador, leve e sem usar a placa de vídeo.
 
 ### [⬇ Baixar o Jarvis para Windows](https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe)
 
@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`25C1827D5B4265D6839B91A9D635B3529B83B4691EF4740D70488B901933CDDC` (versão 1.0.94)<!--/sha-->
+<!--sha-->`949E8616D3A12620C5CCF828ECE967BA3262380C229953699BA45A906986FFAC` (versão 1.0.95)<!--/sha-->
 
 ## O que o launcher faz
 

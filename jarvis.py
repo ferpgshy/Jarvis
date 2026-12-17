@@ -652,7 +652,7 @@ def main():
                 atender(f)
                 if ilha: ilha.ocioso(3)
     import sounddevice as sd
-    from ouvir import Wake, Voz, BLOCO
+    from ouvir import Wake, Voz, BLOCO, parece_jarvis
     wake, voz = Wake(CFG.get("limite_jarvis_pt", 0.95), CFG.get("seguidas_jarvis_pt", 2)), Voz()
     if not CFG.get("chamar_jarvis_pt", True): wake.pt = None
     if wake.pt is not None: print('[wake] detector de "Jarvis" em português ligado (Olá/Fala/Eaê Jarvis, Djárvis, Járvis...)')
@@ -668,6 +668,7 @@ def main():
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok] + ([aviso] if aviso else []))
         import collections; recentes = collections.deque(maxlen=8)  # 0,64 s de áudio antes do disparo
         janela = collections.deque(maxlen=20)  # 1,6 s: o "Ei Jarvis" inteiro, pra conferir de quem é a voz
+        recentes_pt = collections.deque(maxlen=27)  # 2,2 s: pra transcrever e confirmar o "Jarvis" em português
         import numpy as np
         from ouvir import Locutor, Chamado, Quase
         locutor = Locutor(); LOCUTOR[0] = locutor if locutor.pronto() and CFG.get("so_minha_voz", True) else None
@@ -685,8 +686,12 @@ def main():
             except queue.Empty: continue
             if SAIDA[0] is not None: voz.desligar(); sys.exit(SAIDA[0])  # o pedido pediu pra dormir/fechar
             if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
-            recentes.append(b); janela.append(b); nota = wake.passo(b); via, nota_ei = "ei", nota
-            if nota < CFG["sensibilidade"] and wake.ouviu_pt() and not FALANDO.is_set(): print(f'[wake] ouvi "Jarvis" em português (nota {wake.nota_pt:.2f})'); nota, via, nota_ei = 1.0, "pt", wake.nota_pt
+            recentes.append(b); janela.append(b); recentes_pt.append(b); nota = wake.passo(b); via, nota_ei = "ei", nota
+            if nota < CFG["sensibilidade"] and wake.ouviu_pt() and not FALANDO.is_set():
+                try: txt = voz.transcrever(list(recentes_pt)[-27:])  # ~2,2 s: o "Olá Jarvis" inteiro
+                except Exception as e: txt = ""; print("[wake] conferir:", repr(e))
+                if parece_jarvis(txt): print(f'[wake] ouvi "Jarvis" em português (nota {wake.nota_pt:.2f})'); nota, via, nota_ei = 1.0, "pt", wake.nota_pt
+                else: print(f'[wake] o detector em português disparou, mas a fala não parecia "Jarvis": ignorei'); telemetria.chamado("pt", wake.nota_pt, None, quase=True)
             if chamado and nota < CFG["sensibilidade"] and not FALANDO.is_set() and chamado.passo(b): print('[wake] ouvi "Jarvis" no meio da frase'); nota, via = 1.0, "frase"  # "Eaê Jarvis", "Olá Jarvis" (falando, ele mesmo diz "Jarvis")
             conferido = None
             if nota < CFG["sensibilidade"]:

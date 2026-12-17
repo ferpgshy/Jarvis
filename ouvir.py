@@ -32,6 +32,14 @@ class Wake:
         if s.pt is None or s.espera or s.seguidas < s.seguidas_pt: return False
         s.seguidas = 0; s.espera = 25; return True
 
+# o detector de "Jarvis" em português dispara fácil; a transcrição do último ~2 s confirma (jarvis, jaravis, garavis, djárvis, jervis...)
+PARECE_JARVIS = re.compile(r"\b(?:d?j|g)(?:a?r?[ae]?|er)[vb][iey][sz]\w*|\bjarv\w*")
+
+def parece_jarvis(texto):
+    import unicodedata
+    t = "".join(c for c in unicodedata.normalize("NFD", (texto or "").lower()) if not unicodedata.combining(c))
+    return bool(PARECE_JARVIS.search(t))
+
 class Chamado:
     """"Jarvis" em QUALQUER frase ("Eaê Jarvis", "Olá Jarvis", "Fala Jarvis"), além do "Ei Jarvis" de sempre.
     Detector de palavra do sherpa-onnx (3,3 M parâmetros): ~1% de um núcleo ouvindo. Medido com 6 vozes: "Olá Jarvis" 5/6, "Bom dia Jarvis" 4/6
@@ -201,6 +209,8 @@ def _trabalhador(tubo):
                 elif len(pre): r = [ja, o.texto(np.concatenate([pre, a]))] if ja else o.textos([a, np.concatenate([pre, a])])
                 else: r = ja or o.texto(a)
                 tubo.send(("texto", r))
+            elif ordem == "transcrever":  # conferência do "Jarvis" em português: só o texto de um trecho curto
+                tubo.send(("texto", o.texto(np.frombuffer(dado, np.int16).astype(np.float32) / 32768)))
             elif ordem == "preparar_voz":  # carrega a voz em paralelo enquanto a pessoa ainda fala: a resposta sai sem esperar o modelo
                 threading.Thread(target=carrega_voz, daemon=True).start()
             elif ordem == "falar":
@@ -346,6 +356,12 @@ class Voz:
             r = s.tubo.recv()
             if r[0] == "parou": s.tubo.send_bytes(b"fim"); r = s.tubo.recv()
             s.usado = time.time()
+            if r[0] == "erro": s.desligar(); raise RuntimeError(r[1])
+            return r[1]
+    def transcrever(s, blocos):
+        """Texto de um trecho curto (blocos int16 de 80 ms)."""
+        with s.trava:
+            s._liga(); s.tubo.send(("transcrever", np.concatenate(blocos).tobytes())); r = s.tubo.recv(); s.usado = time.time()
             if r[0] == "erro": s.desligar(); raise RuntimeError(r[1])
             return r[1]
     CACHE_MAX = 60

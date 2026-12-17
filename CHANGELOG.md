@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.95
+- Detector próprio de "Jarvis" falado em português, treinado com 57 vozes e vários jeitos de falar (Djárvis, Járvis, Jarvis?, Jaaarvis) e de chamar (Olá, Fala, Eaê, Coé, Salve, Bom dia...). Quando ele dispara, o Jarvis confere a transcrição dos últimos 2 segundos antes de atender. Em vozes que ele nunca ouviu, atendeu cerca de 4x mais chamados sem "Ei", com o mesmo nível de alarme falso de antes. Continua exigindo a sua voz.
+
 ## 1.0.94
 - Modo Misto cede a placa de vídeo pra outras IAs locais: com LM Studio, ComfyUI, Stable Diffusion, outro Ollama, Jan, GPT4All, Topaz e parecidos abertos, o Jarvis usa a CPU. Qualquer outro programa puxando a placa (uso alto ou pouca memória livre) também faz ele ir pra CPU.
 
