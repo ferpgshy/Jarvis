@@ -9,9 +9,31 @@ import numpy as np
 
 BRANCO, CINZA, CIANO, VERDE, VERMELHO, AMARELO = (245, 245, 247), (142, 142, 147), (34, 211, 238), (48, 209, 88), (255, 69, 58), (255, 214, 10)
 AMBAR, LARANJA, GELO, NUVEM, SOL = (255, 181, 71), (255, 138, 92), (127, 227, 255), (201, 214, 226), (255, 194, 74)
-COR_ICONE = {"check": VERDE, "sol": SOL, "sol_nuvem": SOL, "nuvem": NUVEM, "chuva": GELO, "tempestade": AMARELO, "floco": GELO, "vento": GELO, "gota": GELO,
+FUNDO, TRILHO = (0, 0, 0), (58, 58, 60)
+# temas (config "tema_ilha": escuro, claro ou auto = segue o Windows). O claro escurece os destaques pra continuarem legíveis no fundo branco.
+TEMAS = {"escuro": dict(FUNDO=(0, 0, 0), TRILHO=(58, 58, 60), BRANCO=(245, 245, 247), CINZA=(142, 142, 147), CIANO=(34, 211, 238), VERDE=(48, 209, 88), VERMELHO=(255, 69, 58),
+                        AMARELO=(255, 214, 10), AMBAR=(255, 181, 71), LARANJA=(255, 138, 92), GELO=(127, 227, 255), NUVEM=(201, 214, 226), SOL=(255, 194, 74)),
+         "claro": dict(FUNDO=(246, 246, 248), TRILHO=(214, 214, 219), BRANCO=(24, 24, 27), CINZA=(104, 104, 112), CIANO=(8, 145, 178), VERDE=(22, 163, 74), VERMELHO=(220, 38, 38),
+                       AMARELO=(202, 138, 4), AMBAR=(217, 119, 6), LARANJA=(234, 88, 12), GELO=(2, 132, 199), NUVEM=(100, 116, 139), SOL=(234, 150, 10))}
+
+def windows_claro():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k: return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 1
+    except Exception: return False
+
+def aplica_tema(nome):
+    """Troca as cores da ilha (variáveis do módulo: o desenho lê na hora). Devolve o tema aplicado ("escuro" ou "claro")."""
+    nome = str(nome or "escuro").lower()
+    if nome == "auto": nome = "claro" if windows_claro() else "escuro"
+    t = TEMAS.get(nome, TEMAS["escuro"]); globals().update(t); _icones(); return nome if nome in TEMAS else "escuro"
+
+def _icones():
+    global COR_ICONE
+    COR_ICONE = {"check": VERDE, "sol": SOL, "sol_nuvem": SOL, "nuvem": NUVEM, "chuva": GELO, "tempestade": AMARELO, "floco": GELO, "vento": GELO, "gota": GELO,
              "power": GELO, "nota": VERDE, "falante": BRANCO, "relogio": AMBAR, "gravar": (255, 77, 94), "teclado": BRANCO, "camera": BRANCO, "globo": GELO,
              "play": (255, 77, 94), "janela": BRANCO, "x": CINZA, "alerta": VERMELHO, "estrela": AMBAR, "mic_off": LARANJA, "lua": GELO}
+_icones()
 CAPAS = [(216, 90, 48), (127, 119, 221), (29, 158, 117), (212, 83, 126), (55, 138, 221), (186, 117, 23)]
 FONTE = "Segoe UI Variable Text"
 
@@ -46,7 +68,8 @@ def _dib(hdc, w, h):
 class Ilha:
     TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
 
-    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None):
+    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None, tema="escuro"):
+        s.tema = tema; s._tema_visto = time.time(); aplica_tema(tema)
         s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
         s.nivel_mic = 0.0; s.musica = None; s.capa = None; s.capa_cor = None; s.mudo_on = False; s.extra = {}; s._escalas = {}; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
@@ -247,7 +270,8 @@ class Ilha:
         for borda, lado in ((x0, -1), (x1, 1)):  # orelhinhas: canto côncavo ligando o notch à borda de cima
             ccx = borda + lado * e; dentro = ((X - borda) * lado >= 0) & ((X - ccx) * lado <= 0) & (Y <= e)
             A = np.maximum(A, np.where(dentro, np.clip(np.hypot(X - ccx, Y - e) - e + 0.5, 0, 1), 0))
-        C = np.zeros(A.shape + (3,), np.float32)  # cor pré-multiplicada; o notch é preto
+        if time.time() - s._tema_visto > 5: s._tema_visto = time.time(); aplica_tema(s.tema)  # "auto": acompanha o Windows
+        C = A[..., None] * (np.array(FUNDO, np.float32) / 255)  # cor pré-multiplicada; o notch tem a cor do fundo do tema
         s.camada = (X, Y, C, A, bx0, by1)
         if w >= tw * 0.9 and h >= th * 0.82: s._conteudo(x0, x1, h)  # conteúdo só quando já abriu quase tudo
         X, Y, C, A, bx0, by1 = s.camada
@@ -350,19 +374,19 @@ class Ilha:
         elif nome == "relogio": R(12, 12, 8.8); L(12, 12, 12, 7); L(12, 12, 15.5, 14)
         elif nome == "gravar": R(12, 12, 9, c=(110, 30, 40)); O(12, 12, 5.5)
         elif nome == "teclado":
-            Q(2.5, 6, 21.5, 18, 2.5); Q(4.3, 7.8, 19.7, 16.2, 1.2, (0, 0, 0))
+            Q(2.5, 6, 21.5, 18, 2.5); Q(4.3, 7.8, 19.7, 16.2, 1.2, FUNDO)
             for y in (10, 13):
                 for x in (6.5, 9.5, 12.5, 15.5, 18): O(x, y, 0.9)
             L(8, 15.6, 16, 15.6, es=1.4 * u)
-        elif nome == "camera": Q(2.5, 7, 21.5, 19, 2.5); Q(4.3, 8.8, 19.7, 17.2, 1.2, (0, 0, 0)); Q(8, 4.5, 16, 8, 1); R(12, 13, 3.6)
+        elif nome == "camera": Q(2.5, 7, 21.5, 19, 2.5); Q(4.3, 8.8, 19.7, 17.2, 1.2, FUNDO); Q(8, 4.5, 16, 8, 1); R(12, 13, 3.6)
         elif nome == "globo": R(12, 12, 9); L(3.5, 12, 20.5, 12, es=1.6 * u); L(12, 3, 12, 21, es=1.6 * u); R(12, 12, 4.5, es=1.6 * u, a0=-math.pi / 2, a1=math.pi / 2); R(12, 12, 4.5, es=1.6 * u, a0=math.pi / 2, a1=3 * math.pi / 2)
         elif nome == "play": Q(2.5, 5.5, 21.5, 18.5, 5); L(10, 8.8, 10, 15.2, BRANCO, 2.4 * u); L(10, 8.8, 15.5, 12, BRANCO, 2.4 * u); L(10, 15.2, 15.5, 12, BRANCO, 2.4 * u); Q(10, 10, 12.5, 14, 0.5, BRANCO)
-        elif nome == "janela": Q(3, 4.5, 21, 19.5, 2.5); Q(4.8, 8.6, 19.2, 17.7, 1, (0, 0, 0))
+        elif nome == "janela": Q(3, 4.5, 21, 19.5, 2.5); Q(4.8, 8.6, 19.2, 17.7, 1, FUNDO)
         elif nome == "x": L(6, 6, 18, 18, es=2.6 * u); L(18, 6, 6, 18, es=2.6 * u)
         elif nome == "alerta": L(12, 3.5, 21, 19.5); L(21, 19.5, 3, 19.5); L(3, 19.5, 12, 3.5); L(12, 9.5, 12, 14); O(12, 16.8, 1.3)
         elif nome == "estrela": L(12, 3, 12, 21, es=2.4 * u); L(3, 12, 21, 12, es=2.4 * u); O(12, 12, 3.2); L(6.5, 6.5, 17.5, 17.5, es=1.2 * u); L(17.5, 6.5, 6.5, 17.5, es=1.2 * u)
         elif nome == "mic_off": Q(9, 3, 15, 15, 3); R(12, 11, 7, a0=0, a1=math.pi); L(12, 18, 12, 21); L(4, 4, 20, 20, es=2.4 * u)
-        elif nome == "lua": O(12, 12, 8.5); O(16, 8.5, 7.5, (0, 0, 0))
+        elif nome == "lua": O(12, 12, 8.5); O(16, 8.5, 7.5, FUNDO)
         else: L(5, 12.5, 10, 17.5, es=2.6 * u); L(10, 17.5, 19, 7, es=2.6 * u)
 
     def _texto(s, itens):
@@ -391,7 +415,7 @@ class Ilha:
 
     def _tri_spike(s, cx, cy, G, cor, p):
         """O triângulo da spike com o anel do tempo em volta (p = fração que falta)."""
-        k = s.k; s._anel(cx, cy, G / 2 + 2 * k, 1.8 * k, (58, 58, 60)); s._anel(cx, cy, G / 2 + 2 * k, 1.8 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p or 0)))
+        k = s.k; s._anel(cx, cy, G / 2 + 2 * k, 1.8 * k, TRILHO); s._anel(cx, cy, G / 2 + 2 * k, 1.8 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p or 0)))
         u = G / 24
         for (ax, ay), (bx, by) in (((12, 5), (19.5, 18)), ((19.5, 18), (4.5, 18)), ((4.5, 18), (12, 5))): s._linha(cx + (ax - 12) * u, cy + (ay - 12) * u, cx + (bx - 12) * u, cy + (by - 12) * u, 2 * u, cor)
         s._circ(cx, cy + 1.5 * u, 2.2 * u, cor)
@@ -483,7 +507,7 @@ class Ilha:
             p = ex.get("prog")
             if ex.get("spike"):  # o triângulo da spike, com o anel do tempo em volta
                 s._tri_spike(esq + G / 2, meio, G, cor, p)
-            elif p is not None: s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, (58, 58, 60)); s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p)))
+            elif p is not None: s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, TRILHO); s._anel(esq + G / 2, meio, G / 2 - 1 * k, 2 * k, cor, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(0.999, max(0.02, p)))
             else: s._icone("relogio", esq + G / 2, meio, G, cor)
             nw = s._mede("8" * len(s.dado), 12, True)[0]; tx = esq + G + V
             itens = [(s.dado, tx, 0, tx + nw + 2, h, 12, True, cor, UMA | MEIO_V)]
@@ -510,7 +534,7 @@ class Ilha:
             pos, fim = m.get("pos") or 0, m.get("fim") or 0
             if fim > 0:
                 p = min(1.0, (pos + t) / fim); yb = 86 * k; xa, xb = x0 + 52 * k, x1 - 52 * k
-                s._ret(xa, yb - 2 * k, xb, yb + 2 * k, 2 * k, (58, 58, 60)); s._ret(xa, yb - 2 * k, xa + max(4 * k, (xb - xa) * p), yb + 2 * k, 2 * k, BRANCO)
+                s._ret(xa, yb - 2 * k, xb, yb + 2 * k, 2 * k, TRILHO); s._ret(xa, yb - 2 * k, xa + max(4 * k, (xb - xa) * p), yb + 2 * k, 2 * k, BRANCO)
                 agora = int(pos + t)
                 s._texto([(f"{agora // 60}:{agora % 60:02d}", x0 + 14 * k, yb - 8 * k, xa - 6 * k, yb + 8 * k, 8, False, CINZA, UMA | MEIO_V | DIR),
                           (f"{int(fim) // 60}:{int(fim) % 60:02d}", xb + 6 * k, yb - 8 * k, x1 - 10 * k, yb + 8 * k, 8, False, CINZA, UMA | MEIO_V)])

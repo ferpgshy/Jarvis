@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.97
+- Tema da ilha (Configurações do launcher → Tamanho e tema): Escura, Clara ou Automático, que acompanha o tema do Windows sozinho. No tema claro, os destaques ficam mais fortes pra continuar legíveis no fundo branco.
+
 ## 1.0.96
 - O launcher não deixa sobra no seu PC: voltando pro Só CPU, ele apaga a IA da placa de vídeo e a voz completa (uns 7 GB) e avisa quanto liberou. Só apaga o que o próprio Jarvis baixou; modelos que você usa por conta própria ficam.
 

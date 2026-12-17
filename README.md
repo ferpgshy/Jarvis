@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`5A9DB7F4DB50375865F3745673132F4763D54E97B29A1634DB9D7CD6C1A0B64B` (versão 1.0.96)<!--/sha-->
+<!--sha-->`A81F9386F4057CC188123DDDE4B9C09D96648EDC671F33E54A9A776745C35922` (versão 1.0.97)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -34,7 +34,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.
 - **Atalhos de voz**: "clipa" aperta Alt+F8 do Medal (ou o que você cadastrar), até em jogo. Prontos pra Medal, NVIDIA, AMD, Xbox Game Bar e Steam (ele pergunta antes de trocar os seus); a tecla você marca apertando.
 - **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "modo frio" ([como pegar](https://ei-jarvis.vercel.app/#ar)).
-- **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
+- **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 
 Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), um atalho "Jarvis" na Área de Trabalho e no Menu Iniciar (dormindo, acorda; acordado, abre o launcher) e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.

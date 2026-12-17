@@ -3,6 +3,10 @@ import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cerebro, caminhos, acoes, placa
 
+def setUpModule():  # o teste não pode depender do que está aberto no PC (um Ollama ou outra IA de verdade aberta)
+    global _velho; _velho = placa.ia_na_placa; placa.ia_na_placa = lambda *a, **k: None
+def tearDownModule(): placa.ia_na_placa = _velho
+
 class Placa(unittest.TestCase):
     def setUp(self): self.velhos = (cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada, placa.estado); caminhos.ia_local_instalada = lambda m: True; placa.estado = lambda: (10, 8.0)
     def tearDown(self): cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada, placa.estado = self.velhos
@@ -45,9 +49,9 @@ class Modos(unittest.TestCase):
         self.assertIsNone(placa.jogo_aberto(cfg, {"c:\\riot games\\valorant\\livex\\a.exe"}))  # pasta parecida não conta
         self.assertTrue(placa.usar(cfg, em_jogo=False, ler=lambda: (5, 9.0), abertos={"c:\\windows\\explorer.exe"}))
     def test_outra_ia_na_placa(self):
-        self.assertEqual(placa.ia_na_placa([(1, "explorer.exe"), (2, "lm studio.exe")], meu=999), "lm studio.exe")
-        self.assertEqual(placa.ia_na_placa([(3, "comfyui.exe")], meu=999), "comfyui.exe")
-        self.assertIsNone(placa.ia_na_placa([(1, "discord.exe"), (2, "valorant.exe"), (3, "claude.exe")], meu=999))
+        self.assertEqual(_velho([(1, "explorer.exe"), (2, "lm studio.exe")], meu=999), "lm studio.exe")
+        self.assertEqual(_velho([(3, "comfyui.exe")], meu=999), "comfyui.exe")
+        self.assertIsNone(_velho([(1, "discord.exe"), (2, "valorant.exe"), (3, "claude.exe")], meu=999))
     def test_cpu_nunca(self):
         self.assertFalse(placa.usar({"processamento": "cpu"}, em_jogo=False, ler=lambda: (0, 12.0)))
 

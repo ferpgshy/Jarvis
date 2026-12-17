@@ -1007,7 +1007,15 @@ class Janela : Form
         grupo("Ilha", 0, S(52), col, 4);
         chave("Ilha no topo da tela", "Mostra o que ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
         {   // tamanho da ilha: Pequena, Normal, Grande, Enorme
-            var bTam = botao("Tamanho da ilha", "Da pequena à enorme", S(124));
+            var bTam = botao("Tamanho e tema", "Tamanho da ilha e cores: escura, clara ou igual ao Windows", S(110));
+            {   // tema da ilha: Escura, Clara, Automático (segue o tema do Windows)
+                var bTema = NovoBotao(bTam.Parent, "", Botao.Estilo.Normal, bTam.Left - S(8) - S(118), bTam.Top, S(118), bTam.Height, 9);
+                string[] temas = { "escuro", "claro", "auto" }; string[] nomesT = { "Escura", "Clara", "Automático" };
+                Func<int> tema = () => { int i = Array.IndexOf(temas, Convert.ToString(N.ConfigEfetiva("tema_ilha") ?? "escuro").ToLower()); return i < 0 ? 0 : i; };
+                Action mostraTema = () => { bTema.Text = nomesT[tema()]; bTema.Invalidate(); };
+                bTema.Click += (s, e) => { N.SalvarConfig("tema_ilha", temas[(tema() + 1) % temas.Length]); mostraTema(); };
+                atualizaConfig.Add(mostraTema);
+            }
             string[] tams = { "pequena", "normal", "grande", "enorme" };
             Func<int> tam = () => { int i = Array.IndexOf(tams, Convert.ToString(N.ConfigEfetiva("tamanho_ilha") ?? "normal").ToLower()); return i < 0 ? 1 : i; };
             Action mostraTam = () => { var t = tams[tam()]; bTam.Text = char.ToUpper(t[0]) + t.Substring(1); bTam.Invalidate(); };

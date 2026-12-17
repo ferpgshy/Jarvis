@@ -143,6 +143,7 @@
   "agente_modelos": {},
   "ilha": true,
   "tamanho_ilha": "normal",
+  "tema_ilha": "escuro",
   "ilha_musica": false,
   "ilha_em_jogo": true
 }
