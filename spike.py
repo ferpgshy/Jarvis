@@ -166,8 +166,10 @@ def passo(t, visto, intervalo=0.1, acabou=False):
     """Máquina de estados, chamada 10x/s. A spike conta a partir do 1º quadro com o ícone (confirmado no 2º)."""
     e = _E; fala = None
     with _T:
-        if e["espera_sumir"]:  # já explodiu: espera o ícone sumir antes de aceitar outra
-            if not visto: e["espera_sumir"] = False
+        if e["espera_sumir"]:  # já explodiu: espera o ícone sumir DE VEZ (0,7 s fora) antes de aceitar outra; ele pisca e em alguns modos fica na tela depois de explodir
+            if visto: e["fora_desde"] = None
+            elif e.get("fora_desde") is None: e["fora_desde"] = t
+            elif t - e["fora_desde"] >= FIM_RELOGIO - 1e-6: e["espera_sumir"] = False; e["fora_desde"] = None
             return None
         if visto:
             e["relogio"] = None

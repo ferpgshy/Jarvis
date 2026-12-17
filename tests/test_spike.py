@@ -116,7 +116,9 @@ class Tempo(unittest.TestCase):
     def test_explodiu_e_espera_o_icone_sumir(s):
         s.roda(46.6); s.assertIsNone(spike.estado(46.6)); s.assertTrue(spike._E["espera_sumir"])
         spike.passo(46.7, True); spike.passo(46.8, True); s.assertIsNone(spike.estado(46.8))  # ícone ainda na tela: não recomeça
-        spike.passo(47.0, False); spike.passo(60.0, True); spike.passo(60.1, True); s.assertEqual(spike.estado(60.1)["fase"], "ok")  # próxima rodada
+        spike.passo(47.0, False); spike.passo(47.1, True); spike.passo(47.2, True); s.assertIsNone(spike.estado(47.2))  # piscou 0,1 s: ainda é a mesma (não recomeça)
+        for k in range(8): spike.passo(48.0 + k / 10, False)  # sumiu de vez (0,8 s)
+        spike.passo(60.0, True); spike.passo(60.1, True); s.assertEqual(spike.estado(60.1)["fase"], "ok")  # próxima rodada
     def test_desligado_nao_mostra(s):
         s.roda(1); spike.LIGADO[0] = False; s.assertIsNone(spike.estado(1))
     def test_rotulos(s):

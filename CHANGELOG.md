@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.77
+- Modo spike: depois de explodir, a mesma spike não é contada de novo. Em alguns modos o ícone continua na tela depois da explosão e pisca; agora ele só aceita um plant novo depois que o ícone some de vez.
+
 ## 1.0.76
 - Modo spike: desarme no último segundo não é confundido com explosão na hora de aprender o tempo da spike.
 - O tempo da contagem é a média das últimas 5 explosões medidas (do plant detectado até a explosão), e a primeira medição já vale inteira.
