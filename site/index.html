@@ -136,6 +136,7 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 .etapa ul{margin:0;padding:0;list-style:none;font-size:13.5px;color:#c9d6e2}.etapa li{padding:5px 0;border-top:1px solid #1f242b}.etapa li b{color:var(--txt)}
 body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(38% 30% at 18% 8%,#22d3ee12,transparent 62%),radial-gradient(34% 30% at 86% 18%,#3b82f612,transparent 62%),radial-gradient(30% 26% at 60% 90%,#8b5cf60d,transparent 62%);animation:aurora 26s ease-in-out infinite alternate}
 @keyframes aurora{to{transform:translate3d(4%,-3%,0) rotate(6deg) scale(1.08)}}
+h1 .chama{display:inline-block;transition:opacity .32s ease,transform .32s ease}h1 .chama.sai{opacity:0;transform:translateY(-.22em)}h1 .chama.entra{opacity:0;transform:translateY(.22em);transition:none}
 h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,#f5f5f7 65%,#f5f5f7 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brilho 7s ease-in-out infinite}
 .teste .som{background:none;color:var(--sub);border:1px solid var(--linha);display:flex;align-items:center;gap:6px;font-weight:500;padding:9px 12px}
 .teste .som.on{color:var(--ciano);border-color:#22d3ee66}.teste .som svg{flex:none}
@@ -189,7 +190,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 
 <header class="hero" id="topo">
   <div>
-    <h1>Fala "Ei Jarvis".<br><span class="brilha">O seu PC obedece.</span></h1>
+    <h1 aria-label='Fala "Ei Jarvis", "Eaê Jarvis", "Olá Jarvis" ou "Fala Jarvis". O seu PC obedece.'><span aria-hidden="true">Fala "<span class="chama" id="chama">Ei Jarvis</span>".</span><br><span class="brilha" aria-hidden="true">O seu PC obedece.</span></h1>
     <p class="lead">Assistente de voz em português que controla o seu PC inteiro: abre programas, organiza janelas, procura vídeos e sites, cuida do volume e da música, marca timer, alarme e cronômetro, anota, escreve por ditado, manda mensagem, mostra FPS e temperatura, diz o clima e responde perguntas. Roda no seu computador, leve e sem usar a placa de vídeo.</p>
     <a class="btn" href="https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe">Baixar para Windows</a>
     <p class="mini">Windows 10 ou 11 · um arquivo só · instala sem precisar de administrador</p>
@@ -552,6 +553,9 @@ const NUC=(function(){
  const V=P.map((p,i)=>P.map((q,j)=>[j,(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2]).filter(([j])=>j>i).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([j])=>j));
  let giro=0,incl=.35,est='parado',cur=E.parado.slice(),ang=0,t0=performance.now(),mic=0,micAlvo=0,fala=0,visivel=true;
  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ {const el=document.getElementById('chama'),jeitos=['Ei Jarvis','Eaê Jarvis','Olá Jarvis','Fala Jarvis','Oi Jarvis','E aí, Jarvis'];let i=0;  // as formas de chamar: ele atende "Jarvis" em qualquer frase
+  if(el)setInterval(()=>{i=(i+1)%jeitos.length;if(rm){el.textContent=jeitos[i];return}
+   el.classList.add('sai');setTimeout(()=>{el.textContent=jeitos[i];el.classList.remove('sai');el.classList.add('entra');void el.offsetWidth;el.classList.remove('entra')},320)},2400)}
  new IntersectionObserver(es=>{visivel=es[0].isIntersecting}).observe(cv);
  cv.addEventListener('pointerdown',e=>cv.setPointerCapture(e.pointerId));cv.addEventListener('pointermove',e=>{if(!e.buttons)return;giro=e.movementX*.012;incl=Math.max(-1.2,Math.min(1.2,incl+e.movementY*.006))});
  function tam(){const d=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=r.width*d;cv.height=r.height*d}addEventListener('resize',tam);tam();
