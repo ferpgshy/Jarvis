@@ -38,19 +38,45 @@ def estado():
 USO_MAX, LIVRE_MIN = 60, 2.0  # misto: placa acima de 60% de uso ou com menos de 2 GB livres = ocupada (jogo, render, vídeo)
 
 
-_ABERTOS = [0.0, set()]  # cache de 3 s dos programas abertos (caminho do .exe em minúsculas)
+_ABERTOS = [0.0, set(), []]  # cache de 3 s: caminhos dos .exe abertos (minúsculas) e (pid, nome) de cada um
 
 
 def _abertos():
     if time.time() - _ABERTOS[0] > 3:
         import psutil
-        exes = set()
-        for p in psutil.process_iter(["exe"]):
+        exes, procs = set(), []
+        for p in psutil.process_iter(["exe", "name"]):
             try:
                 if p.info["exe"]: exes.add(p.info["exe"].lower())
+                procs.append((p.pid, (p.info["name"] or "").lower()))
             except Exception: pass
-        _ABERTOS[:] = [time.time(), exes]
+        _ABERTOS[:] = [time.time(), exes, procs]
     return _ABERTOS[1]
+
+
+# IA local que usa a placa de vídeo (no Misto, o Jarvis cede a placa pra ela). Claude, ChatGPT e Gemini rodam na nuvem e não usam a placa.
+import re
+IA_NA_PLACA = re.compile(r"^(?:lm studio|lms|llama-server|llama-cli|ollama|ollama app|koboldcpp\w*|jan|gpt4all|msty|anythingllm|chatrtx|comfyui|invokeai\w*|fooocus\w*|"
+                         r"stablediffusion\w*|amuse|diffusionbee|upscayl|topaz \w+ ai|video ai|photo ai|gigapixel\w*|vllm|tabby\w*|localai|text-generation-webui)\.exe$")
+IA_PYTHON = re.compile(r"comfy|webui|stable.?diffusion|text.generation|invokeai|fooocus|forge|vllm|whisperx|faster.whisper|kohya|ollama|llama", re.I)
+
+
+def ia_na_placa(procs=None, meu=None):
+    """Outra IA local aberta (fora do próprio Jarvis e do Ollama dele)? Devolve o nome do programa."""
+    import os, psutil
+    meu = meu if meu is not None else os.getpid()
+    if procs is None: _abertos(); procs = _ABERTOS[2]
+    for pid, nome in procs:
+        achou = IA_NA_PLACA.match(nome)
+        if not achou and nome in ("python.exe", "pythonw.exe"):
+            try: achou = IA_PYTHON.search(" ".join(psutil.Process(pid).cmdline()[1:4]))
+            except Exception: achou = None
+        if not achou: continue
+        try:
+            if any(p.pid == meu for p in psutil.Process(pid).parents()) or pid == meu: continue  # o Ollama que o Jarvis abriu
+        except Exception: pass
+        return nome
+    return None
 
 
 def jogo_aberto(cfg, abertos=None):
@@ -64,8 +90,10 @@ def jogo_aberto(cfg, abertos=None):
 
 
 def livre(em_jogo=None, ler=None, cfg=None, abertos=None):
-    """Misto: dá pra usar a placa agora? Não, com jogo em tela cheia, com um jogo da lista aberto ou com a placa ocupada."""
+    """Misto: dá pra usar a placa agora? Não, com jogo em tela cheia, com um jogo da lista aberto, com outra IA local aberta
+    ou com a placa ocupada (uso alto ou pouca memória livre: pega até IA que não está na lista)."""
     if cfg is not None and jogo_aberto(cfg, abertos): return False
+    if cfg is not None and abertos is None and ia_na_placa(): return False
     if em_jogo is None:
         try:
             import acoes

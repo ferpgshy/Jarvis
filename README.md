@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`0AE9743D9E455DACC977D3C69F42A651E639FBA1454725394BF24E2E71733E98` (versão 1.0.93)<!--/sha-->
+<!--sha-->`25C1827D5B4265D6839B91A9D635B3529B83B4691EF4740D70488B901933CDDC` (versão 1.0.94)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -26,7 +26,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
 - **Placa de vídeo (opcional)**: em Configurações, "Processamento" tem Só CPU (padrão, zero VRAM), Só placa e Misto (usa a placa quando está livre e volta pra CPU com jogo em tela cheia ou placa ocupada, lendo o uso direto do driver). Na placa, a primeira palavra sai em 0,2 s (1,7 s na CPU) e ela escreve até 4x mais rápido. Com 8 GB de placa ou mais, usa uma IA maior (qwen3.5:9b), que entende melhor, e a voz usa o modelo completo, com pronúncia melhor. O launcher baixa o que precisa (`processamento`: cpu, gpu ou misto).
-- **Aba Jogos**: o launcher acha sozinho os jogos instalados (Steam, Epic, Riot, GOG, Ubisoft, Xbox e outros pelo Windows) e você pode adicionar qualquer um pelo .exe ou pela pasta. No modo Misto, com um jogo ligado da lista aberto, mesmo em janela, a IA vai pra CPU e a placa fica toda pro jogo (`jogos`).
+- **Aba Jogos**: o launcher acha sozinho os jogos instalados (Steam, Epic, Riot, GOG, Ubisoft, Xbox e outros pelo Windows) e você pode adicionar qualquer um pelo .exe ou pela pasta. No modo Misto, com um jogo ligado da lista aberto, mesmo em janela, a IA vai pra CPU e a placa fica toda pro jogo (`jogos`). O mesmo vale com outra IA local aberta (LM Studio, ComfyUI, Stable Diffusion, outro Ollama, Topaz...) ou com a placa ocupada por qualquer programa.
 - **Modo conversa**: num bate-papo com a IA, ele continua ouvindo sem "Ei Jarvis" até você ficar uns segundos quieto, dizer "valeu", "tchau" ou "chega", ou pedir um comando. A IA lembra do que já foi dito na conversa ("e ele?", "qual dos dois?") até você encerrar ou passar 3 minutos sem falar; nada disso vai pro disco. Só a sua voz continua o papo (`modo_conversa`, `papo_segundos`).
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa, o texto dos pedidos que não entendeu e um resumo só com números de como ele foi chamado (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.
 - **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).

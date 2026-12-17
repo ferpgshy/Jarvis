@@ -44,6 +44,10 @@ class Modos(unittest.TestCase):
         self.assertIsNone(placa.jogo_aberto(cfg, {"d:\\steam\\forza\\forza.exe"}))  # desligado na lista
         self.assertIsNone(placa.jogo_aberto(cfg, {"c:\\riot games\\valorant\\livex\\a.exe"}))  # pasta parecida não conta
         self.assertTrue(placa.usar(cfg, em_jogo=False, ler=lambda: (5, 9.0), abertos={"c:\\windows\\explorer.exe"}))
+    def test_outra_ia_na_placa(self):
+        self.assertEqual(placa.ia_na_placa([(1, "explorer.exe"), (2, "lm studio.exe")], meu=999), "lm studio.exe")
+        self.assertEqual(placa.ia_na_placa([(3, "comfyui.exe")], meu=999), "comfyui.exe")
+        self.assertIsNone(placa.ia_na_placa([(1, "discord.exe"), (2, "valorant.exe"), (3, "claude.exe")], meu=999))
     def test_cpu_nunca(self):
         self.assertFalse(placa.usar({"processamento": "cpu"}, em_jogo=False, ler=lambda: (0, 12.0)))
 

@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.94
+- Modo Misto cede a placa de vídeo pra outras IAs locais: com LM Studio, ComfyUI, Stable Diffusion, outro Ollama, Jan, GPT4All, Topaz e parecidos abertos, o Jarvis usa a CPU. Qualquer outro programa puxando a placa (uso alto ou pouca memória livre) também faz ele ir pra CPU.
+
 ## 1.0.93
 - Aba Jogos no launcher: procura sozinha os jogos instalados (Steam, Epic, Riot, GOG, Ubisoft, Xbox e EA, Blizzard e outros pelo Windows), com ícone e liga/desliga por jogo. Dá pra adicionar um jogo escolhendo o .exe no Explorer ou colando o caminho.
 - No modo Misto, com qualquer jogo ligado da lista aberto (mesmo em janela), a IA vai pra CPU e a placa de vídeo fica toda pro jogo.
