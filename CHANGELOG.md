@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.74
+- Modo spike: quando o round acaba (desarmaram ou alguém ganhou) e o relógio da rodada volta no topo, a ilha some na hora, sem esperar.
+
 ## 1.0.73
 - Modo spike em qualquer resolução: 16:9, 16:10, 4:3 (esticado ou com faixas pretas), 5:4, 21:9 e 32:9, de 720p a 4K. Também funciona com o Valorant em janela, em outro monitor e com a escala do Windows em 125% ou 150%.
 

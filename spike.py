@@ -133,6 +133,13 @@ def formato(img):
     anel = np.roll(np.roll(_ANEL, -onde[0], 0), -onde[1], 1)
     return melhor, float((img.min(axis=2) >= 160)[anel].mean())
 
+def relogio_voltou(img):
+    """O relógio da rodada voltou no lugar do ícone: nenhum vermelho e os números brancos ("0:04").
+    Com a spike, o vermelho nunca fica abaixo de 0,07 (nem pulsando); com o relógio, é 0 e os números ocupam uns 7%."""
+    if img is None: return False
+    n = _normaliza(img); mn = n.min(axis=2); branco = float(((mn >= 200) & (n.max(axis=2).astype(np.int16) - mn <= 30)).mean())
+    return vermelho(n) < 0.02 and branco >= 0.02
+
 SEGUINDO_MIN = 0.6  # com a contagem rodando, basta o vermelho ter mais ou menos o formato (o ícone pulsa e o anel branco some em alguns quadros)
 def tem_spike(img, seguindo=False):
     if img is None: return False
@@ -151,7 +158,7 @@ def fase(resta):
     if resta > d / 2 + f: return "meio"
     return "nao"
 
-def passo(t, visto, intervalo=0.1):
+def passo(t, visto, intervalo=0.1, acabou=False):
     """Máquina de estados, chamada 10x/s. A spike conta a partir do 1º quadro com o ícone (confirmado no 2º)."""
     e = _E; fala = None
     with _T:
@@ -169,7 +176,9 @@ def passo(t, visto, intervalo=0.1):
                     else: e["inicio"] = e["primeiro"] - intervalo / 2; e["fase"] = "ok"; print("[spike] plantada: contando 45 s")  # plantou, em média, meio intervalo antes do 1º quadro
             e["visto"] = t
         else:
-            e["seguidos"] = 0
+            e["seguidos"] = 0; e["relogio"] = e.get("relogio", 0) + 1 if acabou else 0
+            if e["inicio"] is not None and e["relogio"] >= 2:  # o relógio da rodada voltou: acabou o round, some na hora (sem esperar e sem retomar)
+                print(f"[spike] o relógio da rodada voltou com {EXPLODE - (t - e['inicio']):.1f} s: rodada acabou"); _zera(); return None
             if e["inicio"] is not None and t - e["visto"] > SUMIU and t - e["inicio"] < EXPLODE - 0.5:
                 print(f"[spike] sumiu da tela com {EXPLODE - (t - e['inicio']):.1f} s: desarmaram ou a rodada acabou"); perdida = (e["inicio"], e["fase"], t); _zera(); e["perdida"] = perdida; return None
         if e["inicio"] is None: return None
@@ -181,7 +190,7 @@ def passo(t, visto, intervalo=0.1):
     if fala and FALAR[0]: threading.Thread(target=FALAR[0], args=(fala,), daemon=True).start()
     return fala
 
-def _zera(): _E.update(inicio=None, visto=0.0, seguidos=0, fase=None, perdida=None)
+def _zera(): _E.update(inicio=None, visto=0.0, seguidos=0, fase=None, perdida=None, relogio=0)
 
 def estado(t=None):
     """Pra ilha: None, ou o tempo e a fase da spike."""
@@ -223,9 +232,10 @@ def _laco():
             if pretas == 50: print("[spike] a captura da tela está vindo preta com o Valorant na frente (modo tela cheia exclusiva?). Tenta o modo janela sem bordas.")
         else: pretas = 0
         if img is None and coberta: time.sleep(0.2); continue
-        antes = _E["inicio"]; passo(t0, tem_spike(img, antes is not None), 0.2 if coberta else 0.1)
+        antes = _E["inicio"]; visto = tem_spike(img, antes is not None)
+        passo(t0, visto, 0.2 if coberta else 0.1, antes is not None and not visto and relogio_voltou(img))
         if antes is None and _E["inicio"] is not None and img is not None: _guarda(img)
-        if antes is not None and _E["inicio"] is None and not _E["espera_sumir"] and img is not None: _guarda(img, "sumiu")  # pra ver por que perdeu
+        if antes is not None and _E["inicio"] is None and not _E["espera_sumir"] and img is not None and not relogio_voltou(img): _guarda(img, "sumiu")  # pra ver por que perdeu (o relógio de volta é o normal)
         time.sleep(max(0.0, (0.2 if coberta else 0.1) - (time.time() - t0)))
 
 PASTA = [None]  # dados/spike: o recorte de cada vez que achou a spike (as 10 últimas), pra conferir disparo errado

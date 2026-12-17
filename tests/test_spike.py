@@ -72,6 +72,13 @@ class Tempo(unittest.TestCase):
         s.roda(10); s.roda(13.0, visto=False, de=10.1); s.assertIsNone(spike.estado(13.0))  # perdeu por 3 s: some
         s.roda(14.0, visto=True, de=13.1); e = spike.estado(14.0)
         s.assertAlmostEqual(e["resta"], 45 - 14.05, delta=0.11)  # continua de onde estava, não do 45
+    def test_relogio_voltou_some_na_hora(s):
+        s.roda(20); spike.passo(20.1, False, acabou=True); s.assertIsNotNone(spike.estado(20.1))  # 1 quadro só: ainda não
+        spike.passo(20.2, False, acabou=True); s.assertIsNone(spike.estado(20.2))  # 2 seguidos: some na hora, sem esperar 2,5 s
+        s.roda(21.0, visto=True, de=20.3); s.assertGreater(spike.estado(21.0)["resta"], 44.0)  # e não retoma a antiga (que estaria em ~24)
+    def test_detecta_o_relogio(s):
+        ao_vivo = np.full((82, 100, 3), 120, np.uint8); ao_vivo[30:55, 30:36] = 245; ao_vivo[30:55, 45:51] = 245; ao_vivo[30:55, 60:66] = 245  # "0:04" em branco
+        s.assertTrue(spike.relogio_voltou(ao_vivo)); s.assertFalse(spike.relogio_voltou(REC["plantada"])); s.assertFalse(spike.relogio_voltou(np.zeros((82, 100, 3), np.uint8)))
     def test_muito_depois_e_spike_nova(s):
         s.roda(10); s.roda(13.0, visto=False, de=10.1); s.roda(20.0, visto=False, de=13.1)
         s.roda(20.1, visto=True, de=20.0); s.assertGreaterEqual(spike.estado(20.1)["resta"], 44.8)  # 7 s depois: começa do 45
