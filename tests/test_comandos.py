@@ -287,3 +287,18 @@ class Contas(unittest.TestCase):
         self.assertEqual(conta.resolve("sin(45)*sqrt(2)", "seno de 45 graus vezes raiz de 2"), "1")
         for e in ('__import__("os")', "(lambda: 1)()", "open('x')", "10**10**10"):
             with self.subTest(e=e): self.assertFalse(conta.resolve(e)[:1].isdigit())
+
+
+class VideoNoYoutube(unittest.TestCase):
+    """"Pesquisa um vídeo pra mim no YouTube por favor sobre carros" ia pro Google com a frase inteira (e "procura um vídeo..." virava busca de arquivo)."""
+    def test_variacoes(self):
+        for f, busca in (("Pesquisa um vídeo pra mim no YouTube por favor de sobre carros.", "carros"), ("pesquisa um vídeo pra mim no youtube por favor sobre carros", "carros"),
+                         ("pesquisa um vídeo no youtube sobre carros", "carros"), ("procura um vídeo de carros no youtube", "carros"), ("pesquisa vídeos de carros", "carros"),
+                         ("pesquisa um vídeo pra mim de como trocar pneu", "como trocar pneu"), ("procura no youtube por favor vídeo de carros esportivos", "carros esportivos"),
+                         ("procura o vídeo da formatura", "formatura"), ("busca um vídeo sobre a segunda guerra pra mim por favor", "a segunda guerra")):
+            r = interpretar(f); self.assertEqual(r[0][0], "pesquisar", f); self.assertEqual(r[0][1]["onde"], "youtube", f); self.assertEqual(norm(r[0][1]["texto"]), norm(busca), f)
+    def test_google_e_arquivo_continuam(self):
+        self.assertEqual(interpretar("pesquisa vídeos de carros no google")[0][1]["onde"], "google")
+        self.assertEqual(interpretar("pesquisa preço da rtx")[0][1]["onde"], "google")
+        self.assertEqual(interpretar("procura o vídeo da formatura no meu pc")[0][0], "arquivo")
+

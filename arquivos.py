@@ -109,6 +109,7 @@ def regra(t):
         if re.search(r"\b(?:mostr\w*|pasta|onde (?:ta|esta|fica)|seleciona)\b", t): return ("arquivo", {"cmd": "ultimo", "acao": "mostrar"})
         if re.search(r"\b(?:abr\w*|execut\w*|rod\w*|inici\w*|instal\w*)\b", t): return ("arquivo", {"cmd": "ultimo", "acao": "abrir"})
     if re.search(r"\b(?:abr\w*|mostr\w*|cade|onde)\b.*\b(?:pasta )?onde (?:voce |vc |ele |isso |o print |a foto )?(?:salvou|foi salvo|baixou|ta salvo|esta salvo)\b|^onde (?:voce |vc )?salvou\b", t): return ("arquivo", {"cmd": "onde"})
+    if re.search(r"\bvideos?\b", t) and (re.search(r"\b(?:youtube|google|internet)\b", t) or not re.search(r"\b(?:pc|computador|arquivo|pasta|downloads?|disco|meus?|minhas?)\b", t)): return None  # "procura um vídeo de carros": é YouTube, não arquivo
     m = re.match(r"^(?:(?:procur\w*|ach\w*|busc\w*|encontr\w*|localiz\w*|cade)\s+)(?:(?:o|a|um|uma|meu|minha)\s+)?(?:arquivo|documento|pasta|planilha|foto|video|pdf)\s+(?:(?:chamad[oa]|com o nome(?: de)?|de nome|do|da|de)\s+)?(.+?)(?:\s+(?:no|do|nesse|neste|em todo o|no meu)\s+(?:pc|computador))?$", t)
     if m: return ("arquivo", {"cmd": "buscar", "nome": m.group(1), "abrir": False})
     m = re.match(r"^(?:abr\w*)\s+(?:o|a)\s+(?:arquivo|documento|planilha|pdf)\s+(?:(?:chamad[oa]|com o nome(?: de)?|do|da|de)\s+)?(.+)$", t)

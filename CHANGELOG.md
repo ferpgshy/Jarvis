@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.79
+- "Pesquisa um vídeo pra mim no YouTube por favor sobre carros" agora busca "carros" no YouTube (antes ia pro Google com a frase inteira). Pedir vídeo sem dizer onde vai pro YouTube, e "procura um vídeo de..." não vira mais busca de arquivo no PC.
+
 ## 1.0.78
 - "A lot de Twan One Savage" (21 Savage mal ouvido) agora acha o 21 Savage; antes tocava outro artista.
 - Site: o Valorant ganhou uma seção própria.

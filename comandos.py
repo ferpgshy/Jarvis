@@ -272,14 +272,22 @@ def um(t):
     # busca
     m = f(rf"{BUSCA} (?:(?:por|sobre|o video|video) )?(?:(?:n[oa]|em) (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|brave|navegador|chrome|internet|web)(?: (?:por|sobre))? )?(.+?)(?: n[oa] (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|internet|web|brave|navegador|chrome))?", t)
     if m:
-        onde = m.group(1) or m.group(3) or "google"; texto = m.group(2)
+        onde = m.group(1) or m.group(3) or "google"; texto = m.group(2); disse_onde = bool(m.group(1) or m.group(3))
         # enrolação no meio ("pesquisa PRA MIM NO GOOGLE quanto tá o dólar", "pesquisa AÍ ..."): sai da busca, e o lugar vale
         LUGAR = r"(?:n[oa]|em) (google|youtube|spotify|steam|github|mercado livre|amazon|wikipedia|brave|navegador|chrome|internet|web)"
         for _ in range(3):
             texto = re.sub(r"^(?:(?:pra|para) (?:mim|gente|nos|a gente)|ai|ae|la|rapidinho|rapido|por favor|o seguinte|isso)\s+", "", texto)
             l = re.match(rf"^{LUGAR}\s+(?:(?:por|sobre)\s+)?(.+)$", texto)
-            if l: onde, texto = l.group(1), l.group(2)
+            if l: onde, texto, disse_onde = l.group(1), l.group(2), True
         texto = re.sub(r"\s+(?:(?:pra|para) mim|ai|ae|por favor)$", "", texto)
+        # "pesquisa um vídeo pra mim no youtube por favor sobre carros": enrolação e "no youtube" no MEIO da frase também saem;
+        # pedir VÍDEO sem dizer onde é YouTube (no google só se a pessoa disser)
+        if re.search(r"\bn[oa] youtube\b", texto): onde, disse_onde = "youtube", True; texto = re.sub(r"\s*\bn[oa] youtube\b\s*", " ", texto)
+        if (re.match(r"(?:(?:o|um|uns|algum|alguns)\s+)?videos?\b", texto) or re.search(r"\bvideos?\s*$", t[:m.start(2)])) and not disse_onde: onde = "youtube"  # "procura o vídeo da formatura": o "o vídeo" ficou antes do texto
+        if onde == "youtube":
+            texto = re.sub(r"\b(?:(?:pra|para) (?:mim|gente|nos|a gente)|por favor|ai|ae)\b|^\s*favor\b", " ", texto)
+            texto = re.sub(r"^\s*(?:(?:o|um|uns|algum|alguns)\s+)?videos?\s*", "", re.sub(r"\s+", " ", texto).strip())
+            texto = re.sub(r"^(?:(?:de|do|da|dos|das|sobre|com|chamado|que se chama)\s+)+", "", texto).strip() or texto
         onde = "google" if onde in ("brave", "navegador", "chrome", "internet", "web") else onde; texto = re.sub(r"\bhashtag (\d+)", r"#\1", texto)
         if onde == "youtube": texto = re.sub(r"^(?:o |um |uns )?videos? (?:de |do |da |sobre )?", "", texto)
         return ("pesquisar", {"onde": onde, "texto": texto})
