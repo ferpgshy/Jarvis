@@ -37,16 +37,26 @@ async function gh(fetcher, token, metodo, caminho, corpo) {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "jarvis-telemetria", "X-GitHub-Api-Version": "2022-11-28", ...(corpo ? { "Content-Type": "application/json" } : {}) },
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
-  if (!r.ok) throw new Error(`GitHub ${metodo} ${caminho.split("?")[0]}: ${r.status}`);
+  if (!r.ok) { let m = ""; try { m = String((await r.json()).message || ""); } catch {} throw new Error(`GitHub ${metodo} ${caminho.split("?")[0]}: ${r.status} ${m.slice(0, 160)}`); }
   return r.status === 204 ? null : r.json();
 }
 
+// acha a issue do mesmo problema pelo "sig:" do título, listando as issues (a busca do GitHub demora pra ver issue nova e duplicava)
+async function acha(fetcher, token, repo, sig) {
+  for (let pag = 1; pag <= 3; pag++) {
+    const lista = await gh(fetcher, token, "GET", `/repos/${repo}/issues?state=all&sort=updated&direction=desc&per_page=100&page=${pag}`);
+    const achado = (lista || []).find((i) => !i.pull_request && String(i.title || "").endsWith(`sig:${sig}`));
+    if (achado || !lista || lista.length < 100) return achado || null;
+  }
+  return null;
+}
+
 async function registra(p, { fetcher = fetch, token = process.env.GITHUB_TOKEN, repo = process.env.TELEMETRIA_REPO } = {}) {
+  token = String(token || "").trim(); repo = String(repo || "").trim();  // valor colado com espaço ou quebra de linha
   if (!token || !repo) throw new Error("faltam GITHUB_TOKEN e TELEMETRIA_REPO na Vercel");
   let feitos = 0;
   for (const e of p.eventos) {
-    const busca = await gh(fetcher, token, "GET", `/search/issues?q=${encodeURIComponent(`repo:${repo} in:title "sig:${e.sig}"`)}&per_page=1`);
-    const achado = busca && busca.items && busca.items[0];
+    const achado = await acha(fetcher, token, repo, e.sig);
     if (achado) {
       if (achado.state === "closed") await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, { state: "open" }); // voltou depois de corrigido
       if (achado.comments < MAX_COMENTARIOS) await gh(fetcher, token, "POST", `/repos/${repo}/issues/${achado.number}/comments`, { body: "Aconteceu de novo.\n" + texto(e, p) });
