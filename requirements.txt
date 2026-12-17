@@ -13,3 +13,5 @@ winrt-Windows.Media.Control
 winrt-Windows.Foundation
 winrt-Windows.Foundation.Collections
 winrt-Windows.Storage.Streams
+shazamio-core==2.0.0
+soundcard==0.4.6

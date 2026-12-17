@@ -65,6 +65,12 @@ def _detalhes(texto):
         try:
             import spotify, icones
             if acao in ("tocar", "spotify"): dados = spotify.capa(1.2)
+            if not dados and acao == "tocando_agora":  # música reconhecida pelo som: a capa vem do reconhecimento
+                import reconhecer
+                u = reconhecer.ULTIMA
+                if u.get("titulo") and norm(u["titulo"])[:12] in t:
+                    if u.get("capa") is None and u.get("capa_url"): u["capa"] = reconhecer.capa(u["capa_url"]) or b""
+                    dados = u.get("capa") or None
             if not dados:  # sem a capa da busca: a que o Windows mostra, se for a música da resposta
                 info = acoes.musica_info() or {}
                 if info.get("capa") and info.get("titulo") and norm(info["titulo"])[:12] in t: dados = info["capa"]
@@ -307,11 +313,38 @@ def executar(acao, args, quieto=False):
         if p:
             if acao == "powershell": print("\n>>> COMANDO:", args.get("comando"), "\n")
             if not confirmar(p): falar("Beleza, não fiz nada."); return "o usuário recusou"
-        try: r = acoes.FUNCOES[acao](**args)
+        try: r = _qual_musica() if acao == "tocando_agora" else acoes.FUNCOES[acao](**args)
         except Exception as e: print(f"[erro] {acao}: {e!r}"); telemetria.erro(e, f"ação {acao}"); r = f"Deu erro em {acao}."
     if not quieto or (r and r.startswith(("Não", "Deu erro", "Tem jogo"))): falar(r)
     if not r and not quieto and ilha: ilha.resposta(FEITO.get(args.get("cmd") or args.get("tipo") or acao, "Feito"))  # comando silencioso: só mostra
     return r
+
+def _qual_musica():
+    """"Qual música é essa?": o nome que o Windows mostra quando sabe (Spotify, YouTube...). Senão ouve o som do PC e o
+    microfone e reconhece (reconhecer.py: só a impressão digital do som sai do PC)."""
+    import queue, numpy as np, reconhecer
+    try: info = acoes.musica_info() or {}
+    except Exception: info = {}
+    if info.get("tocando") and info.get("titulo") and not info.get("sem_nome"): return acoes.tocando_agora()
+    if not CFG.get("reconhecer_musica", True) or not reconhecer.disponivel(): return acoes.tocando_agora()
+    falar("Deixa eu ouvir.")
+    while FALANDO.is_set(): time.sleep(0.05)
+    if ilha: ilha.ouvindo()
+    def ler_mic(seg):
+        if TEXTO: return None
+        CONFIRMANDO.set()  # o laço do "Ei Jarvis" solta o microfone enquanto isso
+        try:
+            esvaziar(); blocos = []; fim = time.time() + seg
+            while time.time() < fim:
+                try: blocos.append(fila.get(timeout=1))
+                except queue.Empty: pass
+            return np.concatenate(blocos).astype(np.float32) / 32768 if blocos else None
+        finally: CONFIRMANDO.clear()
+    try: r, onde = reconhecer.reconhecer(ler_mic, CFG.get("segundos_reconhecer_musica", 9))
+    except Exception as e: print("[música] reconhecer:", repr(e)); return "Não consegui falar com o reconhecimento de música agora."
+    if not r: return "Não reconheci essa música." if onde else "Não ouvi nenhuma música tocando."
+    print(f"[música] reconheci pelo {'som do PC' if onde == 'pc' else 'microfone'}")
+    return f"Essa é {r['titulo']}, de {r['artista']}." if r["artista"] else f"Essa é {r['titulo']}."
 
 FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anterior": "Anterior", "retomar": "Tocando", "mudo": "Mudo", "inicio": "Do começo",
          "pular_segundos": "Pulei", "bloquear": "Bloqueado", "digitar": "Digitado", "tecla": "Feito", "janela": "Feito"}
@@ -620,7 +653,9 @@ def main():
                 if ilha: ilha.ocioso(3)
     import sounddevice as sd
     from ouvir import Wake, Voz, BLOCO
-    wake, voz = Wake(), Voz()
+    wake, voz = Wake(CFG.get("limite_jarvis_pt", 0.95), CFG.get("seguidas_jarvis_pt", 2)), Voz()
+    if not CFG.get("chamar_jarvis_pt", True): wake.pt = None
+    if wake.pt is not None: print('[wake] detector de "Jarvis" em português ligado (Olá/Fala/Eaê Jarvis, Djárvis, Járvis...)')
     mic = next((i for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] and CFG["microfone"].lower() in d["name"].lower()), None) if CFG["microfone"] else None
     if mic is None: mic_nome = "não achei" if CFG["microfone"] else sd.query_devices(kind="input")["name"]
     else:  # o MME corta o nome em 31 letras; pega o nome inteiro de outra API e mostra só o que está entre parênteses
@@ -651,6 +686,7 @@ def main():
             if SAIDA[0] is not None: voz.desligar(); sys.exit(SAIDA[0])  # o pedido pediu pra dormir/fechar
             if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
             recentes.append(b); janela.append(b); nota = wake.passo(b); via, nota_ei = "ei", nota
+            if nota < CFG["sensibilidade"] and wake.ouviu_pt() and not FALANDO.is_set(): print(f'[wake] ouvi "Jarvis" em português (nota {wake.nota_pt:.2f})'); nota, via, nota_ei = 1.0, "pt", wake.nota_pt
             if chamado and nota < CFG["sensibilidade"] and not FALANDO.is_set() and chamado.passo(b): print('[wake] ouvi "Jarvis" no meio da frase'); nota, via = 1.0, "frase"  # "Eaê Jarvis", "Olá Jarvis" (falando, ele mesmo diz "Jarvis")
             conferido = None
             if nota < CFG["sensibilidade"]:

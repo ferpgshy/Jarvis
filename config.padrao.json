@@ -35,6 +35,8 @@
   "icone_bandeja": true,
   "telemetria": null,
   "modo_conversa": true,
+  "reconhecer_musica": true,
+  "segundos_reconhecer_musica": 9,
   "papo_segundos": 7,
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",

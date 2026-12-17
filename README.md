@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`F748D19666306A8620B40B0F46929F2236769F090F133179172AE74DCF1D63CB` (versão 1.0.89)<!--/sha-->
+<!--sha-->`9D3010B3B4DAA0D638526CE2106A57A488D5448AD08146F6F5FA10815DF86AC9` (versão 1.0.90)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -61,6 +61,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Mensagens:** "manda no Discord pro João que tô chegando", "manda no zap pra Maria: bom dia". Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord confere se abriu a conversa certa; fora de jogo apenas.
 - **Resumo do dia:** "o que eu fiz hoje?", "quanto tempo eu joguei hoje?", "o que eu mais ouvi hoje?", "e ontem?". Ele anota o programa da frente a cada 15 s (parado não conta) e a música tocando, em `dados/diario`, só no seu PC, por 30 dias.
 - **Modo spike (Valorant):** "modo spike" liga, "desliga o modo spike" desliga. Com o Valorant na frente, ele lê só o topo da tela (20 vezes por segundo, ~0,5 ms de processador cada) e, quando aparece o ícone da spike plantada (ele confere o formato do ícone, não só a cor), mostra os 45 s na ilha, com uma barra dos últimos 12 s marcando até quando dá pra desarmar inteiro e com meia, e uma frase com o tempo que sobra pra cada um: "DEFUSA AGORA" (último momento de começar o defuse inteiro), "só com meia" e "FOGE", com a voz avisando cada um. Tempos em `spike_defuse` (7) e `spike_folga` (1); o tempo até explodir (45 s) se ajusta sozinho: é a média das últimas 5 explosões medidas, do plant detectado até a explosão (`spike_medidas`). Medido em partida: erra uns 0,05 s, sempre mostrando um pouco menos de tempo do que sobra. Enquanto a ilha está aberta por cima do ícone, ele lê a janela do jogo (que vem sem a ilha) em vez da tela. Quando o round acaba e o relógio da rodada volta, a ilha some na hora. Funciona em qualquer resolução e proporção (16:9, 16:10, 4:3 esticado ou com faixas, 21:9, 32:9), em janela e em qualquer monitor. Use o Valorant em janela sem bordas ou tela cheia comum. **A Riot não permite timer de spike em partida: pode dar punição na conta. Vem desligado e é por sua conta.**
+- **Qual música é essa?**: quando o Windows não sabe o nome (Instagram, vídeo, jogo, alguém tocando perto), ele ouve o som do PC e, se o PC estiver quieto, o microfone, e reconhece a música com a capa na ilha. Também entende "reconhece essa música" e "dá um shazam". A impressão digital do som é calculada no PC e só ela vai pro reconhecimento gratuito do Shazam; o áudio não sai do PC (`reconhecer_musica`).
 - **Música sem nome:** "coloca uma música" continua de onde parou, diz o que está tocando e mostra a capa.
 - **Música aleatória:** "toca uma música aleatória" sorteia uma das suas curtidas e liga o aleatório. Na primeira vez o Spotify pede pra você autorizar a leitura das curtidas.
 - **Continuar:** depois de "aumenta o Spotify", "aumenta mais" ou "abaixa" continuam no Spotify (o mesmo vale pro ar).

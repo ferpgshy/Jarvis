@@ -112,6 +112,7 @@ def entender(t):
     m = f(r"troca (?!(?:de|a|o|essa|esse|isso|pra|pela|por)\b|musica|faixa|som\b)(.+)", t)
     if m: return _resto(m.group(1))
     # o que está tocando
+    if re.search(r"\b(?:reconhec|identific|descobr|shazam)\w*\b.*\b(?:musica|som|cancao|faixa)\b|\bshazam\w*\b", t): return ("tocando_agora", {})  # "reconhece essa música", "dá um shazam"
     if re.search(rf"(?:que|qual) (?:e )?(?:a )?(?:musica|som|faixa|cancao) {SER} (?:essa|esse|esta|este)|qual {SER} (?:o nome d)?(?:essa|esta) musica|(?:o )?que {SER} tocando|o que (?:ta|esta) rolando|"
                  rf"quem (?:canta|ta cantando|e o cantor|e a cantora|e a banda|e o artista)|de quem {SER} (?:essa|esta|esse|isso)|que (?:banda|cantor|cantora|artista) {SER} (?:esse|essa|esta)|nome dessa musica|que musica (?:ta|esta) tocando|^(?:qual|que) (?:e )?(?:o )?(?:album|disco) (?:e|eh) (?:esse|este)", t):
         return ("tocando_agora", {})

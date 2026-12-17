@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.90
+- "Qual música é essa?" agora reconhece a música mesmo quando o Windows não sabe o nome (Instagram, vídeo, jogo ou alguém tocando perto): ele ouve o som do PC e, se o PC estiver quieto, o microfone. Fala o nome e o artista e mostra a capa na ilha. Também entende "reconhece essa música", "identifica essa música" e "dá um shazam".
+- Só a impressão digital do som vai pro reconhecimento (gratuito, do Shazam); o áudio não sai do PC. O launcher instala o que precisa sozinho.
+
 ## 1.0.89
 - O bate-papo tem memória: a IA lembra do que já foi dito e entende "e ele?", "e o outro?", "qual dos dois?". A memória dura até você encerrar ("valeu", "tchau") ou ficar 3 minutos sem falar com ele, e nunca é salva no disco.
 

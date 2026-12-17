@@ -5,16 +5,32 @@ import caminhos
 M = caminhos.MODELOS; BLOCO = 1280  # 80 ms a 16 kHz
 
 class Wake:
-    def __init__(s):
+    """"Ei Jarvis" (modelo em inglês) e, junto, o detector próprio de "Jarvis" falado em português (jarvis_pt.npz: Olá/Fala/Eaê
+    Jarvis, Djárvis, Járvis, Jarvis?...). O português reaproveita o mesmo resumo de som do principal: custa quase nada a mais."""
+    PT = pathlib.Path(__file__).with_name("jarvis_pt.npz")
+    def __init__(s, limite_pt=0.95, seguidas_pt=2):
         o = ort.SessionOptions(); o.intra_op_num_threads = o.inter_op_num_threads = 1; o.add_session_config_entry("session.intra_op.allow_spinning", "0")
         f = lambda n: ort.InferenceSession(str(M / "wake" / n), o, providers=["CPUExecutionProvider"])
-        s.m, s.e, s.k = f("melspectrogram.onnx"), f("embedding_model.onnx"), f("hey_jarvis_v0.1.onnx"); s.n = s.k.get_inputs()[0].name; s.reset()
-    def reset(s): s.raw = np.zeros(480, np.float32); s.mel = np.ones((76, 32), np.float32); s.emb = np.zeros((16, 96), np.float32)
+        s.m, s.e, s.k = f("melspectrogram.onnx"), f("embedding_model.onnx"), f("hey_jarvis_v0.1.onnx"); s.n = s.k.get_inputs()[0].name
+        s.pt = {k: v.astype(np.float32) for k, v in np.load(s.PT).items() if k != "teste"} if s.PT.exists() else None
+        s.limite_pt, s.seguidas_pt = limite_pt, seguidas_pt; s.reset()
+    def reset(s):
+        s.raw = np.zeros(480, np.float32); s.mel = np.ones((76, 32), np.float32); s.emb = np.zeros((16, 96), np.float32); s.nota_pt = 0.0; s.seguidas = 0; s.espera = 0
+    def _pt(s):
+        p = s.pt; x = (s.emb.reshape(-1) - p["mu"]) / p["sd"]
+        z = float((np.maximum(0, x @ p["W1"] + p["b1"]) @ p["W2"] + p["b2"])[0]); return 1 / (1 + np.exp(-max(-30.0, min(30.0, z))))
     def passo(s, bloco):
         x = np.concatenate([s.raw, bloco.astype(np.float32)]); s.raw = x[-480:]
         s.mel = np.concatenate([s.mel, s.m.run(None, {"input": x[None]})[0].reshape(-1, 32) / 10 + 2])[-76:]
         s.emb = np.concatenate([s.emb, s.e.run(None, {"input_1": s.mel[None, :, :, None]})[0].reshape(1, 96)])[-16:]
+        if s.pt is not None:
+            s.nota_pt = s._pt(); s.espera = max(0, s.espera - 1)
+            s.seguidas = s.seguidas + 1 if s.nota_pt >= s.limite_pt else 0
         return float(s.k.run(None, {s.n: s.emb[None]})[0].ravel()[0])
+    def ouviu_pt(s):
+        """True uma vez quando o "Jarvis" em português passou do limite em `seguidas_pt` blocos seguidos (depois, 2 s de folga)."""
+        if s.pt is None or s.espera or s.seguidas < s.seguidas_pt: return False
+        s.seguidas = 0; s.espera = 25; return True
 
 class Chamado:
     """"Jarvis" em QUALQUER frase ("Eaê Jarvis", "Olá Jarvis", "Fala Jarvis"), além do "Ei Jarvis" de sempre.

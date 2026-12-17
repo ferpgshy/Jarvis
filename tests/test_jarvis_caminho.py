@@ -153,3 +153,21 @@ class MemoriaDoPapo(unittest.TestCase):
         try: J._papo()
         finally: J.escutar, J.atender, J.falar, J.muta_call, J.esvaziar, J.ilha, J.LOCUTOR[0] = velhos
         self.assertEqual(J.cerebro.PAPO, [])
+
+
+class QualMusica(unittest.TestCase):
+    def test_windows_sabe_o_nome_nao_reconhece(self):
+        import reconhecer
+        velhos = (acoes.musica_info, acoes.tocando_agora, reconhecer.reconhecer)
+        acoes.musica_info = lambda: {"tocando": True, "titulo": "T", "sem_nome": False}; acoes.tocando_agora = lambda: "T, de A."
+        reconhecer.reconhecer = lambda *a, **k: self.fail("não devia ouvir")
+        try: self.assertEqual(J._qual_musica(), "T, de A.")
+        finally: acoes.musica_info, acoes.tocando_agora, reconhecer.reconhecer = velhos
+    def test_sem_nome_reconhece(self):
+        import reconhecer
+        velhos = (acoes.musica_info, reconhecer.reconhecer, reconhecer.disponivel, J.falar, J.ilha)
+        acoes.musica_info = lambda: {"tocando": True, "titulo": "Som no Brave", "sem_nome": True}
+        reconhecer.disponivel = lambda: True; reconhecer.reconhecer = lambda ler, seg: ({"titulo": "Música", "artista": "Artista"}, "pc")
+        J.falar = lambda t: None; J.ilha = None
+        try: self.assertEqual(J._qual_musica(), "Essa é Música, de Artista.")
+        finally: acoes.musica_info, reconhecer.reconhecer, reconhecer.disponivel, J.falar, J.ilha = velhos
