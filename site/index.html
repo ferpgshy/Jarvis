@@ -448,6 +448,7 @@ function entender(original){
  if(/que dia/.test(t))return r('relogio',h.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'.');
  if(/cronometr|contar o tempo|marca uma volta|quanto tempo (passou|deu)/.test(t)){if(/volta/.test(t))return r('relogio','Volta 2, 38 segundos. Total 1 minuto e 12 segundos.');if(/\b(para|pausa|deslig)/.test(t)||/quanto tempo/.test(t))return r('relogio','Parei em 1 minuto e 12 segundos.');if(/zera/.test(t))return r('relogio','Pronto, o cronômetro voltou pro zero.');return r('relogio','Pronto, o cronômetro está valendo.')}
  if(/^(toca|bota|coloca) (uma |um )?(musica|som|algo) (aleatori|qualquer)/.test(t))return r('capa','Tocando Numb, de Linkin Park, sorteada das suas curtidas.',{capa:'numb'});
+ if(/^(abr|abre|abri)\w*\b/.test(t)&&/\b(suas?|seus?|usas?) (configura\w*|config\w*|ajustes?)|\b(app|aplicativo|launcher|configura\w*) (do |da )?jarvis\b|^abr\w* (o )?jarvis$/.test(t))return r('check','Abrindo o launcher do Jarvis.');
  if(/\b(mod\w*|moto|timer|tempo) (d[ao] )?(spike|valorant\w*|bomba)\b/.test(t))return r('alerta',/\b(deslig|desativ|desabilit|tir|sai|par[aeo]r?\b|encerr|fech|cancel|chega|off|acab)/.test(t)?'Modo spike desligado.':'Modo spike ligado. Quando plantarem, o tempo aparece na ilha.');
  if(/^(anota|toma nota)/.test(t))return r('teclado','Anotado. Você tem 3 anotações.');
  if(/o que eu anotei|minhas anotacoes/.test(t))return r('teclado','Você tem 3 anotações: Comprar ração; Ligar pro João; Pagar o boleto.');
