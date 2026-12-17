@@ -37,6 +37,7 @@ class Botao : Control
 {
     public enum Estilo { Principal, Normal, Perigo }
     public Estilo Tipo = Estilo.Normal; bool sobre, apertado;
+    public int Simbolo;  // 1 minimizar, 2 fechar: desenhados com linhas (texto de fontes diferentes ficava cada um numa altura)
     public void Clicar() { if (Enabled) OnClick(EventArgs.Empty); }
     public Botao() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true); Cursor = Cursors.Hand; BackColor = Color.Transparent; }
     protected override void OnMouseEnter(EventArgs e) { sobre = true; Invalidate(); base.OnMouseEnter(e); }
@@ -54,7 +55,81 @@ class Botao : Control
         else { fundo = sobre && Enabled ? Color.FromArgb(36, 36, 42) : Color.FromArgb(26, 26, 31); texto = !Enabled ? Color.FromArgb(90, 90, 96) : Tipo == Estilo.Perigo ? Cor.Vermelho : Cor.Texto; borda = Color.FromArgb(48, 48, 56); }
         using (var p = Desenho.Arredondado(r, Height / 2.6f))
         using (var b = new SolidBrush(fundo)) using (var c = new Pen(borda)) { g.FillPath(b, p); g.DrawPath(c, p); }
+        if (Simbolo > 0)
+        {
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, m = Math.Min(r.Width, r.Height) * 0.2f;
+            using (var p = new Pen(texto, Math.Max(1.3f, Height / 20f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                if (Simbolo == 1) g.DrawLine(p, cx - m, cy, cx + m, cy);
+                else { g.DrawLine(p, cx - m, cy - m, cx + m, cy + m); g.DrawLine(p, cx - m, cy + m, cx + m, cy - m); }
+            }
+            return;
+        }
         TextRenderer.DrawText(g, Text, Font, Rectangle.Round(r), texto, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    }
+}
+
+/// Item do menu lateral: ícone (Segoe MDL2) + texto; selecionado fica com fundo ciano escuro.
+class NavItem : Control
+{
+    public bool Selecionado; public string Icone = ""; bool sobre;
+    public NavItem() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); Cursor = Cursors.Hand; }
+    protected override void OnMouseEnter(EventArgs e) { sobre = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { sobre = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnEnabledChanged(EventArgs e) { Cursor = Enabled ? Cursors.Hand : Cursors.Default; Invalidate(); base.OnEnabledChanged(e); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent.BackColor); int h = Height;
+        if (Selecionado || (sobre && Enabled))
+            using (var p = Desenho.Arredondado(new RectangleF(0, 0, Width - 1, h - 1), h / 4.2f)) using (var b = new SolidBrush(Selecionado ? Color.FromArgb(23, 38, 43) : Color.FromArgb(27, 27, 33))) g.FillPath(b, p);
+        var cor = !Enabled ? Color.FromArgb(82, 82, 90) : Selecionado || sobre ? Cor.Texto : Cor.Sub;
+        using (var f = new Font("Segoe MDL2 Assets", 11.5f)) TextRenderer.DrawText(g, Icone, f, new Rectangle((int)(h * 0.33), 0, h, h), Selecionado && Enabled ? Cor.Ciano : cor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+        TextRenderer.DrawText(g, Text, Font, new Rectangle((int)(h * 1.05), 0, Width - (int)(h * 1.05), h), cor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+    }
+}
+
+/// Chave liga/desliga (no lugar dos botões "✓ Ligado").
+class Chave : Control
+{
+    bool ligado; public bool Ligado { get { return ligado; } set { ligado = value; AccessibleName = ligado ? "Ligado" : "Desligado"; Invalidate(); } }
+    public Chave() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); Cursor = Cursors.Hand; AccessibleRole = AccessibleRole.CheckButton; }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent.BackColor); float h = Height - 1, w = Width - 1;
+        using (var p = Desenho.Arredondado(new RectangleF(0, 0, w, h), h / 2)) using (var b = new SolidBrush(ligado ? Cor.Ciano : Color.FromArgb(58, 58, 68))) g.FillPath(b, p);
+        float d = h - 6, x = ligado ? w - d - 3 : 3;
+        using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, x, 3, d, d);
+    }
+}
+
+/// Cartão arredondado: fundo próprio (os controles de dentro se pintam com ele) e cantos com a cor de fora.
+class Cartao : Panel
+{
+    public Color Borda = Color.FromArgb(34, 34, 42), Fora = Cor.Fundo; public float Raio = 14;
+    public Cartao() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); BackColor = Cor.Cartao; }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Fora);
+        using (var p = Desenho.Arredondado(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Raio)) using (var b = new SolidBrush(BackColor)) using (var c = new Pen(Borda)) { g.FillPath(b, p); g.DrawPath(c, p); }
+    }
+}
+
+/// Bolinha de situação: 0 pronto (verde), 1 falta (âmbar), 2 opcional (tracejada).
+class Marca : Control
+{
+    int tipo; public int Tipo { get { return tipo; } set { tipo = value; Invalidate(); } }
+    public Marca() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent.BackColor); float s = Math.Min(Width, Height) - 1;
+        if (tipo == 2) { using (var p = new Pen(Color.FromArgb(78, 78, 88), 2) { DashStyle = DashStyle.Dash }) g.DrawEllipse(p, 1, 1, s - 2, s - 2); return; }
+        var c = tipo == 0 ? Cor.Verde : Color.FromArgb(255, 181, 71);
+        using (var b = new SolidBrush(tipo == 0 ? Color.FromArgb(17, 48, 28) : Color.FromArgb(51, 39, 15))) g.FillEllipse(b, 0, 0, s, s);
+        using (var p = new Pen(c, s * 0.09f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            if (tipo == 0) g.DrawLines(p, new[] { new PointF(s * 0.29f, s * 0.52f), new PointF(s * 0.44f, s * 0.67f), new PointF(s * 0.72f, s * 0.37f) });
+            else { g.DrawLine(p, s / 2, s * 0.27f, s / 2, s * 0.56f); using (var b = new SolidBrush(c)) g.FillEllipse(b, s / 2 - s * 0.06f, s * 0.67f, s * 0.12f, s * 0.12f); }
+        }
     }
 }
 
@@ -164,7 +239,9 @@ class Janela : Form
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
     Botao bProcurar;
-    Orbe orbe; Label lTitulo, lSub, lVersoes, lStatus, lNovTitulo, lNovidades; Panel novidades; Barra barra; Botao principal, bCalibrar, bSpotify, bIA, bAr, bDesinstalar, bAbrirWin, bDormir, bConfig, bNucleo; Label lFale; bool? acordado; bool dormindo;
+    Orbe orbe, orbeGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
+    NavItem navInicio, navIA, navCon, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
+    class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
 
@@ -177,11 +254,11 @@ class Janela : Form
         args = a; modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
         // 15% mais espaço que antes (botões, margens, janela); o texto continua do mesmo tamanho, então nada fica espremido.
         // Nunca maior que 88% da altura da tela (notebook com escala alta).
-        using (var g = CreateGraphics()) k = Math.Min(g.DpiX / 96f * 1.15f, Screen.PrimaryScreen.WorkingArea.Height * 0.88f / 580f);
+        using (var g = CreateGraphics()) k = Math.Min(g.DpiX / 96f, Screen.PrimaryScreen.WorkingArea.Height * 0.9f / 680f);
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
-        ClientSize = new Size(S(860), S(580)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
+        ClientSize = new Size(S(1000), S(680)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -206,60 +283,123 @@ class Janela : Form
 
     void MontaTitulo()
     {
-        var barraT = new Panel { Location = new Point(0, 0), Size = new Size(ClientSize.Width, S(44)), BackColor = Cor.Fundo };
+        var barraT = new Panel { Location = new Point(0, 0), Size = new Size(ClientSize.Width, S(40)), BackColor = Cor.Fundo };
         MouseEventHandler arrasta = (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
         barraT.MouseDown += arrasta; Controls.Add(barraT);
-        var t = Rotulo(barraT, "Jarvis", 10, true, Cor.Texto, S(20), S(13), S(200), S(22)); t.MouseDown += arrasta;
-        var fechar = NovoBotao(barraT, "✕", Botao.Estilo.Normal, ClientSize.Width - S(52), S(8), S(36), S(28), 9);
-        var min = NovoBotao(barraT, "—", Botao.Estilo.Normal, ClientSize.Width - S(94), S(8), S(36), S(28), 9);
+        var t = Rotulo(barraT, "Jarvis", 9.5f, true, Cor.Texto, S(18), S(10), S(200), S(22)); t.MouseDown += arrasta;
+        var fechar = NovoBotao(barraT, "", Botao.Estilo.Normal, ClientSize.Width - S(48), S(6), S(36), S(28), 9); fechar.Simbolo = 2; fechar.AccessibleName = "Fechar";
+        var min = NovoBotao(barraT, "", Botao.Estilo.Normal, ClientSize.Width - S(90), S(6), S(36), S(28), 9); min.Simbolo = 1; min.AccessibleName = "Minimizar";
         fechar.Click += (s, e) => { if (ocupado && MessageBox.Show(this, "O Jarvis está sendo instalado. Fechar agora interrompe a instalação.", "Jarvis", MessageBoxButtons.OKCancel) != DialogResult.OK) return; Close(); };
         min.Click += (s, e) => WindowState = FormWindowState.Minimized;
     }
 
     Panel Pagina()
     {
-        var p = new Panel { Location = new Point(S(330), S(54)), Size = new Size(ClientSize.Width - S(360), ClientSize.Height - S(74)), BackColor = Cor.Fundo, Visible = false };
+        var p = new Panel { Location = new Point(S(248), S(64)), Size = new Size(ClientSize.Width - S(280), ClientSize.Height - S(88)), BackColor = Cor.Fundo, Visible = false };
         Controls.Add(p); return p;
     }
 
-    void Mostra(Panel p) { foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar }) if (x != null) x.Visible = x == p; }
+    void Mostra(Panel p)
+    {
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes }) if (x != null) x.Visible = x == p;
+        if (navInicio == null) return;
+        navInicio.Selecionado = p == pPrincipal || p == pCalibrar; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pSpotify || p == pAr;
+        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar;
+        foreach (var n in new[] { navInicio, navIA, navCon, navCfg }) n.Invalidate();
+    }
 
     void MontaPrincipal()
     {
-        orbe = new Orbe { Location = new Point(S(43), S(76)), Size = new Size(S(250), S(250)), BackColor = Cor.Fundo }; Controls.Add(orbe);
-        lFale = Rotulo(this, "Fale \"Ei Jarvis\"", 11, false, Cor.Sub, S(28), S(340), S(280), S(26)); lFale.TextAlign = ContentAlignment.MiddleCenter;
-        bNucleo = NovoBotao(this, "Ver o núcleo", Botao.Estilo.Normal, S(64), S(386), S(208), S(34), 9); bNucleo.Visible = false;  // esfera na área de trabalho
-        bNucleo.Click += (s, e) => { if (!N.AlternarNucleo()) lStatus.Text = "O Jarvis precisa estar acordado pra mostrar o núcleo."; };
-        bAbrirWin = NovoBotao(this, "", Botao.Estilo.Normal, S(64), S(430), S(208), S(34), 9); bAbrirWin.Visible = false;
-        bAbrirWin.Click += (s, e) => { N.DefineAbrirComWindows(!N.AbreComWindows()); AtualizaAbrirWin(); };
-        bDormir = NovoBotao(this, "Fazer o Jarvis dormir", Botao.Estilo.Normal, S(64), S(474), S(208), S(34), 9); bDormir.Visible = false;
-        bDormir.Click += (s, e) => Dormir();
-        bConfig = NovoBotao(this, "Configurações", Botao.Estilo.Normal, S(64), S(518), S(208), S(34), 9); bConfig.Visible = false;
-        bConfig.Click += (s, e) => { if (!ocupado) AbreConfig(); };
+        // barra lateral: estado, menu e versão
+        orbe = new Orbe { Location = new Point(S(18), S(58)), Size = new Size(S(44), S(44)), BackColor = Cor.Fundo }; Controls.Add(orbe);
+        lFale = Rotulo(this, "Jarvis", 10.5f, true, Cor.Texto, S(70), S(60), S(140), S(22));
+        lFaleSub = Rotulo(this, "fale \"Ei Jarvis\"", 9, false, Cor.Sub, S(70), S(81), S(140), S(18));
+        Func<string, string, int, Action, NavItem> nav = (texto, icone, i, abre) =>
+        {
+            var n = new NavItem { Text = texto, Icone = icone, Location = new Point(S(12), S(122) + i * S(46)), Size = new Size(S(192), S(42)), Font = Desenho.Fonte(10, false) };
+            n.Click += (s, e) => { if (!ocupado && !calObrigatoria) abre(); }; Controls.Add(n); return n;
+        };
+        navInicio = nav("Início", "", 0, () => Mostra(pPrincipal));
+        navIA = nav("IA local", "", 1, () => AbreIA());
+        navCon = nav("Conexões", "", 2, () => AbreConexoes());
+        navCfg = nav("Configurações", "", 3, () => AbreConfig());
+        var ver = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(ver);
+        lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
+        lVersoes = Rotulo(ver, "Conferindo…", 10, true, Cor.Sub, S(14), S(28), S(168), S(20));
+        bProcurar = NovoBotao(ver, "Procurar atualização", Botao.Estilo.Normal, S(10), S(56), S(172), S(30), 8.5f);
+        bProcurar.Click += (s, e) => ProcurarAtualizacao();
         vigia.Tick += (s, e) => VeSeAcordado(); vigia.Start();
 
         pPrincipal = Pagina(); var W = pPrincipal.Width;
-        lTitulo = Rotulo(pPrincipal, "Jarvis", 30, true, Cor.Texto, 0, S(6), W, S(60));
-        lSub = Rotulo(pPrincipal, "Assistente de voz que controla o seu PC", 12, false, Cor.Sub, S(2), S(66), W, S(28));
-        lVersoes = Rotulo(pPrincipal, "Conferindo versões…", 10, false, Cor.Sub, S(2), S(104), W - S(190), S(22));
-        bProcurar = NovoBotao(pPrincipal, "Procurar atualização", Botao.Estilo.Normal, W - S(180), S(99), S(180), S(30), 9);
-        bProcurar.Click += (s, e) => ProcurarAtualizacao();
-        novidades = new Panel { Location = new Point(0, S(138)), Size = new Size(W, S(168)), BackColor = Cor.Fundo }; pPrincipal.Controls.Add(novidades);
-        novidades.Paint += (s, e) => { Desenho.Suave(e.Graphics); using (var p = Desenho.Arredondado(new RectangleF(0, 0, novidades.Width - 1, novidades.Height - 1), S(14))) using (var b = new SolidBrush(Cor.Cartao)) using (var c = new Pen(Cor.Linha)) { e.Graphics.FillPath(b, p); e.Graphics.DrawPath(c, p); } };
-        lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(14), W - S(36), S(22)); lNovTitulo.BackColor = Cor.Cartao;
-        lNovidades = Rotulo(novidades, "", 9.5f, false, Cor.Sub, S(18), S(40), W - S(36), S(118)); lNovidades.BackColor = Cor.Cartao; lNovidades.AutoEllipsis = false;  // sem a dica automática do Windows (mostrava tudo numa linha gigante)
-        foreach (var c in new Control[] { novidades, lNovidades, lNovTitulo }) { c.Cursor = Cursors.Hand; c.Click += (s, e) => { try { Process.Start(N.Base + "/releases/latest"); } catch { } }; }  // clique: notas completas
-        lStatus = Rotulo(pPrincipal, "", 9.5f, false, Cor.Sub, S(2), S(322), W, S(22));
-        barra = new Barra { Location = new Point(0, S(350)), Size = new Size(W, S(8)), Visible = false }; pPrincipal.Controls.Add(barra);
-        principal = NovoBotao(pPrincipal, "…", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f); principal.Enabled = false;
+        // cartão do topo: o estado do Jarvis e o que fazer
+        var hero = new Cartao { Location = new Point(0, 0), Size = new Size(W, S(148)), BackColor = Color.FromArgb(16, 30, 36), Borda = Color.FromArgb(31, 58, 66), Raio = S(18) }; pPrincipal.Controls.Add(hero);
+        orbeGrande = new Orbe { Location = new Point(S(18), S(22)), Size = new Size(S(104), S(104)) }; hero.Controls.Add(orbeGrande);
+        lTitulo = Rotulo(hero, "Jarvis", 16, true, Cor.Texto, S(140), S(28), W - S(140) - S(236), S(54));
+        lSub = Rotulo(hero, "", 9.5f, false, Color.FromArgb(180, 180, 188), S(140), S(84), W - S(140) - S(236), S(42));
+        principal = NovoBotao(hero, "…", Botao.Estilo.Principal, W - S(222), S(24), S(202), S(46), 11); principal.Enabled = false;
         principal.Click += (s, e) => AcaoPrincipal();
-        int y = S(436), bw = (W - S(32)) / 5;
-        bCalibrar = NovoBotao(pPrincipal, "Calibrar voz", Botao.Estilo.Normal, 0, y, bw, S(36), 9);
-        bSpotify = NovoBotao(pPrincipal, "Spotify", Botao.Estilo.Normal, bw + S(8), y, bw, S(36), 9);
-        bIA = NovoBotao(pPrincipal, "IA", Botao.Estilo.Normal, 2 * (bw + S(8)), y, bw, S(36), 9);
-        bAr = NovoBotao(pPrincipal, "Ar LG", Botao.Estilo.Normal, 3 * (bw + S(8)), y, bw, S(36), 9);
-        bDesinstalar = NovoBotao(pPrincipal, "Desinstalar", Botao.Estilo.Perigo, 4 * (bw + S(8)), y, bw, S(36), 9);
-        bCalibrar.Click += (s, e) => AbreCalibrar(); bSpotify.Click += (s, e) => AbreSpotify(); bIA.Click += (s, e) => AbreIA(); bAr.Click += (s, e) => AbreAr(); bDesinstalar.Click += (s, e) => Mostra(pDesinstalar);
+        bNucleo = NovoBotao(hero, "Ver o núcleo", Botao.Estilo.Normal, W - S(222), S(80), S(98), S(38), 9); bNucleo.Visible = false;
+        bNucleo.Click += (s, e) => { if (!N.AlternarNucleo()) lStatus.Text = "O Jarvis precisa estar acordado pra mostrar o núcleo."; };
+        bDormir = NovoBotao(hero, "Dormir", Botao.Estilo.Normal, W - S(118), S(80), S(98), S(38), 9); bDormir.Visible = false;
+        bDormir.Click += (s, e) => Dormir();
+        lStatus = Rotulo(pPrincipal, "", 9.5f, false, Cor.Sub, S(2), S(156), W, S(22));
+        barra = new Barra { Location = new Point(0, S(182)), Size = new Size(W, S(6)), Visible = false }; pPrincipal.Controls.Add(barra);
+        // o que está configurado: cada item com a sua situação e um botão
+        lChecTitulo = Rotulo(pPrincipal, "O que está configurado", 11, true, Cor.Texto, 0, S(196), W - S(160), S(26));
+        lConta = Rotulo(pPrincipal, "", 9, false, Cor.Sub, W - S(160), S(200), S(160), S(20)); lConta.TextAlign = ContentAlignment.MiddleRight;
+        int cw = (W - S(12)) / 2;
+        Action<string, Action> item = (titulo, clique) =>
+        {
+            int i = itens.Count; var c = new Cartao { Location = new Point((i % 2) * (cw + S(12)), S(228) + (i / 2) * S(72)), Size = new Size(cw, S(62)) }; pPrincipal.Controls.Add(c);
+            var it = new ItemChk { C = c };
+            it.M = new Marca { Location = new Point(S(16), S(16)), Size = new Size(S(30), S(30)) }; c.Controls.Add(it.M);
+            it.T = Rotulo(c, titulo, 10, true, Cor.Texto, S(58), S(11), cw - S(58) - S(110), S(21));
+            it.D = Rotulo(c, "", 8.5f, false, Cor.Sub, S(58), S(32), cw - S(58) - S(110), S(19));
+            it.B = NovoBotao(c, "", Botao.Estilo.Normal, cw - S(100), S(14), S(86), S(34), 9); it.B.Click += (s, e) => { if (!ocupado) clique(); };
+            itens.Add(it);
+        };
+        item("Voz calibrada", () => AbreCalibrar());
+        item("Microfone", () => AbreConfig());
+        item("Spotify", () => AbreSpotify());
+        item("IA local", () => AbreIA());
+        item("Ar-condicionado LG", () => AbreAr());
+        // novidades da versão
+        novidades = new Cartao { Location = new Point(0, S(452)), Size = new Size(W, pPrincipal.Height - S(452)) }; pPrincipal.Controls.Add(novidades);
+        lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(12), W - S(36), S(22));
+        lNovidades = Rotulo(novidades, "", 9.5f, false, Cor.Sub, S(18), S(38), W - S(36), novidades.Height - S(48)); lNovidades.AutoEllipsis = false;  // sem a dica automática do Windows (mostrava tudo numa linha gigante)
+        foreach (var c in new Control[] { novidades, lNovidades, lNovTitulo }) { c.Cursor = Cursors.Hand; c.Click += (s, e) => { try { Process.Start(N.Base + "/releases/latest"); } catch { } }; }  // clique: notas completas
+    }
+
+    bool SoMinhaVoz() { var v = N.ConfigEfetiva("so_minha_voz"); return v == null || Convert.ToString(v).ToLower() == "true"; }
+
+    /// O cartão do topo diz em uma frase como o Jarvis está e o que falta.
+    void AtualizaHero()
+    {
+        if (lTitulo == null) return;
+        bool inst = N.Instalado(), rodando = inst && N.JarvisRodando(); var est = Estado();
+        if (!inst) { lTitulo.Text = "Vamos instalar o Jarvis"; lSub.Text = "Tudo que ele precisa é baixado e configurado sozinho, sem administrador."; }
+        else if (est == "Atualizar e abrir") { lTitulo.Text = "Versão nova: " + maisNova; lSub.Text = "Atualizar leva menos de um minuto, e o launcher já volta com as novidades."; }
+        else if (!N.Calibrado()) { lTitulo.Text = "Falta calibrar a sua voz"; lSub.Text = "Um minuto, uma vez só: você fala \"Ei Jarvis\" algumas vezes."; }
+        else if (rodando)
+        {
+            var m = Convert.ToString(N.ConfigEfetiva("microfone") ?? "");
+            lTitulo.Text = "Tudo pronto. Fale \"Ei Jarvis\".";
+            lSub.Text = "Ouvindo pelo " + (m.Length == 0 ? "microfone padrão" : m) + (SoMinhaVoz() ? " · só a sua voz" : "") + (N.AbreComWindows() ? " · abre com o Windows" : "");
+        }
+        else { lTitulo.Text = "O Jarvis está dormindo"; lSub.Text = "Clique em \"Acordar o Jarvis\" pra ele voltar a ouvir."; }
+    }
+
+    void AtualizaChecklist()
+    {
+        if (itens.Count < 5) return;
+        Action<ItemChk, int, string, string> poe = (it, tipo, desc, botao) => { it.M.Tipo = tipo; it.D.Text = desc; it.B.Text = botao; it.B.Invalidate(); };
+        bool cal = N.Calibrado(); poe(itens[0], cal ? 0 : 1, cal ? (SoMinhaVoz() ? "Só a sua voz ativa ele" : "Qualquer voz ativa ele") : "Falta calibrar (1 minuto)", cal ? "Refazer" : "Calibrar");
+        var mic = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); poe(itens[1], 0, mic.Length == 0 ? "Padrão do Windows" : mic, "Trocar");
+        bool spot = File.Exists(Path.Combine(N.Dados, "spotify_token.json")); poe(itens[2], spot ? 0 : 2, spot ? "Conectado" : "Opcional · toca a música exata", spot ? "Ver" : "Conectar");
+        bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); bool ligada = cc == "local" || (cc == "auto" && pronta);
+        poe(itens[3], pronta && ligada ? 0 : 1, pronta ? (ligada ? "Ligada · só no processador" : "Instalada, mas desligada") : "Pra perguntas livres · uns 4 GB", pronta ? (ligada ? "Ver" : "Ligar") : "Instalar");
+        bool lg = N.LGConfigurado(); poe(itens[4], lg ? 0 : 2, lg ? "Conectado" : "Opcional", lg ? "Ver" : "Conectar");
+        lConta.Text = itens.Count(i => i.M.Tipo == 0) + " de " + itens.Count + " prontos";
     }
 
     /// Jarvis aberto ou dormindo: o orbe pulsa ou apaga, e o botão "Fazer o Jarvis dormir" só aparece com ele aberto.
@@ -269,34 +409,35 @@ class Janela : Form
         if (dormindo) return;
         bool r = N.Instalado() && N.JarvisRodando();
         if (acordado.HasValue && r == acordado.Value && bDormir.Visible == (r && !ocupado)) return;
-        acordado = r; orbe.Ativo = r || !N.Instalado();
-        lFale.Text = !N.Instalado() ? "Fale \"Ei Jarvis\"" : r ? "Acordado: fale \"Ei Jarvis\"" : "Dormindo";
-        bDormir.Visible = r && !ocupado; bNucleo.Visible = r && !ocupado;
+        acordado = r; orbe.Ativo = orbeGrande.Ativo = r || !N.Instalado();
+        lFale.Text = !N.Instalado() ? "Jarvis" : r ? "Acordado" : "Dormindo";
+        lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : r ? "fale \"Ei Jarvis\"" : "não está ouvindo";
+        bDormir.Visible = r && !ocupado; bNucleo.Visible = r && !ocupado; AtualizaHero();
     }
 
     /// Fecha só o Jarvis (igual a falar "Ei Jarvis, dormir"); o PC não é tocado.
     void Dormir()
     {
-        dormindo = true; bDormir.Enabled = false; bDormir.Text = "Fazendo dormir…";
+        dormindo = true; bDormir.Enabled = false; bDormir.Text = "Dormindo…";
         Task.Factory.StartNew(() =>
         {
             N.FecharJarvis();
             BeginInvoke((Action)(() =>
             {
-                dormindo = false; bDormir.Enabled = true; bDormir.Text = "Fazer o Jarvis dormir"; VeSeAcordado();
+                dormindo = false; bDormir.Enabled = true; bDormir.Text = "Dormir"; VeSeAcordado();
                 if (Estado() == "Abrir") { principal.Text = "Acordar o Jarvis"; principal.Invalidate(); }
                 N.Log("Jarvis foi dormir pelo launcher");
             }));
         });
     }
 
-    void AtualizaAbrirWin() { bAbrirWin.Text = (N.AbreComWindows() ? "✓ " : "") + "Abrir com o Windows"; bAbrirWin.Invalidate(); }
-
     void Extras(bool instalado)
     {
-        foreach (var b in new[] { bCalibrar, bSpotify, bIA, bAr, bDesinstalar }) b.Enabled = instalado && !ocupado;
-        bAbrirWin.Visible = instalado; if (instalado) AtualizaAbrirWin();
-        bConfig.Visible = instalado; bConfig.Enabled = !ocupado;
+        foreach (var n in new[] { navIA, navCon, navCfg }) n.Enabled = instalado && !ocupado;
+        bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
+        novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
+        if (lista) AtualizaChecklist();
+        AtualizaHero();
     }
 
     // ---------- estado e botão principal ----------
@@ -344,15 +485,18 @@ class Janela : Form
         if (!ocupado && N.InstalandoAgora())  // a pasta está sendo trocada: não mostrar "Instalada: nenhuma"
         {
             maisNova = v; esperandoInstalacao = true; principal.Text = "Atualizando em segundo plano…"; principal.Enabled = false; principal.Invalidate();
-            lVersoes.Text = "Mais nova: " + (v ?? "sem internet agora"); lStatus.Text = "O Jarvis está se atualizando. Esta tela se atualiza sozinha quando terminar.";
+            lVersoes.Text = "Atualizando…"; lVersoes.ForeColor = Cor.Ciano; lStatus.Text = "O Jarvis está se atualizando. Esta tela se atualiza sozinha quando terminar.";
             Extras(false); return;
         }
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
         principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Abrir" && !N.Calibrado() ? "Calibrar a voz e abrir" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
-        lVersoes.Text = "Instalada: " + (inst ?? "nenhuma") + "     ·     Mais nova: " + (v ?? "sem internet agora");
+        lVerSide.Text = "Versão " + (inst ?? "—");
+        bool nova = v != null && inst != null && N.Compara(v, inst) > 0;
+        lVersoes.Text = v == null ? "Sem internet agora" : inst == null ? "Mais nova: " + v : nova ? "Versão nova: " + v : "Em dia";
+        lVersoes.ForeColor = v == null ? Cor.Sub : nova || inst == null ? Color.FromArgb(255, 181, 71) : Cor.Verde;
         lNovTitulo.Text = (v != null ? "Novidades da " + v : "Novidades") + "  ·  clique pra ver tudo";
         lNovidades.Text = nov != null ? Cabe(Limpa(nov), lNovidades) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
-        lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Instala em " + N.Raiz + ". Não precisa de administrador." : "";
+        lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Vai ficar em " + N.Raiz : "";
         Extras(inst != null && N.Instalado());
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
         if (!inicio) return;  // o botão "Procurar atualização" só atualiza a tela, não repete o que veio pela linha de comando
@@ -361,6 +505,7 @@ class Janela : Form
         else if (N.Instalado() && !N.Calibrado() && est == "Abrir") AbreCalibrar(true);  // nunca calibrou: começa por aqui
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
+        else if (args.Contains("/conexoes") && N.Instalado()) AbreConexoes();
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
         else if (args.Contains("/atalhos") && N.Instalado()) AbreAtalhos();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
@@ -506,7 +651,7 @@ class Janela : Form
         lSpot = Rotulo(pSpotify, "", 10, false, Cor.Sub, S(2), S(244), W, S(60));
         var conectar = NovoBotao(pSpotify, "Conectar", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
         var voltar = NovoBotao(pSpotify, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
-        voltar.Click += (s, e) => Mostra(pPrincipal);
+        voltar.Click += (s, e) => AbreConexoes();
         conectar.Click += (s, e) =>
         {
             var cid = tCid.Text.Trim();
@@ -525,50 +670,101 @@ class Janela : Form
 
     // ---------- IA local ----------
     Label lIA, lAgente; Botao bIAacao, bLogin; Barra barraIA; readonly Dictionary<string, Botao> bAgente = new Dictionary<string, Botao>();
+    readonly Label[] lEtapa = new Label[4]; int etapaIA = -1; bool erroIA;
+    static readonly string[] ETAPAS = { "Baixar e instalar o motor de IA (Ollama)", "Ligar o motor", "Baixar o modelo qwen3.5:4b (3,3 GB)", "Pronta pra usar" };
     void MontaIA()
     {
         pIA = Pagina(); var W = pIA.Width;
-        Rotulo(pIA, "IA local (opcional)", 18, true, Cor.Texto, 0, S(2), W, S(36));
-        Rotulo(pIA, "Pra pedidos fora do comum e perguntas: roda no seu PC, só no processador, sem placa de vídeo. Uns 4 GB.", 10, false, Cor.Sub, S(2), S(40), W, S(44));
-        lIA = Rotulo(pIA, "", 10, false, Cor.Texto, S(2), S(86), W, S(24));
-        Rotulo(pIA, "IA que executa tarefas", 18, true, Cor.Texto, 0, S(122), W, S(36));
-        Rotulo(pIA, "Fale \"Ei Jarvis, pede pro Claude organizar os Downloads\".\nEla mostra o plano e só age depois do seu sim. Usa a sua conta, sem API paga.", 10, false, Cor.Sub, S(2), S(160), W, S(44));
-        int aw = (W - S(30)) / 4;
-        for (int i = 0; i < N.Agentes.Length; i++)
-        {
-            var ia = N.Agentes[i]; var b = NovoBotao(pIA, N.NomeAgente(ia), Botao.Estilo.Normal, i * (aw + S(10)), S(210), aw, S(40), 9.5f); bAgente[ia] = b;
-            b.Click += (s, e) => ClicaAgente(ia);
-        }
-        lAgente = Rotulo(pIA, "", 9.5f, false, Cor.Sub, S(2), S(258), W - S(190), S(44));
-        bLogin = NovoBotao(pIA, "Entrar na conta", Botao.Estilo.Normal, W - S(180), S(260), S(180), S(36), 9.5f);
-        bLogin.Click += (s, e) => { var ia = Convert.ToString(N.ConfigEfetiva("agente")); if (N.AgenteExe(ia) != null) N.LoginAgente(ia); };
-        barraIA = new Barra { Location = new Point(0, S(350)), Size = new Size(W, S(8)), Visible = false }; pIA.Controls.Add(barraIA);
-        bIAacao = NovoBotao(pIA, "", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
-        var voltar = NovoBotao(pIA, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
-        voltar.Click += (s, e) => { if (!ocupado) Mostra(pPrincipal); };
+        Rotulo(pIA, "IA local", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pIA, "Pra perguntas e pedidos fora do comum. Roda só no seu processador, sem placa de vídeo, e sem internet depois de instalada. Uns 4 GB, uma vez só.", 10, false, Cor.Sub, S(2), S(44), W, S(42));
+        var card = new Cartao { Location = new Point(0, S(98)), Size = new Size(W, S(206)) }; pIA.Controls.Add(card);
+        for (int i = 0; i < 4; i++) lEtapa[i] = Rotulo(card, "", 10.5f, false, Cor.Sub, S(22), S(18) + i * S(46), W - S(44), S(24));
+        barraIA = new Barra { Location = new Point(S(56), S(18) + 2 * S(46) + S(27)), Size = new Size(W - S(78), S(6)), Visible = false }; card.Controls.Add(barraIA);
+        lIA = Rotulo(pIA, "", 10, false, Cor.Texto, S(2), S(318), W, S(46));
+        bIAacao = NovoBotao(pIA, "", Botao.Estilo.Principal, 0, S(376), W, S(52), 12.5f);
         bIAacao.Click += (s, e) =>
         {
             var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var c = Convert.ToString(N.ConfigEfetiva("cerebro")); var ligada = c == "local" || (c == "auto" && pronta);
             if (pronta) { N.SalvarConfig("cerebro", ligada ? "nenhum" : "local"); AtualizaIA(); return; }
-            ocupado = true; bIAacao.Enabled = false; barraIA.Visible = true;
-            Action<string> msg = m => BeginInvoke((Action)(() => lIA.Text = m)); Action<double> prog = p => BeginInvoke((Action)(() => barraIA.Valor = p));
+            ocupado = true; erroIA = false; bIAacao.Enabled = false; bIAacao.Text = "Instalando…"; Extras(N.Instalado());
+            Action<string> msg = m => BeginInvoke((Action)(() => { lIA.ForeColor = Cor.Sub; lIA.Text = m; MarcaEtapa(m); }));
+            Action<double> prog = p => BeginInvoke((Action)(() => barraIA.Valor = p));
             Task.Factory.StartNew(() =>
             {
-                try { N.InstalarIA(msg, prog); BeginInvoke((Action)(() => { ocupado = false; barraIA.Visible = false; bIAacao.Enabled = true; AtualizaIA(); })); }
-                catch (Exception ex) { N.Log("ERRO IA: " + ex); BeginInvoke((Action)(() => { ocupado = false; bIAacao.Enabled = true; lIA.ForeColor = Cor.Vermelho; lIA.Text = "Deu erro: " + ex.Message + "  Detalhes em " + N.LogPath; })); }
+                try { N.InstalarIA(msg, prog); BeginInvoke((Action)(() => { ocupado = false; bIAacao.Enabled = true; Extras(N.Instalado()); AtualizaIA(); })); }
+                catch (Exception ex)
+                {
+                    N.Log("ERRO IA: " + ex);
+                    BeginInvoke((Action)(() => { ocupado = false; erroIA = true; bIAacao.Enabled = true; bIAacao.Text = "Tentar de novo"; Extras(N.Instalado()); DesenhaEtapas(); lIA.ForeColor = Cor.Vermelho; lIA.Text = "Deu erro: " + ex.Message + "  Detalhes em " + N.LogPath; }));
+                }
             }, TaskCreationOptions.LongRunning);
         };
+    }
+
+    void MarcaEtapa(string m)
+    {
+        var t = m.ToLower();
+        etapaIA = t.Contains("pronta") ? 4 : t.Contains("modelo") ? 2 : t.Contains("ligando") ? 1 : t.Contains("motor") ? 0 : etapaIA;
+        DesenhaEtapas();
+    }
+
+    void DesenhaEtapas()
+    {
+        bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado();
+        for (int i = 0; i < 4; i++)
+        {
+            int e = pronta || i < etapaIA ? 2 : i == etapaIA ? (erroIA ? 3 : 1) : 0;  // 0 falta, 1 agora, 2 feito, 3 erro
+            lEtapa[i].Text = (e == 2 ? "✓    " : e == 1 ? "●    " : e == 3 ? "!     " : "○    ") + ETAPAS[i];
+            lEtapa[i].ForeColor = e == 2 ? Cor.Verde : e == 1 ? Cor.Ciano : e == 3 ? Cor.Vermelho : Cor.Sub;
+        }
+        barraIA.Visible = ocupado && etapaIA >= 0 && etapaIA < 4;
     }
 
     void AtualizaIA()
     {
         var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); var ligada = cc == "local" || (cc == "auto" && pronta);  // "auto": ligada se instalada
-        lIA.ForeColor = pronta && ligada ? Cor.Verde : Cor.Texto;
-        lIA.Text = pronta ? (ligada ? "IA local instalada e ligada." : "IA local instalada, mas desligada.") : "IA local não instalada.";
+        if (!ocupado) { etapaIA = pronta ? 4 : -1; if (pronta) erroIA = false; }
+        DesenhaEtapas();
+        if (erroIA) return;
+        lIA.ForeColor = pronta && ligada ? Cor.Verde : Cor.Sub;
+        lIA.Text = pronta ? (ligada ? "Instalada e ligada. Pode perguntar o que quiser." : "Instalada, mas desligada.") : "Ainda não instalada. Pode continuar usando o PC enquanto baixa.";
         bIAacao.Text = pronta ? (ligada ? "Desligar a IA local" : "Ligar a IA local") : "Instalar a IA local (≈ 4 GB)";
     }
 
-    void AbreIA() { AtualizaIA(); AtualizaAgentes(); Mostra(pIA); }
+    void AbreIA() { AtualizaIA(); Mostra(pIA); }
+
+    // ---------- conexões: Spotify, ar LG e as IAs que executam tarefas ----------
+    Panel pConexoes; Label lSpotStatus, lArStatus; Botao bSpotCfg, bArCfg;
+    void MontaConexoes()
+    {
+        pConexoes = Pagina(); var W = pConexoes.Width; int cw = (W - S(12)) / 2;
+        Rotulo(pConexoes, "Conexões", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pConexoes, "Tudo é instalado pelo launcher. Só quando o serviço pede uma chave sua aparece o passo a passo.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
+        Func<int, string, Cartao> cartao = (x, titulo) => { var c = new Cartao { Location = new Point(x, S(84)), Size = new Size(cw, S(118)) }; pConexoes.Controls.Add(c); Rotulo(c, titulo, 12, true, Cor.Texto, S(18), S(14), cw - S(36), S(26)); return c; };
+        var cs = cartao(0, "Spotify"); lSpotStatus = Rotulo(cs, "", 9.5f, false, Cor.Sub, S(18), S(42), cw - S(36), S(20));
+        bSpotCfg = NovoBotao(cs, "", Botao.Estilo.Normal, S(16), S(72), S(150), S(32), 9.5f); bSpotCfg.Click += (s, e) => AbreSpotify();
+        var ca = cartao(cw + S(12), "Ar-condicionado LG"); lArStatus = Rotulo(ca, "", 9.5f, false, Cor.Sub, S(18), S(42), cw - S(36), S(20));
+        bArCfg = NovoBotao(ca, "", Botao.Estilo.Normal, S(16), S(72), S(150), S(32), 9.5f); bArCfg.Click += (s, e) => AbreAr();
+        Rotulo(pConexoes, "IA que executa tarefas", 13, true, Cor.Texto, 0, S(222), W, S(28));
+        Rotulo(pConexoes, "\"Ei Jarvis, pede pro Claude organizar os Downloads\". Ela mostra o plano e só age depois do seu sim. Usa a sua conta, sem API paga.", 9.5f, false, Cor.Sub, S(2), S(252), W, S(40));
+        int aw = (W - S(30)) / 4;
+        for (int i = 0; i < N.Agentes.Length; i++)
+        {
+            var ia = N.Agentes[i]; var b = NovoBotao(pConexoes, N.NomeAgente(ia), Botao.Estilo.Normal, i * (aw + S(10)), S(300), aw, S(42), 9.5f); bAgente[ia] = b;
+            b.Click += (s, e) => ClicaAgente(ia);
+        }
+        lAgente = Rotulo(pConexoes, "", 9.5f, false, Cor.Sub, S(2), S(352), W - S(190), S(44));
+        bLogin = NovoBotao(pConexoes, "Entrar na conta", Botao.Estilo.Normal, W - S(180), S(354), S(180), S(36), 9.5f);
+        bLogin.Click += (s, e) => { var ia = Convert.ToString(N.ConfigEfetiva("agente")); if (N.AgenteExe(ia) != null) N.LoginAgente(ia); };
+    }
+
+    void AbreConexoes()
+    {
+        bool spot = File.Exists(Path.Combine(N.Dados, "spotify_token.json")), lg = N.LGConfigurado();
+        lSpotStatus.Text = spot ? "Conectado · toca a música exata" : "Opcional · pra tocar a música exata que você pedir"; lSpotStatus.ForeColor = spot ? Cor.Verde : Cor.Sub; bSpotCfg.Text = spot ? "Ver conexão" : "Conectar";
+        lArStatus.Text = lg ? "Conectado" : "Opcional · precisa de uma chave da sua conta LG"; lArStatus.ForeColor = lg ? Cor.Verde : Cor.Sub; bArCfg.Text = lg ? "Ver conexão" : "Conectar";
+        AtualizaAgentes(); Mostra(pConexoes);
+    }
 
     void AtualizaAgentes()
     {
@@ -607,56 +803,89 @@ class Janela : Form
 
     void MontaConfig()
     {
-        pConfig = Pagina(); var W = pConfig.Width; int y = S(56), lw = W - S(170), bw = S(160), h = S(38);
-        Rotulo(pConfig, "Configurações", 22, true, Cor.Texto, 0, S(2), S(230), S(46));
-        var bAtalhos = NovoBotao(pConfig, "Atalhos de voz (clipe)…", Botao.Estilo.Principal, W - S(230), S(12), S(230), S(34), 9.5f);
-        bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); };
+        pConfig = Pagina(); var W = pConfig.Width; int col = (W - S(12)) / 2, h = S(38), y = 0, cw = 0; Cartao card = null;
+        Rotulo(pConfig, "Configurações", 20, true, Cor.Texto, 0, 0, S(300), S(40));
+        var bDes = NovoBotao(pConfig, "Desinstalar…", Botao.Estilo.Perigo, W - S(130), S(4), S(130), S(32), 9); bDes.Click += (s, e) => { pConfig.Focus(); Mostra(pDesinstalar); };
+        Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
+        Action<string, int, int, int, int> grupo = (titulo, x, yy, w, linhas) =>
+        {
+            card = new Cartao { Location = new Point(x, yy), Size = new Size(w, S(32) + linhas * h + S(8)) }; pConfig.Controls.Add(card); cw = w; y = S(32);
+            Rotulo(card, titulo.ToUpper(), 8, true, Cor.Sub, S(16), S(11), w - S(32), S(18));
+        };
+        Action<string, string, int> rotulos = (texto, dica, larg) =>
+        {
+            Rotulo(card, texto, 10, false, Cor.Texto, S(16), y + S(1), larg, S(19));
+            Rotulo(card, dica, 8.5f, false, Cor.Sub, S(16), y + S(19), larg, S(17));
+        };
         Action<string, string, Func<bool>, Action<bool>> chave = (texto, dica, ler, gravar) =>
         {
-            var l = Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(2), lw, S(20));
-            Rotulo(pConfig, dica, 8.5f, false, Cor.Sub, S(2), y + S(21), lw, S(18));
-            var b = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - bw, y + S(4), bw, S(30), 9);
-            Action mostra = () => { var v = ler(); b.Text = v ? "✓ Ligado" : "Desligado"; b.Invalidate(); };
-            b.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
+            rotulos(texto, dica, cw - S(90));
+            var c = new Chave { Location = new Point(cw - S(16) - S(42), y + S(7)), Size = new Size(S(42), S(24)), AccessibleDescription = texto }; card.Controls.Add(c);
+            Action mostra = () => c.Ligado = ler();
+            c.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
         };
-        Action<string, string, Func<bool>, Action<bool>, string, string> escolha = (texto, dica, ler, gravar, sim, nao) =>
+        Func<string, string, int, Botao> botao = (texto, dica, bw) =>
         {
-            Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(2), lw, S(20));
-            Rotulo(pConfig, dica, 8.5f, false, Cor.Sub, S(2), y + S(21), lw, S(18));
-            var b = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - bw, y + S(4), bw, S(30), 9);
-            Action mostra = () => { b.Text = ler() ? sim : nao; b.Invalidate(); };
-            b.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
+            rotulos(texto, dica, cw - S(40) - bw);
+            var b = NovoBotao(card, "", Botao.Estilo.Normal, cw - S(16) - bw, y + S(4), bw, S(30), 9); y += h; return b;
         };
-        Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
+        Func<string, string, int, TextBox> campo = (texto, dica, larg) =>
+        {
+            rotulos(texto, dica, cw - S(44) - larg);
+            var t = new TextBox { Location = new Point(cw - S(16) - larg, y + S(5)), Size = new Size(larg, S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+            card.Controls.Add(t); y += h; return t;
+        };
+
+        grupo("Ilha", 0, S(52), col, 4);
         chave("Ilha no topo da tela", "Mostra o que ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
-        {   // tamanho da ilha, na mesma linha: Pequena, Normal, Grande, Enorme
-            var bTam = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - bw - S(8) - S(124), y - h + S(4), S(124), S(30), 9);
+        {   // tamanho da ilha: Pequena, Normal, Grande, Enorme
+            var bTam = botao("Tamanho da ilha", "Da pequena à enorme", S(124));
             string[] tams = { "pequena", "normal", "grande", "enorme" };
             Func<int> tam = () => { int i = Array.IndexOf(tams, Convert.ToString(N.ConfigEfetiva("tamanho_ilha") ?? "normal").ToLower()); return i < 0 ? 1 : i; };
-            Action mostraTam = () => { var t = tams[tam()]; bTam.Text = "Tamanho: " + char.ToUpper(t[0]) + t.Substring(1); bTam.Invalidate(); };
+            Action mostraTam = () => { var t = tams[tam()]; bTam.Text = char.ToUpper(t[0]) + t.Substring(1); bTam.Invalidate(); };
             bTam.Click += (s, e) => { N.SalvarConfig("tamanho_ilha", tams[(tam() + 1) % tams.Length]); mostraTam(); };
-            atualizaConfig.Add(mostraTam); bTam.BringToFront();  // o rótulo da linha é largo e ficaria por cima
+            atualizaConfig.Add(mostraTam);
         }
-        chave("Ilha por cima de jogos", "Aparece mesmo com jogo em tela cheia", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
-        chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
-        chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
+        chave("Por cima de jogos", "Aparece mesmo com jogo em tela cheia", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
+        chave("Música tocando", "Nome e capa quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
+
+        grupo("Comportamento", 0, S(52) + S(32) + 4 * h + S(8) + S(12), col, 4);
+        chave("Abrir com o Windows", "Já começa ouvindo quando o PC liga", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
+        chave("Só a minha voz", "Outra pessoa não ativa ele", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
+        chave("Confirmar antes de desligar", "Desligar, reiniciar ou sair da conta", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
-        chave("Ajudar a melhorar o Jarvis", "Manda erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
-        {   // voz: qual (Kokoro: Alex, Santa, Dora; ou a antiga do Piper), estilo, efeito "IA" e pronúncia dos nomes em inglês, numa linha só
-            Rotulo(pConfig, "Voz", 10, false, Cor.Texto, S(2), y + S(2), S(120), S(20));
-            Rotulo(pConfig, "Clique e ouça uma amostra", 8.5f, false, Cor.Sub, S(2), y + S(21), S(160), S(18));
-            int bw3 = (W - S(170) - S(18)) / 4; int x0 = S(170);
-            var bQual = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0, y + S(4), bw3, S(30), 9);
-            var bEst = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + bw3 + S(6), y + S(4), bw3, S(30), 9);
-            var bEf = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + 2 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
-            var bPron = NovoBotao(pConfig, "", Botao.Estilo.Normal, x0 + 3 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
+
+        int x2 = col + S(12);
+        grupo("Privacidade e IA", x2, S(52), col, 3);
+        chave("Ajudar a melhorar o Jarvis", "Erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
+        var tCidade = campo("Cidade do clima", "Vazio = onde você está", S(150));
+        var tLimite = campo("Limite da IA por dia", "Chamadas no máximo", S(70));
+        tCidade.Leave += (s, e) => N.SalvarConfig("cidade", tCidade.Text.Trim());
+        tLimite.Leave += (s, e) => { int n; if (int.TryParse(tLimite.Text.Trim(), out n) && n >= 0 && n <= 10000) N.SalvarConfig("limite_chamadas_dia", n); else tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia")); };
+        foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
+        atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
+
+        grupo("Atalhos", x2, S(52) + S(32) + 3 * h + S(8) + S(12), col, 4);
+        chave("No Menu Iniciar", "Pra abrir o launcher pelo Iniciar", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
+        chave("Na área de trabalho", "Um ícone do Jarvis na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
+        var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
+        var bAtalhos = botao("Atalhos de voz (clipe)", "\"Ei Jarvis, clipa isso\" e outros", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); };
+
+        grupo("Voz", 0, S(52) + 2 * (S(32) + 4 * h + S(8)) + S(24), W, 2);
+        {   // voz: qual (Kokoro: Alex, Santa, Dora; ou a antiga do Piper), estilo, efeito "IA" e pronúncia dos nomes em inglês
+            rotulos("Voz do Jarvis", "Clique e ouça uma amostra", S(150));
+            int x0 = S(176), bw3 = (W - x0 - S(16) - 3 * S(6)) / 4;
+            var bQual = NovoBotao(card, "", Botao.Estilo.Normal, x0, y + S(4), bw3, S(30), 9);
+            var bEst = NovoBotao(card, "", Botao.Estilo.Normal, x0 + bw3 + S(6), y + S(4), bw3, S(30), 9);
+            var bEf = NovoBotao(card, "", Botao.Estilo.Normal, x0 + 2 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
+            var bPron = NovoBotao(card, "", Botao.Estilo.Normal, x0 + 3 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
             string[] ids = { "pm_alex", "pm_santa", "pf_dora", "piper" }, nomes = { "Voz: Alex", "Voz: Santa", "Voz: Dora", "Voz: antiga" };
             Func<int> qual = () => {
                 if (Convert.ToString(N.ConfigEfetiva("voz_motor") ?? "kokoro") != "kokoro") return 3;
                 int i = Array.IndexOf(ids, Convert.ToString(N.ConfigEfetiva("voz_kokoro") ?? "pm_alex")); return i < 0 ? 0 : i; };
             Func<bool> calmo = () => Convert.ToString(N.ConfigEfetiva("voz_estilo") ?? "calmo") != "natural";
             Func<bool> misto = () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); };
-            Action mostraVoz = () => { bQual.Text = nomes[qual()]; bQual.Invalidate(); bEst.Text = calmo() ? "Calmo" : "Natural"; bEf.Text = liga("voz_efeito") ? "✓ Efeito IA" : "Sem efeito"; bPron.Text = misto() ? "Misto" : "Tudo PT"; bEst.Invalidate(); bEf.Invalidate(); bPron.Invalidate(); };
+            Action mostraVoz = () => { bQual.Text = nomes[qual()]; bQual.Invalidate(); bEst.Text = calmo() ? "Calmo" : "Natural"; bEf.Text = liga("voz_efeito") ? "✓ Efeito IA" : "Sem efeito"; bPron.Text = misto() ? "Inglês misto" : "Tudo PT"; bEst.Invalidate(); bEf.Invalidate(); bPron.Invalidate(); };
             bQual.Click += (s, e) => {
                 int i = (qual() + 1) % ids.Length;
                 if (ids[i] == "piper") N.SalvarConfig("voz_motor", "piper");
@@ -667,59 +896,27 @@ class Janela : Form
             bPron.Click += (s, e) => { N.SalvarConfig("voz_ingles", !misto()); mostraVoz(); N.TocarPrevia(); };
             atualizaConfig.Add(mostraVoz); y += h;
         }
-
-        // atalhos: Iniciar e Área de Trabalho (liga/desliga) e o "Fixar…" (o Windows só deixa a própria pessoa fixar)
-        Rotulo(pConfig, "Atalhos", 10, false, Cor.Texto, S(2), y + S(8), S(120), S(22));
-        int tw3 = (W - S(130) - S(16)) / 3;
-        var bIni = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(130), y + S(4), tw3, S(30), 9);
-        var bArea = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(130) + tw3 + S(8), y + S(4), tw3, S(30), 9);
-        var bFixar = NovoBotao(pConfig, "Fixar no Iniciar…", Botao.Estilo.Normal, S(130) + 2 * (tw3 + S(8)), y + S(4), tw3, S(30), 9);
-        Action mostraAt = () => { bIni.Text = (N.AtalhoNoIniciar() ? "✓ " : "") + "Menu Iniciar"; bArea.Text = (N.AtalhoNaArea() ? "✓ " : "") + "Área de Trab."; bIni.Invalidate(); bArea.Invalidate(); };
-        bIni.Click += (s, e) => { N.DefineAtalhoIniciar(!N.AtalhoNoIniciar()); mostraAt(); };
-        bArea.Click += (s, e) => { N.DefineAtalhoArea(!N.AtalhoNaArea()); mostraAt(); };
-        bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
-        atualizaConfig.Add(mostraAt); y += h;
-
-        Rotulo(pConfig, "Microfone e volume", 10, false, Cor.Texto, S(2), y + S(8), S(165), S(22));
-        var bMic = NovoBotao(pConfig, "", Botao.Estilo.Normal, S(170), y + S(4), W - S(170) - S(196), S(30), 9);
-        {   // volume da voz do Jarvis (10% a 100%); cada clique toca a amostra no volume novo
-            var bMenos = NovoBotao(pConfig, "−", Botao.Estilo.Normal, W - S(190), y + S(4), S(34), S(30), 11);
-            var bVol = NovoBotao(pConfig, "", Botao.Estilo.Normal, W - S(152), y + S(4), S(114), S(30), 9);
-            var bMais = NovoBotao(pConfig, "+", Botao.Estilo.Normal, W - S(34), y + S(4), S(34), S(30), 11);
+        {   // microfone (cada clique passa pro próximo) e volume da voz (5% a 100%, de 5 em 5, tocando a amostra)
+            rotulos("Microfone e volume", "Qual ele escuta", S(150));
+            var bMic = NovoBotao(card, "", Botao.Estilo.Normal, S(176), y + S(4), W - S(176) - S(16) - S(200), S(30), 9);
+            var bMenos = NovoBotao(card, "−", Botao.Estilo.Normal, W - S(16) - S(190), y + S(4), S(34), S(30), 11);
+            var bVol = NovoBotao(card, "", Botao.Estilo.Normal, W - S(16) - S(152), y + S(4), S(114), S(30), 9);
+            var bMais = NovoBotao(card, "+", Botao.Estilo.Normal, W - S(16) - S(34), y + S(4), S(34), S(30), 11);
             Func<int> vol = () => { int v; return int.TryParse(Convert.ToString(N.ConfigEfetiva("volume_voz") ?? "100"), out v) ? Math.Max(5, Math.Min(100, v)) : 100; };
             Action mostraVol = () => { bVol.Text = "Volume " + vol() + "%"; bVol.Invalidate(); };
             Action<int> muda = d => { int v = Math.Max(5, Math.Min(100, vol() + d)); N.SalvarConfig("volume_voz", v); mostraVol(); N.TocarPrevia(); };
-            bMenos.Click += (s, e) => muda(-5); bMais.Click += (s, e) => muda(5); bVol.Click += (s, e) => N.TocarPrevia();  // de 5 em 5
+            bMenos.Click += (s, e) => muda(-5); bMais.Click += (s, e) => muda(5); bVol.Click += (s, e) => N.TocarPrevia();
             atualizaConfig.Add(mostraVol);
+            Action mostraMic = () => { var m = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); bMic.Text = m.Length == 0 ? "Padrão do Windows" : m; bMic.Invalidate(); };
+            bMic.Click += (s, e) =>
+            {
+                if (mics == null || mics.Count == 0) mics = N.Microfones();
+                var opcoes = new List<string> { "" }; opcoes.AddRange(mics);
+                var atual = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); var i = opcoes.FindIndex(o => o.Length > 0 && atual.Length > 0 && (o.StartsWith(atual) || atual.StartsWith(o)));
+                N.SalvarConfig("microfone", opcoes[(Math.Max(i, 0) + 1) % opcoes.Count]); mostraMic();
+            };
+            atualizaConfig.Add(mostraMic); y += h;
         }
-        Action mostraMic = () => { var m = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); bMic.Text = m.Length == 0 ? "Padrão do Windows" : m; bMic.Invalidate(); };
-        bMic.Click += (s, e) =>  // cada clique passa pro próximo microfone da lista
-        {
-            if (mics == null || mics.Count == 0) mics = N.Microfones();
-            var opcoes = new List<string> { "" }; opcoes.AddRange(mics);
-            var atual = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); var i = opcoes.FindIndex(o => o.Length > 0 && atual.Length > 0 && (o.StartsWith(atual) || atual.StartsWith(o)));
-            N.SalvarConfig("microfone", opcoes[(Math.Max(i, 0) + 1) % opcoes.Count]); mostraMic();
-        };
-        atualizaConfig.Add(mostraMic); y += h;
-
-        // cidade do clima e limite da IA na mesma linha (a página não cabia mais uma linha com o "Ajudar a melhorar")
-        Func<int, int, TextBox> campo = (x, largura) =>
-        {
-            var t = new TextBox { Location = new Point(x, y + S(5)), Size = new Size(largura, S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
-            pConfig.Controls.Add(t); return t;
-        };
-        Rotulo(pConfig, "Cidade do clima", 10, false, Cor.Texto, S(2), y + S(2), S(150), S(20));
-        Rotulo(pConfig, "vazio = onde você está", 8.5f, false, Cor.Sub, S(2), y + S(21), S(150), S(18));
-        var tCidade = campo(S(156), W - S(156) - S(250));
-        Rotulo(pConfig, "Limite de IA por dia", 10, false, Cor.Texto, W - S(70) - S(160), y + S(8), S(154), S(22));
-        var tLimite = campo(W - S(70), S(70)); y += h;
-        tCidade.Leave += (s, e) => N.SalvarConfig("cidade", tCidade.Text.Trim());
-        tLimite.Leave += (s, e) => { int n; if (int.TryParse(tLimite.Text.Trim(), out n) && n >= 0 && n <= 10000) N.SalvarConfig("limite_chamadas_dia", n); else tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia")); };
-        foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
-        atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
-
-        var voltar = NovoBotao(pConfig, "Voltar", Botao.Estilo.Normal, 0, S(444), W, S(34), 9.5f);
-        voltar.Click += (s, e) => { pConfig.Focus(); Mostra(pPrincipal); };
     }
 
     void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); }
@@ -746,7 +943,7 @@ class Janela : Form
         Rotulo(pAr, "Depois é só falar: \"Ei Jarvis, liga o ar\", \"ar em 23\", \"modo frio\",\n\"ventilação alta\", \"aumenta o ar\", \"como tá o ar\".", 9, false, Cor.Sub, S(2), S(316), W, S(44));
         bSalvarAr = NovoBotao(pAr, "Salvar e testar", Botao.Estilo.Principal, 0, S(374), W, S(48), 12);
         var voltar = NovoBotao(pAr, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
-        voltar.Click += (s, e) => { if (!ocupado) Mostra(pPrincipal); };
+        voltar.Click += (s, e) => { if (!ocupado) AbreConexoes(); };
         bSalvarAr.Click += (s, e) =>
         {
             var tk = tToken.Text.Trim();
@@ -881,7 +1078,7 @@ class Janela : Form
         var l = Rotulo(pDesinstalar, "Remove o programa, o Python embutido, os modelos de voz, os atalhos e a abertura com o Windows.\n\nSuas configurações (Spotify, calibração, correções) ficam guardadas em " + N.Dados + ", caso você instale de novo.", 10.5f, false, Cor.Sub, S(2), S(64), W, S(150));
         var sim = NovoBotao(pDesinstalar, "Desinstalar", Botao.Estilo.Perigo, 0, S(370), W, S(52), 12.5f); bSim = sim;
         var nao = NovoBotao(pDesinstalar, "Cancelar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
-        nao.Click += (s, e) => { if (modoDesinstalar) Close(); else Mostra(pPrincipal); };
+        nao.Click += (s, e) => { if (modoDesinstalar) Close(); else AbreConfig(); };
         sim.Click += (s, e) =>
         {
             sim.Enabled = nao.Enabled = false; ocupado = true;
@@ -903,7 +1100,7 @@ class Janela : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        using (var p = new Pen(Cor.Linha)) e.Graphics.DrawLine(p, S(310), S(70), S(310), ClientSize.Height - S(30));
+        using (var p = new Pen(Color.FromArgb(29, 29, 35))) { e.Graphics.DrawLine(p, 0, S(40), ClientSize.Width, S(40)); e.Graphics.DrawLine(p, S(216), S(40), S(216), ClientSize.Height); }
     }
 }
 

@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.85
+- Launcher novo: menu na lateral (Início, IA local, Conexões, Configurações), um cartão dizendo como o Jarvis está e uma lista do que está configurado, cada item com o botão pra resolver.
+- IA local mostra a instalação em etapas; Spotify, ar LG e as IAs que executam tarefas ficam em Conexões.
+- Configurações em grupos, com chaves de ligar e desligar.
+
 ## 1.0.84
 - "Ajudar a melhorar o Jarvis": na primeira vez ele pergunta se pode mandar os erros do programa e o texto dos pedidos que não entendeu (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Só manda com o seu sim; muda quando quiser em Configurações.
 - Depois de atualizar, o launcher reinicia sozinho e já abre com a interface nova.
