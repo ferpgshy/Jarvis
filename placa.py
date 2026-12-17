@@ -57,7 +57,8 @@ def _abertos():
 # IA local que usa a placa de vídeo (no Misto, o Jarvis cede a placa pra ela). Claude, ChatGPT e Gemini rodam na nuvem e não usam a placa.
 import re
 IA_NA_PLACA = re.compile(r"^(?:lm studio|lms|llama-server|llama-cli|ollama|ollama app|koboldcpp\w*|jan|gpt4all|msty|anythingllm|chatrtx|comfyui|invokeai\w*|fooocus\w*|"
-                         r"stablediffusion\w*|amuse|diffusionbee|upscayl|topaz \w+ ai|video ai|photo ai|gigapixel\w*|vllm|tabby\w*|localai|text-generation-webui)\.exe$")
+                         r"stablediffusion\w*|amuse|diffusionbee|upscayl|topaz \w+ ai|video ai|photo ai|gigapixel\w*|vllm|tabby\w*|localai|text-generation-webui|"
+                         r"claude|chatgpt|copilot|perplexity|gemini\w*|grok|deepseek\w*)\.exe$")
 IA_PYTHON = re.compile(r"comfy|webui|stable.?diffusion|text.generation|invokeai|fooocus|forge|vllm|whisperx|faster.whisper|kohya|ollama|llama", re.I)
 
 
@@ -112,11 +113,17 @@ def jogo_aberto(cfg, abertos=None, nomes=None):
     return None
 
 
+def outra_ia(cfg):
+    """Opção "outra_ia" (aba Jogos do launcher): "cpu" = com Claude, ChatGPT, Gemini, LM Studio e parecidos abertos, o Jarvis
+    deixa a placa e usa a CPU; "placa" (padrão) = segue na placa (se a outra IA pesar de verdade, o uso medido da placa já tira ele)."""
+    return ia_na_placa() if str(cfg.get("outra_ia", "placa")).lower() == "cpu" else None
+
+
 def livre(em_jogo=None, ler=None, cfg=None, abertos=None):
     """Misto: dá pra usar a placa agora? Não, com jogo em tela cheia, com um jogo da lista aberto, com outra IA local aberta
     ou com a placa ocupada (uso alto ou pouca memória livre: pega até IA que não está na lista)."""
     if cfg is not None and jogo_aberto(cfg, abertos): return False
-    if cfg is not None and abertos is None and ia_na_placa(): return False
+    if cfg is not None and abertos is None and outra_ia(cfg): return False
     if em_jogo is None:
         try:
             import acoes

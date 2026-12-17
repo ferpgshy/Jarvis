@@ -1266,25 +1266,31 @@ class Janela : Form
         pJogos = Pagina(); var W = pJogos.Width;
         Rotulo(pJogos, "Jogos", 20, true, Cor.Texto, 0, 0, W, S(40));
         Rotulo(pJogos, "Com um destes jogos aberto, o modo Misto deixa a placa de vídeo inteira pro jogo e o Jarvis usa só a CPU.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
-        var topo = new Cartao { Location = new Point(0, S(80)), Size = new Size(W, S(60)) }; pJogos.Controls.Add(topo);
+        var topo = new Cartao { Location = new Point(0, S(80)), Size = new Size(W, S(104)) }; pJogos.Controls.Add(topo);
         lJogosModo = Rotulo(topo, "", 9.5f, false, Cor.Texto, S(16), S(10), W - S(220), S(40));
         var bModo = NovoBotao(topo, "Mudar o processamento", Botao.Estilo.Normal, W - S(196), S(14), S(180), S(32), 9); bModo.Click += (s, e) => AbreConfig();
+        // outras IAs (Claude, ChatGPT, Gemini, LM Studio...) abertas: a pessoa escolhe se o Jarvis larga a placa ou segue nela
+        Rotulo(topo, "Outras IAs abertas liberam a placa", 10, false, Cor.Texto, S(16), S(58), W - S(120), S(19));
+        Rotulo(topo, "Claude, ChatGPT, Gemini, Copilot, LM Studio e parecidas: com elas abertas, o Jarvis usa só a CPU", 8.5f, false, Cor.Sub, S(16), S(77), W - S(120), S(17));
+        var cIA = new Chave { Location = new Point(W - S(16) - S(42), S(64)), Size = new Size(S(42), S(24)), AccessibleDescription = "Outras IAs abertas liberam a placa" }; topo.Controls.Add(cIA);
+        Func<bool> iaCpu = () => Convert.ToString(N.ConfigEfetiva("outra_ia") ?? "placa").ToLower() == "cpu";
+        cIA.Ligado = iaCpu(); cIA.Click += (s, e) => { N.SalvarConfig("outra_ia", iaCpu() ? "placa" : "cpu"); cIA.Ligado = iaCpu(); };
         // adicionar: procurar sozinho, escolher no Explorer ou colar o caminho
-        bProcJogos = NovoBotao(pJogos, "Procurar jogos", Botao.Estilo.Principal, 0, S(154), S(150), S(36), 9.5f); bProcJogos.Click += (s, e) => ProcuraJogos();
-        var bExp = NovoBotao(pJogos, "Escolher no Explorer…", Botao.Estilo.Normal, S(160), S(154), S(180), S(36), 9.5f);
+        bProcJogos = NovoBotao(pJogos, "Procurar jogos", Botao.Estilo.Principal, 0, S(198), S(150), S(36), 9.5f); bProcJogos.Click += (s, e) => ProcuraJogos();
+        var bExp = NovoBotao(pJogos, "Escolher no Explorer…", Botao.Estilo.Normal, S(160), S(198), S(180), S(36), 9.5f);
         bExp.Click += (s, e) =>
         {
             using (var d = new OpenFileDialog { Title = "Escolha o .exe do jogo", Filter = "Jogo (*.exe)|*.exe", CheckFileExists = true })
                 if (d.ShowDialog(this) == DialogResult.OK) AdicionaJogo(d.FileName);
         };
-        tCaminho = new TextBox { Location = new Point(S(352), S(158)), Size = new Size(W - S(352) - S(112), S(28)), Font = Desenho.Fonte(10f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+        tCaminho = new TextBox { Location = new Point(S(352), S(202)), Size = new Size(W - S(352) - S(112), S(28)), Font = Desenho.Fonte(10f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
         pJogos.Controls.Add(tCaminho);
-        var bAdd = NovoBotao(pJogos, "Adicionar", Botao.Estilo.Normal, W - S(102), S(154), S(102), S(36), 9.5f);
+        var bAdd = NovoBotao(pJogos, "Adicionar", Botao.Estilo.Normal, W - S(102), S(198), S(102), S(36), 9.5f);
         bAdd.Click += (s, e) => AdicionaJogo(tCaminho.Text);
         tCaminho.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AdicionaJogo(tCaminho.Text); } };
-        Rotulo(pJogos, "ou cole o caminho do jogo (.exe ou pasta) e clique em Adicionar", 8.5f, false, Cor.Sub, S(352), S(190), W - S(352), S(18));
-        lJogosConta = Rotulo(pJogos, "", 9, true, Cor.Sub, S(2), S(214), W, S(20));
-        var caixa = new Cartao { Location = new Point(0, S(238)), Size = new Size(W, pJogos.Height - S(238)) }; pJogos.Controls.Add(caixa);
+        Rotulo(pJogos, "ou cole o caminho do jogo (.exe ou pasta) e clique em Adicionar", 8.5f, false, Cor.Sub, S(352), S(234), W - S(352), S(18));
+        lJogosConta = Rotulo(pJogos, "", 9, true, Cor.Sub, S(2), S(258), W, S(20));
+        var caixa = new Cartao { Location = new Point(0, S(282)), Size = new Size(W, pJogos.Height - S(282)) }; pJogos.Controls.Add(caixa);
         pLista = new Panel { Location = new Point(S(6), S(6)), Size = new Size(W - S(12), caixa.Height - S(12)), BackColor = Cor.Cartao, AutoScroll = true }; caixa.Controls.Add(pLista);
         pLista.HandleCreated += (s, e) => TemaEscuro(pLista); if (pLista.IsHandleCreated) TemaEscuro(pLista);
     }

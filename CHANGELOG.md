@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.107
+- Novo: na aba Jogos, a chave **Outras IAs abertas liberam a placa**. Ligada, com Claude, ChatGPT, Gemini, Copilot, LM Studio, ComfyUI e parecidas abertas, o Jarvis usa só a CPU. Desligada (padrão), ele segue na placa e só sai se ela ficar ocupada de verdade. Antes, qualquer IA local aberta tirava o Jarvis da placa sem perguntar.
+
 ## 1.0.106
 - Corrigido: com o launcher aberto, o Jarvis reiniciava várias vezes (a ilha mostrava "Jarvis online" de novo). O launcher regravava a configuração sem mudar nada, e a aba Jogos regravava a lista a cada busca. Agora ele só grava o que mudou, e a lista de jogos entra no Jarvis na hora, sem reiniciar.
 

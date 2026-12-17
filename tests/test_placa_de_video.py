@@ -1,5 +1,6 @@
 """Opção da placa de vídeo: desligada = zero VRAM (num_gpu 0); ligada = IA na placa com o modelo maior, menos durante jogo."""
 import os, sys, unittest
+from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cerebro, caminhos, acoes, placa
 
@@ -52,10 +53,18 @@ class Modos(unittest.TestCase):
         cfg = {"jogos": [{"nome": "Rocket League", "pasta": d, "ativo": True}]}
         self.assertEqual(placa.jogo_aberto(cfg, abertos=set(), nomes={"rocketleague.exe"}), "Rocket League")  # caminho escondido pelo anti-cheat
         self.assertIsNone(placa.jogo_aberto(cfg, abertos=set(), nomes={"unins000.exe", "discord.exe"}))
+    def test_opcao_outra_ia(self):
+        with mock.patch.object(placa, "ia_na_placa", lambda *a, **k: "claude.exe"):
+            self.assertIsNone(placa.outra_ia({"outra_ia": "placa"}))  # padrão: segue na placa
+            self.assertEqual(placa.outra_ia({"outra_ia": "cpu"}), "claude.exe")
+            cfg = {"processamento": "misto", "outra_ia": "cpu", "jogos": []}
+            self.assertFalse(placa.livre(em_jogo=False, ler=lambda: (5, 9.0), cfg=cfg))
+            self.assertTrue(placa.livre(em_jogo=False, ler=lambda: (5, 9.0), cfg={**cfg, "outra_ia": "placa"}))
     def test_outra_ia_na_placa(self):
         self.assertEqual(_velho([(1, "explorer.exe"), (2, "lm studio.exe")], meu=999), "lm studio.exe")
         self.assertEqual(_velho([(3, "comfyui.exe")], meu=999), "comfyui.exe")
-        self.assertIsNone(_velho([(1, "discord.exe"), (2, "valorant.exe"), (3, "claude.exe")], meu=999))
+        self.assertIsNone(_velho([(1, "discord.exe"), (2, "valorant.exe"), (3, "spotify.exe")], meu=999))
+        self.assertEqual(_velho([(4, "claude.exe")], meu=999), "claude.exe")  # Claude, ChatGPT, Gemini contam (a opção decide o que fazer)
     def test_cpu_nunca(self):
         self.assertFalse(placa.usar({"processamento": "cpu"}, em_jogo=False, ler=lambda: (0, 12.0)))
 

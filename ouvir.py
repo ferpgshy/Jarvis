@@ -257,7 +257,7 @@ def _placa_livre(ja_ligada=False):
         if m == "gpu": return True
         if m != "misto": return False
         import acoes
-        return not (acoes.em_jogo() or placa.jogo_aberto(cfg) or placa.ia_na_placa())
+        return not (acoes.em_jogo() or placa.jogo_aberto(cfg) or placa.outra_ia(cfg))
     except Exception: return False
 
 class VozPlaca:
