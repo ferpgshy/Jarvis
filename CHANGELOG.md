@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.0.110
+- Launcher maior (1160 × 800; em tela pequena ele encolhe sozinho) e Configurações com mais espaço entre as linhas.
+- Microfone agora é uma caixa de seleção, com "Padrão do Windows" e cada microfone, e o volume da voz é um controle deslizante (solta e ele fala uma amostra).
+- Corrigido: abrir a aba Conexões travava o launcher por um instante (ele procurava o Claude Code na pasta inteira do app Claude, duas vezes). Agora a página abre na hora e a busca é rápida e em segundo plano.
+- O cartão "IA local" do Início diz onde ela roda de verdade (processador, placa, ou placa quando livre).
+
 ## 1.0.109
 - Corrigido: a voz bonita (na placa de vídeo) nunca abria no Jarvis instalado ("No module named 'torch'"), então ele falava sempre com a voz leve, que soa mais robótica. O Python embutido ignora PYTHONPATH; agora a voz da placa acha as bibliotecas sozinha. Testado com o Python do Jarvis instalado: abre em ~22 s e cada frase sai em 0,6 s.
 - Corrigido: "toca jingle bell de MC Teteu". O reconhecimento escreve "MC TT" ou "MCT", e no Spotify ele é "Menor Teteu": agora o Jarvis entende que é o mesmo artista, prefere a música original a uploads com a letra no título e não cai mais em artista nada a ver (Tate McRae). Também não lê mais títulos enormes em voz alta.

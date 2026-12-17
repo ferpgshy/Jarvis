@@ -102,6 +102,63 @@ class Chave : Control
     }
 }
 
+/// Controle deslizante (0 a 100, de 5 em 5): arrasta ou clica; Mudando avisa enquanto arrasta, Soltou quando solta.
+class Deslizador : Control
+{
+    int valor = 50; bool arrastando; public int Min = 5, Max = 100, Passo = 5;
+    public event Action<int> Mudando, Soltou;
+    public int Valor { get { return valor; } set { valor = Math.Max(Min, Math.Min(Max, value)); AccessibleName = valor + "%"; Invalidate(); } }
+    public Deslizador() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true); Cursor = Cursors.Hand; AccessibleRole = AccessibleRole.Slider; TabStop = true; }
+    float X0 { get { return Height / 2f; } } float Larg { get { return Width - Height; } }
+    int DoMouse(int x) { double f = Math.Max(0, Math.Min(1, (x - X0) / Larg)); int v = (int)Math.Round((Min + f * (Max - Min)) / Passo) * Passo; return Math.Max(Min, Math.Min(Max, v)); }
+    void Poe(int v) { if (v == valor) return; Valor = v; if (Mudando != null) Mudando(valor); }
+    protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; Focus(); arrastando = true; Capture = true; Poe(DoMouse(e.X)); }
+    protected override void OnMouseMove(MouseEventArgs e) { if (arrastando) Poe(DoMouse(e.X)); }
+    protected override void OnMouseUp(MouseEventArgs e) { if (!arrastando) return; arrastando = false; Capture = false; if (Soltou != null) Soltou(valor); }
+    protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || base.IsInputKey(k); }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        int d = e.KeyCode == Keys.Left ? -Passo : e.KeyCode == Keys.Right ? Passo : 0; if (d == 0) return;
+        Poe(valor + d); if (Soltou != null) Soltou(valor); e.Handled = true;
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; Desenho.Suave(g); g.Clear(Parent.BackColor);
+        float cy = Height / 2f, f = (valor - Min) / (float)(Max - Min), xb = X0 + f * Larg, alt = Math.Max(4, Height / 6f);
+        using (var p = Desenho.Arredondado(new RectangleF(X0, cy - alt / 2, Larg, alt), alt / 2)) using (var b = new SolidBrush(Color.FromArgb(58, 58, 68))) g.FillPath(b, p);
+        using (var p = Desenho.Arredondado(new RectangleF(X0, cy - alt / 2, Math.Max(alt, xb - X0), alt), alt / 2)) using (var b = new SolidBrush(Cor.Ciano)) g.FillPath(b, p);
+        float r = Height * 0.32f; using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, xb - r, cy - r, 2 * r, 2 * r);
+        if (Focused) using (var c = new Pen(Color.FromArgb(120, Cor.Ciano), 2)) g.DrawEllipse(c, xb - r - 2, cy - r - 2, 2 * r + 4, 2 * r + 4);
+    }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+}
+
+/// Menu suspenso escuro (caixa de seleção do microfone), no estilo do launcher.
+class MenuEscuro : ToolStripProfessionalRenderer
+{
+    class Cores : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground { get { return Color.FromArgb(24, 24, 29); } }
+        public override Color ImageMarginGradientBegin { get { return Color.FromArgb(24, 24, 29); } }
+        public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(24, 24, 29); } }
+        public override Color ImageMarginGradientEnd { get { return Color.FromArgb(24, 24, 29); } }
+        public override Color MenuBorder { get { return Color.FromArgb(48, 48, 56); } }
+        public override Color MenuItemBorder { get { return Color.FromArgb(40, 70, 80); } }
+        public override Color MenuItemSelected { get { return Color.FromArgb(30, 52, 60); } }
+        public override Color CheckBackground { get { return Color.FromArgb(24, 24, 29); } }
+        public override Color CheckSelectedBackground { get { return Color.FromArgb(30, 52, 60); } }
+        public override Color CheckPressedBackground { get { return Color.FromArgb(30, 52, 60); } }
+    }
+    public MenuEscuro() : base(new Cores()) { RoundedEdges = false; }
+    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = Cor.Texto; base.OnRenderItemText(e); }
+    protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+    {
+        var r = e.ImageRectangle; e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var p = new Pen(Cor.Ciano, 2)) e.Graphics.DrawLines(p, new[] { new PointF(r.Left + 3, r.Top + r.Height / 2f), new PointF(r.Left + r.Width * 0.42f, r.Bottom - 4), new PointF(r.Right - 3, r.Top + 4) });
+    }
+}
+
 /// Cartão arredondado: fundo próprio (os controles de dentro se pintam com ele) e cantos com a cor de fora.
 class Cartao : Panel
 {
@@ -372,9 +429,9 @@ partial class Janela : Form
         args = a; modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
         // 15% mais espaço que antes (botões, margens, janela); o texto continua do mesmo tamanho, então nada fica espremido.
         // Nunca maior que 88% da altura da tela (notebook com escala alta).
-        using (var g = CreateGraphics()) k = Math.Min(g.DpiX / 96f, Screen.PrimaryScreen.WorkingArea.Height * 0.9f / 680f);
+        using (var g = CreateGraphics()) k = Math.Min(g.DpiX / 96f, Screen.PrimaryScreen.WorkingArea.Height * 0.9f / 800f);
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
-        ClientSize = new Size(S(1000), S(680)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
+        ClientSize = new Size(S(1160), S(800)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
         Mostra(pPrincipal);
@@ -499,7 +556,7 @@ partial class Janela : Form
         if (lTitulo == null) return;
         bool inst = N.Instalado(), rodando = inst && N.JarvisRodando(); var est = Estado();
         if (!inst) { lTitulo.Text = "Vamos instalar o Jarvis"; lSub.Text = "Tudo que ele precisa, inclusive a IA (uns 4 GB), é baixado e configurado sozinho, sem administrador."; }
-        else if (est == "Instalar a IA") { lTitulo.Text = "Falta a IA do Jarvis"; lSub.Text = "Ela é parte dele: responde perguntas e pedidos livres, só no processador. Uns 4 GB, uma vez só."; }
+        else if (est == "Instalar a IA") { lTitulo.Text = "Falta a IA do Jarvis"; lSub.Text = "Ela é parte dele: responde perguntas e pedidos livres, no seu PC. Uns 4 GB, uma vez só."; }
         else if (est == "Atualizar e abrir") { lTitulo.Text = "Versão nova: " + maisNova; lSub.Text = "Atualizar leva menos de um minuto, e o launcher já volta com as novidades."; }
         else if (!N.Calibrado()) { lTitulo.Text = "Falta calibrar a sua voz"; lSub.Text = "Um minuto, uma vez só: você fala \"Ei Jarvis\" algumas vezes."; }
         else if (rodando)
@@ -519,7 +576,7 @@ partial class Janela : Form
         var mic = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); poe(itens[1], 0, mic.Length == 0 ? "Padrão do Windows" : mic, "Trocar");
         bool spot = File.Exists(Path.Combine(N.Dados, "spotify_token.json")); poe(itens[2], spot ? 0 : 2, spot ? "Conectado" : "Opcional · toca a música exata", spot ? "Ver" : "Conectar");
         bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); bool ligada = cc == "local" || (cc == "auto" && pronta);
-        poe(itens[3], pronta && ligada ? 0 : 1, pronta ? (ligada ? "Ligada · só no processador" : "Instalada, mas desligada") : "Faltando · parte do Jarvis (≈ 4 GB)", pronta ? (ligada ? "Ver" : "Ligar") : "Instalar");
+        poe(itens[3], pronta && ligada ? 0 : 1, pronta ? (ligada ? "Ligada · " + (N.Processamento() == "cpu" ? "só no processador" : N.Processamento() == "gpu" ? "na placa de vídeo" : "na placa quando livre") : "Instalada, mas desligada") : "Faltando · parte do Jarvis (≈ 4 GB)", pronta ? (ligada ? "Ver" : "Ligar") : "Instalar");
         bool lg = N.LGConfigurado(); poe(itens[4], lg ? 0 : 2, lg ? "Conectado" : "Opcional", lg ? "Ver" : "Conectar");
         lConta.Text = itens.Count(i => i.M.Tipo == 0) + " de " + itens.Count + " prontos";
     }
@@ -933,7 +990,9 @@ partial class Janela : Form
         bool spot = File.Exists(Path.Combine(N.Dados, "spotify_token.json")), lg = N.LGConfigurado();
         lSpotStatus.Text = spot ? "Conectado · toca a música exata" : "Opcional · pra tocar a música exata que você pedir"; lSpotStatus.ForeColor = spot ? Cor.Verde : Cor.Sub; bSpotCfg.Text = spot ? "Ver conexão" : "Conectar";
         lArStatus.Text = lg ? "Conectado" : "Opcional · precisa de uma chave da sua conta LG"; lArStatus.ForeColor = lg ? Cor.Verde : Cor.Sub; bArCfg.Text = lg ? "Ver conexão" : "Conectar";
-        AtualizaAgentes(); Mostra(pConexoes);
+        Mostra(pConexoes); N.EsquecerAgentes();  // a página abre na hora; as IAs instaladas são procuradas em segundo plano
+        Task.Factory.StartNew(() => { foreach (var ia in N.Agentes) N.AgenteExe(ia); })
+            .ContinueWith(t => { if (!IsDisposed) AtualizaAgentes(); }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     void AtualizaAgentes()
@@ -973,41 +1032,41 @@ partial class Janela : Form
 
     void MontaConfig()
     {
-        pConfig = Pagina(); var W = pConfig.Width; int col = (W - S(12)) / 2, h = S(38), y = 0, cw = 0; Cartao card = null;
+        pConfig = Pagina(); var W = pConfig.Width; int col = (W - S(16)) / 2, h = S(47), dy = (h - S(38)) / 2, y = 0, cw = 0; Cartao card = null;
         Rotulo(pConfig, "Configurações", 20, true, Cor.Texto, 0, 0, S(300), S(40));
         var bDes = NovoBotao(pConfig, "Desinstalar…", Botao.Estilo.Perigo, W - S(130), S(4), S(130), S(32), 9); bDes.Click += (s, e) => { pConfig.Focus(); Mostra(pDesinstalar); };
         Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
         Action<string, int, int, int, int> grupo = (titulo, x, yy, w, linhas) =>
         {
-            card = new Cartao { Location = new Point(x, yy), Size = new Size(w, S(32) + linhas * h + S(8)) }; pConfig.Controls.Add(card); cw = w; y = S(32);
-            Rotulo(card, titulo.ToUpper(), 8, true, Cor.Sub, S(16), S(11), w - S(32), S(18));
+            card = new Cartao { Location = new Point(x, yy), Size = new Size(w, S(38) + linhas * h + S(10)) }; pConfig.Controls.Add(card); cw = w; y = S(38);
+            Rotulo(card, titulo.ToUpper(), 8, true, Cor.Sub, S(18), S(14), w - S(36), S(18));
         };
         Action<string, string, int> rotulos = (texto, dica, larg) =>
         {
-            Rotulo(card, texto, 10, false, Cor.Texto, S(16), y + S(1), larg, S(19));
-            Rotulo(card, dica, 8.5f, false, Cor.Sub, S(16), y + S(19), larg, S(17));
+            Rotulo(card, texto, 10, false, Cor.Texto, S(18), y + dy + S(1), larg, S(19));
+            Rotulo(card, dica, 8.5f, false, Cor.Sub, S(18), y + dy + S(20), larg, S(17));
         };
         Action<string, string, Func<bool>, Action<bool>> chave = (texto, dica, ler, gravar) =>
         {
             rotulos(texto, dica, cw - S(90));
-            var c = new Chave { Location = new Point(cw - S(16) - S(42), y + S(7)), Size = new Size(S(42), S(24)), AccessibleDescription = texto }; card.Controls.Add(c);
+            var c = new Chave { Location = new Point(cw - S(18) - S(42), y + dy + S(7)), Size = new Size(S(42), S(24)), AccessibleDescription = texto }; card.Controls.Add(c);
             Action mostra = () => c.Ligado = ler();
             c.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
         };
         Func<string, string, int, Botao> botao = (texto, dica, bw) =>
         {
             rotulos(texto, dica, cw - S(40) - bw);
-            var b = NovoBotao(card, "", Botao.Estilo.Normal, cw - S(16) - bw, y + S(4), bw, S(30), 9); y += h; return b;
+            var b = NovoBotao(card, "", Botao.Estilo.Normal, cw - S(18) - bw, y + dy + S(4), bw, S(30), 9); y += h; return b;
         };
         Func<string, string, int, TextBox> campo = (texto, dica, larg) =>
         {
             rotulos(texto, dica, cw - S(44) - larg);
-            var t = new TextBox { Location = new Point(cw - S(16) - larg, y + S(5)), Size = new Size(larg, S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+            var t = new TextBox { Location = new Point(cw - S(18) - larg, y + dy + S(5)), Size = new Size(larg, S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
             card.Controls.Add(t); y += h; return t;
         };
 
-        int alto1 = S(32) + 5 * h + S(8);  // 1ª linha de grupos: 5 linhas cada (cada ajuste na sua linha, sem botão em cima do texto)
-        grupo("Ilha", 0, S(52), col, 5);
+        int alto1 = S(38) + 5 * h + S(10);  // 1ª linha de grupos: 5 linhas cada (cada ajuste na sua linha, sem botão em cima do texto)
+        grupo("Ilha", 0, S(56), col, 5);
         chave("Ilha no topo da tela", "Mostra o que ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
         {   // tema da ilha: Escura, Clara, Automático (segue o tema do Windows)
             var bTema = botao("Tema da ilha", "Ou igual ao tema do Windows", S(110));
@@ -1028,14 +1087,14 @@ partial class Janela : Form
         chave("Por cima de jogos", "No jogo, use Tela cheia em janela (sem bordas)", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
         chave("Música tocando", "Nome e capa quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
 
-        grupo("Comportamento", 0, S(52) + alto1 + S(12), col, 4);
+        grupo("Comportamento", 0, S(56) + alto1 + S(16), col, 4);
         chave("Abrir com o Windows", "Já começa ouvindo quando o PC liga", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
         chave("Só a minha voz", "Outra pessoa não ativa ele", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
         chave("Confirmar antes de desligar", "Desligar, reiniciar ou sair da conta", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
 
-        int x2 = col + S(12);
-        grupo("Privacidade e IA", x2, S(52), col, 5);
+        int x2 = col + S(16);
+        grupo("Privacidade e IA", x2, S(56), col, 5);
         chave("Ajudar a melhorar o Jarvis", "Erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
         {   // a IA: modelo (4b leve, padrão; 9b mais esperta) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
             var bMod = botao("IA", "A Inteligente entende melhor", S(130));
@@ -1078,31 +1137,40 @@ partial class Janela : Form
         foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
         atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
 
-        grupo("Atalhos", x2, S(52) + alto1 + S(12), col, 4);
+        grupo("Atalhos", x2, S(56) + alto1 + S(16), col, 4);
         chave("No Menu Iniciar", "Pra abrir o launcher pelo Iniciar", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
         chave("Na área de trabalho", "Um ícone do Jarvis na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
         var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
         var bAtalhos = botao("Atalhos de voz (clipe)", "\"Ei Jarvis, clipa isso\" e outros", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); };
 
-        grupo("Voz", 0, S(52) + alto1 + S(32) + 4 * h + S(8) + S(24), W, 1);  // a voz é fixa (a que a pessoa criou): só microfone e volume
-        {   // microfone (cada clique passa pro próximo) e volume da voz (5% a 100%, de 5 em 5, tocando a amostra)
-            rotulos("Microfone e volume", "Qual ele escuta", S(150));
-            var bMic = NovoBotao(card, "", Botao.Estilo.Normal, S(176), y + S(4), W - S(176) - S(16) - S(200), S(30), 9);
-            var bMenos = NovoBotao(card, "−", Botao.Estilo.Normal, W - S(16) - S(190), y + S(4), S(34), S(30), 11);
-            var bVol = NovoBotao(card, "", Botao.Estilo.Normal, W - S(16) - S(152), y + S(4), S(114), S(30), 9);
-            var bMais = NovoBotao(card, "+", Botao.Estilo.Normal, W - S(16) - S(34), y + S(4), S(34), S(30), 11);
+        grupo("Voz", 0, S(56) + alto1 + S(16) + S(38) + 4 * h + S(10) + S(16), W, 1);  // a voz é fixa (a que a pessoa criou): só microfone e volume
+        {   // microfone: caixa de seleção (Padrão do Windows + os microfones); volume da voz: controle deslizante (5% a 100%)
+            rotulos("Microfone e volume", "Qual ele escuta e a altura da voz", S(200));
+            int xVol = W - S(18) - S(300);
+            var bMic = NovoBotao(card, "", Botao.Estilo.Normal, S(232), y + dy + S(4), xVol - S(232) - S(24), S(30), 9);
+            var lVol = Rotulo(card, "", 9, true, Cor.Texto, xVol, y + dy + S(9), S(96), S(20));
+            var dVol = new Deslizador { Location = new Point(xVol + S(100), y + dy + S(5)), Size = new Size(S(200), S(28)), AccessibleDescription = "Volume da voz do Jarvis" }; card.Controls.Add(dVol);
             Func<int> vol = () => { int v; return int.TryParse(Convert.ToString(N.ConfigEfetiva("volume_voz") ?? "100"), out v) ? Math.Max(5, Math.Min(100, v)) : 100; };
-            Action mostraVol = () => { bVol.Text = "Volume " + vol() + "%"; bVol.Invalidate(); };
-            Action<int> muda = d => { int v = Math.Max(5, Math.Min(100, vol() + d)); N.SalvarConfig("volume_voz", v); mostraVol(); N.TocarPrevia(); };
-            bMenos.Click += (s, e) => muda(-5); bMais.Click += (s, e) => muda(5); bVol.Click += (s, e) => N.TocarPrevia();
+            Action mostraVol = () => { dVol.Valor = vol(); lVol.Text = "Volume " + dVol.Valor + "%"; };
+            dVol.Mudando += v => lVol.Text = "Volume " + v + "%";
+            dVol.Soltou += v => { if (v != vol()) N.SalvarConfig("volume_voz", v); N.TocarPrevia(); };
             atualizaConfig.Add(mostraVol);
-            Action mostraMic = () => { var m = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); bMic.Text = m.Length == 0 ? "Padrão do Windows" : m; bMic.Invalidate(); };
+            Func<string> micAtual = () => Convert.ToString(N.ConfigEfetiva("microfone") ?? "");
+            Action mostraMic = () => { var m = micAtual(); bMic.Text = (m.Length == 0 ? "Padrão do Windows" : m) + "   ▾"; bMic.Invalidate(); };
             bMic.Click += (s, e) =>
             {
                 if (mics == null || mics.Count == 0) mics = N.Microfones();
-                var opcoes = new List<string> { "" }; opcoes.AddRange(mics);
-                var atual = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); var i = opcoes.FindIndex(o => o.Length > 0 && atual.Length > 0 && (o.StartsWith(atual) || atual.StartsWith(o)));
-                N.SalvarConfig("microfone", opcoes[(Math.Max(i, 0) + 1) % opcoes.Count]); mostraMic();
+                var menu = new ContextMenuStrip { Renderer = new MenuEscuro(), ShowImageMargin = true, Font = Desenho.Fonte(9.5f, false) };
+                var atual = micAtual(); var opcoes = new List<string> { "" }; opcoes.AddRange(mics);
+                foreach (var o in opcoes)
+                {
+                    var valor = o; bool marcado = valor.Length == 0 ? atual.Length == 0 : atual.Length > 0 && (valor.StartsWith(atual) || atual.StartsWith(valor));
+                    var it = new ToolStripMenuItem(valor.Length == 0 ? "Padrão do Windows" : valor) { Checked = marcado, AutoSize = false, Size = new Size(Math.Max(bMic.Width, S(260)), S(32)) };
+                    it.Click += (s2, e2) => { N.SalvarConfig("microfone", valor); mostraMic(); };
+                    menu.Items.Add(it);
+                }
+                menu.Closed += (s2, e2) => BeginInvoke((Action)(() => menu.Dispose()));
+                menu.Show(bMic, new Point(0, bMic.Height + S(2)));
             };
             atualizaConfig.Add(mostraMic); y += h;
         }

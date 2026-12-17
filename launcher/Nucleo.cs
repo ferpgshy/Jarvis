@@ -674,14 +674,24 @@ static class N
             try { var f = Path.Combine(d.Trim(), nome + ext); if (d.Trim().Length > 0 && File.Exists(f)) return f; } catch { }
         return null;
     }
+    static readonly Dictionary<string, string> agentes = new Dictionary<string, string>();
+    /// Onde está o programa da IA (guardado: a página Conexões pergunta várias vezes). EsquecerAgentes() faz procurar de novo.
     public static string AgenteExe(string ia)
+    {
+        lock (agentes) { string v; if (agentes.ContainsKey(ia)) { agentes.TryGetValue(ia, out v); return v; } }
+        var r = AcharAgente(ia); lock (agentes) agentes[ia] = r; return r;
+    }
+    public static void EsquecerAgentes() { lock (agentes) agentes.Clear(); }
+    static string AcharAgente(string ia)
     {
         if (ia == "gemini") return NoPath("agy") ?? NoPath("gemini");
         var e = NoPath(ia); if (e != null || ia != "claude") return e;
         try  // o Claude Code que vem junto do app Claude (pasta com versão): o mais novo
         {
             var raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
-            return Directory.Exists(raiz) ? Directory.GetFiles(raiz, "claude.exe", SearchOption.AllDirectories).OrderBy(f => File.GetLastWriteTime(f)).LastOrDefault() : null;
+            if (!Directory.Exists(raiz)) return null;  // só em <perfil>\claude-code (a pasta toda do app é enorme: travava a página Conexões)
+            return Directory.GetDirectories(raiz).Select(d => Path.Combine(d, "claude-code")).Where(Directory.Exists)
+                .SelectMany(d => Directory.GetFiles(d, "claude.exe", SearchOption.AllDirectories)).OrderBy(f => File.GetLastWriteTime(f)).LastOrDefault();
         }
         catch { return null; }
     }
@@ -696,6 +706,7 @@ static class N
         else { exe = "winget.exe"; args = "install -e --id " + (ia == "claude" ? "Anthropic.ClaudeCode" : "GitHub.Copilot") + " --silent --accept-source-agreements --accept-package-agreements"; }
         msg("Instalando o " + NomeAgente(ia) + "… pode levar uns minutos.");
         var cod = Rodar(exe, args, Raiz, l => Log("  " + l));
+        EsquecerAgentes();
         if (AgenteExe(ia) == null) throw new Exception("o instalador terminou (código " + cod + "), mas não achei o " + NomeAgente(ia) + ". Veja o log.");
     }
     /// Abre um terminal visível com o login da IA (o usuário entra na conta dele pelo navegador).
