@@ -348,7 +348,7 @@ class Notas : Control
     }
 }
 
-class Janela : Form
+partial class Janela : Form
 {
     [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int t);
     [DllImport("user32")] static extern bool ReleaseCapture();
@@ -358,7 +358,7 @@ class Janela : Form
     readonly float k; string maisNova; bool ocupado;
     Botao bProcurar;
     Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
-    NavItem navInicio, navIA, navCon, navJogos, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
+    NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
@@ -376,7 +376,7 @@ class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1000), S(680)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaJogos(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -419,11 +419,11 @@ class Janela : Form
 
     void Mostra(Panel p)
     {
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pJogos }) if (x != null) x.Visible = x == p;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pJogos, pDes }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pSpotify || p == pAr;
-        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navJogos.Selecionado = p == pJogos;
-        foreach (var n in new[] { navInicio, navIA, navCon, navJogos, navCfg }) n.Invalidate();
+        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
+        foreach (var n in new[] { navInicio, navIA, navCon, navJogos, navDes, navCfg }) n.Invalidate();
     }
 
     void MontaPrincipal()
@@ -441,7 +441,8 @@ class Janela : Form
         navIA = nav("IA local", "", 1, () => AbreIA());
         navCon = nav("Conexões", "", 2, () => AbreConexoes());
         navJogos = nav("Jogos", "\uE7FC", 3, () => AbreJogos());
-        navCfg = nav("Configurações", "", 4, () => AbreConfig());
+        navDes = nav("Desempenho", "\uE9D9", 4, () => AbreDesempenho());
+        navCfg = nav("Configurações", "", 5, () => AbreConfig());
         var ver = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(ver);
         lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
         lVersoes = Rotulo(ver, "Conferindo…", 10, true, Cor.Sub, S(14), S(28), S(168), S(20));
@@ -554,7 +555,7 @@ class Janela : Form
 
     void Extras(bool instalado)
     {
-        foreach (var n in new[] { navIA, navCon, navJogos, navCfg }) n.Enabled = instalado && !ocupado;
+        foreach (var n in new[] { navIA, navCon, navJogos, navDes, navCfg }) n.Enabled = instalado && !ocupado;
         bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
         novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();
@@ -628,6 +629,7 @@ class Janela : Form
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if (args.Contains("/jogos") && N.Instalado()) AbreJogos();
+        else if (args.Contains("/desempenho") && N.Instalado()) AbreDesempenho();
         else if (args.Contains("/conexoes") && N.Instalado()) AbreConexoes();
         else if (args.Contains("/nucleo") && N.Instalado()) Mostra(pNucleo);
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();

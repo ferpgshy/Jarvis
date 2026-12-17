@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.108
+- Novo: aba **Desempenho** no launcher. Mostra ao vivo o que o Jarvis usa do PC: processador, RAM, memória reservada, placa de vídeo (uso e memória dedicada e compartilhada), disco lendo e gravando, energia (nível e os watts da placa NVIDIA, medidos) e o armazenamento de cada parte com o espaço livre no disco. Tem a divisão por parte (Jarvis, voz na placa, IA local) e linha do tempo de cada número.
+
 ## 1.0.107
 - Novo: na aba Jogos, a chave **Outras IAs abertas liberam a placa**. Ligada, com Claude, ChatGPT, Gemini, Copilot, LM Studio, ComfyUI e parecidas abertas, o Jarvis usa só a CPU. Desligada (padrão), ele segue na placa e só sai se ela ficar ocupada de verdade. Antes, qualquer IA local aberta tirava o Jarvis da placa sem perguntar.
 
