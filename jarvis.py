@@ -225,6 +225,11 @@ def _salva_tempo_spike(medidas):
 def aviso_temperatura(texto):
     with trava:
         CONTEXTO.update(acao="sensor_alerta", args={}); falar(texto)
+    def recolhe():  # aviso que não veio de um pedido: ninguém mais manda a ilha sair, então ela sai sozinha depois da fala
+        time.sleep(0.3)
+        while FALANDO.is_set(): time.sleep(0.1)
+        if ilha: ilha.ocioso(4)
+    threading.Thread(target=recolhe, daemon=True).start()
 
 def esvaziar():
     while not fila.empty(): fila.get_nowait()
@@ -558,7 +563,7 @@ def status(n_apps, mic_nome):
             ("Wake word", f'"Ei Jarvis" · sensib. {CFG["sensibilidade"]}', True),
             ("Cérebro", {"local": f"local · {CFG['modelo_local']}", "claude": "Claude Code", "nenhum": "desligado"}.get(c, c), cerebro_ok),
             ("Spotify", "conectado" if cid and token else "falta login" if cid else "só abre a busca", bool(cid and token)),
-            ("Voz", (CFG.get("voz_kokoro", "pm_alex").split("_")[-1].capitalize() + " (Kokoro)") if CFG.get("voz_motor", "kokoro") == "kokoro" else (CFG.get("voz", "").replace(".onnx", "") or "padrão"), True),
+            ("Voz", "Jarvis" + (" (placa de vídeo quando livre)" if (caminhos.MODELOS / "voz_placa" / "modelo" / "model.safetensors").exists() and __import__("placa").modo(CFG) != "cpu" else ""), True),
             ("Prioridade", "abaixo do normal", psutil.Process().nice() == psutil.BELOW_NORMAL_PRIORITY_CLASS)]
 
 def calibrar_json(wake):

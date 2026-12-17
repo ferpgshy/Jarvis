@@ -1004,18 +1004,19 @@ class Janela : Form
             card.Controls.Add(t); y += h; return t;
         };
 
-        grupo("Ilha", 0, S(52), col, 4);
+        int alto1 = S(32) + 5 * h + S(8);  // 1ª linha de grupos: 5 linhas cada (cada ajuste na sua linha, sem botão em cima do texto)
+        grupo("Ilha", 0, S(52), col, 5);
         chave("Ilha no topo da tela", "Mostra o que ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
+        {   // tema da ilha: Escura, Clara, Automático (segue o tema do Windows)
+            var bTema = botao("Tema da ilha", "Ou igual ao tema do Windows", S(110));
+            string[] temas = { "escuro", "claro", "auto" }; string[] nomesT = { "Escura", "Clara", "Automático" };
+            Func<int> tema = () => { int i = Array.IndexOf(temas, Convert.ToString(N.ConfigEfetiva("tema_ilha") ?? "escuro").ToLower()); return i < 0 ? 0 : i; };
+            Action mostraTema = () => { bTema.Text = nomesT[tema()]; bTema.Invalidate(); };
+            bTema.Click += (s, e) => { N.SalvarConfig("tema_ilha", temas[(tema() + 1) % temas.Length]); mostraTema(); };
+            atualizaConfig.Add(mostraTema);
+        }
         {   // tamanho da ilha: Pequena, Normal, Grande, Enorme
-            var bTam = botao("Visual", "Tema e tamanho", S(96));
-            {   // tema da ilha: Escura, Clara, Automático (segue o tema do Windows)
-                var bTema = NovoBotao(bTam.Parent, "", Botao.Estilo.Normal, bTam.Left - S(6) - S(100), bTam.Top, S(100), bTam.Height, 9); bTema.BringToFront();  // o texto da linha é desenhado por cima se não
-                string[] temas = { "escuro", "claro", "auto" }; string[] nomesT = { "Escura", "Clara", "Automático" };
-                Func<int> tema = () => { int i = Array.IndexOf(temas, Convert.ToString(N.ConfigEfetiva("tema_ilha") ?? "escuro").ToLower()); return i < 0 ? 0 : i; };
-                Action mostraTema = () => { bTema.Text = nomesT[tema()]; bTema.Invalidate(); };
-                bTema.Click += (s, e) => { N.SalvarConfig("tema_ilha", temas[(tema() + 1) % temas.Length]); mostraTema(); };
-                atualizaConfig.Add(mostraTema);
-            }
+            var bTam = botao("Tamanho da ilha", "Clique pra trocar", S(110));
             string[] tams = { "pequena", "normal", "grande", "enorme" };
             Func<int> tam = () => { int i = Array.IndexOf(tams, Convert.ToString(N.ConfigEfetiva("tamanho_ilha") ?? "normal").ToLower()); return i < 0 ? 1 : i; };
             Action mostraTam = () => { var t = tams[tam()]; bTam.Text = char.ToUpper(t[0]) + t.Substring(1); bTam.Invalidate(); };
@@ -1025,18 +1026,18 @@ class Janela : Form
         chave("Por cima de jogos", "No jogo, use Tela cheia em janela (sem bordas)", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
         chave("Música tocando", "Nome e capa quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
 
-        grupo("Comportamento", 0, S(52) + S(32) + 4 * h + S(8) + S(12), col, 4);
+        grupo("Comportamento", 0, S(52) + alto1 + S(12), col, 4);
         chave("Abrir com o Windows", "Já começa ouvindo quando o PC liga", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
         chave("Só a minha voz", "Outra pessoa não ativa ele", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
         chave("Confirmar antes de desligar", "Desligar, reiniciar ou sair da conta", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
 
         int x2 = col + S(12);
-        grupo("Privacidade e IA", x2, S(52), col, 4);
+        grupo("Privacidade e IA", x2, S(52), col, 5);
         chave("Ajudar a melhorar o Jarvis", "Erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
         {   // a IA: modelo (4b leve, padrão; 9b mais esperta) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
-            var bProc = botao("Cérebro", "Modelo e onde roda", S(96));
-            var bMod = NovoBotao(bProc.Parent, "", Botao.Estilo.Normal, bProc.Left - S(6) - S(112), bProc.Top, S(112), bProc.Height, 9); bMod.BringToFront();
+            var bMod = botao("IA", "A Inteligente entende melhor", S(130));
+            var bProc = botao("Processamento", "Onde a IA roda", S(130));
             string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
             Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
             Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.ModeloAtual() == N.MODELO_IA_GRANDE ? "Inteligente (9b)" : "Rápida (4b)"; bMod.Invalidate(); };
@@ -1075,37 +1076,13 @@ class Janela : Form
         foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
         atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
 
-        grupo("Atalhos", x2, S(52) + S(32) + 4 * h + S(8) + S(12), col, 4);
+        grupo("Atalhos", x2, S(52) + alto1 + S(12), col, 4);
         chave("No Menu Iniciar", "Pra abrir o launcher pelo Iniciar", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
         chave("Na área de trabalho", "Um ícone do Jarvis na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
         var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
         var bAtalhos = botao("Atalhos de voz (clipe)", "\"Ei Jarvis, clipa isso\" e outros", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); };
 
-        grupo("Voz", 0, S(52) + 2 * (S(32) + 4 * h + S(8)) + S(24), W, 2);
-        {   // voz: qual (Kokoro: Alex, Santa, Dora; ou a antiga do Piper), estilo, efeito "IA" e pronúncia dos nomes em inglês
-            rotulos("Voz do Jarvis", "Clique e ouça uma amostra", S(150));
-            int x0 = S(176), bw3 = (W - x0 - S(16) - 3 * S(6)) / 4;
-            var bQual = NovoBotao(card, "", Botao.Estilo.Normal, x0, y + S(4), bw3, S(30), 9);
-            var bEst = NovoBotao(card, "", Botao.Estilo.Normal, x0 + bw3 + S(6), y + S(4), bw3, S(30), 9);
-            var bEf = NovoBotao(card, "", Botao.Estilo.Normal, x0 + 2 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
-            var bPron = NovoBotao(card, "", Botao.Estilo.Normal, x0 + 3 * (bw3 + S(6)), y + S(4), bw3, S(30), 9);
-            string[] ids = { "pm_alex", "pm_santa", "pf_dora", "piper" }, nomes = { "Voz: Alex", "Voz: Santa", "Voz: Dora", "Voz: antiga" };
-            Func<int> qual = () => {
-                if (Convert.ToString(N.ConfigEfetiva("voz_motor") ?? "kokoro") != "kokoro") return 3;
-                int i = Array.IndexOf(ids, Convert.ToString(N.ConfigEfetiva("voz_kokoro") ?? "pm_alex")); return i < 0 ? 0 : i; };
-            Func<bool> calmo = () => Convert.ToString(N.ConfigEfetiva("voz_estilo") ?? "calmo") != "natural";
-            Func<bool> misto = () => { var v = N.ConfigEfetiva("voz_ingles"); return v == null || liga("voz_ingles"); };
-            Action mostraVoz = () => { bQual.Text = nomes[qual()]; bQual.Invalidate(); bEst.Text = calmo() ? "Calmo" : "Natural"; bEf.Text = liga("voz_efeito") ? "✓ Efeito IA" : "Sem efeito"; bPron.Text = misto() ? "Inglês misto" : "Tudo PT"; bEst.Invalidate(); bEf.Invalidate(); bPron.Invalidate(); };
-            bQual.Click += (s, e) => {
-                int i = (qual() + 1) % ids.Length;
-                if (ids[i] == "piper") N.SalvarConfig("voz_motor", "piper");
-                else { N.SalvarConfig("voz_motor", "kokoro"); N.SalvarConfig("voz_kokoro", ids[i]); }
-                mostraVoz(); N.TocarPrevia(); };
-            bEst.Click += (s, e) => { N.SalvarConfig("voz_estilo", calmo() ? "natural" : "calmo"); mostraVoz(); N.TocarPrevia(); };
-            bEf.Click += (s, e) => { N.SalvarConfig("voz_efeito", !liga("voz_efeito")); mostraVoz(); N.TocarPrevia(); };
-            bPron.Click += (s, e) => { N.SalvarConfig("voz_ingles", !misto()); mostraVoz(); N.TocarPrevia(); };
-            atualizaConfig.Add(mostraVoz); y += h;
-        }
+        grupo("Voz", 0, S(52) + alto1 + S(32) + 4 * h + S(8) + S(24), W, 1);  // a voz é fixa (a que a pessoa criou): só microfone e volume
         {   // microfone (cada clique passa pro próximo) e volume da voz (5% a 100%, de 5 em 5, tocando a amostra)
             rotulos("Microfone e volume", "Qual ele escuta", S(150));
             var bMic = NovoBotao(card, "", Botao.Estilo.Normal, S(176), y + S(4), W - S(176) - S(16) - S(200), S(30), 9);
@@ -1352,9 +1329,9 @@ class Janela : Form
 
     void DesenhaJogos()
     {
-        pLista.SuspendLayout(); foreach (Control c in pLista.Controls.Cast<Control>().ToList()) c.Dispose(); pLista.Controls.Clear();
-        int ativos = jogos.Count(j => j.Ativo);
-        lJogosConta.Text = jogos.Count == 0 ? "Nenhum jogo na lista ainda." : jogos.Count + (jogos.Count == 1 ? " jogo" : " jogos") + " · " + ativos + " deixando a placa pro jogo";
+        var y0 = -pLista.AutoScrollPosition.Y;  // refazer com a lista rolada: as linhas vão em posição absoluta e a rolagem volta no fim
+        pLista.SuspendLayout(); pLista.AutoScrollPosition = new Point(0, 0); foreach (Control c in pLista.Controls.Cast<Control>().ToList()) c.Dispose(); pLista.Controls.Clear();
+        ContaJogos();
         int y = 0, h = S(52), w = pLista.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
         foreach (var jg in jogos)
         {
@@ -1366,10 +1343,10 @@ class Janela : Form
                 var ic = Jogos.Icone(j.Pasta); Image b = null; if (ic != null) using (ic) b = ic.ToBitmap();
                 try { BeginInvoke((Action)(() => { iconesJogo[j.Pasta] = b; if (!ico.IsDisposed) ico.Image = b; })); } catch { }
             });
-            Rotulo(linha, j.Nome, 10, true, j.Ativo ? Cor.Texto : Cor.Sub, S(50), S(7), w - S(170), S(20));
+            var lNome = Rotulo(linha, j.Nome, 10, true, j.Ativo ? Cor.Texto : Cor.Sub, S(50), S(7), w - S(170), S(20));
             Rotulo(linha, j.Origem + " · " + j.Pasta, 8, false, Cor.Sub, S(50), S(27), w - S(170), S(18));
             var c = new Chave { Location = new Point(w - S(104), S(14)), Size = new Size(S(42), S(24)), Ligado = j.Ativo, AccessibleDescription = j.Nome }; linha.Controls.Add(c);
-            c.Click += (s, e) => { j.Ativo = !j.Ativo; Jogos.Salvar(jogos); DesenhaJogos(); };
+            c.Click += (s, e) => { j.Ativo = !j.Ativo; Jogos.Salvar(jogos); c.Ligado = j.Ativo; lNome.ForeColor = j.Ativo ? Cor.Texto : Cor.Sub; ContaJogos(); };  // sem refazer a lista: não mexe na rolagem
             if (j.Manual)  // os achados sozinhos voltam na próxima busca: pra eles, o liga/desliga
             {
                 var x = NovoBotao(linha, "×", Botao.Estilo.Normal, w - S(52), S(12), S(32), S(28), 11); x.AccessibleName = "Tirar " + j.Nome + " da lista";
@@ -1378,6 +1355,13 @@ class Janela : Form
             y += h;
         }
         pLista.ResumeLayout();
+        pLista.AutoScrollPosition = new Point(0, Math.Max(0, Math.Min(y0, y - pLista.ClientSize.Height)));
+    }
+
+    void ContaJogos()
+    {
+        int ativos = jogos.Count(j => j.Ativo);
+        lJogosConta.Text = jogos.Count == 0 ? "Nenhum jogo na lista ainda." : jogos.Count + (jogos.Count == 1 ? " jogo" : " jogos") + " · " + ativos + " deixando a placa pro jogo";
     }
 
     void MontaDesinstalar()

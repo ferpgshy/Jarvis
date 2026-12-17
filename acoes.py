@@ -39,8 +39,31 @@ def indexar():
     novo = {}
     for a in lista:
         if a.get("AppID") and not ruim.search(a["Name"] + " " + a["AppID"]): novo.setdefault(norm(a["Name"]), (a["Name"], a["AppID"]))
+    for nome, uri in jogos_da_loja():  # jogos da Epic e da Steam quase nunca ficam no Menu Iniciar
+        novo.setdefault(norm(nome), (nome, uri))
     if novo: APPS.clear(); APPS.update(novo)
     return len(APPS)
+
+def jogos_da_loja():
+    """Jogos da Epic e da Steam pelo desinstalador do Windows: o endereço de desinstalar vira o de abrir pela própria loja
+    (com.epicgames.launcher://apps/<id>?action=launch, steam://rungameid/<id>). Devolve [(nome, endereço)]."""
+    import winreg
+    r = []
+    for raiz in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        for cam in (r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"):
+            try: k = winreg.OpenKey(raiz, cam)
+            except OSError: continue
+            for i in range(winreg.QueryInfoKey(k)[0]):
+                try:
+                    with winreg.OpenKey(k, winreg.EnumKey(k, i)) as g:
+                        nome = str(winreg.QueryValueEx(g, "DisplayName")[0]); des = str(winreg.QueryValueEx(g, "UninstallString")[0])
+                except OSError: continue
+                nome = re.sub(r"[®™©]", "", nome).strip()
+                m = re.search(r"com\.epicgames\.launcher://apps/([^?\"\s]+)\?action=uninstall", des)
+                if m: r.append((nome, f"com.epicgames.launcher://apps/{m.group(1)}?action=launch&silent=true")); continue
+                m = re.search(r"steam://uninstall/(\d+)", des)
+                if m: r.append((nome, f"steam://rungameid/{m.group(1)}"))
+    return r
 
 # ---------- atalhos de clipe prontos ----------
 # Teclas de FÁBRICA de cada app (pesquisado em dez/2026): Medal F8 / Alt+F7 (suporte do Medal); NVIDIA Alt+F10 / Alt+F9;

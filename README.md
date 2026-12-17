@@ -12,20 +12,21 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`9B0E743890322313518FD4FBA001E255A01C8CA85DAE0CF5F38AE2C133C2B19F` (versão 1.0.101)<!--/sha-->
+<!--sha-->`7A5DFD1D9D6F700662974ABD6243AE036CE319397E7F31FB9F8334A4DDE02109` (versão 1.0.102)<!--/sha-->
 
 ## O que o launcher faz
 
 - **Instalar / Abrir / Atualizar e abrir**: o botão muda conforme o estado e mostra as novidades da versão nova.
 - **Launcher**: menu na lateral (Início, IA local, Conexões, Configurações); o Início mostra o que está configurado e o que falta, cada item com o botão pra resolver.
 - **Calibrar voz** (obrigatório no primeiro uso, leva 1 minuto): você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo). Se o "Ei Jarvis" sair fraco mas a voz for claramente a sua, ele atende mesmo assim.
-- **Voz do Jarvis**: Faber (padrão) ou Kokoro (Alex, Santa, Dora), com prévia, estilo e volume de 5 em 5.
+- **Voz do Jarvis**: uma voz só, a do Jarvis. O volume ajusta de 5 em 5.
 - **Ver o núcleo**: mostra, dentro do launcher, a esfera de 640 neurônios com núcleo de energia, órbitas e anel que reage ao som; ela muda com o que o Jarvis está fazendo (ouvindo, pensando, falando, erro). Dá pra soltar na área de trabalho, ou pedir por voz: "mostra o núcleo".
 - **Procurar atualização**: confere na hora, além da verificação automática.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
 - **Cérebro e placa de vídeo**: em Configurações → Cérebro você escolhe a IA (**Rápida, 4b**, o padrão, 3,3 GB; ou **Inteligente, 9b**, 6,6 GB) e onde ela roda: **Misto** (padrão: usa a placa NVIDIA quando ela está livre e volta pra CPU com jogo, outra IA local ou placa ocupada), Só placa ou Só CPU (zero VRAM). Sem placa NVIDIA, fica tudo na CPU. Na placa, a primeira palavra sai em 0,2 s (1,7 s na CPU). O launcher mantém só o que está em uso: trocou de 4b pra 9b, ele apaga a 4b (e vice-versa); saiu da placa, apaga o que era só dela (`modelo_local`, `processamento`: cpu, misto ou gpu).
+- **Abrir jogos por voz**: "abre o Rocket League", "abre o Forza": jogos da Epic e da Steam abrem pela própria loja, mesmo sem atalho no Menu Iniciar.
 - **Aba Jogos**: o launcher acha sozinho os jogos instalados (Steam, Epic, Riot, GOG, Ubisoft, Xbox e outros pelo Windows) e você pode adicionar qualquer um pelo .exe ou pela pasta. No modo Misto, com um jogo ligado da lista aberto, mesmo em janela, a IA vai pra CPU e a placa fica toda pro jogo (`jogos`). O mesmo vale com outra IA local aberta (LM Studio, ComfyUI, Stable Diffusion, outro Ollama, Topaz...) ou com a placa ocupada por qualquer programa.
 - **Modo conversa**: num bate-papo com a IA, ele continua ouvindo sem "Ei Jarvis" até você ficar uns segundos quieto, dizer "valeu", "tchau" ou "chega", ou pedir um comando. A IA lembra do que já foi dito na conversa ("e ele?", "qual dos dois?") até você encerrar ou passar 3 minutos sem falar; nada disso vai pro disco. Só a sua voz continua o papo (`modo_conversa`, `papo_segundos`).
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa, o texto dos pedidos que não entendeu e um resumo só com números de como ele foi chamado (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.

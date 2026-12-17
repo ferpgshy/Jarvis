@@ -737,7 +737,51 @@ static class N
     public const string MODELO_IA_GRANDE = "qwen3.5:9b";
     public static string ModeloAtual() { var m = Convert.ToString(ConfigEfetiva("modelo_local") ?? ""); return m == "" ? MODELO_IA : m; }
     public static string TamanhoModelo(string m) { return m == MODELO_IA_GRANDE ? "6,6 GB" : "3,3 GB"; }
-    static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }
+    static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }  // obsoleta (a voz completa do Kokoro): só pra apagar
+    /// Voz perfeita na placa (a voz que a pessoa criou, com PyTorch): processo Python à parte, bibliotecas e modelo numa pasta só dela.
+    static string VozPlaca { get { return Path.Combine(Modelos, "voz_placa"); } }
+    /// A voz perfeita na placa só entra com "voz_na_placa" ligado (fica desligado até ser testada de verdade num PC real).
+    public static bool VozPlacaServe() { var v = ConfigEfetiva("voz_na_placa"); return v is bool && (bool)v && PlacaUsavel() && PlacaDeVideoGB() >= 7.5; }
+    public static bool VozPlacaInstalada()
+    {
+        return Directory.Exists(Path.Combine(VozPlaca, "libs", "torch")) && File.Exists(Path.Combine(VozPlaca, "modelo", "model.safetensors"))
+            && File.Exists(Path.Combine(VozPlaca, "modelo", "audio_tokenizer", "model.safetensors"));
+    }
+    static void InstalarVozPlaca(Action<string> msg, Action<double> prog, double ini, double fim)
+    {
+        var py = Path.Combine(Py, "python.exe"); if (!File.Exists(py)) throw new Exception("O Jarvis não está instalado direito (falta o Python embutido).");
+        var libs = Path.Combine(VozPlaca, "libs"); var modelo = Path.Combine(VozPlaca, "modelo"); double meio = ini + (fim - ini) * 0.6;  // bibliotecas (torch, uns 3 GB) e modelo
+        if (!Directory.Exists(Path.Combine(libs, "torch")))
+        {
+            var nome = "Baixando a voz do Jarvis pra placa de vídeo (uns 6 GB)"; msg(nome); Directory.CreateDirectory(libs);
+            int n = 0;
+            var r = Rodar(py, "-m pip install --no-warn-script-location --disable-pip-version-check --upgrade --target \"" + libs + "\" -r \"" + Path.Combine(App, "voz_placa.txt") + "\" --extra-index-url https://download.pytorch.org/whl/cu128", App, l =>
+            {
+                var m = Regex.Match(l, "^(?:Collecting|Downloading)\\s+([A-Za-z0-9_.\\-]+)");
+                if (m.Success) { n++; msg(nome + " · " + m.Groups[1].Value); prog(Math.Min(meio - 0.02, ini + n * 0.004)); }
+                if (l.StartsWith("Installing collected packages")) { msg("Instalando a voz da placa de vídeo"); prog(meio - 0.01); }
+            });
+            if (r != 0 || !Directory.Exists(Path.Combine(libs, "torch"))) throw new Exception("Não consegui instalar as bibliotecas da voz da placa de vídeo.");
+        }
+        prog(meio);
+        // modelo: a voz brasileira e o tokenizador de áudio (o model.safetensors de cada um é o grosso: o peso diz quanto da barra ele anda)
+        var arqs = new List<string[]>();
+        foreach (var f in new[] { "config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json", "chat_template.jinja" })
+            arqs.Add(new[] { "https://huggingface.co/edwixx/omnivoice-brpt-v15/resolve/main/" + f, Path.Combine(modelo, f), f == "model.safetensors" ? "0.7" : "0.005" });
+        foreach (var f in new[] { "config.json", "model.safetensors", "preprocessor_config.json" })
+            arqs.Add(new[] { "https://huggingface.co/eustlb/higgs-audio-v2-tokenizer/resolve/main/" + f, Path.Combine(modelo, "audio_tokenizer", f), f == "model.safetensors" ? "0.27" : "0.005" });
+        double total = arqs.Sum(a => double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)), feito = 0;
+        foreach (var a in arqs)
+        {
+            double peso = double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture), de = meio + (fim - meio) * feito / total, ate = meio + (fim - meio) * (feito + peso) / total; feito += peso;
+            if (File.Exists(a[1])) continue;  // retomada: pula o que já baixou
+            Directory.CreateDirectory(Path.GetDirectoryName(a[1]));
+            var nome = "Baixando a voz do Jarvis pra placa de vídeo · " + Path.GetFileName(a[1]);
+            Baixar(a[0], a[1] + ".parte", (f, t) => { prog(Faixa(de, ate, f, t)); if (t > 1 << 20) msg(nome + " · " + (f >> 20) + " de " + (t >> 20) + " MB"); });
+            File.Move(a[1] + ".parte", a[1]);
+        }
+        prog(fim);
+    }
     static string Manifesto(string modelo)
     {
         var p = (modelo + ":latest").Split(':');
@@ -749,13 +793,19 @@ static class N
         if (v != null && !(v is string)) foreach (var o in v) r.Add(Convert.ToString(o));
         return r;
     }
-    /// Limpeza: só fica no disco o que está em uso. Apaga a IA que não é a escolhida (4b ou 9b) e, sem placa usável, a voz completa.
+    /// Limpeza: só fica no disco o que está em uso. Apaga a IA que não é a escolhida (4b ou 9b) e, sem placa que aguente, a voz da placa.
     /// Só mexe no que é do Jarvis; os arquivos grandes do modelo o Ollama limpa sozinho quando abre. Devolve os GB liberados.
     public static double LimparSobras()
     {
         double gb = 0;
-        if (!PlacaUsavel())
-            try { if (File.Exists(VozCompleta)) { gb += new FileInfo(VozCompleta).Length / 1e9; File.Delete(VozCompleta); } } catch (Exception e) { Log("limpar voz: " + e.Message); }
+        try { if (File.Exists(VozCompleta)) { gb += new FileInfo(VozCompleta).Length / 1e9; File.Delete(VozCompleta); } } catch (Exception e) { Log("limpar voz: " + e.Message); }  // obsoleta
+        if (!VozPlacaServe() && Directory.Exists(VozPlaca))  // sem placa que aguente: a voz da placa (uns 6 GB) não é usada
+            try
+            {
+                double t = 0; foreach (var f in Directory.GetFiles(VozPlaca, "*", SearchOption.AllDirectories)) try { t += new FileInfo(f).Length; } catch { }
+                ApagaPasta(VozPlaca); if (!Directory.Exists(VozPlaca)) { gb += t / 1e9; Log("limpei a voz da placa (a placa não serve ou está desligada)"); }
+            }
+            catch (Exception e) { Log("limpar voz da placa: " + e.Message); }
         var atual = ModeloAtual();
         if (ModeloInstalado(atual))  // nunca apaga o velho antes do novo estar pronto
         {
@@ -781,7 +831,7 @@ static class N
 
     public static bool ModeloIAInstalado()
     {
-        return ModeloInstalado(ModeloAtual()) && (!PlacaUsavel() || File.Exists(VozCompleta));
+        return ModeloInstalado(ModeloAtual()) && (!VozPlacaServe() || VozPlacaInstalada());
     }
     public static bool PlacaNvidia()
     {
@@ -823,14 +873,8 @@ static class N
             foreach (var p in Process.GetProcessesByName("ollama app").Concat(Process.GetProcessesByName("ollama"))) try { p.Kill(); } catch { }
         }
         prog(0.3);
-        if (PlacaUsavel() && !File.Exists(VozCompleta))
-        {
-            msg("Baixando a voz completa (330 MB)");
-            Directory.CreateDirectory(Path.GetDirectoryName(VozCompleta));
-            Baixar("https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx", VozCompleta + ".parte", (f, t) => prog(Faixa(0.3, 0.4, f, t)));
-            File.Move(VozCompleta + ".parte", VozCompleta);
-        }
-        if (!ModeloIAInstalado())
+        bool vozPlaca = VozPlacaServe() && !VozPlacaInstalada(); double fimIA = vozPlaca ? 0.6 : 1.0;  // com a voz da placa, a barra se divide entre as duas
+        if (!ModeloInstalado(ModeloAtual()))
         {
             // o "ollama pull" conversa com o servidor do Ollama: sem ele no ar, dá "conexão recusada" (o instalador acabou de fechar tudo)
             Process servidor = null;
@@ -855,7 +899,7 @@ static class N
                     Rodar(OllamaExe, "pull " + mod, Raiz, l =>
                     {
                         var m = Regex.Match(l, "(\\d+)%");
-                        if (m.Success) { prog(0.4 + 0.6 * int.Parse(m.Groups[1].Value) / 100.0); msg(nome + " · " + m.Groups[1].Value + "%"); }
+                        if (m.Success) { prog(0.3 + (fimIA - 0.3) * int.Parse(m.Groups[1].Value) / 100.0); msg(nome + " · " + m.Groups[1].Value + "%"); }
                     });
                 }
             }
@@ -865,7 +909,9 @@ static class N
                 foreach (var p in Process.GetProcessesByName("ollama")) try { p.Kill(); } catch { }
             }
         }
-        if (!ModeloIAInstalado()) throw new Exception("Não consegui baixar o modelo de IA.");
+        if (!ModeloInstalado(ModeloAtual())) throw new Exception("Não consegui baixar o modelo de IA.");
+        if (vozPlaca) InstalarVozPlaca(msg, prog, fimIA, 1.0);  // depois da IA: a voz perfeita na placa (só NVIDIA com 8 GB ou mais)
+        if (!ModeloIAInstalado()) throw new Exception("Não consegui baixar a voz da placa de vídeo.");
         SalvarConfig("cerebro", "local"); prog(1.0);
         var livre = LimparSobras(); msg(livre > 0.05 ? string.Format("IA local pronta. Liberei {0:0.0} GB do que não é mais usado.", livre) : "IA local pronta");
     }

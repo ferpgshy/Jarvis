@@ -1,5 +1,6 @@
-"""Ouvido: wake word sempre ligada (bem leve) e fala->texto carregada só quando chamado. Tudo na CPU."""
-import os, pathlib, re, threading, time
+"""Ouvido: wake word sempre ligada (bem leve) e fala->texto carregada só quando chamado. Tudo na CPU, menos a voz perfeita do Jarvis
+(na placa de vídeo, quando ela está livre)."""
+import json, os, pathlib, re, struct, threading, time
 import numpy as np, onnxruntime as ort
 import caminhos
 M = caminhos.MODELOS; BLOCO = 1280  # 80 ms a 16 kHz
@@ -177,15 +178,8 @@ def _fechado(txt, dado):
     return bool(r) and all(a in FECHADOS or (a == "relogio" and g.get("cmd") in RELOGIO_FECHADO) for a, g in r)
 
 def _trabalhador(tubo):
-    """Processo separado com os modelos pesados. Quando fica parado ele é encerrado e devolve toda a RAM."""
-    o = Ouvido(); V = {"voz": None, "en": None, "kokoro": None}; trava_voz = threading.Lock()
-    def carrega_voz():
-        with trava_voz:
-            if V["voz"] is not None or V["kokoro"]: return
-            if V["kokoro"] is None:
-                try: V["kokoro"] = _carrega_kokoro() or False
-                except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True); V["kokoro"] = False
-            if not V["kokoro"]: V["voz"], V["en"] = _carrega_piper()
+    """Processo separado com os modelos pesados. Quando fica parado ele é encerrado e devolve toda a RAM (e a placa de vídeo)."""
+    o = Ouvido(); f = Falante()
     threading.Thread(target=o.carregar, daemon=True).start()  # já começa a carregar ao ligar (o "Ei Jarvis" liga este processo)
     while True:
         try: ordem, dado = tubo.recv()
@@ -212,18 +206,15 @@ def _trabalhador(tubo):
             elif ordem == "transcrever":  # conferência do "Jarvis" em português: só o texto de um trecho curto
                 tubo.send(("texto", o.texto(np.frombuffer(dado, np.int16).astype(np.float32) / 32768)))
             elif ordem == "preparar_voz":  # carrega a voz em paralelo enquanto a pessoa ainda fala: a resposta sai sem esperar o modelo
-                threading.Thread(target=carrega_voz, daemon=True).start()
+                threading.Thread(target=f.preparar, daemon=True).start()
             elif ordem == "falar":
-                carrega_voz()
-                if V["kokoro"]: tubo.send(("audio", _volume(_sintetiza_kokoro(V["kokoro"], dado)))); continue
-                tubo.send(("audio", _volume(_sintetiza(V["voz"], V["en"], dado))))
+                r, definitiva = f.falar(dado); tubo.send(("audio", _volume(r), definitiva))
         except Exception as e: tubo.send(("erro", repr(e)))
 
 def ambiente_da_voz(cfg):
-    """Passa a escolha de voz da config pras variáveis que o processo de voz lê (o Jarvis e a prévia do launcher usam isto)."""
-    os.environ.update({"JARVIS_VOZ": cfg.get("voz", ""), "JARVIS_VOZ_INGLES": "1" if cfg.get("voz_ingles", True) else "0", "JARVIS_VOZ_ESTILO": str(cfg.get("voz_estilo", "calmo")),
-                       "JARVIS_VOZ_EFEITO": "1" if cfg.get("voz_efeito") else "0", "JARVIS_VOZ_MOTOR": str(cfg.get("voz_motor", "kokoro")), "JARVIS_VOZ_KOKORO": str(cfg.get("voz_kokoro", "pm_alex")),
-                       "JARVIS_VOZ_VOLUME": str(cfg.get("volume_voz", 100)), "JARVIS_VOZ_COMPLETA": "0" if __import__("placa").modo(cfg) == "cpu" else "1"})
+    """Passa pro processo de voz o que ele lê da config (o Jarvis e a prévia do launcher usam isto): o volume e se a voz perfeita
+    pode usar a placa de vídeo (modo Só CPU: nunca)."""
+    os.environ.update({"JARVIS_VOZ_VOLUME": str(cfg.get("volume_voz", 100)), "JARVIS_VOZ_PLACA": "0" if __import__("placa").modo(cfg) == "cpu" else "1"})
 
 def _volume(r):
     """Volume da voz (config "volume_voz", 10 a 100%) sobre o áudio já normalizado."""
@@ -232,113 +223,185 @@ def _volume(r):
     except ValueError: v = 1.0
     return (r[0] * v).astype(np.float32), r[1]
 
-def _carrega_piper():
-    from piper_tts import PiperVoice
-    escolhida = M / "voz" / os.environ.get("JARVIS_VOZ", "")  # config.json "voz"; vazio = a primeira da pasta
-    voz = PiperVoice.load(str(escolhida if escolhida.suffix == ".onnx" and escolhida.exists() else next((M / "voz").glob("*.onnx"))))
-    ing = next((M / "voz_en").glob("*.onnx"), None) if os.environ.get("JARVIS_VOZ_INGLES", "1") == "1" else None
-    return voz, (PiperVoice.load(str(ing)) if ing else None)  # trechos em inglês com voz inglesa (a brasileira não sabe os sons)
+# A voz do Jarvis é uma só, a criada pra ele, em duas versões: a perfeita (OmniVoice com a gravação de referência, na placa de vídeo
+# NVIDIA, num processo à parte: voz_placa.py) e a leve (Piper treinado com a perfeita, na CPU). Sem as duas, a padrão (Kokoro ou Piper).
+PLACA = M / "voz_placa"; LEVE = "pt_BR-jarvis-medium.onnx"; TAXA_PLACA = 24000
+
+def _quadro(dados):
+    """Protocolo com o voz_placa.py: 4 bytes de tamanho (little-endian) + os dados."""
+    return struct.pack("<I", len(dados)) + dados
+
+def _le_quadro(ler):
+    """Lê um quadro com ler(n) (o stdout do servidor). None se o canal fechou no meio; b"" = erro naquela frase."""
+    def tudo(n):
+        b = b""
+        while len(b) < n:
+            c = ler(n - len(b))
+            if not c: return None
+            b += c
+        return b
+    t = tudo(4)
+    return None if t is None else tudo(struct.unpack("<I", t)[0])
+
+def _placa_instalada(): return (PLACA / "libs").is_dir() and (PLACA / "modelo" / "model.safetensors").exists()
+
+def _placa_livre(ja_ligada=False):
+    """Dá pra usar a placa agora (modo, NVIDIA, sem jogo nem outra IA)? Lê a config de novo: muda na hora que a pessoa troca.
+    ja_ligada: com a voz já carregada, a memória e o uso da placa são dela mesma: só jogo ou outra IA fazem ela sair (senão liga e desliga em loop)."""
+    try:
+        import placa
+        cfg = caminhos.config()
+        if not ja_ligada: return placa.usar(cfg)
+        m = placa.modo(cfg)
+        if m == "gpu": return True
+        if m != "misto": return False
+        import acoes
+        return not (acoes.em_jogo() or placa.jogo_aberto(cfg) or placa.ia_na_placa())
+    except Exception: return False
+
+class VozPlaca:
+    """Cliente do voz_placa.py. Liga em segundo plano (25-70 s pra carregar); até ele mandar "pronto", quem fala é a voz leve."""
+    ESPERA_FALHA = 600  # não abriu ou caiu: tenta de novo só depois de 10 min
+    def __init__(s): s.proc = None; s.pronto = False; s.falhou = 0.0; s.trava = threading.Lock()
+    def ativa(s): return s.proc is not None and s.proc.poll() is None
+    def ligar(s):
+        with s.trava:
+            if s.proc is not None or time.time() - s.falhou < s.ESPERA_FALHA: return
+            try: s.proc = s._abre()
+            except Exception as e: print("[voz] a voz da placa não abriu:", repr(e), flush=True); s.falhou = time.time(); return
+            s.pronto = False; threading.Thread(target=s._espera, args=(s.proc,), daemon=True).start()
+    def _abre(s):
+        import subprocess, sys
+        p = subprocess.Popen([sys.executable, str(caminhos.CODIGO / "voz_placa.py"), str(PLACA / "modelo")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, env={**os.environ, "PYTHONPATH": str(PLACA / "libs")}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        try:
+            import cerebro
+            cerebro._morre_junto(p)  # fecha junto com o Jarvis, de qualquer jeito que ele feche
+        except Exception as e: print("[voz] job da voz da placa:", repr(e), flush=True)
+        return p
+    def _espera(s, p):
+        """Lê o stderr até o "pronto" (sem ninguém ler, o canal enche e o servidor trava); depois disso ele escreve num log."""
+        ultima = b""
+        for linha in p.stderr:
+            if linha.strip() == b"pronto":
+                with s.trava:
+                    if s.proc is p: s.pronto = True
+            elif linha.strip(): ultima = linha.strip()
+        with s.trava:
+            if s.proc is not p or s.pronto: return
+            s.proc = None; s.falhou = time.time()
+        print("[voz] a voz da placa não abriu:", ultima.decode("utf-8", "replace"), flush=True)
+    def falar(s, texto):
+        """(áudio, taxa) ou None (erro: a frase sai com a voz leve; se o servidor caiu, ele fecha e tenta de novo depois)."""
+        p = s.proc
+        if p is None or not s.pronto: return None
+        try:
+            p.stdin.write(_quadro(json.dumps({"texto": texto}).encode("utf-8"))); p.stdin.flush()
+            r = _le_quadro(p.stdout.read)
+        except (OSError, ValueError): r = None
+        if r is None: s.parar(); s.falhou = time.time(); return None
+        if not r: return None
+        a = np.frombuffer(r, np.float32); m = np.abs(a).max() if len(a) else 0
+        return np.clip(a / m * 0.95 if m > 1e-8 else a, -1, 1).astype(np.float32), TAXA_PLACA
+    def parar(s):
+        """Fecha o servidor e devolve a memória da placa (abriu um jogo, por exemplo)."""
+        with s.trava: p, s.proc, s.pronto = s.proc, None, False
+        if p is None: return
+        try: p.terminate()
+        except Exception: pass
+        for f in (p.stdin, p.stdout):
+            try: f.close()
+            except Exception: pass
+
+class Falante:
+    """Quem fala no processo de voz: a voz perfeita quando a placa está livre e o servidor já carregou; enquanto ele carrega, com jogo
+    aberto ou no modo Só CPU, a leve (pt_BR-jarvis-medium.onnx); sem ela, a padrão."""
+    def __init__(s, placa=None): s.placa = placa or VozPlaca(); s.leve = s.padrao = None; s.trava = threading.Lock()
+    def _quer_placa(s): return os.environ.get("JARVIS_VOZ_PLACA") == "1" and _placa_instalada()
+    def _placa_agora(s):
+        """A voz perfeita fala agora? Liga o servidor se der; com a placa ocupada (jogo aberto), fecha ele e libera a memória."""
+        if not s._quer_placa(): return False
+        if not _placa_livre(ja_ligada=s.placa.ativa()): s.placa.parar(); return False
+        s.placa.ligar(); return s.placa.pronto
+    def preparar(s):
+        if not s._placa_agora(): s._carrega()
+    def _carrega(s):
+        with s.trava:
+            if s.leve is not None or s.padrao is not None: return
+            arq = M / "voz" / LEVE
+            if arq.exists():
+                try:
+                    from piper_tts import PiperVoice
+                    s.leve = PiperVoice.load(str(arq)); return
+                except Exception as e: print("[voz] a voz leve não abriu, uso a padrão:", repr(e), flush=True)
+            s.padrao = _carrega_padrao()
+    def falar(s, texto, placa=True):
+        """(áudio, taxa) ou None, e se é a voz definitiva (a melhor nesse modo: pode ir pro cache)."""
+        if placa and s._placa_agora():
+            import pronuncia
+            r = s.placa.falar(pronuncia.numeros_por_extenso(texto))
+            if r: return r, True
+        definitiva = not (placa and s._quer_placa()); s._carrega()
+        if s.leve is not None: return _sintetiza(s.leve, texto), definitiva
+        return (_sintetiza_kokoro(s.padrao[1], texto) if s.padrao[0] == "kokoro" else _sintetiza(s.padrao[1], texto)), definitiva
 
 def fala_audio(texto):
-    """Áudio (a, taxa) do texto com a voz escolhida: Kokoro, ou Piper se o Kokoro não abrir."""
+    """Áudio (a, taxa) pra prévia do launcher: a voz leve (ou a padrão), sem esperar a da placa carregar."""
+    return _volume(Falante().falar(texto, placa=False)[0])
+
+def _carrega_padrao():
+    """Voz padrão (sem a do Jarvis): Kokoro; sem os arquivos dele ou se não abrir, Piper."""
     try:
         k = _carrega_kokoro()
-        if k: return _volume(_sintetiza_kokoro(k, texto))
+        if k: return "kokoro", k
     except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True)
-    return _volume(_sintetiza(*_carrega_piper(), texto))
+    return "piper", _carrega_piper()
 
-KOKORO_PT, KOKORO_EN, KOKORO_COMPLETO = "kokoro-v1.0.int8.onnx", "voices-v1.0.bin", "kokoro-v1.0.onnx"
+def _carrega_piper():
+    from piper_tts import PiperVoice
+    d = M / "voz"
+    return PiperVoice.load(str(next(d.glob("pt_BR-faber*.onnx"), None) or next(d.glob("*.onnx"))))
+
+KOKORO_PT, KOKORO_EN = "kokoro-v1.0.int8.onnx", "voices-v1.0.bin"
 
 def _carrega_kokoro():
-    """Kokoro (config "voz_motor": "kokoro"): voz bem mais natural que o Piper, também só na CPU. Sem os arquivos, None (fica o Piper)."""
+    """Kokoro: voz bem mais natural que o Piper, também só na CPU. Sem os arquivos, None (fica o Piper)."""
     d = M / "kokoro"
-    if os.environ.get("JARVIS_VOZ_MOTOR", "kokoro") != "kokoro" or not ((d / KOKORO_PT).exists() and (d / KOKORO_EN).exists()): return None
+    if not ((d / KOKORO_PT).exists() and (d / KOKORO_EN).exists()): return None
     from kokoro_onnx import Kokoro
     o = ort.SessionOptions(); o.intra_op_num_threads = 4; o.inter_op_num_threads = 1; o.add_session_config_entry("session.intra_op.allow_spinning", "0")  # 4 núcleos, prioridade abaixo do normal (herdada do Jarvis)
-    arq = KOKORO_COMPLETO if os.environ.get("JARVIS_VOZ_COMPLETA") == "1" and (d / KOKORO_COMPLETO).exists() else KOKORO_PT  # modo placa de vídeo: modelo completo, pronúncia melhor
-    return Kokoro.from_session(ort.InferenceSession(str(d / arq), o, providers=["CPUExecutionProvider"]), str(d / KOKORO_EN))
+    return Kokoro.from_session(ort.InferenceSession(str(d / KOKORO_PT), o, providers=["CPUExecutionProvider"]), str(d / KOKORO_EN))
 
 def _sintetiza_kokoro(k, texto):
-    """Fala com o Kokoro. Calmo = 10% mais devagar (o estilo que você escolheu ouvindo). Trechos em inglês (modo Misto) com voz inglesa dele."""
+    """Fala com o Kokoro (pm_alex), normalizado."""
     import pronuncia
-    texto = pronuncia.numeros_por_extenso(texto); vel = 1.0 if os.environ.get("JARVIS_VOZ_ESTILO", "calmo") == "natural" else 0.9
-    partes = pronuncia.separa(texto) if os.environ.get("JARVIS_VOZ_INGLES", "1") == "1" else [("pt", texto)]
-    if not any(l == "en" for l, _ in partes): partes = [("pt", texto)]
-    pedacos, taxa = [], 24000
-    for lado, t in partes:
-        if not any(c.isalnum() for c in t): continue
-        if lado == "en": a, taxa = k.create(t, voice="am_michael", speed=vel, lang="en-us")
-        else: a, taxa = k.create(pronuncia.lexico(t, "kokoro"), voice=os.environ.get("JARVIS_VOZ_KOKORO") or "pm_alex", speed=vel, lang="pt-br")
-        a = np.asarray(a, np.float32)
-        if len(partes) > 1:  # emenda os trechos sem o silêncio das pontas
-            alto = np.nonzero(np.abs(a) > 0.02)[0]
-            if len(alto): a = a[max(0, alto[0] - int(taxa * 0.02)): alto[-1] + int(taxa * 0.04)]
-        if pedacos: pedacos.append(np.zeros(int(taxa * 0.07), np.float32))
-        pedacos.append(a)
-    if not pedacos: return None
-    a = np.concatenate(pedacos); m = np.abs(a).max(); a = np.clip(a / m * 0.95 if m > 1e-8 else a, -1, 1).astype(np.float32)
-    if os.environ.get("JARVIS_VOZ_EFEITO") == "1": a = _efeito(a, taxa)
-    return a, taxa
-
-def _estilo():
-    """Estilo da voz (config "voz_estilo"): "calmo" = no jeito de um mordomo digital: mais devagar, ritmo regular, um pouco mais grave
-    e com pausa entre as frases (medido: 9,4 -> ~6 sílabas/s). "natural" = como o modelo fala."""
-    from piper_tts import SynthesisConfig
-    if os.environ.get("JARVIS_VOZ_ESTILO", "calmo") == "natural": return None, 0.0, 1.0
-    return SynthesisConfig(length_scale=1.3, noise_scale=0.55, noise_w_scale=0.6, sentence_silence=0.35), 0.35, 0.9
-
-def _efeito(a, taxa):
-    """Ambiência leve ("IA"): reflexões curtas que decaem, misturadas bem baixo."""
-    n = int(taxa * 0.28); ir = np.random.default_rng(7).standard_normal(n) * np.exp(-np.linspace(0, 7, n)); ir[0] = 0
-    mol = np.convolve(a, ir)[:len(a)]; pico = np.abs(a).max() + 1e-9
-    return (a + 0.13 * pico * mol / (np.abs(mol).max() + 1e-9)).astype(np.float32)
-
-def _sintetiza(voz, voz_en, texto):
-    """Fala o texto; com a voz inglesa disponível, os trechos em inglês ("Shape of You") saem com ela. Devolve (áudio, taxa) ou None."""
-    r = _sintetiza_cru(voz, voz_en, texto)
-    if not r: return r
-    a, taxa = r; _, _, grave = _estilo()
-    if grave != 1.0: a = np.interp(np.arange(0, len(a), grave), np.arange(len(a)), a).astype(np.float32)  # tocar mais devagar = mais grave e calmo
-    if os.environ.get("JARVIS_VOZ_EFEITO") == "1": a = _efeito(a, taxa)
-    return a, taxa
+    texto = pronuncia.numeros_por_extenso(texto)
+    if not any(c.isalnum() for c in texto): return None
+    a, taxa = k.create(pronuncia.lexico(texto, "kokoro"), voice="pm_alex", speed=1.0, lang="pt-br")
+    a = np.asarray(a, np.float32); m = np.abs(a).max() if len(a) else 0
+    return np.clip(a / m * 0.95 if m > 1e-8 else a, -1, 1).astype(np.float32), taxa
 
 TROCA_FONEMA = {"ʎ": ["l", "j"]}  # "lh": a voz brasileira engolia o som ("trabalho" -> "trabaho"). Como "l" + "i" curtinho, o
                                  # reconhecimento de voz acertou 24/24 (antes 7/24) nos estilos calmo e natural (trabalho, filho, toalha...)
 
-def _fala_pt(voz, texto, cfg):
-    """Igual ao voz.synthesize, mas com os fonemas ajustados (TROCA_FONEMA). Uma frase por vez, normalizada, com a pausa do estilo."""
-    taxa = voz.config.sample_rate; pausa = np.zeros(int(taxa * (cfg.sentence_silence if cfg else 0)), np.float32); partes = []
+def _fala_pt(voz, texto):
+    """Igual ao voz.synthesize, mas com os fonemas ajustados (TROCA_FONEMA). Uma frase por vez, normalizada."""
+    taxa = voz.config.sample_rate; partes = []
     for s in voz.phonemize(texto):
         if not s: continue
         s = [q for p in s for q in TROCA_FONEMA.get(p, [p])]
-        a = voz.phoneme_ids_to_audio(voz.phonemes_to_ids(s), cfg)
+        a = voz.phoneme_ids_to_audio(voz.phonemes_to_ids(s), None)
         if isinstance(a, tuple): a = a[0]
-        m = np.abs(a).max(); a = (a / m if m > 1e-8 else a).astype(np.float32)
-        partes += [np.clip(a, -1, 1), pausa]
-    return (np.concatenate(partes[:-1]) if partes else None), taxa
+        m = np.abs(a).max(); partes.append(np.clip(a / m if m > 1e-8 else a, -1, 1).astype(np.float32))
+    return (np.concatenate(partes) if partes else None), taxa
 
-def _sintetiza_cru(voz, voz_en, texto):
+def _sintetiza(voz, texto):
+    """Fala o texto com uma voz do Piper (a leve do Jarvis ou a padrão). Devolve (áudio, taxa) ou None."""
     import pronuncia
     texto = pronuncia.numeros_por_extenso(texto)  # "24" saía "vintchi-iquatro"
-    partes = pronuncia.separa(texto) if voz_en else [("pt", texto)]
-    if not any(l == "en" for l, _ in partes): partes = [("pt", texto)]
-    pedacos, taxa = [], voz.config.sample_rate
-    for lado, t in partes:
-        if not any(c.isalnum() for c in t): continue
-        if lado == "en":
-            p = list(voz_en.synthesize(t, _estilo()[0]))
-            if not p: continue
-            a, sr = np.concatenate([x.audio_float_array for x in p]), p[0].sample_rate
-        else:
-            a, sr = _fala_pt(voz, pronuncia.lexico(t), _estilo()[0])  # nomes estrangeiros com a sílaba forte certa
-            if a is None: continue
-        if sr != taxa: a = np.interp(np.arange(0, len(a), sr / taxa), np.arange(len(a)), a).astype(np.float32)
-        if len(partes) > 1:  # tira o silêncio que o Piper põe nas pontas de cada trecho: a emenda soa como uma frase só
-            alto = np.nonzero(np.abs(a) > 0.02)[0]
-            if len(alto): a = a[max(0, alto[0] - int(taxa * 0.02)): alto[-1] + int(taxa * 0.04)]
-        if pedacos: pedacos.append(np.zeros(int(taxa * 0.07), np.float32))  # respiro curto entre os trechos
-        pedacos.append(a)
-    return (np.concatenate(pedacos), taxa) if pedacos else None
+    if not any(c.isalnum() for c in texto): return None
+    a, taxa = _fala_pt(voz, pronuncia.lexico(texto))  # nomes estrangeiros com a sílaba forte certa
+    return (a, taxa) if a is not None else None
 
 class Voz:
     def __init__(s): s.proc = None; s.usado = 0; s.trava = threading.RLock()
@@ -366,14 +429,15 @@ class Voz:
             return r[1]
     CACHE_MAX = 60
     def audio(s, texto):
-        """Áudio da frase. Respostas repetidas ("Pausado.", "Próxima.") ficam guardadas: saem na hora."""
-        chave = (texto, os.environ.get("JARVIS_VOZ_MOTOR"), os.environ.get("JARVIS_VOZ_KOKORO"), os.environ.get("JARVIS_VOZ"), os.environ.get("JARVIS_VOZ_ESTILO"), os.environ.get("JARVIS_VOZ_EFEITO"), os.environ.get("JARVIS_VOZ_VOLUME"))
+        """Áudio da frase. Respostas repetidas ("Pausado.", "Próxima.") ficam guardadas: saem na hora. Só guarda a voz definitiva
+        (a da placa, quando ela pode ser usada): a leve que saiu enquanto a da placa carregava não fica no lugar dela."""
+        chave = (texto, os.environ.get("JARVIS_VOZ_VOLUME"))
         cache = s.__dict__.setdefault("cache", {})
         if chave in cache: cache[chave] = cache.pop(chave); return cache[chave]
         with s.trava:
             s._liga(); s.tubo.send(("falar", texto)); r = s.tubo.recv(); s.usado = time.time()
             if r[0] == "erro": raise RuntimeError(r[1])
-        if r[1] and len(texto) <= 40:
+        if r[1] and len(texto) <= 40 and (len(r) < 3 or r[2]):
             cache[chave] = r[1]
             while len(cache) > s.CACHE_MAX: cache.pop(next(iter(cache)))
         return r[1]

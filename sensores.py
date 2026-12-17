@@ -99,7 +99,7 @@ def temperatura():
     return (" e ".join(p)).capitalize() + "."
 
 # ---------- aviso de temperatura alta ----------
-_AVISO = {"gpu": 0.0, "cpu": 0.0, "acima": set()}
+_AVISO = {"gpu": 0.0, "cpu": 0.0, "acima": set(), "seguidas": {}}
 def vigiar(cfg, avisar, intervalo=20):
     """Thread leve: lê a cada 20 s e avisa uma vez quando passa do limite (de novo só se esfriar 5 graus ou depois de 10 min)."""
     def laco():
@@ -114,9 +114,11 @@ def checa(cfg, avisar, leitura=None, agora=None):
     g, c = leitura if leitura is not None else temperaturas(); t = agora if agora is not None else time.time(); avisos = []
     for chave, valor, lim, nome in (("gpu", g, cfg.get("limite_temp_gpu", 85), "a placa de vídeo"), ("cpu", c, cfg.get("limite_temp_cpu", 90), "o processador")):
         if valor is None: continue
-        if valor >= lim and (chave not in _AVISO["acima"] or t - _AVISO[chave] > 600):
+        if valor <= lim - 5: _AVISO["acima"].discard(chave)
+        seg = _AVISO.setdefault("seguidas", {}); seg[chave] = seg.get(chave, 0) + 1 if valor >= lim else 0
+        if seg[chave] < cfg.get("leituras_temp", 2): continue  # pico de um instante (jogo carregando) não avisa: tem que ficar quente ~40 s
+        if chave not in _AVISO["acima"] or t - _AVISO[chave] > 600:
             _AVISO["acima"].add(chave); _AVISO[chave] = t; avisos.append(f"{nome} chegou a {valor} graus")
-        elif valor <= lim - 5: _AVISO["acima"].discard(chave)
     if avisos:
         txt = "Atenção: " + " e ".join(avisos) + "."; print("[sensores]", txt); avisar(txt)
     return avisos

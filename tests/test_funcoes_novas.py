@@ -122,10 +122,12 @@ class Sensores(unittest.TestCase):
             s.assertEqual(sensores.ping(), "O ping está em 13 milissegundos até a internet, ótimo. Perdeu 25% dos pacotes.")
         finally: sensores.subprocess.run = velho
     def test_aviso_de_temperatura_uma_vez(s):
-        ditos = []; cfg = {"limite_temp_gpu": 85, "limite_temp_cpu": 90}; sensores._AVISO.update(gpu=0.0, cpu=0.0, acima=set())
-        sensores.checa(cfg, ditos.append, (86, 70), 1000); sensores.checa(cfg, ditos.append, (87, 70), 1020)
-        s.assertEqual(ditos, ["Atenção: a placa de vídeo chegou a 86 graus."])
-        sensores.checa(cfg, ditos.append, (79, 70), 1040); sensores.checa(cfg, ditos.append, (86, 91), 1060)  # esfriou e voltou a esquentar
+        ditos = []; cfg = {"limite_temp_gpu": 85, "limite_temp_cpu": 90}; sensores._AVISO.update(gpu=0.0, cpu=0.0, acima=set(), seguidas={})
+        sensores.checa(cfg, ditos.append, (70, 92), 980); sensores.checa(cfg, ditos.append, (70, 70), 990); s.assertEqual(ditos, [])  # pico de um instante: não avisa
+        sensores.checa(cfg, ditos.append, (86, 70), 1000); s.assertEqual(ditos, [])  # 1ª leitura quente: ainda não
+        sensores.checa(cfg, ditos.append, (87, 70), 1020); sensores.checa(cfg, ditos.append, (87, 70), 1030)
+        s.assertEqual(ditos, ["Atenção: a placa de vídeo chegou a 87 graus."])
+        sensores.checa(cfg, ditos.append, (79, 70), 1040); sensores.checa(cfg, ditos.append, (86, 91), 1060); sensores.checa(cfg, ditos.append, (86, 91), 1080)  # esfriou e voltou a esquentar
         s.assertEqual(ditos[-1], "Atenção: a placa de vídeo chegou a 86 graus e o processador chegou a 91 graus.")
         sensores.checa(cfg, ditos.append, (86, 91), 1700); s.assertEqual(len(ditos), 3)  # 10 min depois ainda quente: lembra de novo
 

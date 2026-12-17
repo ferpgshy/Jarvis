@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 1.0.102
+- Uma voz só: as opções de voz saíram do launcher. Fica a voz do Jarvis (a versão final, feita a partir da voz criada pro Jarvis, chega numa próxima atualização).
+- "Abre o Rocket League", "abre o Forza": jogos da Epic e da Steam agora abrem por voz, pela própria loja, mesmo sem atalho no Menu Iniciar.
+- A aba Jogos acha jogos da Epic instalados em qualquer disco ou na pasta do usuário (o Rocket League ficava de fora).
+- Configurações mais arejadas: uma opção por linha (tema e tamanho da ilha, IA e processamento).
+- Aviso de temperatura: um pico de um instante não avisa mais, e a ilha some sozinha depois do aviso.
+- Corrigido: na aba Jogos, ligar um jogo com a lista rolada deixava um espaço vazio no topo.
+
 ## 1.0.101
 - A lista da aba Jogos ganhou barra de rolagem escura, no tema do launcher.
 

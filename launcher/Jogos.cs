@@ -12,6 +12,7 @@ using Microsoft.Win32;
 class Jogo
 {
     public string Nome, Pasta, Origem; public bool Ativo = true, Manual;
+    public bool PeloNome;  // nome tirado da pasta ("Rocketleague"): perde pro nome do registro ("Rocket League®") se os dois acharem a mesma pasta
     public Dictionary<string, object> ParaConfig() { return new Dictionary<string, object> { { "nome", Nome }, { "pasta", Pasta }, { "origem", Origem }, { "ativo", Ativo }, { "manual", Manual } }; }
     public static Jogo DeConfig(object o)
     {
@@ -58,9 +59,14 @@ static class Jogos
     public static List<Jogo> Procurar()
     {
         var r = new List<Jogo>();
-        foreach (var f in new Func<IEnumerable<Jogo>>[] { Steam, Epic, Riot, Gog, Ubisoft, Xbox, Registro })
+        foreach (var f in new Func<IEnumerable<Jogo>>[] { Steam, Epic, EpicPastas, Riot, Gog, Ubisoft, Xbox, Registro })
             try { r.AddRange(f().Where(j => j != null && !string.IsNullOrEmpty(j.Nome) && !NaoJogo.IsMatch(j.Nome) && Directory.Exists(j.Pasta)).Select(j => { j.Pasta = Path.GetFullPath(j.Pasta).TrimEnd('\\'); return j; })); } catch (Exception e) { N.Log("jogos: " + e.Message); }
-        return r.GroupBy(j => Chave(j.Pasta)).Select(g => g.First()).ToList();
+        return r.GroupBy(j => Chave(j.Pasta)).Select(g =>
+        {
+            var j = g.First(); var bom = g.FirstOrDefault(x => !x.PeloNome);
+            if (j.PeloNome && bom != null) { j.Nome = bom.Nome; j.PeloNome = false; }  // fica a origem da loja e o nome bonito do registro
+            return j;
+        }).ToList();
     }
 
     static readonly Regex NaoJogo = new Regex(@"redistributable|steamworks|proton|runtime|directx|vcredist|launcher|battle\.net|ea app|origin|ubisoft connect|uplay|epic games|riot client|benchmark|dedicated server|sdk|soundtrack|gamesave|vanguard|shader|anti ?cheat|battleye|easyanticheat", RegexOptions.IgnoreCase);
@@ -99,6 +105,23 @@ static class Jogos
         }
     }
 
+    /// Epic instalada por usuário (sem a pasta Manifests em ProgramData): as pastas da biblioteca "Epic Games".
+    static readonly Regex NaoJogoEpic = new Regex(@"^(launcher|directxredist|epiconlineservices|epic online services)$", RegexOptions.IgnoreCase);
+    static IEnumerable<Jogo> EpicPastas()
+    {
+        var bibs = new List<string> { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Epic Games"), @"C:\Program Files\Epic Games", @"C:\Program Files (x86)\Epic Games" };
+        foreach (var d in DriveInfo.GetDrives().Where(x => x.DriveType == DriveType.Fixed && x.IsReady)) bibs.Add(Path.Combine(d.RootDirectory.FullName, "Epic Games"));
+        foreach (var b in bibs.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Directory.Exists(b)) continue;
+            foreach (var g in Directory.GetDirectories(b))
+            {
+                var n = Path.GetFileName(g); if (NaoJogoEpic.IsMatch(n) || NaoJogo.IsMatch(n)) continue;
+                yield return new Jogo { Nome = Bonito(n), Pasta = g, Origem = "Epic Games", PeloNome = true };
+            }
+        }
+    }
+
     static IEnumerable<Jogo> Riot()
     {
         var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Riot Games", "Metadata");
@@ -132,7 +155,7 @@ static class Jogos
             foreach (var n in k.GetSubKeyNames()) using (var g = k.OpenSubKey(n))
             {
                 var p = g == null ? "" : Convert.ToString(g.GetValue("InstallDir") ?? "").Replace('/', '\\').TrimEnd('\\');
-                if (p != "") yield return new Jogo { Nome = Bonito(Path.GetFileName(p)), Pasta = p, Origem = "Ubisoft" };
+                if (p != "") yield return new Jogo { Nome = Bonito(Path.GetFileName(p)), Pasta = p, Origem = "Ubisoft", PeloNome = true };
             }
         }
     }
@@ -142,12 +165,15 @@ static class Jogos
         foreach (var d in DriveInfo.GetDrives().Where(x => x.DriveType == DriveType.Fixed && x.IsReady))
         {
             var x = Path.Combine(d.RootDirectory.FullName, "XboxGames"); if (!Directory.Exists(x)) continue;
-            foreach (var g in Directory.GetDirectories(x)) if (!NaoJogo.IsMatch(Path.GetFileName(g))) yield return new Jogo { Nome = Bonito(Path.GetFileName(g)), Pasta = g, Origem = "Xbox" };
+            foreach (var g in Directory.GetDirectories(x)) if (!NaoJogo.IsMatch(Path.GetFileName(g))) yield return new Jogo { Nome = Bonito(Path.GetFileName(g)), Pasta = g, Origem = "Xbox", PeloNome = true };
         }
     }
 
     // jogos de EA, Blizzard, Rockstar, Bethesda etc. pela lista de programas instalados do Windows
-    static readonly Regex Editora = new Regex(@"electronic arts|blizzard|activision|rockstar|bethesda|ubisoft|2k|bandai|capcom|square enix|sega|cd projekt|hoyoverse|mihoyo|krafton|wargaming|valve|riot|epic games|warner bros|thq|focus|paradox|devolver|kakao|nexon|garena|pubg", RegexOptions.IgnoreCase);
+    static readonly Regex Editora = new Regex(@"electronic arts|blizzard|activision|rockstar|bethesda|ubisoft|2k|bandai|capcom|square enix|sega|cd projekt|hoyoverse|mihoyo|krafton|wargaming|valve|riot|epic games|warner bros|thq|focus|paradox|devolver|kakao|nexon|garena|pubg|psyonix", RegexOptions.IgnoreCase);
+    // pasta de biblioteca de jogos: vale qualquer editora (menos a pasta do próprio launcher, ex.: AppData\Local\Epic Games\Launcher)
+    static readonly Regex PastaDeJogo = new Regex(@"\\(epic games|steamapps\\common|riot games|xboxgames)\\[^\\]+", RegexOptions.IgnoreCase);
+    static readonly Regex PastaDeLauncher = new Regex(@"\\appdata\\|\\epic games\\launcher(\\|$)", RegexOptions.IgnoreCase);
     static IEnumerable<Jogo> Registro()
     {
         foreach (var raiz in new[] { Registry.LocalMachine, Registry.CurrentUser })
@@ -159,7 +185,8 @@ static class Jogos
                     {
                         if (g == null) continue;
                         var nome = Convert.ToString(g.GetValue("DisplayName") ?? ""); var ed = Convert.ToString(g.GetValue("Publisher") ?? ""); var pasta = Convert.ToString(g.GetValue("InstallLocation") ?? "").Trim('"');
-                        if (nome == "" || pasta == "" || !Editora.IsMatch(ed) || NaoJogo.IsMatch(nome) || g.GetValue("SystemComponent") != null) continue;
+                        bool deJogo = PastaDeJogo.IsMatch(pasta) && !PastaDeLauncher.IsMatch(pasta);
+                        if (nome == "" || pasta == "" || !(Editora.IsMatch(ed) || deJogo) || NaoJogo.IsMatch(nome) || g.GetValue("SystemComponent") != null) continue;
                         yield return new Jogo { Nome = nome, Pasta = pasta.TrimEnd('\\'), Origem = ed };
                     }
                 }

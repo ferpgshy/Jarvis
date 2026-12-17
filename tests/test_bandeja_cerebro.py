@@ -34,3 +34,15 @@ class AbreOJarvis(unittest.TestCase):
         s.assertEqual([acoes.nome_da_fonte(a) for a in ("Brave", "brave.exe", "MSEdge", "Chrome", "")], ["Brave", "Brave", "Edge", "Chrome", "navegador"])
 
 if __name__ == "__main__": unittest.main()
+
+
+class JogosDaLoja(unittest.TestCase):
+    """Jogos da Epic/Steam (que não ficam no Menu Iniciar) abrem pela própria loja: "abre o rocket league"."""
+    def test_rocket_pela_epic(self):
+        import acoes
+        velho = dict(acoes.APPS)
+        try:
+            acoes.APPS.clear(); acoes.APPS[acoes.norm("Rocket League")] = ("Rocket League", "com.epicgames.launcher://apps/x:y:Sugar?action=launch&silent=true")
+            app = acoes.acha_app(acoes.norm("rocket league"))
+            self.assertTrue(app and app[1].startswith("com.epicgames.launcher://") and "action=launch" in app[1])
+        finally: acoes.APPS.clear(); acoes.APPS.update(velho)

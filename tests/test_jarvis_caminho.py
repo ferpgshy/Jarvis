@@ -171,3 +171,16 @@ class QualMusica(unittest.TestCase):
         J.falar = lambda t: None; J.ilha = None
         try: self.assertEqual(J._qual_musica(), "Essa é Música, de Artista.")
         finally: acoes.musica_info, reconhecer.reconhecer, reconhecer.disponivel, J.falar, J.ilha = velhos
+
+
+class AvisoTemperatura(unittest.TestCase):
+    def test_ilha_some_depois_do_aviso(self):
+        import time
+        chamadas = []
+        class IlhaFalsa:
+            def ocioso(s, d): chamadas.append(d)
+        velhos = (J.falar, J.ilha); J.falar = lambda t: None; J.ilha = IlhaFalsa()
+        try:
+            J.aviso_temperatura("Atenção: o processador chegou a 91 graus."); time.sleep(0.8)
+            self.assertEqual(chamadas, [4])
+        finally: J.falar, J.ilha = velhos
