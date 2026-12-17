@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.106
+- Corrigido: com o launcher aberto, o Jarvis reiniciava várias vezes (a ilha mostrava "Jarvis online" de novo). O launcher regravava a configuração sem mudar nada, e a aba Jogos regravava a lista a cada busca. Agora ele só grava o que mudou, e a lista de jogos entra no Jarvis na hora, sem reiniciar.
+
 ## 1.0.105
 - A voz do Jarvis em qualquer PC: chegou a versão leve, que roda na CPU (cada frase em menos de 0,2 s). Ela foi treinada a partir da voz completa, falando 2.021 frases, então soa como ela. Agora o Jarvis tem uma voz só: a leve na CPU, ou com jogo aberto, e a completa na placa NVIDIA quando ela está livre.
 

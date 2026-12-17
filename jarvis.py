@@ -544,13 +544,27 @@ def reiniciar_jarvis():
     sys.exit(0)
 
 _versao, _visto = None, 0.0
+SEM_REINICIO = {"jogos", "modelos_baixados"}  # o launcher grava isso (aba Jogos, limpeza) e o Jarvis só atualiza na memória
+_versao_cfg = None
+
 def codigo_mudou():
-    """Confere a cada 3 s se algum .py ou o config.json mudou desde que o Jarvis abriu."""
-    global _versao, _visto
+    """Confere a cada 3 s se algum .py ou o config.json mudou desde que o Jarvis abriu. Na config, só reinicia se mudou algo
+    que pede reinício: a lista de jogos e os modelos baixados (que o launcher grava sozinho) entram na hora, sem reiniciar."""
+    global _versao, _visto, _versao_cfg
     if time.time() - _visto < 3: return False
-    _visto = time.time(); v = max(p.stat().st_mtime for p in [*AQUI.glob("*.py"), AQUI / "config.padrao.json", caminhos.CONFIG_USUARIO] if p.exists())
-    if _versao is None: _versao = v
-    return v != _versao
+    _visto = time.time(); v = max(p.stat().st_mtime for p in [*AQUI.glob("*.py"), AQUI / "config.padrao.json"] if p.exists())
+    c = caminhos.CONFIG_USUARIO.stat().st_mtime if caminhos.CONFIG_USUARIO.exists() else 0.0
+    if _versao is None: _versao, _versao_cfg = v, c
+    if v != _versao: return True
+    if c == _versao_cfg: return False
+    _versao_cfg = c
+    try: novo = caminhos.config()
+    except Exception: return False
+    for k in SEM_REINICIO:
+        if k in novo: CFG[k] = novo[k]
+    mudou = sorted(k for k in set(novo) | set(CFG) if k not in SEM_REINICIO and novo.get(k) != CFG.get(k))
+    if mudou: print("[config] mudou:", ", ".join(mudou[:6]))
+    return bool(mudou)
 
 def status(n_apps, mic_nome):
     """Linhas do painel de abertura: (rótulo, valor, ok)."""

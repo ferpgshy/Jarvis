@@ -1,6 +1,6 @@
 """Caminho do "Ei Jarvis" (mutar a call, avisos pra ilha e núcleo) sem microfone: pega erro como o da 1.0.39,
 em que mutar a call chamava a si mesmo e o Jarvis caía a cada "Ei Jarvis"."""
-import os, sys, tempfile, unittest
+import os, pathlib, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["JARVIS_DADOS"] = tempfile.mkdtemp(); sys.argv = ["jarvis.py", "--texto"]
 import jarvis as J, acoes
@@ -184,3 +184,21 @@ class AvisoTemperatura(unittest.TestCase):
             J.aviso_temperatura("Atenção: o processador chegou a 91 graus."); time.sleep(0.8)
             self.assertEqual(chamadas, [4])
         finally: J.falar, J.ilha = velhos
+
+
+class ConfigSemReinicio(unittest.TestCase):
+    """O launcher grava a lista de jogos (e os modelos baixados) sem o Jarvis reiniciar; o resto da config ainda reinicia."""
+    def test_jogos_nao_reinicia(self):
+        import json, time, caminhos, tempfile
+        from unittest import mock
+        arq = pathlib.Path(tempfile.mkdtemp()) / "config.json"  # nunca a config de verdade
+        patch = mock.patch.object(caminhos, "CONFIG_USUARIO", arq); patch.start(); self.addCleanup(patch.stop)
+        velho = dict(J.CFG); self.addCleanup(lambda: (J.CFG.clear(), J.CFG.update(velho)))
+        base = {}
+        arq.write_text(json.dumps(base), "utf-8"); J.CFG.clear(); J.CFG.update(caminhos.config())
+        J._versao = None; J._visto = 0; J.codigo_mudou()
+        import os; t0 = arq.stat().st_mtime
+        arq.write_text(json.dumps({**base, "jogos": [{"nome": "Rocket", "pasta": "C:\\\\x", "ativo": True}]}), "utf-8"); os.utime(arq, (t0 + 5, t0 + 5)); J._visto = 0
+        self.assertFalse(J.codigo_mudou()); self.assertEqual(J.CFG["jogos"][0]["nome"], "Rocket")
+        arq.write_text(json.dumps({**base, "jogos": J.CFG["jogos"], "sensibilidade": 0.123}), "utf-8"); os.utime(arq, (t0 + 10, t0 + 10)); J._visto = 0
+        self.assertTrue(J.codigo_mudou())

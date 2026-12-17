@@ -279,7 +279,9 @@ static class N
     public static void SalvarConfig(string chave, object valor)
     {
         Directory.CreateDirectory(Dados);
-        var c = LerConfig(); c[chave] = valor;
+        var c = LerConfig(); var js = new JavaScriptSerializer();
+        if (c.ContainsKey(chave) && js.Serialize(c[chave]) == js.Serialize(valor)) return;  // igual: não regrava (cada gravação faz o Jarvis conferir a config)
+        c[chave] = valor;
         File.WriteAllText(Path.Combine(Dados, "config.json"), new JavaScriptSerializer().Serialize(c), new UTF8Encoding(false));
         Log("config: " + chave + " = " + valor);
     }
