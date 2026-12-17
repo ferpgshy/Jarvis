@@ -205,6 +205,8 @@ def _trabalhador(tubo):
                 tubo.send(("texto", r))
             elif ordem == "transcrever":  # conferência do "Jarvis" em português: só o texto de um trecho curto
                 tubo.send(("texto", o.texto(np.frombuffer(dado, np.int16).astype(np.float32) / 32768)))
+            elif ordem == "soltar_placa":  # jogo abriu (Misto): fecha a voz da placa e devolve a memória dela na hora
+                tinha = f.placa.ativa(); f.placa.parar(); tubo.send(("ok", tinha))
             elif ordem == "preparar_voz":  # carrega a voz em paralelo enquanto a pessoa ainda fala: a resposta sai sem esperar o modelo
                 threading.Thread(target=f.preparar, daemon=True).start()
             elif ordem == "falar":
@@ -456,6 +458,14 @@ class Voz:
         with s.trava: s._liga(); s.tubo.send(("preparar_voz", None))
     def desligar(s):
         if s.proc: s.proc.kill(); s.proc.join(); s.tubo.close(); s.proc = None
+    def soltar_placa(s):
+        """Fecha a voz da placa (se estiver aberta) sem esperar: falando agora, tenta de novo na próxima conferida. True = liberou memória."""
+        if not s.proc or not s.trava.acquire(blocking=False): return False
+        try:
+            s.tubo.send(("soltar_placa", None)); r = s.tubo.recv() if s.tubo.poll(10) else ("erro", "sem resposta")
+            return r[0] == "ok" and bool(r[1])
+        except Exception: return False
+        finally: s.trava.release()
     def descarregar_se_parado(s, minutos):
         if s.proc and time.time() - s.usado > minutos * 60 and s.trava.acquire(blocking=False):
             try: s.desligar()

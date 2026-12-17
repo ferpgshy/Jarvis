@@ -90,6 +90,18 @@ def modelo(cfg):
     """Um modelo só (config "modelo_local": qwen3.5:4b padrão, ou o 9b se a pessoa escolher no launcher), na placa ou na CPU."""
     return cfg["modelo_local"]
 
+def soltar_placa():
+    """Tira da placa a IA que o servidor do Jarvis deixou carregada (keep_alive 0 = descarrega já). Só mexe no servidor do Jarvis
+    (porta própria). Devolve os modelos que saíram. A próxima pergunta carrega de novo, já na CPU (opcoes -> num_gpu 0)."""
+    try: carregados = requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", [])
+    except Exception: return []
+    saiu = []
+    for m in carregados:
+        if (m.get("size_vram") or 0) > 0:
+            try: requests.post(OLLAMA + "/api/generate", timeout=10, json={"model": m["name"], "keep_alive": 0}); saiu.append(m["name"])
+            except Exception: pass
+    return saiu
+
 def opcoes(cfg, **o):
     """Opções do Ollama: na CPU, nenhuma camada na placa (num_gpu 0) e 6 núcleos; na placa, o Ollama põe tudo nela."""
     base = {"num_ctx": 4096} if usa_gpu(cfg) else {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096}

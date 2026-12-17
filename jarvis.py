@@ -467,6 +467,22 @@ def _continua(frase, cmds):
     if u["acao"] == "ar" and u["args"].get("cmd") in ("temp", "mais", "menos"): return [("ar", {"cmd": "mais" if sobe else "menos"})]
     return cmds
 
+# ---------- placa de vídeo: jogo abriu, o Jarvis sai dela na hora ----------
+def vigia_placa(intervalo=10):
+    """Misto: a IA e a voz da placa ficavam carregadas na placa (até 10 min) quando um jogo abria, porque só o PRÓXIMO pedido ia pra CPU.
+    A cada 10 s: com jogo da lista, jogo em tela cheia ou outra IA (se a opção pede), tira as duas da placa. Leve: lista de processos."""
+    import placa
+    while not SAIR.is_set():
+        time.sleep(intervalo)
+        try:
+            cfg = CFG
+            if placa.modo(cfg) != "misto": continue
+            motivo = acoes.em_jogo() and "jogo em tela cheia" or placa.jogo_aberto(cfg) or placa.outra_ia(cfg)
+            if not motivo: continue
+            v = globals().get("voz"); ia = cerebro.soltar_placa(); fala = v.soltar_placa() if v else False
+            if ia or fala: print(f"[placa] {motivo if isinstance(motivo, str) else 'jogo'} aberto: tirei da placa " + " e ".join((["a IA"] if ia else []) + (["a voz"] if fala else [])) + " (a próxima resposta vai pela CPU)")
+        except Exception as e: print("[placa] vigia:", repr(e))
+
 # ---------- um Jarvis só ----------
 _MUTEX = None
 def um_jarvis_so():
@@ -655,7 +671,7 @@ def calibrar(wake):
 def main():
     global voz, ilha
     codigo_mudou()  # marca a versão do código que está rodando
-    if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start()
+    if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start(); threading.Thread(target=vigia_placa, daemon=True, name="vigia-placa").start()
     n_apps = acoes.iniciar(CFG, falar) if not CALIBRAR else 0  # calibrar não precisa da lista de programas
     if n_apps and not CFG.get("atalhos_voz") and not CFG.get("atalhos_preset"):  # 1ª vez: "clipa" e "grava" já prontos pro app de clipe instalado
         global _versao, _visto

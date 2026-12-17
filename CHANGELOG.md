@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.113
+- Corrigido: no modo Misto, abrir um jogo não tirava da placa a IA e a voz que já estavam carregadas (ficavam lá até 10 minutos, uns 3,5 GB da IA). Agora o Jarvis confere a cada 10 s e, com jogo aberto, tira as duas da placa na hora; a próxima resposta vai pela CPU. Testado com o Valorant aberto: a placa caiu de 6,9 GB para 3,3 GB usados.
+
 ## 1.0.112
 - Cotação de verdade: "quanto tá o dólar?", "100 dólares em reais", "50 reais em euro", "quanto tá o bitcoin?". Antes a IA chutava ("em torno de 5,00" com o dólar a 5,66).
 - A IA não inventa mais: valor do dia (preço, placar, notícia) ela não chuta, diz que não tem e oferece pesquisar no Google, e o "sim" pesquisa de verdade (antes ela dizia que buscou e inventava outro número). Pergunta de fato só com o resumo da Wikipédia; sem texto que sirva, "não sei". Curiosidade sai de artigo destacado da Wikipédia. Filme, música e livro indicados são conferidos antes de falar. Frases de "já pesquisei", "vou te avisar" são cortadas.

@@ -107,6 +107,7 @@ def jogo_aberto(cfg, abertos=None, nomes=None):
     for exe in (abertos if abertos is not None else _abertos()):
         for pasta, nome in pastas:
             if exe.startswith(pasta): return nome or True
+    if nomes is None and abertos is not None: nomes = {os.path.basename(e).lower() for e in abertos}  # lista dada (testes): só ela, nunca o PC de verdade
     if nomes is None: _abertos(); nomes = {n for _, n in _ABERTOS[2]}
     for pasta, nome in pastas:
         if nomes & _exes_da_pasta(pasta): return nome or True

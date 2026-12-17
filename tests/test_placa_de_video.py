@@ -69,3 +69,25 @@ class Modos(unittest.TestCase):
         self.assertFalse(placa.usar({"processamento": "cpu"}, em_jogo=False, ler=lambda: (0, 12.0)))
 
 if __name__ == "__main__": unittest.main()
+
+
+class SaiDaPlacaComJogo(unittest.TestCase):
+    """Misto: jogo abriu -> a IA e a voz que já estavam carregadas saem da placa na hora (antes ficavam até 10 min)."""
+    def test_solta_a_ia(self):
+        ps = mock.Mock(); ps.json.return_value = {"models": [{"name": "qwen3.5:4b", "size_vram": 3_000_000_000}, {"name": "cpu:1b", "size_vram": 0}]}
+        with mock.patch("requests.get", return_value=ps), mock.patch("requests.post") as post:
+            self.assertEqual(cerebro.soltar_placa(), ["qwen3.5:4b"])
+        post.assert_called_once(); self.assertEqual(post.call_args.kwargs["json"], {"model": "qwen3.5:4b", "keep_alive": 0})
+
+    def test_vigia(self):
+        import jarvis as J
+        voz = mock.Mock(); voz.soltar_placa.return_value = True; chamadas = []
+        def para(*a):
+            chamadas.append(1)
+            if len(chamadas) > 1: J.SAIR.set()
+        with mock.patch.dict(J.CFG, {"processamento": "misto"}), mock.patch.object(J, "voz", voz, create=True), \
+             mock.patch.object(J.acoes, "em_jogo", return_value=False), mock.patch.object(placa, "jogo_aberto", return_value="VALORANT"), \
+             mock.patch.object(J.cerebro, "soltar_placa", return_value=["qwen3.5:4b"]) as solta, mock.patch.object(J.time, "sleep", para):
+            try: J.vigia_placa()
+            finally: J.SAIR.clear()
+        solta.assert_called(); voz.soltar_placa.assert_called()
