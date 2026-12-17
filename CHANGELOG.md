@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.100
+- Os modelos da IA agora se chamam Rápida (4b) e Inteligente (9b) no launcher.
+
 ## 1.0.99
 - Cérebro (Configurações do launcher): escolha a IA 4b (leve, o padrão) ou a 9b (mais esperta, 6,6 GB), valendo pra CPU e placa. O launcher mantém só a escolhida no disco e apaga a outra depois que a nova estiver pronta.
 - O modo Misto virou o padrão: usa a placa NVIDIA quando ela está livre. Sem placa NVIDIA, fica tudo na CPU e nada da placa é baixado.

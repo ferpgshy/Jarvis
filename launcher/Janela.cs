@@ -1039,7 +1039,7 @@ class Janela : Form
             var bMod = NovoBotao(bProc.Parent, "", Botao.Estilo.Normal, bProc.Left - S(6) - S(112), bProc.Top, S(112), bProc.Height, 9); bMod.BringToFront();
             string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
             Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
-            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.ModeloAtual() == N.MODELO_IA_GRANDE ? "IA 9b (esperta)" : "IA 4b (leve)"; bMod.Invalidate(); };
+            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.ModeloAtual() == N.MODELO_IA_GRANDE ? "Inteligente (9b)" : "Rápida (4b)"; bMod.Invalidate(); };
             Action prepara = () =>  // baixa o que falta (se falta) e apaga o que deixou de ser usado
             {
                 if (ocupado || !N.Instalado()) return;
@@ -1061,8 +1061,8 @@ class Janela : Form
             {
                 var novo = N.ModeloAtual() == N.MODELO_IA_GRANDE ? N.MODELO_IA : N.MODELO_IA_GRANDE;
                 var texto = novo == N.MODELO_IA_GRANDE
-                    ? "Trocar pra IA 9b (mais esperta)? Ela baixa 6,6 GB e, na CPU, responde bem mais devagar. A IA 4b é apagada depois que a 9b estiver pronta."
-                    : "Voltar pra IA 4b (leve)? Ela baixa 3,3 GB se precisar, e a IA 9b é apagada depois que a 4b estiver pronta.";
+                    ? "Trocar pra IA Inteligente (9b)? Ela entende melhor, mas baixa 6,6 GB e, na CPU, responde bem mais devagar. A Rápida (4b) é apagada depois que a Inteligente estiver pronta."
+                    : "Voltar pra IA Rápida (4b)? Ela baixa 3,3 GB se precisar, e a Inteligente (9b) é apagada depois que a Rápida estiver pronta.";
                 if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 N.SalvarConfig("modelo_local", novo); mostraProc(); prepara();
             };
