@@ -84,7 +84,9 @@ def _artista_som(t):
     return som(t).strip()
 
 def _mesmo_artista(dito, nome):
-    """"mc tt" é "Menor Teteu"? Pelo som, ou o nome dele começa com o que foi soletrado."""
+    """"mc tt" é "Menor Teteu"? Pelo som, ou o nome dele começa com o que foi soletrado. "21 savage e metro booming": vale qualquer um dos dois."""
+    if re.search(r" (?:e|com|and|feat|ft) ", dito) and fuzz.ratio(som(dito), som(nome)) < 80:
+        return any(_mesmo_artista(d, nome) for d in re.split(r" (?:e|com|and|feat|ft) ", dito) if d.strip())
     a, b = _artista_som(dito), _artista_som(nome)
     if not a or not b: return False
     return fuzz.ratio(a, b) >= 80 or (len(a) >= 2 and b.replace(" ", "").startswith(a.replace(" ", ""))) or a in b.split()

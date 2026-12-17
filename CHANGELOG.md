@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 1.0.112
+- Cotação de verdade: "quanto tá o dólar?", "100 dólares em reais", "50 reais em euro", "quanto tá o bitcoin?". Antes a IA chutava ("em torno de 5,00" com o dólar a 5,66).
+- A IA não inventa mais: valor do dia (preço, placar, notícia) ela não chuta, diz que não tem e oferece pesquisar no Google, e o "sim" pesquisa de verdade (antes ela dizia que buscou e inventava outro número). Pergunta de fato só com o resumo da Wikipédia; sem texto que sirva, "não sei". Curiosidade sai de artigo destacado da Wikipédia. Filme, música e livro indicados são conferidos antes de falar. Frases de "já pesquisei", "vou te avisar" são cortadas.
+- Escolha ("pizza ou hambúrguer?") vira uma frase de gosto, sem característica inventada; piada continua liberada.
+- Pedaço solto ("meu Deus.", "seis vezes.") agora é "Não entendi", em vez de a IA puxar assunto.
+- "Beleza, mano. Valeu." encerra o papo, e "pode ir embora" no meio do papo só encerra a conversa (antes desligava o Jarvis).
+- "toca Running de 21 Savage e Metro Boomin" toca a música (com dois artistas, basta um bater).
+
 ## 1.0.111
 - O launcher sabe direito se o Jarvis está acordado: agora tem também o estado "Acordando…" (abrindo ou reiniciando), e ele não mostra mais "Dormindo/Acordar" por alguns segundos quando o Jarvis só está reiniciando.
 - Com o Jarvis acordado, o botão grande vira "Fechar o launcher" (antes era "Abrir", que só fazia a ilha mostrar "Já estou rodando").

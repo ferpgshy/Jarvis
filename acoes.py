@@ -588,7 +588,8 @@ def reuniao(espera=25.0):
     if viu_meet: return "Abri a reunião no navegador, mas não consegui pegar o link. Copia da barra de endereço."
     return "Abri o Meet, mas não peguei o link. Se ele pediu login, entra na sua conta Google e me pede de novo."
 
-FUNCOES = {"reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
+import cambio
+FUNCOES = {"cotacao": cambio.cotacao, "reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
            "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "sensor": sensores.comando, "nota": notas.comando, "area": area, "arquivo": arquivos.comando, "diario": diario.comando, "spike": spike.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 

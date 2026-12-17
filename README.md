@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`5DB8B4324907FC3A75600F423DDF99736B34BF6AF57C4BF25E021458D2714F0B` (versão 1.0.111)<!--/sha-->
+<!--sha-->`8AA83F8CA96117BEFEF05544AE8D82577E755323F7E666D09CA3B9DE8932A6AB` (versão 1.0.112)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -55,6 +55,8 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Interromper:** chame "Ei Jarvis" enquanto ele pensa ou fala e ele corta na hora pra te ouvir. "Esquece", "para de falar", "chega" e "cancela" param o que ele estiver fazendo.
 - **Reunião:** "cria uma reunião" abre um Meet novo e deixa o link copiado (Ctrl+V cola).
 - **Contas:** "quanto é 32 vezes 1500", "15% de 200", "seno de 30" respondem na hora. Conta mais difícil (equação, derivada, integral, limite, juros) vai pra IA, que monta a expressão; quem calcula é o Jarvis, sem chute.
+- **Cotação de verdade:** "quanto tá o dólar?", "100 dólares em reais", "50 reais em euro", "quanto tá o bitcoin?": vem na hora da AwesomeAPI (e, se ela cair, da referência do dia do open.er-api), grátis e sem chave. Dólar, euro, libra, peso argentino, iene, franco, yuan, dólar canadense e australiano, bitcoin e ethereum. Sem internet ele diz que não conseguiu ver: nunca chuta.
+- **Não inventa:** valor que muda (preço, placar, notícia) não vai pra IA: ele diz que não tem o número certo e pergunta se pode pesquisar no Google; o "sim" abre a pesquisa de verdade. Pergunta de fato ("quem ganhou a Copa de 2002?", "o que é Ouroboros?") é respondida só com o resumo da Wikipédia; sem texto que sirva, ele diz que não sabe. Curiosidade sai de um artigo destacado da Wikipédia, e nome de filme, música ou livro indicado é conferido lá antes de ele falar. Ele nunca diz que pesquisou ou que vai avisar depois.
 - **Relógio:** "timer de 5 minutos pro miojo", "quanto falta?", "pausa o timer", "adiciona 2 minutos no timer". "Me acorda às 7", "alarme de segunda a sexta às 6", "alarme todo dia às 7"; quando tocar, "soneca" ou "mais 5 minutos" adiam e "ok" ou "desliga o alarme" param. "Me lembra às 3 de ligar pro João", "me lembra de tirar a pizza em 15 minutos". Cronômetro: "inicia o cronômetro", "marca uma volta", "quanto tempo passou?", "para o cronômetro", "zera". "Quais alarmes eu tenho?" lista tudo. Timers e alarmes continuam marcados se o Jarvis fechar ou atualizar.
 - **Contagem na ilha:** com timer ou cronômetro rodando, a ilha mostra o tempo no topo da tela, até por cima do jogo (dá pra desligar: `contagem_na_ilha` na config).
 - **Anotações:** "anota: comprar ração", "o que eu anotei?", "apaga a última anotação", "apaga a anotação do boleto". Ficam em `dados/notas.json`.

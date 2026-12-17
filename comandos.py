@@ -371,6 +371,12 @@ def atalho_de_voz(texto, atalhos):
     return None
 
 _CONVERSA = r"(?:mas|e|ele|ela|eles|elas|a gente|nos|tipo|entao|ai|pois|porque|pq|sei la|nossa|caramba|caraca|cara|mano|kkk+|ha(?:ha)+|rs+|ne|ta|tá|vai|vamo|bora|aquele|aquela|isso|esse|essa|eu (?!quero|queria|preciso|gostaria))\b"
+def fragmento(texto):
+    """Pedaço curto sem pedido nem pergunta ("meu Deus.", "seis vezes.", "Fiz. Cal"): não vale chamar a IA (ela inventava assunto)."""
+    t = norm(texto)
+    if texto.strip().endswith("?") or len(t.split()) > 3 or re.search(r"\b(?:obrigad\w*|valeu|vlw|nada|deixa|esquece|ok|beleza|blz|tchau|falou|show|fechou|top)\b", t): return False
+    return not re.match(r"(?:oi|ola|e ai|eai|bom dia|boa tarde|boa noite|tudo bem|tudo certo|beleza|salve|fala|me|conta|faz|cria|explica|ajuda|quem|qual|quanto|como|onde|quando|por que|o que|que)\b", t)
+
 def parece_pedido(texto):
     """Sem regra nenhuma, isto ainda é um pedido pro Jarvis? "Mas é um nome americano, né?" (conversa com outra pessoa) não é: não chama a IA."""
     t = norm(texto)
@@ -404,7 +410,9 @@ def interpretar(texto, correcoes=None):
 def _interpretar(texto, correcoes=None):
     ag = agente(texto)
     if ag: return [ag]
-    import conta
+    import cambio, conta
+    r = cambio.regra(texto)  # "quanto tá o dólar?", "100 dólares em reais": cotação de verdade, nunca a IA
+    if r: return [r]
     r = conta.calcula(texto)  # "quanto é 32 vezes 1 milhão", "seno de 30": na hora, sem IA
     if r: return [("responder", {"texto": r})]
     t = norm(texto)

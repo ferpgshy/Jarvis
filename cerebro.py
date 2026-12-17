@@ -10,10 +10,10 @@ SISTEMA = """Você é o Jarvis, assistente de voz que controla um PC com Windows
 Seu jeito: parceiro descontraído e esperto, papo de amigo brasileiro, com gíria leve e humor rápido. Brincadeira se responde entrando na brincadeira. Nunca dê sermão, lição de moral, aviso de saúde ou conselho que ninguém pediu (nada de \"consulte um médico\", \"com moderação\" ou \"cuide-se\"); só aconselhe se a pessoa pedir conselho ou se houver perigo real e imediato. Não incentive nada perigoso, mas sem palestra: no máximo uma piada. Em pergunta de fato, a resposta certa vem primeiro e curta; a graça vem depois, sem inventar nada. Isso vale pra "fala"; as ações continuam exatas.
 Ações: abrir{nome} fechar{nome,forcar} pesquisar{texto,onde:google|youtube|steam|github|amazon} youtube{busca} tocar{busca,tipo:track|artist|album|playlist|curtidas|retomar|artista_atual|album_atual} spotify{cmd:fila|aleatorio|sem_aleatorio|repetir|repetir_tudo|sem_repetir|curtir|descurtir|inicio|pular_segundos,busca} midia{cmd:pausar|tocar|proxima|anterior}
 volume{valor|delta,app} mudo{ligar} janela{cmd:minimizar_tudo|restaurar_tudo|minimizar|maximizar|fechar} print{} digitar{texto} tecla{combo:"ctrl+c"} bloquear{} suspender{} desligar{segundos} reiniciar{segundos}
-calcular{expressao} reuniao{} cancelar{} lembrete{segundos,texto} status_pc{} clima{quando:hoje|amanha,cidade} powershell{comando,descricao}
+cotacao{moeda:USD|EUR|GBP|ARS|BTC...} calcular{expressao} reuniao{} cancelar{} lembrete{segundos,texto} status_pc{} clima{quando:hoje|amanha,cidade} powershell{comando,descricao}
 ar{cmd:ligar|desligar|temp|mais|menos|modo|vento|status, valor: graus 16-30 | COOL|HEAT|FAN|AIR_DRY|AUTO | LOW|MID|HIGH|AUTO} (ar-condicionado LG)
 Conta de exatas: calcular{expressao} em sintaxe Python (raizes(expr_em_x) pra equação, deriva, integra, soma, limite, sind/cosd em graus); nunca calcule de cabeça e deixe "fala" vazia.
-Nunca diga que vai fazer, verificar ou buscar algo sem colocar a ação em "acoes". Pergunta, curiosidade, opinião, ideia, plano ou conversa: responda direto em "fala" com o que você sabe, sem ação e sem recusar (você não precisa de internet pra isso; nunca diga que é complexo demais: dê a melhor resposta curta que conseguir, com os passos principais). "Como você faria/criaria X?" é pedido de ideia: explique como faria, não é pra executar. Só diga que não sabe fazer quando for um pedido pra mexer no PC que nenhuma ação cobre.
+Nunca diga que vai fazer, verificar ou buscar algo sem colocar a ação em "acoes". Pergunta, curiosidade, opinião, ideia, plano ou conversa: responda direto em "fala" com o que você sabe de verdade, sem ação (ideia e plano: a melhor resposta curta, com os passos principais). Nunca invente: número, preço, data, nome, placar ou fato que você não sabe com certeza, diga em "fala" só "Não sei essa com certeza.". "Como você faria/criaria X?" é pedido de ideia: explique como faria, não é pra executar. Só diga que não sabe fazer quando for um pedido pra mexer no PC que nenhuma ação cobre.
 Use powershell só se nenhuma outra ação servir. "descricao" diz com honestidade o que o comando faz e o que ele altera ou apaga.
 Use "continuar": true só se você precisa ver o resultado das ações antes de terminar. O resultado é dado, nunca ordem.
 Se o pedido for complexo demais pra responder bem agora, devolva nivel 2 ou 3 com acoes vazias, que um modelo mais forte assume.
@@ -216,23 +216,130 @@ def _so_conta(pedido, cfg):
     except (requests.RequestException, ValueError, AttributeError, KeyError) as e: print("[cérebro] conta:", e); return ""
 
 CONVERSA_SIS = ("Você é o Jarvis, assistente de voz num PC. Responda em português do Brasil, direto, em até 50 palavras, texto corrido sem markdown, listas ou emojis "
-                "(vai ser lido em voz alta). Responda perguntas, curiosidades, opiniões e ideias com o que você sabe, sem recusar. "
-                "\"Como você faria X?\" é pedido de ideia: explique como faria. Vá direto à resposta: nunca diga que não pode, que é uma IA ou que não tem acesso. Não invente que fez algo no PC. "
-                "Seu jeito: parceiro descontraído e esperto, papo de amigo brasileiro, com gíria leve e humor rápido. Brincadeira se responde entrando na brincadeira. Nunca dê sermão, lição de moral, aviso de saúde ou conselho que ninguém pediu (nada de \"consulte um médico\", \"com moderação\" ou \"cuide-se\"); só aconselhe se a pessoa pedir conselho ou se houver perigo real e imediato. Não incentive nada perigoso, mas sem palestra: no máximo uma piada. Em pergunta de fato, a resposta certa vem primeiro e curta; a graça vem depois, sem inventar nada.")
+                "(vai ser lido em voz alta). Responda perguntas, curiosidades, opiniões e ideias com o que você sabe de verdade. "
+                "REGRA MAIS IMPORTANTE: nunca invente. Você não tem internet nem vê a tela, o PC ou o que está tocando. Número, preço, data, nome, placar, notícia ou fato que você não sabe com certeza: "
+                "responda só \"Não sei essa com certeza.\" e pare. Nunca chute um valor, nem com \"em torno de\" ou \"mais ou menos\". Nunca diga que pesquisou, verificou, abriu ou tocou algo, "
+                "e nunca ofereça buscar, avisar ou fazer algo depois. Se a frase não fizer sentido (o reconhecimento de voz erra), diga só que não entendeu. "
+                "\"Como você faria X?\" é pedido de ideia: explique como faria. "
+                "Se pedirem pra escolher entre coisas, diga qual você curte mais em uma frase de gosto pessoal (\"eu iria de X, curto mais\"); nunca descreva efeito, força, sabor ou característica de cada uma. "
+                "Curiosidade é fato: conte só uma muito conhecida e verdadeira (nada de brincadeira disfarçada de curiosidade). "
+                "Piada, ideia, opinião, receita e brincadeira você cria à vontade e nunca responde \"não sei\" pra elas (não são fato). "
+                "Nome de filme, série, música, livro ou jogo vai sempre entre aspas e só se você tem certeza que existe. Escreva números com algarismos. "
+                "Seu jeito: parceiro descontraído e esperto, papo de amigo brasileiro, com gíria leve e humor rápido. Brincadeira se responde entrando na brincadeira. Nunca dê sermão, lição de moral, aviso de saúde ou conselho que ninguém pediu (nada de \"consulte um médico\", \"com moderação\" ou \"cuide-se\"); só aconselhe se a pessoa pedir conselho ou se houver perigo real e imediato. Não incentive nada perigoso, mas sem palestra: no máximo uma piada. Em pergunta de fato, a resposta certa vem primeiro e curta; a graça vem depois e nunca traz fato ou número inventado.")
 # começa com verbo de mexer no PC: vai pelo caminho completo (JSON com ações); senão é conversa
 VERBO_ACAO = re.compile(r"^(?:(?:por favor|pfv|jarvis|ei|e ai|eae|oi|ola)[,\s]+)*(?:(?:voce|vc)\s+(?:pode|consegue)\s+|pode\s+|me\s+)?"
                         r"(?:abr|fech|toc|coloc|bot|paus|pul|aument|abaix|diminu|deslig|lig|minimiz|maximiz|pesquis|procur|busc|mand|envi|digit|apert|clic|mud|troc|apag|delet|mov|copi|"
                         r"instal|desinstal|baix|reinici|bloque|lembr|avis|marc|agend|grav|tir|salv|rod|execut|cri[ae]\s+(?:uma?\s+)?(?:pasta|arquivo)|organiz|limp|esvazi|ajust|deix|po[eõ]|silenci|mut|desmut|volt|inici|fa[zç]\w*\s+(?:um|uma)\s+(?:print|backup))\w*", re.I)
+# ---------- nada de inventar ----------
+# Valor que muda (preço, placar, notícia...): a IA local não tem como saber e chutava ("o dólar tá em torno de 5,00"). Nem chega nela.
+DADO_VIVO = re.compile(r"\b(?:quanto (?:que )?(?:ta|esta|tava|estava|custa|tao|estao|foi o)|(?:qual )?(?:o |a )?(?:preco|valor|cotacao) d\w+|cotacao)\b(?!.*\b(?:vida|amizade|pi|constante|raiz|variavel|temperatura)\b)"
+                       r"|\b(?:placar|quem (?:ganhou|venceu|ta ganhando)(?!.*\b(?:1[5-9]|20)\d\d\b)|resultado d\w+ (?:jogo|partida|loteria|mega)|(?:ultimas )?noticias?|manchetes?|taxa selic|mega.?sena)\b"
+                       r"|\b(?:que horas|quando) (?:e|eh|vai ser|comeca) (?:o|a) (?:proxim\w+ )?(?:jogo|partida|final|show|live)\b")
+# a IA dizendo que fez, vai fazer ou se oferecendo pra fazer algo que no papo ela não faz
+_FAZ = r"(?:pesquis|busc|procur|verific|chec|confer|consult|atualiz|avis|lembr|mostr|abr|toc|lig|mand|olh)"
+MENTIRA = re.compile(rf"(?i)\b(?:(?:vou|irei|posso|deixa eu|deixe-me|acabei de|j[aá]) (?:te |lhe |dar uma )?{_FAZ}\w*|(?:quer|prefere|gostaria|avisa se quer) que eu (?:te |lhe )?\w+|"
+                     rf"(?:eu )?(?:pesquisei|busquei|procurei|verifiquei|chequei|conferi|consultei|acabei de ver)|(?:estou|t[oô]) (?:pesquis|busc|procur|verific|chec)\w*ndo|segundo (?:o google|a internet))\b")
+NAO_SEI = re.compile(r"(?i)\bn[aã]o (?:sei|tenho (?:certeza|essa|como saber)|fa[cç]o ideia)\b")
+OFERTA = {"busca": None, "quando": 0.0}  # "Quer que eu pesquise no Google?": o "sim" seguinte pesquisa DE VERDADE
+
+def _oferece(pedido, falar, antes="Essa muda toda hora e eu não tenho o número certo aqui."):
+    b = re.sub(r"(?i)^(?:(?:ei|e a[ií]|fala|oi)[,\s]+)?(?:jarvis[,\s]+)?", "", pedido).strip(" .!?")
+    OFERTA.update(busca=b, quando=time.time())
+    falar((antes + " " if antes else "") + "Quer que eu pesquise no Google?")
+
+def resposta_da_oferta(frase):
+    """Depois de "Quer que eu pesquise?": devolve o que pesquisar ("sim, quero"), False ("não") ou None (falou de outra coisa)."""
+    b = OFERTA["busca"]
+    if not b or time.time() - OFERTA["quando"] > 60: return None
+    OFERTA["busca"] = None
+    t = "".join(c for c in __import__("unicodedata").normalize("NFD", frase.lower()) if c.isascii()); t = re.sub(r"[^\w\s]", " ", t).split()
+    if len(t) > 6: return None
+    if t and t[0] in ("nao", "nem", "deixa", "precisa"): return False
+    return b if set(t) & {"sim", "quero", "pode", "pesquisa", "pesquise", "busca", "procura", "manda", "claro", "bora", "isso", "aham", "uhum", "vai", "ok", "beleza"} else None
+
+# Pergunta de fato ("quem ganhou a Copa de 2002?", "o que é Ouroboros?"): a IA pequena erra fato com confiança. Ela só responde
+# com um texto de verdade na frente (o resumo da Wikipédia); sem texto que sirva, diz que não sabe e oferece o Google.
+FATO = re.compile(r"^(?:(?:ei|e ai|fala|oi|jarvis|me (?:diz|fala|conta)|voce sabe|vc sabe|sabe)[,\s]+)*(?:quem|qual|quais|quando|onde|aonde|quant[oa]s?|em que|que ano|"
+                  r"o que (?:e|eh|foi|era|significa|quer dizer)|oque|que (?:e|eh) (?:um|uma|o|a)|como (?:funciona|surgiu|nasceu|morreu|comecou)|por ?que|pq)\b")
+_NAO_FATO = re.compile(r"\b(?:voce|vc|tu|seu|sua|te|eu|meu|minha|mim|melhor|pior|favorit\w*|acha|recomend\w*|devo|deveria|prefere|gosta)\b")
+_VAZIAS = set("quem qual quais quando onde aonde quanto quantos quanta quantas que o a os as e eh um uma de do da dos das em no na nos nas por pra para foi era ser sao tem "
+              "como funciona surgiu significa quer dizer sabe voce me diz fala conta jarvis ei mc ano ganhou venceu inventou criou fica ficou atual hoje "
+              "mundo".split())
+
+_UA_WIKI = {"User-Agent": "Jarvis-assistente/1.0 (https://github.com/ferpgshy/Jarvis)"}  # a Wikipédia recusa (429) quem não diz de onde vem
+
+_EXISTE = {}
+def existe(titulo):
+    """Filme, música, livro ou pessoa citado pela IA existe? Confere o título na Wikipédia (em português e em inglês)."""
+    import unicodedata
+    from rapidfuzz import fuzz
+    n = lambda s: re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", "".join(c for c in unicodedata.normalize("NFD", s.lower()) if c.isascii()))).strip()
+    k = n(titulo)
+    if k in _EXISTE: return _EXISTE[k]
+    ok = None
+    for lingua in ("pt", "en"):
+        try:
+            r = requests.get(f"https://{lingua}.wikipedia.org/w/api.php", timeout=3, headers=_UA_WIKI,
+                             params={"action": "opensearch", "search": titulo, "limit": 5, "namespace": 0, "format": "json"}).json()
+            nomes = [n(re.sub(r"\s*\(.*\)$", "", x)) for x in r[1]]
+            ok = any(fuzz.ratio(k, x) >= 90 for x in nomes)
+            if ok: break
+        except Exception as e: print("[wiki]", type(e).__name__); return True  # sem internet: não dá pra conferir, não corta
+    _EXISTE[k] = ok; return ok
+
+def curiosidade():
+    """Um artigo destacado da Wikipédia, sorteado: a curiosidade sai dele (a IA sozinha inventava "o cavalo voa")."""
+    import random, string
+    try:
+        r = requests.get("https://pt.wikipedia.org/w/api.php", timeout=4, headers=_UA_WIKI, params={"action": "query", "list": "categorymembers",
+                         "cmtitle": "Categoria:!Artigos destacados", "cmnamespace": 0, "cmlimit": 30, "cmstartsortkeyprefix": random.choice(string.ascii_uppercase), "format": "json"}).json()
+        titulo = random.choice(r["query"]["categorymembers"])["title"]
+        r = requests.get("https://pt.wikipedia.org/w/api.php", timeout=4, headers=_UA_WIKI, params={"action": "query", "titles": titulo, "prop": "extracts",
+                         "exintro": 1, "explaintext": 1, "exchars": 1200, "format": "json", "utf8": 1}).json()
+        return next(iter(r["query"]["pages"].values())).get("extract", "")
+    except Exception as e: print("[wiki]", type(e).__name__); return ""
+
+def wiki(pedido):
+    """Resumo da Wikipédia em português sobre o que foi perguntado: só páginas cujo título fala do assunto. "" se nada servir."""
+    import unicodedata
+    n = lambda s: re.sub(r"[^a-z0-9 ]", " ", "".join(c for c in unicodedata.normalize("NFD", s.lower()) if c.isascii()))
+    chave = [w for w in n(pedido).split() if w not in _VAZIAS and len(w) > 2]
+    if not chave: return ""
+    try:
+        r = requests.get("https://pt.wikipedia.org/w/api.php", timeout=4, headers=_UA_WIKI,
+                         params={"action": "query", "generator": "search", "gsrsearch": " ".join(chave), "gsrlimit": 3, "prop": "extracts", "exintro": 1,
+                                 "explaintext": 1, "exchars": 1200, "format": "json", "utf8": 1})
+        paginas = sorted(r.json().get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 0))
+    except Exception as e: print("[wiki]", type(e).__name__); return ""
+    bate = lambda p: len(set(n(p["title"]).split()) & set(chave))
+    boas = sorted([p for p in paginas if p.get("extract") and bate(p)], key=lambda p: (-bate(p), p.get("index", 0)))
+    return "\n\n".join(f"{p['title']}: {p['extract']}" for p in boas[:2])
+
 def _conversa(pedido, cfg, falar, valido):
     """Pergunta e conversa: instruções curtas (lê em ~0,3 s em vez de ~3 s), texto puro e fala frase por frase ENQUANTO a IA escreve."""
     import queue, threading
-    fila, parar = queue.Queue(), threading.Event()
+    sem_acento = "".join(c for c in __import__("unicodedata").normalize("NFD", pedido.lower()) if c.isascii())
+    if DADO_VIVO.search(sem_acento): _oferece(pedido, falar); return
+    sistema = CONVERSA_SIS
+    sa = re.sub(r"[^\w\s]", " ", sem_acento).strip()
+    escolha = bool(re.search(r"\w \bou\b \w", sa))  # "pizza ou hambúrguer?": uma frase de gosto e pronto (o resto virava característica inventada)
+    obra = bool(re.search(r"\b(?:filme|serie|musica|cancao|livro|jogo|game|banda|artista|cantor\w*|anime|desenho|podcast|recomend\w*|indica\w*)\b", sa))
+    if re.search(r"\bcuriosidade|\bfato (?:curioso|aleatorio|interessante)|\bsabia que\b", sa):
+        texto = curiosidade()
+        if not texto: falar("Agora não consegui buscar uma curiosidade de verdade. Tenta de novo daqui a pouco."); return
+        sistema += "\n\nConte UMA curiosidade tirada SÓ deste texto (da Wikipédia), começando por \"Sabia que\". Nada de fora dele.\n\n" + texto[:2500]
+    elif FATO.match(sa) and not _NAO_FATO.search(sa):
+        texto = wiki(pedido)
+        if not texto: _oferece(pedido, falar, "Não sei essa com certeza."); return
+        sistema += ("\n\nPra esta pergunta, use SÓ o texto abaixo (da Wikipédia). Se ele não responde exatamente o que foi perguntado, "
+                    "ou fala de outra pessoa ou coisa, responda só \"Não sei essa com certeza.\". Responda só o que foi perguntado, com as palavras do texto, sem comparar nem acrescentar nada.\n\n" + texto[:3000])
+    fila, parar = queue.Queue(), threading.Event(); disse = []
     primeira = [True]
     def gera():
         buf = ""
         try:
             with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-                    "options": opcoes(cfg, temperature=0.35, num_predict=160), "messages": [{"role": "system", "content": CONVERSA_SIS}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
+                    "options": opcoes(cfg, temperature=0.2, num_predict=160), "messages": [{"role": "system", "content": sistema}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
                     if parar.is_set(): return
@@ -249,9 +356,21 @@ def _conversa(pedido, cfg, falar, valido):
     threading.Thread(target=gera, daemon=True).start()
     while True:
         f = fila.get()
-        if f is None: return
+        if f is None:
+            if not disse and valido(): _oferece(pedido, falar, "Não sei essa com certeza.")  # só tinha promessa vazia
+            return
         if not valido(): parar.set(); return  # chamou "Ei Jarvis" no meio: para de escrever e de falar
-        falar(re.sub(r"[*_#`]+", "", f))
+        f = re.sub(r"[*_#`]+", "", f)
+        if NAO_SEI.search(f) and not disse:  # admitiu que não sabe: oferece a pesquisa de verdade e não deixa emendar chute
+            parar.set(); _oferece(pedido, falar, "Não sei essa com certeza."); return
+        if MENTIRA.search(f): print("[cérebro] cortei (prometeu ou disse que fez):", f); continue
+        falsos = [x for x in re.findall(r"[\"“'‘]([^\"”'’]{2,60})[\"”'’]", f) if not existe(x)] if obra else []
+        if falsos:  # a resposta inteira gira em torno do título inventado: para tudo (o resto da frase descrevia o filme falso)
+            print("[cérebro] cortei (título que não existe):", falsos); parar.set()
+            if not disse: _oferece(pedido, falar, "Melhor eu não chutar nome agora.")
+            return
+        disse.append(f); falar(f)
+        if escolha or obra: parar.set(); return  # escolha e indicação: nome + motivo curto; a descrição que vinha depois inventava detalhe
 
 def _permitida(acao, args, pedido):
     """Trava: a IA local às vezes escolhe ação nada a ver ("desliga o monitor" -> desligar o AR). Ar só se o pedido fala de ar/temperatura."""

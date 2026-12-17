@@ -87,7 +87,7 @@ def _detalhes(texto):
         return {"icone": "gravar" if re.search(r"clip|grav|replay", norm(str(args.get("nome", "")) + " " + t)) else "teclado"}
     return {"icone": {"tocar": "nota", "spotify": "nota", "midia": "nota", "tocando_agora": "nota", "mudo": "falante", "lembrete": "relogio", "relogio": "relogio", "diario": "relogio", "nota": "teclado", "ditado": "teclado", "mensagem": "teclado", "area": "check", "arquivo": "janela", "sensor": "estrela", "spike": "alerta", "hora": "relogio", "data": "relogio",
                       "print": "camera", "pesquisar": "globo", "site": "globo", "youtube": "play", "fechar": "x", "desligar": "power", "reiniciar": "power", "bloquear": "power",
-                      "agente": "estrela", "nucleo": "estrela", "dormir": "lua"}.get(acao, "check")}
+                      "agente": "estrela", "nucleo": "estrela", "dormir": "lua", "cotacao": "globo"}.get(acao, "check")}
 
 def muta_call(ligar):
     """Muta/desmuta a call (tecla do Discord) e avisa na ilha enquanto ela está mutada."""
@@ -356,11 +356,13 @@ FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anteri
 
 PEDIDO_TEXTO = [""]  # o que a pessoa falou (a conta da IA precisa saber se era em graus)
 ENCERRA_INICIO = re.compile(r"^(?:(?:ta|ok|beleza|blz|show|massa|top|entao)\s+)?(?:valeu|vlw|obrigad\w*|brigad\w*|tchau|falou|flw|chega|para|pare|so isso|e so|era isso|e isso|nada|deixa|esquece|tmj|fechou|tranquilo|boa noite)\b")
-ENCERRA_QUALQUER = re.compile(r"\b(?:tchau|ate mais|ate logo|ate amanha|pode parar|para de falar|chega de papo|valeu jarvis|obrigado jarvis)\b")
+ENCERRA_QUALQUER = re.compile(r"\b(?:tchau|ate mais|ate logo|ate amanha|pode parar|para de falar|chega de papo|valeu jarvis|obrigado jarvis|ir embora)\b")  # no meio do papo, "pode ir embora" encerra o papo (não desliga o Jarvis)
+_CHAMA = re.compile(r"\b(?:mano|cara|parceiro|irmao|velho|mestre|chefe|meu (?:amigo|rei|parceiro)|po)\b")
 def encerra_papo(texto):
     """"valeu", "tchau", "beleza, valeu", "chega"...: encerra. "para onde eu vou viajar?" não (fala curta só)."""
     t = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", norm(texto))).strip()
-    return bool(ENCERRA_QUALQUER.search(t) or (ENCERRA_INICIO.match(t) and len(t.split()) <= 4))
+    t = re.sub(r"\s+", " ", _CHAMA.sub(" ", t)).strip()  # "beleza, mano. valeu" = "beleza valeu"
+    return bool(ENCERRA_QUALQUER.search(t) or re.fullmatch(r"(?:beleza|blz|ta bom|ok|show|massa|demoro|firmeza)(?: jarvis)?", t) or (ENCERRA_INICIO.match(t) and len(t.split()) <= 4))
 AVISOU_EXCLUSIVA = [False]  # aviso da tela cheia exclusiva: uma vez por sessão
 LOCUTOR = [None]  # a voz do dono (o laço do "Ei Jarvis" preenche): no modo conversa, só ele continua o papo
 
@@ -398,6 +400,9 @@ def atender(frase, papo=False):
     CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
     if at: executar(*at); return
+    busca = cerebro.resposta_da_oferta(frase)  # "Quer que eu pesquise no Google?" -> "sim, quero": pesquisa de verdade
+    if busca: executar("pesquisar", {"texto": busca, "onde": "google"}); return
+    if busca is False: falar("Beleza."); return
     cmds = interpretar(frase, CFG["correcoes_de_fala"])
     if cmds is None:  # "Música. Parar música.": palavra solta atrapalha a regra; tenta cada frase antes de chamar a IA (bem mais lenta)
         for parte in reversed([p for p in re.split(r"[.!?;]+", frase) if p.strip()]):
@@ -413,6 +418,9 @@ def atender(frase, papo=False):
             executar(a, g)
             if a in ("volume", "ar"): ULTIMO_AJUSTE.update(acao=a, args=dict(g), quando=time.time())
         return
+    if not papo and encerra_papo(frase): falar("Falou!"); return  # "valeu", "nada", "beleza" fora do papo: não é pergunta pra IA
+    if not papo and comandos.fragmento(frase):  # "meu Deus.", "seis vezes.", "Fiz. Cal": pedaço solto, a IA inventava assunto
+        print("[ignorei] pedaço de frase sem pedido"); falar("Não entendi. Fala de novo?"); return
     if not comandos.parece_pedido(frase):  # conversa com outra pessoa que acordou ele: fica quieto em vez de a IA inventar resposta
         print("[ignorei] não parece um pedido pra mim"); ilha and ilha.resposta("Não era comigo?", "x"); return
     if CFG.get("cerebro") not in ("local", "claude") or cerebro.VERBO_ACAO.match(comandos.norm(frase)): telemetria.nao_entendi(frase)  # nenhuma regra serviu a um pedido de ação (ou não tem cérebro pra tentar)
