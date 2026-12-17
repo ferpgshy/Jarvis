@@ -96,3 +96,30 @@ class FuncoesNovas(unittest.TestCase):
         self.assertEqual(ditos[0], "Anotado. Você tem 1 anotação."); self.assertEqual(ditos[1], "Você tem 1 anotação: Testar o Jarvis amanhã.")
         self.assertEqual(ditos[2], "Valorant a 240 FPS."); self.assertEqual(ditos[3], "Hoje eu ainda não tenho quase nada anotado.")
         self.assertEqual(diario.DIA.get("pedidos"), 4)
+
+
+class ModoConversa(unittest.TestCase):
+    """Bate-papo: depois da resposta da IA ele continua ouvindo sem "Ei Jarvis" até a pessoa encerrar, ficar quieta ou pedir comando."""
+    def test_encerra(self):
+        for f in ("valeu", "Valeu, Jarvis", "beleza, valeu", "tá, obrigado", "tchau", "chega", "só isso", "deixa pra lá", "boa noite, até amanhã"):
+            self.assertTrue(J.encerra_papo(f), f)
+        for f in ("para onde eu vou viajar?", "e o que você acha de pizza?", "qual o melhor jogo?", "nada a ver o que você falou, conta outra"):
+            self.assertFalse(J.encerra_papo(f), f)
+    def _roda(self, falas):
+        ouvidas = list(falas); atendidas, faladas = [], []
+        velhos = (J.escutar, J.atender, J.falar, J.muta_call, J.esvaziar, J.ilha, J.LOCUTOR[0], J.TEXTO)
+        J.escutar = lambda **k: ouvidas.pop(0) if ouvidas else ""; J.atender = lambda f, papo=False: atendidas.append((f, papo))
+        J.falar = faladas.append; J.muta_call = lambda v: None; J.esvaziar = lambda: None; J.ilha = None; J.LOCUTOR[0] = None
+        try: J._papo()
+        finally: J.escutar, J.atender, J.falar, J.muta_call, J.esvaziar, J.ilha, J.LOCUTOR[0], J.TEXTO = velhos
+        return atendidas, faladas
+    def test_continua_ate_valeu(self):
+        atendidas, faladas = self._roda(["e você, torce pra qual time?", "e qual o melhor jogador?", "valeu"])
+        self.assertEqual(atendidas, [("e você, torce pra qual time?", True), ("e qual o melhor jogador?", True)])
+        self.assertEqual(len(faladas), 1)  # a despedida curta
+    def test_quieto_encerra(self):
+        atendidas, _ = self._roda(["me conta uma curiosidade", ""])
+        self.assertEqual(len(atendidas), 1)
+    def test_comando_sai_do_papo(self):
+        atendidas, _ = self._roda(["abre o discord", "isso não devia ser ouvido"])
+        self.assertEqual(atendidas, [("abre o discord", True)])

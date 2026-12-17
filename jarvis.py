@@ -225,14 +225,15 @@ def esvaziar():
 def bip(f=880):
     import numpy as np, sounddevice as sd
     sd.play(0.15 * np.sin(2 * np.pi * f * np.arange(1600) / 16000).astype("float32"), 16000)
-def escutar(pre=None, confirmacao=False):
+def escutar(pre=None, confirmacao=False, espera=None, grava=None):
     if TEXTO: return input("Você: ")
     import numpy as np
     def ler():  # passa o áudio pro reconhecimento e o volume pras barrinhas da ilha
         b = fila.get()
+        if grava is not None: grava.append(b)
         if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
         return b
-    regras = {"correcoes": CFG.get("correcoes_de_fala"), "atalhos": CFG.get("atalhos_voz"), "sim_nao": confirmacao, "cedo": CFG.get("terminar_cedo", True)}
+    regras = {"correcoes": CFG.get("correcoes_de_fala"), "atalhos": CFG.get("atalhos_voz"), "sim_nao": confirmacao, "cedo": CFG.get("terminar_cedo", True), "espera": espera}
     r = voz.ouvir(ler, CFG.get("segundos_silencio_fim_da_fala", 0.6), pre, regras)
     if not isinstance(r, list): return r
     sem, com = r[0], tira_wake(r[1])  # fica com a versão que a regra entende; empate: a sem áudio de antes
@@ -316,7 +317,44 @@ FEITO = {"pausar": "Pausado", "tocar": "Tocando", "proxima": "Próxima", "anteri
          "pular_segundos": "Pulei", "bloquear": "Bloqueado", "digitar": "Digitado", "tecla": "Feito", "janela": "Feito"}
 
 PEDIDO_TEXTO = [""]  # o que a pessoa falou (a conta da IA precisa saber se era em graus)
-def atender(frase):
+ENCERRA_INICIO = re.compile(r"^(?:(?:ta|ok|beleza|blz|show|massa|top|entao)\s+)?(?:valeu|vlw|obrigad\w*|brigad\w*|tchau|falou|flw|chega|para|pare|so isso|e so|era isso|e isso|nada|deixa|esquece|tmj|fechou|tranquilo|boa noite)\b")
+ENCERRA_QUALQUER = re.compile(r"\b(?:tchau|ate mais|ate logo|ate amanha|pode parar|para de falar|chega de papo|valeu jarvis|obrigado jarvis)\b")
+def encerra_papo(texto):
+    """"valeu", "tchau", "beleza, valeu", "chega"...: encerra. "para onde eu vou viajar?" não (fala curta só)."""
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", norm(texto))).strip()
+    return bool(ENCERRA_QUALQUER.search(t) or (ENCERRA_INICIO.match(t) and len(t.split()) <= 4))
+LOCUTOR = [None]  # a voz do dono (o laço do "Ei Jarvis" preenche): no modo conversa, só ele continua o papo
+
+def _papo():
+    """Modo conversa: depois de um bate-papo com a IA, continua ouvindo SEM "Ei Jarvis" até a pessoa ficar quieta, encerrar
+    ("valeu", "tchau", "chega"...) ou pedir um comando. Fala de outra pessoa (call) é ignorada pela voz do dono."""
+    import numpy as np
+    sem_resposta = 0
+    for _ in range(CFG.get("papo_max_trocas", 10)):
+        if not _valido() or SAIR.is_set(): return
+        while FALANDO.is_set(): time.sleep(0.05)
+        CONFIRMANDO.set(); audio = []
+        try:
+            esvaziar(); muta_call(True)
+            if ilha: ilha.ouvindo()
+            try: f = escutar(espera=CFG.get("papo_segundos", 7), grava=audio)
+            finally: muta_call(False)
+        finally: CONFIRMANDO.clear()
+        if not f: break  # ficou quieto: acabou o papo
+        loc = LOCUTOR[0]
+        if loc is not None and audio:
+            p = loc.parecido(np.concatenate(audio[-40:]).astype(np.float32) / 32768)
+            if p < loc.limite:
+                print(f"[papo] não era a sua voz (parece {p:.2f}): ignorei"); sem_resposta += 1
+                if sem_resposta >= 2: break
+                continue
+        print("Você:", f); sem_resposta = 0
+        if encerra_papo(f): falar("Falou! Qualquer coisa, me chama."); break
+        if interpretar(f, CFG["correcoes_de_fala"]): atender(f, papo=True); break  # pediu um comando: faz e sai do papo
+        atender(f, papo=True)
+    if ilha: ilha.ocioso(2)
+
+def atender(frase, papo=False):
     PEDIDO_TEXTO[0] = frase; diario.pedido()
     CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
@@ -340,6 +378,8 @@ def atender(frase):
         print("[ignorei] não parece um pedido pra mim"); ilha and ilha.resposta("Não era comigo?", "x"); return
     if CFG.get("cerebro") not in ("local", "claude") or cerebro.VERBO_ACAO.match(comandos.norm(frase)): telemetria.nao_entendi(frase)  # nenhuma regra serviu a um pedido de ação (ou não tem cérebro pra tentar)
     cerebro.pensar(frase, nivel(frase), CFG, executar, falar, _valido)
+    if not papo and not TEXTO and CFG.get("modo_conversa", True) and CFG.get("cerebro") in ("local", "claude") and not cerebro.VERBO_ACAO.match(comandos.norm(frase)) and _valido():
+        _papo()  # bate-papo: continua ouvindo sem "Ei Jarvis"
 
 def _pergunta_telemetria(espera=90):
     """Uma vez só (pra quem instalou agora e pra quem já tinha): pode mandar os erros e os pedidos não entendidos?
@@ -595,7 +635,7 @@ def main():
         janela = collections.deque(maxlen=20)  # 1,6 s: o "Ei Jarvis" inteiro, pra conferir de quem é a voz
         import numpy as np
         from ouvir import Locutor, Chamado, Quase
-        locutor = Locutor()
+        locutor = Locutor(); LOCUTOR[0] = locutor if locutor.pronto() and CFG.get("so_minha_voz", True) else None
         chamado = None
         if CFG.get("chamar_qualquer_frase", True) and Chamado.disponivel():
             try: chamado = Chamado(CFG.get("limite_chamado", 0.2)); print('[wake] também ouve "Jarvis" em qualquer frase (Eaê, Olá, Fala Jarvis...)')

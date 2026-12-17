@@ -176,7 +176,7 @@ def _trabalhador(tubo):
                     t = o.texto(audio)
                     if _fechado(t, dado): cedo_txt[0] = (len(audio), t); return True
                     return False
-                a = o.gravar(lambda: np.frombuffer(tubo.recv_bytes(), np.int16), silencio=dado.get("silencio") or 0.9, cedo=cedo); tubo.send(("parou", None)); fim = None
+                a = o.gravar(lambda: np.frombuffer(tubo.recv_bytes(), np.int16), espera=dado.get("espera") or 5.0, silencio=dado.get("silencio") or 0.9, cedo=cedo); tubo.send(("parou", None)); fim = None
                 while fim != b"fim": fim = tubo.recv_bytes()
                 pre = np.frombuffer(dado.get("pre") or b"", np.int16).astype(np.float32) / 32768
                 ja = cedo_txt[0][1] if cedo_txt[0] and a is not None and cedo_txt[0][0] == len(a) else None  # terminou cedo: esse texto já está pronto

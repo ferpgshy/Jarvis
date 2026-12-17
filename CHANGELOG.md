@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.88
+- Modo conversa: num bate-papo, ele continua ouvindo sem precisar de "Ei Jarvis" a cada frase. Acaba quando você fica quieto uns segundos, diz "valeu", "tchau" ou "chega", ou pede um comando. Fala de outra pessoa da call é ignorada.
+
 ## 1.0.87
 - A IA ficou com jeito de parceiro: descontraída, entra na brincadeira e não dá mais sermão nem conselho que ninguém pediu. Em pergunta de fato, a resposta certa vem primeiro.
 - "Ajudar a melhorar" também manda um resumo, só com números, de como as pessoas chamam o Jarvis (quantas vezes atendeu, recusou a voz ou ficou no quase), pra melhorar o chamado.

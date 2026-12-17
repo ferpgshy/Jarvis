@@ -34,6 +34,8 @@
   "spike_medidas": [],
   "icone_bandeja": true,
   "telemetria": null,
+  "modo_conversa": true,
+  "papo_segundos": 7,
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",
   "apelidos_apps": {
