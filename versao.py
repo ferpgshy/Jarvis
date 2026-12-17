@@ -1,1 +1,1 @@
-VERSAO = "1.0.86"  # tem que bater com o topo do CHANGELOG.md, a tag do GitHub (vX.Y.Z) e o launcher
+VERSAO = "1.0.87"  # tem que bater com o topo do CHANGELOG.md, a tag do GitHub (vX.Y.Z) e o launcher

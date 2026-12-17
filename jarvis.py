@@ -610,15 +610,15 @@ def main():
             except queue.Empty: continue
             if SAIDA[0] is not None: voz.desligar(); sys.exit(SAIDA[0])  # o pedido pediu pra dormir/fechar
             if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
-            recentes.append(b); janela.append(b); nota = wake.passo(b)
-            if chamado and nota < CFG["sensibilidade"] and not FALANDO.is_set() and chamado.passo(b): print('[wake] ouvi "Jarvis" no meio da frase'); nota = 1.0  # "Eaê Jarvis", "Olá Jarvis" (falando, ele mesmo diz "Jarvis")
+            recentes.append(b); janela.append(b); nota = wake.passo(b); via, nota_ei = "ei", nota
+            if chamado and nota < CFG["sensibilidade"] and not FALANDO.is_set() and chamado.passo(b): print('[wake] ouvi "Jarvis" no meio da frase'); nota, via = 1.0, "frase"  # "Eaê Jarvis", "Olá Jarvis" (falando, ele mesmo diz "Jarvis")
             conferido = None
             if nota < CFG["sensibilidade"]:
                 mostrar, audio = quase.passo(nota, janela, time.time())  # chegou perto do "Ei Jarvis"?
-                if mostrar: tela.quase(mostrar, CFG["sensibilidade"])  # mostra uma vez, quando a fala acaba
+                if mostrar: tela.quase(mostrar, CFG["sensibilidade"]); telemetria.chamado("ei", mostrar, None, quase=True)  # mostra uma vez, quando a fala acaba
                 if audio and not FALANDO.is_set():
                     conferido = locutor.parecido(np.concatenate(audio).astype(np.float32) / 32768)
-                    if conferido >= max(locutor.limite, locutor.QUASE_VOZ): print(f'[wake] quase ({quase.nota:.2f}), mas é a sua voz (parece {conferido:.2f}): atendi'); nota = 1.0
+                    if conferido >= max(locutor.limite, locutor.QUASE_VOZ): print(f'[wake] quase ({quase.nota:.2f}), mas é a sua voz (parece {conferido:.2f}): atendi'); nota, via, nota_ei = 1.0, "quase", quase.nota
             if nota < CFG["sensibilidade"]:
                 voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"]); locutor.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
                 if codigo_mudou(): reiniciar_jarvis()
@@ -628,6 +628,7 @@ def main():
                 print("[wake] ignorei: ele estava falando e não tem voz do dono pra conferir"); wake.reset(); continue
             if so_dono:
                 p = conferido if conferido is not None else locutor.parecido(np.concatenate(janela).astype(np.float32) / 32768)
+                telemetria.chamado(via, nota_ei, p, aceito=p >= locutor.limite)
                 if p < locutor.limite:
                     print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset()
                     if chamado: chamado.reset()

@@ -78,6 +78,30 @@ def nao_entendi(frase):
     if len(t) < 3: return False
     return _poe({"tipo": "nao_entendi", "sig": assinatura("ne", re.sub(r"<numero>|\d+", "#", t)), "texto": t, "quando": int(time.time())})
 
+# ---------- tentativas de chamar ("Ei Jarvis", "Jarvis" no meio da frase, quase-acerto) ----------
+# Só números: a nota do chamado, a nota da voz e se atendeu. Junta tudo e manda um resumo a cada 6 horas ou 60 tentativas.
+_CH = {"inicio": time.time(), "n": 0, "por": {}}
+def _hist(v): return min(9, max(0, int(float(v) * 10)))
+def chamado(via, nota, voz=None, aceito=False, quase=False):
+    """via: "ei", "frase" ou "quase". aceito: ele atendeu. quase: chegou perto e não atendeu."""
+    if not _E["ligada"]: return
+    with _T:
+        d = _CH["por"].setdefault(via, {"tentativas": 0, "atendeu": 0, "voz_recusou": 0, "quase": 0, "notas": [0] * 10, "voz": [0] * 10})
+        d["tentativas"] += 1; d["notas"][_hist(nota)] += 1
+        if voz is not None: d["voz"][_hist(voz)] += 1
+        if aceito: d["atendeu"] += 1
+        elif quase: d["quase"] += 1
+        else: d["voz_recusou"] += 1
+        _CH["n"] += 1
+        if _CH["n"] >= 60: _fecha_chamados()
+
+def _fecha_chamados():
+    """(com a trava) Põe o resumo na fila e começa outro."""
+    if not _CH["n"]: return
+    horas = round((time.time() - _CH["inicio"]) / 3600, 1)
+    _E["fila"].append({"tipo": "chamados", "sig": assinatura("chamados", _E["versao"]), "dados": {"horas": horas, "por": _CH["por"]}, "quando": int(time.time())})
+    _CH.update(inicio=time.time(), n=0, por={})
+
 def _gancho(antigo):
     def h(tipo, valor, tb):
         try: erro(valor.with_traceback(tb), "não tratado")
@@ -116,5 +140,7 @@ def _laco():
     while True:
         time.sleep(60)
         if _E["ligada"]:
+            with _T:
+                if _CH["n"] and time.time() - _CH["inicio"] > 6 * 3600: _fecha_chamados()
             try: enviar_agora()
             except Exception: pass

@@ -13,12 +13,13 @@ function valida(corpo) {
   if (!corpo || typeof corpo !== "object") return null;
   const { id, versao, windows, eventos } = corpo;
   if (!ID.test(String(id || "")) || !Array.isArray(eventos) || !eventos.length) return null;
-  const ok = eventos.slice(0, MAX_EVENTOS).filter((e) => e && SIG.test(String(e.sig || "")) && (e.tipo === "erro" || e.tipo === "nao_entendi"));
+  const ok = eventos.slice(0, MAX_EVENTOS).filter((e) => e && SIG.test(String(e.sig || "")) && (e.tipo === "erro" || e.tipo === "nao_entendi" || (e.tipo === "chamados" && e.dados && typeof e.dados === "object")));
   if (!ok.length) return null;
   return { id, versao: corta(versao, 20).replace(/[^\d.]/g, ""), windows: corta(windows, 60), eventos: ok };
 }
 
 function titulo(e) {
+  if (e.tipo === "chamados") return `[chamados] como as pessoas chamam o Jarvis · sig:${e.sig}`;
   return e.tipo === "erro"
     ? `[erro] ${corta((String(e.detalhe || "").trim().split("\n").pop() || "erro"), 90)} · sig:${e.sig}`
     : `[não entendi] "${corta(e.texto, 90)}" · sig:${e.sig}`;
@@ -26,6 +27,7 @@ function titulo(e) {
 
 function texto(e, p) {
   const quem = `versão ${p.versao || "?"} · ${p.windows || "Windows"} · instalação ${p.id.slice(0, 8)}`;
+  if (e.tipo === "chamados") return `Resumo das tentativas de chamar (${quem}):\n\n` + "```json\n" + corta(JSON.stringify(e.dados, null, 1), 6000) + "\n```";
   return e.tipo === "erro" ? `**Onde:** ${corta(e.onde, 80) || "?"}\n${quem}\n\n${bloco(e.detalhe)}` : `**Pedido:** ${corta(e.texto, 160)}\n${quem}`;
 }
 
@@ -49,7 +51,7 @@ async function registra(p, { fetcher = fetch, token = process.env.GITHUB_TOKEN, 
       if (achado.state === "closed") await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, { state: "open" }); // voltou depois de corrigido
       if (achado.comments < MAX_COMENTARIOS) await gh(fetcher, token, "POST", `/repos/${repo}/issues/${achado.number}/comments`, { body: "Aconteceu de novo.\n" + texto(e, p) });
     } else {
-      await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: texto(e, p), labels: [e.tipo === "erro" ? "erro" : "nao-entendi"] });
+      await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: texto(e, p), labels: [e.tipo === "erro" ? "erro" : e.tipo === "chamados" ? "chamados" : "nao-entendi"] });
     }
     feitos++;
   }

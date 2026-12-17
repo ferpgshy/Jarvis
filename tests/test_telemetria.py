@@ -45,4 +45,20 @@ class Fila(unittest.TestCase):
         s.assertEqual(T.enviar_agora(post=lambda p: False), 0); s.assertEqual(len(T._E["fila"]), 1)
         s.assertEqual(T.enviar_agora(post=lambda p: True), 1); s.assertEqual(T._E["fila"], [])
 
+class Chamados(unittest.TestCase):
+    def setUp(s):
+        s.d = tempfile.TemporaryDirectory(); T._E.update(ligada=True, arq=pathlib.Path(s.d.name) / "t.json", versao="9.9.9", fila=[], vistos=set()); T._CH.update(n=0, por={})
+    def tearDown(s): T._E.update(ligada=False, fila=[], vistos=set()); T._CH.update(n=0, por={}); s.d.cleanup()
+    def test_junta_e_resume_so_numeros(s):
+        for i in range(30): T.chamado("ei", 0.45, 0.6, aceito=True)
+        for i in range(20): T.chamado("frase", 1.0, 0.2)  # voz recusada
+        for i in range(10): T.chamado("ei", 0.27, None, quase=True)
+        s.assertEqual(len(T._E["fila"]), 1)  # 60 tentativas: um resumo só
+        d = T._E["fila"][0]["dados"]["por"]
+        s.assertEqual((d["ei"]["tentativas"], d["ei"]["atendeu"], d["ei"]["quase"]), (40, 30, 10))
+        s.assertEqual((d["frase"]["voz_recusou"], d["frase"]["voz"][2]), (20, 20))
+        s.assertNotIn("texto", T._E["fila"][0])  # nada do que a pessoa falou
+    def test_desligada_nao_conta(s):
+        T._E["ligada"] = False; T.chamado("ei", 0.5, 0.5, aceito=True); s.assertEqual(T._CH["n"], 0)
+
 if __name__ == "__main__": unittest.main()

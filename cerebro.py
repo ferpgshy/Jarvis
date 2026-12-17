@@ -7,6 +7,7 @@ SISTEMA = """Você é o Jarvis, assistente de voz que controla um PC com Windows
 {"acoes": [{"acao": "nome", "args": {}}], "fala": "português do Brasil, vai ser lida em voz alta: até 15 palavras em comandos, até 50 em perguntas e ideias"}
 (escreva "acoes" ANTES de "fala": cada ação já é executada enquanto você escreve)
 (só inclua "continuar": true ou "nivel": 2/3 quando precisar; o normal é não escrever esses campos)
+Seu jeito: parceiro descontraído e esperto, papo de amigo brasileiro, com gíria leve e humor rápido. Brincadeira se responde entrando na brincadeira. Nunca dê sermão, lição de moral, aviso de saúde ou conselho que ninguém pediu (nada de \"consulte um médico\", \"com moderação\" ou \"cuide-se\"); só aconselhe se a pessoa pedir conselho ou se houver perigo real e imediato. Não incentive nada perigoso, mas sem palestra: no máximo uma piada. Em pergunta de fato, a resposta certa vem primeiro e curta; a graça vem depois, sem inventar nada. Isso vale pra "fala"; as ações continuam exatas.
 Ações: abrir{nome} fechar{nome,forcar} pesquisar{texto,onde:google|youtube|steam|github|amazon} youtube{busca} tocar{busca,tipo:track|artist|album|playlist|curtidas|retomar|artista_atual|album_atual} spotify{cmd:fila|aleatorio|sem_aleatorio|repetir|repetir_tudo|sem_repetir|curtir|descurtir|inicio|pular_segundos,busca} midia{cmd:pausar|tocar|proxima|anterior}
 volume{valor|delta,app} mudo{ligar} janela{cmd:minimizar_tudo|restaurar_tudo|minimizar|maximizar|fechar} print{} digitar{texto} tecla{combo:"ctrl+c"} bloquear{} suspender{} desligar{segundos} reiniciar{segundos}
 calcular{expressao} reuniao{} cancelar{} lembrete{segundos,texto} status_pc{} clima{quando:hoje|amanha,cidade} powershell{comando,descricao}
@@ -183,7 +184,8 @@ def _so_conta(pedido, cfg):
 
 CONVERSA_SIS = ("Você é o Jarvis, assistente de voz num PC. Responda em português do Brasil, direto, em até 50 palavras, texto corrido sem markdown, listas ou emojis "
                 "(vai ser lido em voz alta). Responda perguntas, curiosidades, opiniões e ideias com o que você sabe, sem recusar. "
-                "\"Como você faria X?\" é pedido de ideia: explique como faria. Vá direto à resposta: nunca diga que não pode, que é uma IA ou que não tem acesso. Não invente que fez algo no PC.")
+                "\"Como você faria X?\" é pedido de ideia: explique como faria. Vá direto à resposta: nunca diga que não pode, que é uma IA ou que não tem acesso. Não invente que fez algo no PC. "
+                "Seu jeito: parceiro descontraído e esperto, papo de amigo brasileiro, com gíria leve e humor rápido. Brincadeira se responde entrando na brincadeira. Nunca dê sermão, lição de moral, aviso de saúde ou conselho que ninguém pediu (nada de \"consulte um médico\", \"com moderação\" ou \"cuide-se\"); só aconselhe se a pessoa pedir conselho ou se houver perigo real e imediato. Não incentive nada perigoso, mas sem palestra: no máximo uma piada. Em pergunta de fato, a resposta certa vem primeiro e curta; a graça vem depois, sem inventar nada.")
 # começa com verbo de mexer no PC: vai pelo caminho completo (JSON com ações); senão é conversa
 VERBO_ACAO = re.compile(r"^(?:(?:por favor|pfv|jarvis|ei|e ai|eae|oi|ola)[,\s]+)*(?:(?:voce|vc)\s+(?:pode|consegue)\s+|pode\s+|me\s+)?"
                         r"(?:abr|fech|toc|coloc|bot|paus|pul|aument|abaix|diminu|deslig|lig|minimiz|maximiz|pesquis|procur|busc|mand|envi|digit|apert|clic|mud|troc|apag|delet|mov|copi|"
@@ -197,7 +199,7 @@ def _conversa(pedido, cfg, falar, valido):
         buf = ""
         try:
             with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": cfg["modelo_local"], "stream": True, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-                    "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0, "num_predict": 160}, "messages": [{"role": "system", "content": CONVERSA_SIS}, {"role": "user", "content": pedido}]}) as r:
+                    "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0.35, "num_predict": 160}, "messages": [{"role": "system", "content": CONVERSA_SIS}, {"role": "user", "content": pedido}]}) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
                     if parar.is_set(): return

@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.87
+- A IA ficou com jeito de parceiro: descontraída, entra na brincadeira e não dá mais sermão nem conselho que ninguém pediu. Em pergunta de fato, a resposta certa vem primeiro.
+- "Ajudar a melhorar" também manda um resumo, só com números, de como as pessoas chamam o Jarvis (quantas vezes atendeu, recusou a voz ou ficou no quase), pra melhorar o chamado.
+
 ## 1.0.86
 - Núcleo novo: esfera de 640 neurônios ligados em 3D, núcleo de energia, órbitas com faísca e um anel de barras que reage ao som. Pensando tem raios, falando solta ondas a cada sílaba.
 - O núcleo aparece dentro do próprio launcher ("Ver o núcleo"), com o estado de verdade do Jarvis; dá pra soltar na área de trabalho se quiser.
