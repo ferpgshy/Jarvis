@@ -42,7 +42,7 @@ class Detector(unittest.TestCase):
 class Tempo(unittest.TestCase):
     def setUp(s):
         spike._zera(); spike._E["espera_sumir"] = False; spike.LIGADO[0] = True; s.falas = []; spike.FALAR[0] = None
-        spike.CFG.update(spike_defuse=7.0, spike_folga=1.0)
+        spike.CFG.update(spike_defuse=7.0, spike_folga=1.0); spike.EXPLODE = 45.0; spike.SALVAR_TEMPO[0] = None
     def roda(s, ate, visto=True, de=0.0, passo=0.1):
         t = de; ditas = []
         while t <= ate + 1e-9:
@@ -73,9 +73,32 @@ class Tempo(unittest.TestCase):
         s.roda(14.0, visto=True, de=13.1); e = spike.estado(14.0)
         s.assertAlmostEqual(e["resta"], 45 - 14.05, delta=0.11)  # continua de onde estava, não do 45
     def test_relogio_voltou_some_na_hora(s):
-        s.roda(20); spike.passo(20.1, False, acabou=True); s.assertIsNotNone(spike.estado(20.1))  # 1 quadro só: ainda não
-        spike.passo(20.2, False, acabou=True); s.assertIsNone(spike.estado(20.2))  # 2 seguidos: some na hora, sem esperar 2,5 s
-        s.roda(21.0, visto=True, de=20.3); s.assertGreater(spike.estado(21.0)["resta"], 44.0)  # e não retoma a antiga (que estaria em ~24)
+        s.roda(20)
+        for k in range(1, 7): spike.passo(20 + k / 10, False, acabou=True)
+        s.assertIsNotNone(spike.estado(20.6))  # 0,6 s de relógio: ainda não
+        spike.passo(20.8, False, acabou=True); s.assertIsNone(spike.estado(20.8))  # 0,7 s: acabou o round, some sem esperar os 2,5 s
+    def test_aprende_o_tempo_com_a_explosao(s):
+        salvo = []; spike.SALVAR_TEMPO[0] = salvo.append
+        spike.passo(0.0, True); spike.passo(0.1, True)  # detectou o plant (início = -0,05)
+        t = 0.2
+        while t < 45.4: spike.passo(round(t, 2), True); t += 0.1  # ícone até 45,3 s depois do plant detectado
+        while t < 46.3: spike.passo(round(t, 2), False, acabou=True); t += 0.1  # explodiu: o relógio volta
+        s.assertAlmostEqual(spike.EXPLODE, 0.7 * 45 + 0.3 * 45.4, delta=0.02)  # mediu ~45,4 s (já com o atraso da detecção)
+        import time as _t; _t.sleep(0.05); s.assertEqual(len(salvo), 1)
+    def test_desarme_nao_ensina(s):
+        s.roda(30); s.roda(34, visto=False, de=30.1); s.assertEqual(spike.EXPLODE, 45.0)
+    def test_piscada_do_icone_nao_encerra(s):
+        """Medido no jogo: no meio da spike o ícone some por 1 quadro (0,2 s) e às vezes aparece só o cenário claro."""
+        t = 0.0; seq = []
+        while t < 40:
+            pisca = round(t * 10) % 50 in (17, 18)  # 0,2 s sem ícone a cada 5 s, parecendo relógio
+            spike.passo(round(t, 2), not pisca, acabou=pisca); t += 0.1
+        e = spike.estado(40.0); s.assertIsNotNone(e); s.assertAlmostEqual(e["resta"], 5.0, delta=0.11)
+    def test_fim_errado_retoma(s):
+        s.roda(20)
+        for k in range(1, 9): spike.passo(20 + k / 10, False, acabou=True)
+        s.assertIsNone(spike.estado(20.8))
+        s.roda(21.5, visto=True, de=21.0); s.assertAlmostEqual(spike.estado(21.5)["resta"], 45 - 21.55, delta=0.11)  # a spike voltou: continua
     def test_detecta_o_relogio(s):
         ao_vivo = np.full((82, 100, 3), 120, np.uint8); ao_vivo[30:55, 30:36] = 245; ao_vivo[30:55, 45:51] = 245; ao_vivo[30:55, 60:66] = 245  # "0:04" em branco
         s.assertTrue(spike.relogio_voltou(ao_vivo)); s.assertFalse(spike.relogio_voltou(REC["plantada"])); s.assertFalse(spike.relogio_voltou(np.zeros((82, 100, 3), np.uint8)))

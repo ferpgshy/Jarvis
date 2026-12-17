@@ -13,11 +13,12 @@ g32.BitBlt.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, c
 u32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]; g32.CreateCompatibleDC.argtypes = [wintypes.HDC]; g32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
 g32.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
 
-EXPLODE = 45.0
+EXPLODE = 45.0  # se ajusta sozinho: cada spike que explode mede o tempo real do plant detectado até a explosão (ver _calibra)
 ROI = (0.475, 0.012, 0.525, 0.085)  # onde fica o relógio da rodada / ícone da spike, em fração da tela (medido no print 2000x1125)
 LIMIAR = 0.06  # fração de vermelho-escuro no recorte: com a spike plantada deu 0,20; fora dela, 0
 FALAS = {"agora": "Defusa agora!", "meio": "Só se fez meia!", "nao": "Foge!"}
 SUMIU = 2.5  # o ícone sumir por menos que isso (pulsou, algo passou na frente) não esconde a contagem
+FIM_RELOGIO = 0.7  # o relógio tem que ficar isso no lugar do ícone pra contar como fim de round (o ícone pisca 0,2 s no meio; medido)
 RETOMA = 6.0  # achou de novo até 6 s depois de perder: é a mesma spike, continua de onde estava (plant novo não acontece tão rápido)
 AVISO = 1.5  # "defusa agora" sai 1,5 s antes do último momento de começar o defuse inteiro
 ORDEM = ["ok", "agora", "meio", "nao", "boom"]
@@ -166,6 +167,7 @@ def passo(t, visto, intervalo=0.1, acabou=False):
             if not visto: e["espera_sumir"] = False
             return None
         if visto:
+            e["relogio"] = None
             if e["inicio"] is None:
                 e["seguidos"] += 1
                 if e["seguidos"] == 1: e["primeiro"] = t
@@ -173,12 +175,16 @@ def passo(t, visto, intervalo=0.1, acabou=False):
                     p_ = e["perdida"]; e["perdida"] = None
                     if p_ and t - p_[2] < RETOMA and t - p_[0] < EXPLODE + 1:  # é a mesma spike: continua (não recomeça do 45)
                         e["inicio"], e["fase"] = p_[0], p_[1]; print(f"[spike] voltou a ver: continuando com {EXPLODE - (t - p_[0]):.1f} s")
-                    else: e["inicio"] = e["primeiro"] - intervalo / 2; e["fase"] = "ok"; print("[spike] plantada: contando 45 s")  # plantou, em média, meio intervalo antes do 1º quadro
+                    else: e["inicio"] = e["primeiro"] - intervalo / 2; e["fase"] = "ok"; print(f"[spike] plantada: contando {EXPLODE:.1f} s")  # plantou, em média, meio intervalo antes do 1º quadro
+                    e["intervalo"] = intervalo
             e["visto"] = t
         else:
-            e["seguidos"] = 0; e["relogio"] = e.get("relogio", 0) + 1 if acabou else 0
-            if e["inicio"] is not None and e["relogio"] >= 2:  # o relógio da rodada voltou: acabou o round, some na hora (sem esperar e sem retomar)
-                print(f"[spike] o relógio da rodada voltou com {EXPLODE - (t - e['inicio']):.1f} s: rodada acabou"); _zera(); return None
+            e["seguidos"] = 0
+            if not acabou: e["relogio"] = None
+            elif e.get("relogio") is None: e["relogio"] = t
+            if e["inicio"] is not None and e.get("relogio") is not None and t - e["relogio"] >= FIM_RELOGIO - 1e-6:  # o relógio da rodada voltou e ficou: acabou o round
+                print(f"[spike] o relógio da rodada voltou com {EXPLODE - (t - e['inicio']):.1f} s: rodada acabou"); _calibra(e)
+                perdida = (e["inicio"], e["fase"], t); _zera(); e["perdida"] = perdida; return None
             if e["inicio"] is not None and t - e["visto"] > SUMIU and t - e["inicio"] < EXPLODE - 0.5:
                 print(f"[spike] sumiu da tela com {EXPLODE - (t - e['inicio']):.1f} s: desarmaram ou a rodada acabou"); perdida = (e["inicio"], e["fase"], t); _zera(); e["perdida"] = perdida; return None
         if e["inicio"] is None: return None
@@ -186,11 +192,24 @@ def passo(t, visto, intervalo=0.1, acabou=False):
         if f != e["fase"]:
             if f in FALAS and ORDEM.index(f) > ORDEM.index(e["fase"] or "ok"): fala = FALAS[f]  # só avisa indo pra frente (nunca repete)
             e["fase"] = f
-        if resta < -1.5: _zera(); e["espera_sumir"] = True
+        if resta < -1.5:
+            if t - e["visto"] > 0.3: _calibra(e)  # o ícone já sumiu: explodiu
+            _zera(); e["espera_sumir"] = True
     if fala and FALAR[0]: threading.Thread(target=FALAR[0], args=(fala,), daemon=True).start()
     return fala
 
-def _zera(): _E.update(inicio=None, visto=0.0, seguidos=0, fase=None, perdida=None, relogio=0)
+SALVAR_TEMPO = [None]  # guarda o tempo medido na config (jarvis preenche)
+def _calibra(e):
+    """O tempo de verdade, do plant que ele detectou até a explosão (o último quadro com o ícone + meio intervalo), já com o atraso da detecção.
+    Só conta se parece explosão (perto do tempo esperado); entra na média devagar, pra um round esquisito não estragar."""
+    global EXPLODE
+    dur = e["visto"] - e["inicio"] + e.get("intervalo", 0.1) / 2
+    if not 43.5 <= dur <= 46.5 or abs(dur - EXPLODE) > 1.5: return
+    novo = round(0.7 * EXPLODE + 0.3 * dur, 2)
+    print(f"[spike] explodiu: medi {dur:.2f} s do plant até a explosão; o timer agora usa {novo:.2f} s"); EXPLODE = novo
+    if SALVAR_TEMPO[0]: threading.Thread(target=SALVAR_TEMPO[0], args=(novo,), daemon=True).start()
+
+def _zera(): _E.update(inicio=None, visto=0.0, seguidos=0, fase=None, perdida=None, relogio=None)
 
 def estado(t=None):
     """Pra ilha: None, ou o tempo e a fase da spike."""
@@ -251,7 +270,10 @@ def _guarda(img, nome="plantada"):
 
 def iniciar(cfg, falar, ligado, pasta=None):
     if pasta: PASTA[0] = pathlib.Path(pasta)
+    global EXPLODE
     CFG.update({k: cfg[k] for k in ("spike_defuse", "spike_folga") if k in cfg}); FALAR[0] = falar; LIGADO[0] = bool(ligado)
+    try: EXPLODE = min(46.5, max(43.5, float(cfg.get("spike_explode", 45.0))))  # o tempo medido nas explosões anteriores
+    except (TypeError, ValueError): EXPLODE = 45.0
     if not _LACO[0]: _LACO[0] = threading.Thread(target=_laco, daemon=True, name="spike"); _LACO[0].start()
 
 SALVAR = [None]  # salva "modo_spike" na config (jarvis preenche)

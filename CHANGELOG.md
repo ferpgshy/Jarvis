@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.75
+- Modo spike: a contagem não acaba mais no meio. O ícone pisca por 0,2 s durante a spike (medido no jogo) e às vezes era confundido com o relógio da rodada; agora o relógio tem que ficar 0,7 s, e se a spike reaparecer a contagem continua.
+- O timer aprende o tempo de verdade: cada spike que explode mede o tempo do plant detectado até a explosão (já com o atraso da detecção) e ajusta a contagem.
+
 ## 1.0.74
 - Modo spike: quando o round acaba (desarmaram ou alguém ganhou) e o relógio da rodada volta no topo, a ilha some na hora, sem esperar.
 
