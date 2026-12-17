@@ -32,7 +32,10 @@ def banner(itens, rodape='Ouvindo. Fala "Ei Jarvis". Ctrl+C pra sair.'):
     """itens: lista de (rótulo, valor, ok). ok=True [OK] verde, False [--] amarelo."""
     print()
     for i in range(5): _linha("  " + c(" ".join(LETRAS[l][i] for l in "JARVIS"), DEGRADE[i], True))
-    _linha("  " + c("  assistente de voz  ·  local  ·  zero VRAM", 244))
+    try:
+        import caminhos, placa; onde = {"cpu": "zero VRAM", "gpu": "placa de vídeo"}.get(placa.modo(caminhos.config()), "placa quando livre")
+    except Exception: onde = "local"
+    _linha("  " + c("  assistente de voz  ·  local  ·  " + onde, 244))
     print()
     largura = max(len(r) for r, _, _ in itens) + 4; valor_max = max(len(str(v)) for _, v, _ in itens); total = largura + valor_max + 9
     titulo = " SISTEMA ONLINE "

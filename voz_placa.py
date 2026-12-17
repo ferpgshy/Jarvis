@@ -2,7 +2,7 @@
 Roda num processo separado, com as bibliotecas da placa (PyTorch) numa pasta só dela; o Jarvis manda o texto e recebe o áudio.
 Protocolo (stdin/stdout, binário): pedido = 4 bytes de tamanho + JSON {"texto": "..."}; resposta = 4 bytes + áudio float32 24 kHz
 (tamanho 0 = erro, que vai pro stderr). A primeira linha do stderr "pronto" avisa que carregou.
-Uso: python voz_placa.py <pasta do modelo> (o ouvir.py chama com PYTHONPATH=<modelos>/voz_placa/libs). O log fica na pasta do modelo."""
+Uso: python voz_placa.py <pasta do modelo> (as bibliotecas vêm de <modelos>/voz_placa/libs, ao lado do modelo). O log fica na pasta do modelo."""
 import json, os, struct, sys, pathlib
 
 AQUI = pathlib.Path(__file__).parent
@@ -24,7 +24,16 @@ def _manda(dados):
     sys.stdout.buffer.write(struct.pack("<I", len(dados)) + dados); sys.stdout.buffer.flush()
 
 
+def _usa_libs(modelo):
+    """Põe as bibliotecas da placa (<modelos>/voz_placa/libs, ao lado da pasta do modelo) na busca de módulos. O Python embutido
+    do Jarvis ignora PYTHONPATH (o arquivo ._pth manda nele), então isso tem de ser feito aqui, antes de importar o torch."""
+    import site
+    for libs in (os.environ.get("PYTHONPATH", ""), str(pathlib.Path(modelo).parent / "libs")):
+        if libs and os.path.isdir(libs) and libs not in sys.path: site.addsitedir(libs); sys.path.remove(libs); sys.path.insert(0, libs)
+
+
 def main(modelo):
+    _usa_libs(modelo)
     os.environ.setdefault("USE_HUB_KERNELS", "0"); os.environ["HF_HUB_OFFLINE"] = "1"  # tudo local: nada de baixar nem de cache espalhado
     os.environ["TQDM_DISABLE"] = "1"; os.environ["TRANSFORMERS_VERBOSITY"] = "error"
     import warnings; warnings.filterwarnings("ignore")

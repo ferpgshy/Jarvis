@@ -410,6 +410,10 @@ def _interpretar(texto, correcoes=None):
     t = norm(texto)
     for a, b in (correcoes or {}).items(): t = re.sub(rf"\b{re.escape(norm(a))}\b", norm(b), t)
     t = traduz_ingles(t)
+    # "você tocou errado, eu quero jingle bell de mc teteu", "não é essa, quero X": é um pedido de música, não papo pra IA
+    m = re.match(r"(?:(?:voce|vc|tu)\s+)?(?:(?:tocou|botou|colocou|pos)\s+(?:errad[oa]|a errada|a musica errada|outra(?: musica)?)|nao (?:e|era) (?:essa|esta|isso)|errou)"
+                 r"[\s,.!]*(?:(?:nao (?:e|era) (?:essa|esta))[\s,.!]*)?(?:(?:eu\s+)?(?:quero|queria|pedi)|era)\s+(?:a |o |pra tocar )?(.+)$", t)
+    if m: t = "toca " + m.group(1)
     vol = None  # "toca X com 15% de altura / no volume 30": o número é volume, não parte do nome da música
     m = re.search(r"(?:,?\s+(?:com|no|em|e|a|de)\s+(?:o |a )?(?:volume|som|altura)?\s*(?:em|no|de|a|pra)?\s*(\d{1,3})\s*(?:%|por cento)(?:\s+de\s+(?:volume|altura|som))?"
                   r"|,?\s+(?:com|no|em|e)\s+(?:o |a )?(?:volume|som|altura)\s+(?:em |no |de |a |pra )?(\d{1,3})(?:\s*%|\s+por cento)?)\s*$", t)

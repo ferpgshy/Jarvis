@@ -72,11 +72,34 @@ def som(t):
     t = norm(t); t = re.sub(r"ph", "f", t); t = re.sub(r"k|qu(?=[ei])", "c", t); t = t.replace("y", "i").replace("w", "u").replace("z", "s").replace("ç", "s")
     t = re.sub(r"\bh", "", t); return re.sub(r"(\w)\1+", r"\1", t)
 
+_LETRA = {"b": "be", "c": "ce", "d": "de", "f": "efe", "g": "ge", "j": "jota", "k": "ca", "l": "ele", "m": "eme", "n": "ene", "p": "pe",
+          "q": "que", "r": "erre", "s": "esse", "t": "te", "v": "ve", "x": "xis", "z": "ze"}
+
+def _artista_som(t):
+    """Artista pelo som, sem o "MC"/"Menor" do funk e com as letras soletradas: o reconhecimento escreve "MC TT" ou "MCT" pra
+    "MC Teteu", e no Spotify ele é "Menor Teteu" -> "tete", "te" e "teteu"."""
+    t = re.sub(r"\bmc(?=[b-df-hj-np-tv-z]{1,3}\b)", "mc ", norm(t))  # "mct" -> "mc t"
+    t = re.sub(r"^(?:mc|menor|mc menor)\s+", "", t)
+    t = " ".join("".join(_LETRA.get(c, c) for c in w) if len(w) <= 3 and not re.search(r"[aeiouy]", w) else w for w in t.split())
+    return som(t).strip()
+
+def _mesmo_artista(dito, nome):
+    """"mc tt" é "Menor Teteu"? Pelo som, ou o nome dele começa com o que foi soletrado."""
+    a, b = _artista_som(dito), _artista_som(nome)
+    if not a or not b: return False
+    return fuzz.ratio(a, b) >= 80 or (len(a) >= 2 and b.replace(" ", "").startswith(a.replace(" ", ""))) or a in b.split()
+
+def _mesmo_nome(a, b):
+    """Nome da música pelo som, com e sem espaço ("jingobel" ~ "jingle bell")."""
+    x, y = som(a), som(b)
+    return max(fuzz.ratio(x, y), fuzz.ratio(x.replace(" ", ""), y.replace(" ", "")))
+
 def _nota_faixa(q, i):
     """Quanto a faixa bate com o pedido: nome (e artista) parecido + popularidade. Versão slowed/remix/cover só se foi pedida."""
     t = som(i["name"]); art = " ".join(som(a["name"]) for a in i.get("artists", [])); qs = som(q)  # pelo som: "kalica" não ganha de "Calica" só pela letra
     n = max(fuzz.token_set_ratio(qs, t), fuzz.token_set_ratio(qs, f"{t} {art}"))
     pediu, tem = VARIANTE.search(q), VARIANTE.search(i["name"])
+    if len(i["name"]) > 60: n -= 25  # título com a letra inteira dentro: é upload de fã, não a música
     if tem and not pediu: n -= 40
     elif pediu and tem and pediu.group().lower() in i["name"].lower(): n += 30  # pediu "slowed" e esta é a slowed
     return n + 0.3 * (i.get("popularity") or 0)
@@ -95,7 +118,8 @@ def _buscar(cid, busca, tipo, dito=None):
         boa = max(achadas, key=nota, default=None)
         if boa and nota(boa) >= 75: return boa
         m = re.search(r"\bd[aeo]s? (.+)$", norm(busca))  # "melhores do black sabbat": nenhuma playlist bate -> as mais famosas do artista
-        art = _procura(cid, m.group(1) if m else chave, "artist")
+        alvo = m.group(1) if m else chave; art = _procura(cid, alvo, "artist")
+        art = [a for a in art if _mesmo_artista(alvo, a["name"]) or fuzz.ratio(som(alvo), som(norm(a["name"]))) >= 80]  # "mct" não é Tate McRae
         return art[0] if art else (boa or None)
     if numeros_en(norm(busca)) != norm(busca): busca = numeros_en(norm(busca))
     itens = _procura(cid, busca, tipo)
@@ -112,9 +136,9 @@ def _buscar(cid, busca, tipo, dito=None):
     if exatos: return max(exatos, key=lambda i: _nota_faixa(q, i))
     m = re.match(r"(.+) (?:de|do|da|dos|das) (.+)$", q)  # "ai calica de jhow": música + artista
     if m:
-        nome, art = m.groups(); bate_art = lambda i: any(art in norm(a["name"]) or fuzz.ratio(art, norm(a["name"])) >= 85 for a in i["artists"])
+        nome, art = m.groups(); bate_art = lambda i: any(art in norm(a["name"]) or fuzz.ratio(art, norm(a["name"])) >= 85 or _mesmo_artista(art, a["name"]) for a in i["artists"])
         for i in _procura(cid, f'track:"{nome}" artist:"{art}"', "track") + itens:
-            if fuzz.ratio(nome, titulo(i)) >= 85 and bate_art(i): return i
+            if _mesmo_nome(nome, titulo(i)) >= 80 and bate_art(i) and len(i["name"]) <= 60: return i
     comeca = [i for i in itens if titulo(i).startswith(q)]
     return max(comeca or itens, key=lambda i: _nota_faixa(q, i))  # antes: o 1º da lista, que às vezes era uma versão slowed de artista desconhecido
 
@@ -134,7 +158,7 @@ def _bate_de(busca, it, titulo):
     m = re.match(r"(.+) (?:de|do|da|dos|das|by) (.+)$", numeros_en(norm(busca)))
     if not m: return False
     nome, art = m.groups()
-    return fuzz.ratio(som(nome), som(norm(titulo))) >= 80 and any(fuzz.ratio(som(art), som(norm(a["name"]))) >= 80 or art in norm(a["name"]) for a in it.get("artists", []))
+    return _mesmo_nome(nome, norm(titulo)) >= 80 and any(fuzz.ratio(som(art), som(norm(a["name"]))) >= 80 or art in norm(a["name"]) or _mesmo_artista(art, a["name"]) for a in it.get("artists", []))
 
 def _por_artista(cid, busca, dito=None):
     """"X de ARTISTA" quando a busca normal não bateu: o que vem depois do "de" é um artista de verdade?"""
@@ -146,7 +170,7 @@ def _por_artista(cid, busca, dito=None):
 
 def _musica_do_artista(cid, nome, art):
     """"a lote de 21 savage": acha o artista primeiro e, nas músicas dele, a que mais soa como o nome pedido."""
-    artistas = [a for a in _procura(cid, art, "artist")[:3] if fuzz.ratio(som(art), som(norm(a["name"]))) >= 80]
+    artistas = [a for a in _procura(cid, art, "artist")[:3] if fuzz.ratio(som(art), som(norm(a["name"]))) >= 80 or _mesmo_artista(art, a["name"])]
     if not artistas: return None
     a = artistas[0]; nomes = {nome, re.sub(r"^(?:a|o|the) ", "", nome)}
     qs = (f'{nome} artist:"{a["name"]}"', f'artist:"{a["name"]}"'); [_procura_ja(cid, q, "track") for q in qs]
@@ -334,7 +358,8 @@ def tocar(busca, tipo, cid, dito=None):
     tipo = it.get("type") or tipo  # "playlist de melhores do X" sem playlist boa vira o artista X
     d = _dispositivo(cid)
     if not d: return "O Spotify demorou pra abrir. Pede de novo."
-    nome = f"{it['name']}" + (f", de {it['artists'][0]['name']}" if tipo == "track" else "") if tipo != "artist" else f"as mais tocadas de {it['name']}"
+    curto = it["name"].split(" - ")[0] if len(it["name"]) > 40 else it["name"]  # nunca ler a letra que vem no título
+    nome = curto + (f", de {it['artists'][0]['name']}" if tipo == "track" else "") if tipo != "artist" else f"as mais tocadas de {it['name']}"
     if not SEM_PREMIUM:
         r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]} if tipo == "track" else {"context_uri": it["uri"]})
         if r.status_code != 403: return _erro(r) or f"Tocando {nome}."

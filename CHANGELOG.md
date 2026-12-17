@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 1.0.109
+- Corrigido: a voz bonita (na placa de vídeo) nunca abria no Jarvis instalado ("No module named 'torch'"), então ele falava sempre com a voz leve, que soa mais robótica. O Python embutido ignora PYTHONPATH; agora a voz da placa acha as bibliotecas sozinha. Testado com o Python do Jarvis instalado: abre em ~22 s e cada frase sai em 0,6 s.
+- Corrigido: "toca jingle bell de MC Teteu". O reconhecimento escreve "MC TT" ou "MCT", e no Spotify ele é "Menor Teteu": agora o Jarvis entende que é o mesmo artista, prefere a música original a uploads com a letra no título e não cai mais em artista nada a ver (Tate McRae). Também não lê mais títulos enormes em voz alta.
+- Corrigido: "você tocou errado, eu quero X" e "não é essa, quero X" tocam X na hora, em vez de virar conversa com a IA.
+- Corrigido: "que música você tá tocando?" agora responde o que está tocando de verdade no Spotify, sem a IA inventar.
+- A tela de abertura não diz mais "zero VRAM" quando o Jarvis usa a placa de vídeo.
+
 ## 1.0.108
 - Novo: aba **Desempenho** no launcher. Mostra ao vivo o que o Jarvis usa do PC: processador, RAM, memória reservada, placa de vídeo (uso e memória dedicada e compartilhada), disco lendo e gravando, energia (nível e os watts da placa NVIDIA, medidos) e o armazenamento de cada parte com o espaço livre no disco. Tem a divisão por parte (Jarvis, voz na placa, IA local) e linha do tempo de cada número.
 

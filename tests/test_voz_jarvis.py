@@ -180,3 +180,19 @@ class VozLeveDeVerdade(unittest.TestCase):
             f = ouvir.Falante(); r, _ = f.falar("Pronto, abri o Discord.")
         self.assertIsNotNone(f.leve)  # usou a voz leve do Jarvis, não a padrão
         a, taxa = r; self.assertEqual(taxa, 22050); self.assertGreater(len(a) / taxa, 0.8)
+
+
+class VozPlacaAchaLibs(unittest.TestCase):
+    """O Python embutido ignora PYTHONPATH (o ._pth manda): o voz_placa.py tem de pôr a pasta libs na busca sozinho."""
+    def test_libs_ao_lado_do_modelo(self):
+        import importlib, tempfile, pathlib as P
+        vp = importlib.import_module("voz_placa"); raiz = P.Path(tempfile.mkdtemp())
+        (raiz / "modelo").mkdir(); (raiz / "libs" / "pacote_so_da_placa").mkdir(parents=True)
+        (raiz / "libs" / "pacote_so_da_placa" / "__init__.py").write_text("OK = 1", "utf-8")
+        velho = list(sys.path); ambiente = os.environ.pop("PYTHONPATH", None)
+        try:
+            vp._usa_libs(str(raiz / "modelo")); self.assertEqual(sys.path[0], str(raiz / "libs"))
+            self.assertEqual(importlib.import_module("pacote_so_da_placa").OK, 1)
+        finally:
+            sys.path[:] = velho; sys.modules.pop("pacote_so_da_placa", None)
+            if ambiente is not None: os.environ["PYTHONPATH"] = ambiente
