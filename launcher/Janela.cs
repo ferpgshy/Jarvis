@@ -554,7 +554,7 @@ partial class Janela : Form
     void AtualizaHero()
     {
         if (lTitulo == null) return;
-        bool inst = N.Instalado(), rodando = inst && N.JarvisRodando(); var est = Estado();
+        bool inst = N.Instalado(); int v = inst ? Vivo() : 0; bool rodando = v == 2; var est = Estado();
         if (!inst) { lTitulo.Text = "Vamos instalar o Jarvis"; lSub.Text = "Tudo que ele precisa, inclusive a IA (uns 4 GB), é baixado e configurado sozinho, sem administrador."; }
         else if (est == "Instalar a IA") { lTitulo.Text = "Falta a IA do Jarvis"; lSub.Text = "Ela é parte dele: responde perguntas e pedidos livres, no seu PC. Uns 4 GB, uma vez só."; }
         else if (est == "Atualizar e abrir") { lTitulo.Text = "Versão nova: " + maisNova; lSub.Text = "Atualizar leva menos de um minuto, e o launcher já volta com as novidades."; }
@@ -565,6 +565,7 @@ partial class Janela : Form
             lTitulo.Text = "Tudo pronto. Fale \"Ei Jarvis\".";
             lSub.Text = "Ouvindo pelo " + (m.Length == 0 ? "microfone padrão" : m) + (SoMinhaVoz() ? " · só a sua voz" : "") + (N.AbreComWindows() ? " · abre com o Windows" : "");
         }
+        else if (v == 1) { lTitulo.Text = "O Jarvis está acordando…"; lSub.Text = "Carregando o ouvido e a voz. Leva uns segundos."; }
         else { lTitulo.Text = "O Jarvis está dormindo"; lSub.Text = "Clique em \"Acordar o Jarvis\" pra ele voltar a ouvir."; }
     }
 
@@ -582,16 +583,44 @@ partial class Janela : Form
     }
 
     /// Jarvis aberto ou dormindo: o orbe pulsa ou apaga, e o botão "Fazer o Jarvis dormir" só aparece com ele aberto.
+    int vivo = -1, semSinal = 0;  // 2 acordado, 1 acordando ou reiniciando, 0 dormindo
+    int VivoAgora()
+    {
+        if (!N.Instalado()) return 0;
+        if (N.JarvisRodando()) { semSinal = 0; return 2; }
+        if (N.JarvisIniciando()) { semSinal = 0; return 1; }
+        return ++semSinal >= 2 || vivo <= 0 ? 0 : 1;  // sumiu numa conferida só (reinício rápido): espera a próxima antes de dizer "dormindo"
+    }
+    int Vivo() { return vivo >= 0 ? vivo : N.JarvisRodando() ? 2 : 0; }
+
     void VeSeAcordado()
     {
         if (esperandoInstalacao && !N.InstalandoAgora()) { esperandoInstalacao = false; MostraEstado(maisNova, maisNova != null ? N.Novidades(maisNova) : null); }
         if (dormindo) return;
-        bool r = N.Instalado() && N.JarvisRodando();
-        if (acordado.HasValue && r == acordado.Value && bDormir.Visible == (r && !ocupado)) return;
-        acordado = r; orbe.Ativo = r || !N.Instalado();
-        lFale.Text = !N.Instalado() ? "Jarvis" : r ? "Acordado" : "Dormindo";
-        lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : r ? "fale \"Ei Jarvis\"" : "não está ouvindo";
-        bDormir.Visible = r && !ocupado; bNucleo.Visible = N.Instalado() && !ocupado; AtualizaHero();
+        int v = VivoAgora(); bool r = v == 2;
+        if (v == vivo && acordado.HasValue && bDormir.Visible == (r && !ocupado)) return;
+        vivo = v; acordado = r; orbe.Ativo = v > 0 || !N.Instalado();
+        lFale.Text = !N.Instalado() ? "Jarvis" : v == 2 ? "Acordado" : v == 1 ? "Acordando…" : "Dormindo";
+        lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : v == 2 ? "fale \"Ei Jarvis\"" : v == 1 ? "carregando…" : "não está ouvindo";
+        bDormir.Visible = r && !ocupado; bNucleo.Visible = N.Instalado() && !ocupado; AtualizaHero(); AtualizaPrincipal();
+    }
+
+    /// O botão grande acompanha o Jarvis: dormindo = Acordar; acordando = espera; acordado = Fechar o launcher (ele segue rodando).
+    string TextoPrincipal(string est)
+    {
+        int v = Vivo();
+        if (est == "Instalar") return "Instalar o Jarvis";
+        if (est == "Instalar a IA") return "Instalar a IA (≈ 4 GB)";
+        if (est != "Abrir") return est;
+        if (!N.Calibrado()) return "Calibrar a voz e abrir";
+        return v == 2 ? "Fechar o launcher" : v == 1 ? "Acordando…" : "Acordar o Jarvis";
+    }
+    void AtualizaPrincipal()
+    {
+        if (principal == null || ocupado || esperandoInstalacao) return;
+        var est = Estado(); var t = TextoPrincipal(est);
+        if (principal.Text == t) return;
+        principal.Text = t; if (est == "Abrir") principal.Enabled = Vivo() != 1; principal.Invalidate();
     }
 
     /// Fecha só o Jarvis (igual a falar "Ei Jarvis, dormir"); o PC não é tocado.
@@ -669,7 +698,7 @@ partial class Janela : Form
             Extras(false); return;
         }
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
-        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Instalar a IA" ? "Instalar a IA (≈ 4 GB)" : est == "Abrir" && !N.Calibrado() ? "Calibrar a voz e abrir" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
+        principal.Text = TextoPrincipal(est); principal.Enabled = !(est == "Instalar" && maisNova == null && v == null) && !(est == "Abrir" && Vivo() == 1);
         lVerSide.Text = "Versão " + (inst ?? "—");
         bool nova = v != null && inst != null && N.Compara(v, inst) > 0;
         lVersoes.Text = v == null ? "Sem internet agora" : inst == null ? "Mais nova: " + v : nova ? "Versão nova: " + v : "Em dia";
@@ -715,6 +744,8 @@ partial class Janela : Form
     {
         var est = Estado();
         if (est == "Abrir" && !N.Calibrado()) { AbreCalibrar(true); return; }  // primeiro uso: calibrar é obrigatório
+        if (est == "Abrir" && Vivo() == 2) { Close(); return; }  // já acordado: o botão só fecha o launcher (antes a ilha mostrava "Já estou rodando")
+        if (est == "Abrir" && Vivo() == 1) return;               // acordando: espera
         if (est == "Abrir") { N.AbrirJarvis(maisNova == null ? "Sem internet: não deu pra conferir atualização" : null); Close(); return; }
         if (est == "Instalar a IA")
         {

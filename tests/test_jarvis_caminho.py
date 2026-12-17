@@ -202,3 +202,22 @@ class ConfigSemReinicio(unittest.TestCase):
         self.assertFalse(J.codigo_mudou()); self.assertEqual(J.CFG["jogos"][0]["nome"], "Rocket")
         arq.write_text(json.dumps({**base, "jogos": J.CFG["jogos"], "sensibilidade": 0.123}), "utf-8"); os.utime(arq, (t0 + 10, t0 + 10)); J._visto = 0
         self.assertTrue(J.codigo_mudou())
+
+
+class ConfigAoVivo(unittest.TestCase):
+    """Ilha, volume e outras opções do launcher entram na hora, sem reiniciar (cada reinício mostrava "Jarvis online")."""
+    def test_aplica_sem_reiniciar(self):
+        import json, os, caminhos, tempfile
+        from unittest import mock
+        arq = pathlib.Path(tempfile.mkdtemp()) / "config.json"
+        patch = mock.patch.object(caminhos, "CONFIG_USUARIO", arq); patch.start(); self.addCleanup(patch.stop)
+        velho = dict(J.CFG); self.addCleanup(lambda: (J.CFG.clear(), J.CFG.update(velho)))
+        falsa = mock.Mock(); J.ILHA_VIVA[0] = falsa; self.addCleanup(lambda: J.ILHA_VIVA.__setitem__(0, None))
+        vol = os.environ.get("JARVIS_VOZ_VOLUME"); self.addCleanup(lambda: os.environ.__setitem__("JARVIS_VOZ_VOLUME", vol) if vol else os.environ.pop("JARVIS_VOZ_VOLUME", None))
+        arq.write_text("{}", "utf-8"); J.CFG.clear(); J.CFG.update(caminhos.config()); J._versao = None; J._visto = 0; J.codigo_mudou()
+        t0 = arq.stat().st_mtime
+        arq.write_text(json.dumps({"ilha_musica": True, "volume_voz": 40, "tema_ilha": "claro", "ilha_em_jogo": True, "confirmar_desligar": False}), "utf-8")
+        os.utime(arq, (t0 + 5, t0 + 5)); J._visto = 0
+        self.assertFalse(J.codigo_mudou())
+        falsa.musica_fixa.assert_called_once(); self.assertEqual(os.environ["JARVIS_VOZ_VOLUME"], "40")
+        self.assertEqual(falsa.tema, "claro"); self.assertTrue(falsa.mostrar_em_jogo); self.assertFalse(J.CFG["confirmar_desligar"])

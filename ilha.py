@@ -90,10 +90,16 @@ class Ilha:
     def erro(s, texto, *_a, **_k): s._poe("erro", (texto, {"icone": "alerta"}))
     def mudo(s, ligado): s.mudo_on = bool(ligado)  # call mutada: aparece um aviso enquanto ele ouve
     def ocioso(s, depois=2.5): s._poe("ocioso", depois)
+    def musica_fixa(s, ligado, info=None):
+        """Liga/desliga a música fixa no topo na hora (config "ilha_musica"), sem reiniciar o Jarvis."""
+        s.musica_sempre = bool(ligado)
+        if ligado and info and not s.info_musica:
+            s.info_musica = info; threading.Thread(target=s._vigia_musica, daemon=True, name="ilha-musica").start()
 
     def _vigia_musica(s):
         ultimo = None
         while True:
+            if not s.musica_sempre: s.musica = None; ultimo = None; time.sleep(2); continue  # desligada no launcher: não consulta nada
             try: m = s.info_musica() if not s.em_jogo() else None
             except Exception: m = None
             s.musica = m if m and m.get("tocando") else None

@@ -544,7 +544,23 @@ def reiniciar_jarvis():
     sys.exit(0)
 
 _versao, _visto = None, 0.0
-SEM_REINICIO = {"jogos", "modelos_baixados"}  # o launcher grava isso (aba Jogos, limpeza) e o Jarvis só atualiza na memória
+ILHA_VIVA = [None]  # a ilha de verdade (sem o _Telas): opções dela mudam na hora
+
+def _aplica_ilha(attr, valor):
+    i = ILHA_VIVA[0]
+    if i is not None: setattr(i, attr, valor)
+
+# Opções que entram na hora, sem reiniciar (cada reinício mostrava "Jarvis online" e o launcher piscava "dormindo"):
+# o Jarvis lê estas da CFG a cada uso; as que têm função ainda avisam quem guardou o valor na abertura.
+AO_VIVO = {
+    "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None,
+    "outra_ia": None, "leituras_temp": None,
+    "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
+    "tema_ilha": lambda v: _aplica_ilha("tema", v),
+    "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),
+    "ilha_musica": lambda v: ILHA_VIVA[0] is not None and ILHA_VIVA[0].musica_fixa(v, acoes.musica_info),
+}
+SEM_REINICIO = set(AO_VIVO)
 _versao_cfg = None
 
 def codigo_mudou():
@@ -561,7 +577,11 @@ def codigo_mudou():
     try: novo = caminhos.config()
     except Exception: return False
     for k in SEM_REINICIO:
-        if k in novo: CFG[k] = novo[k]
+        if k in novo and novo[k] != CFG.get(k):
+            CFG[k] = novo[k]
+            try:
+                if AO_VIVO.get(k): AO_VIVO[k](novo[k]); print(f"[config] {k} mudou: aplicado sem reiniciar")
+            except Exception as e: print(f"[config] {k}: {e}")
     mudou = sorted(k for k in set(novo) | set(CFG) if k not in SEM_REINICIO and novo.get(k) != CFG.get(k))
     if mudou: print("[config] mudou:", ", ".join(mudou[:6]))
     return bool(mudou)
@@ -647,6 +667,7 @@ def main():
         ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"), tema=CFG.get("tema_ilha", "escuro"),
                     contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None))
         spike.COBERTA[0] = lambda i=ilha: i.visivel  # a ilha aberta no topo tapa o ícone da spike: aí ele lê a janela do jogo
+        ILHA_VIVA[0] = ilha
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
     if CFG.get("icone_bandeja", True) and not CALIBRAR and not TEXTO:  # o ícone do Jarvis perto do relógio
         try:

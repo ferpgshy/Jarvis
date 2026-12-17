@@ -205,9 +205,18 @@ static class N
 
     public static bool JarvisRodando()
     {
-        var h = OpenMutex(0x00100000, false, "Local\\JarvisAssistenteVoz");
+        var h = OpenMutex(0x00100000, false, Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_TRAVA") ?? "Local\\JarvisAssistenteVoz");  // a variável é só pros testes
         if (h == IntPtr.Zero) return false;
         CloseHandle(h); return true;
+    }
+
+    /// O Jarvis está subindo (ou reiniciando) mas ainda não pegou a trava: um pythonw do runtime dele aberto (o Jarvis roda
+    /// sempre no pythonw; o instalador usa o python.exe). Leve: só a lista de processos, roda a cada 1,5 s.
+    public static bool JarvisIniciando()
+    {
+        foreach (var p in Process.GetProcessesByName("pythonw"))
+            using (p) try { if (p.MainModule.FileName.StartsWith(Runtime, StringComparison.OrdinalIgnoreCase)) return true; } catch { }
+        return false;
     }
 
     static void Avisa(string evento)

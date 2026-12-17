@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.111
+- O launcher sabe direito se o Jarvis está acordado: agora tem também o estado "Acordando…" (abrindo ou reiniciando), e ele não mostra mais "Dormindo/Acordar" por alguns segundos quando o Jarvis só está reiniciando.
+- Com o Jarvis acordado, o botão grande vira "Fechar o launcher" (antes era "Abrir", que só fazia a ilha mostrar "Já estou rodando").
+- Mudar opções no launcher não reinicia mais o Jarvis (cada reinício mostrava "Jarvis online" na ilha): música tocando, tema da ilha, ilha por cima de jogos, volume da voz, confirmar antes de desligar, atualizar sozinho, ajudar a melhorar, outras IAs e a lista de jogos entram na hora.
+
 ## 1.0.110
 - Launcher maior (1160 × 800; em tela pequena ele encolhe sozinho) e Configurações com mais espaço entre as linhas.
 - Microfone agora é uma caixa de seleção, com "Padrão do Windows" e cada microfone, e o volume da voz é um controle deslizante (solta e ele fala uma amostra).
