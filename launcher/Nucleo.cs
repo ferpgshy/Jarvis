@@ -724,7 +724,13 @@ static class N
         return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", "library", p[0], p[1]));
     }
     // modo placa de vídeo: IA maior na placa e a voz completa (melhor pronúncia)
-    public static bool PlacaLigada() { var v = ConfigEfetiva("placa_de_video"); return v is bool && (bool)v; }
+    public static string Processamento()
+    {
+        var m = Convert.ToString(ConfigEfetiva("processamento") ?? "").ToLower();
+        if (m == "cpu" || m == "gpu" || m == "misto") return m;
+        var v = ConfigEfetiva("placa_de_video"); return v is bool && (bool)v ? "misto" : "cpu";  // config da 1.0.91
+    }
+    public static bool PlacaLigada() { return Processamento() != "cpu"; }
     static string ModeloGpu() { return Convert.ToString(ConfigEfetiva("modelo_local_gpu") ?? "qwen3.5:9b"); }
     static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }
     public static bool ModeloIAInstalado()

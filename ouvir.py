@@ -213,7 +213,7 @@ def ambiente_da_voz(cfg):
     """Passa a escolha de voz da config pras variáveis que o processo de voz lê (o Jarvis e a prévia do launcher usam isto)."""
     os.environ.update({"JARVIS_VOZ": cfg.get("voz", ""), "JARVIS_VOZ_INGLES": "1" if cfg.get("voz_ingles", True) else "0", "JARVIS_VOZ_ESTILO": str(cfg.get("voz_estilo", "calmo")),
                        "JARVIS_VOZ_EFEITO": "1" if cfg.get("voz_efeito") else "0", "JARVIS_VOZ_MOTOR": str(cfg.get("voz_motor", "kokoro")), "JARVIS_VOZ_KOKORO": str(cfg.get("voz_kokoro", "pm_alex")),
-                       "JARVIS_VOZ_VOLUME": str(cfg.get("volume_voz", 100)), "JARVIS_VOZ_COMPLETA": "1" if cfg.get("placa_de_video") else "0"})
+                       "JARVIS_VOZ_VOLUME": str(cfg.get("volume_voz", 100)), "JARVIS_VOZ_COMPLETA": "0" if __import__("placa").modo(cfg) == "cpu" else "1"})
 
 def _volume(r):
     """Volume da voz (config "volume_voz", 10 a 100%) sobre o áudio já normalizado."""

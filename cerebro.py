@@ -78,16 +78,13 @@ def _morre_junto(proc):
 _SRV_GPU = [None]  # o servidor que o Jarvis subiu enxerga a placa?
 
 def _quer_gpu(cfg=None):
-    cfg = cfg if cfg is not None else caminhos.config()
-    return bool(cfg.get("placa_de_video"))
+    import placa
+    return placa.modo(cfg if cfg is not None else caminhos.config()) != "cpu"
 
 def usa_gpu(cfg):
-    """Agora a IA vai pra placa? Opção ligada, servidor que enxerga a placa e nenhum jogo em tela cheia."""
-    if not _quer_gpu(cfg) or _SRV_GPU[0] is not True: return False
-    try:
-        import acoes
-        return not acoes.em_jogo()
-    except Exception: return True
+    """Agora a IA vai pra placa? Modo "gpu", ou "misto" com a placa livre (sem jogo, sem a placa ocupada), e servidor que enxerga a placa."""
+    import placa
+    return _SRV_GPU[0] is True and placa.usar(cfg)
 
 def modelo(cfg):
     m = cfg.get("modelo_local_gpu") or ""

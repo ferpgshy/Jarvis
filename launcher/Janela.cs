@@ -1023,18 +1023,29 @@ class Janela : Form
         int x2 = col + S(12);
         grupo("Privacidade e IA", x2, S(52), col, 4);
         chave("Ajudar a melhorar o Jarvis", "Erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
-        chave("Usar a placa de vídeo", "IA até 8x mais rápida e mais esperta", () => N.PlacaLigada(), v =>
-        {
-            if (!v) { N.SalvarConfig("placa_de_video", false); return; }
-            var gb = N.PlacaDeVideoGB();
-            if (gb < 3.5) { MessageBox.Show(this, "Não achei uma placa de vídeo com memória suficiente (precisa de 4 GB ou mais). O Jarvis continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-            N.SalvarConfig("modelo_local_gpu", gb >= 7.5 ? "qwen3.5:9b" : "qwen3.5:4b"); N.SalvarConfig("placa_de_video", true);
-            if (!ocupado && N.Instalado() && !N.ModeloIAInstalado())
+        {   // onde roda a IA e a voz: Só CPU (zero VRAM), Misto (placa quando livre, CPU com jogo ou placa ocupada), Só placa
+            var bProc = botao("Processamento", "IA e voz na placa de vídeo", S(124));
+            string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
+            Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 0 : k; };
+            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); };
+            bProc.Click += (s2, e2) =>
             {
-                Mostra(pPrincipal);
-                Roda("Preparando a placa de vídeo", (msg, prog) => N.InstalarIA(msg, prog), () => { lStatus.Text = "Placa de vídeo pronta. A IA responde bem mais rápido."; });
-            }
-        });
+                var prox = modos[(atual() + 1) % modos.Length];
+                if (prox != "cpu" && N.Processamento() == "cpu")
+                {
+                    var gb = N.PlacaDeVideoGB();
+                    if (gb < 3.5) { MessageBox.Show(this, "Não achei uma placa de vídeo com memória suficiente (precisa de 4 GB ou mais). O Jarvis continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+                    N.SalvarConfig("modelo_local_gpu", gb >= 7.5 ? "qwen3.5:9b" : "qwen3.5:4b");
+                }
+                N.SalvarConfig("processamento", prox); mostraProc();
+                if (prox != "cpu" && !ocupado && N.Instalado() && !N.ModeloIAInstalado())
+                {
+                    Mostra(pPrincipal);
+                    Roda("Preparando a placa de vídeo", (msg, prog) => N.InstalarIA(msg, prog), () => { lStatus.Text = "Placa de vídeo pronta. A IA responde bem mais rápido."; });
+                }
+            };
+            atualizaConfig.Add(mostraProc);
+        }
         var tCidade = campo("Cidade do clima", "Vazio = onde você está", S(150));
         var tLimite = campo("Limite da IA por dia", "Chamadas no máximo", S(70));
         tCidade.Leave += (s, e) => N.SalvarConfig("cidade", tCidade.Text.Trim());

@@ -1,12 +1,12 @@
 """Opção da placa de vídeo: desligada = zero VRAM (num_gpu 0); ligada = IA na placa com o modelo maior, menos durante jogo."""
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import cerebro, caminhos, acoes
+import cerebro, caminhos, acoes, placa
 
 class Placa(unittest.TestCase):
-    def setUp(self): self.velhos = (cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada); caminhos.ia_local_instalada = lambda m: True
-    def tearDown(self): cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada = self.velhos
-    def cfg(self, gpu): return {"placa_de_video": gpu, "modelo_local": "qwen3.5:4b", "modelo_local_gpu": "qwen3.5:9b"}
+    def setUp(self): self.velhos = (cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada, placa.estado); caminhos.ia_local_instalada = lambda m: True; placa.estado = lambda: (10, 8.0)
+    def tearDown(self): cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada, placa.estado = self.velhos
+    def cfg(self, gpu, modo=None): return {"processamento": modo or ("misto" if gpu else "cpu"), "modelo_local": "qwen3.5:4b", "modelo_local_gpu": "qwen3.5:9b"}
     def test_desligada_zero_vram(self):
         cerebro._SRV_GPU[0] = True; acoes.em_jogo = lambda: False
         self.assertEqual(cerebro.opcoes(self.cfg(False), temperature=0)["num_gpu"], 0); self.assertEqual(cerebro.modelo(self.cfg(False)), "qwen3.5:4b")
@@ -25,6 +25,18 @@ class Placa(unittest.TestCase):
         self.assertEqual(cerebro.modelo(self.cfg(True)), "qwen3.5:4b")
     def test_padrao_desligada(self):
         import json, pathlib
-        c = json.loads((pathlib.Path(cerebro.__file__).parent / "config.padrao.json").read_text("utf-8")); self.assertIs(c["placa_de_video"], False)
+        c = json.loads((pathlib.Path(cerebro.__file__).parent / "config.padrao.json").read_text("utf-8")); self.assertEqual(c["processamento"], "cpu")
+
+class Modos(unittest.TestCase):
+    def test_config_antiga(self):
+        self.assertEqual(placa.modo({"placa_de_video": True}), "misto"); self.assertEqual(placa.modo({}), "cpu")
+    def test_gpu_sempre_na_placa(self):
+        self.assertTrue(placa.usar({"processamento": "gpu"}, em_jogo=True, ler=lambda: (99, 0.5)))
+    def test_misto(self):
+        u = lambda e, j=False: placa.usar({"processamento": "misto"}, em_jogo=j, ler=lambda: e)
+        self.assertTrue(u((20, 6.0))); self.assertFalse(u((85, 6.0))); self.assertFalse(u((20, 1.0))); self.assertFalse(u((20, 6.0), True))
+        self.assertTrue(u(None))  # sem NVIDIA: só o jogo decide
+    def test_cpu_nunca(self):
+        self.assertFalse(placa.usar({"processamento": "cpu"}, em_jogo=False, ler=lambda: (0, 12.0)))
 
 if __name__ == "__main__": unittest.main()

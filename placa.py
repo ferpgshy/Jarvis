@@ -1,0 +1,56 @@
+"""Onde roda o trabalho pesado (IA e voz): config "processamento" = "cpu" (zero VRAM), "gpu" (sempre na placa) ou "misto"
+(na placa quando ela está livre; com jogo em tela cheia ou placa ocupada, na CPU, igual o "automático" dos jogos).
+O uso da placa vem do driver da NVIDIA (nvml.dll, ~2 ms). Sem NVIDIA, o misto decide só pelo jogo em tela cheia."""
+import ctypes, time
+
+MODOS = ("cpu", "gpu", "misto")
+
+
+def modo(cfg):
+    m = str(cfg.get("processamento") or "").lower()
+    if m in MODOS: return m
+    return "misto" if cfg.get("placa_de_video") else "cpu"  # config antiga (1.0.91): liga/desliga
+
+
+class _U(ctypes.Structure): _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
+class _M(ctypes.Structure): _fields_ = [("total", ctypes.c_ulonglong), ("free", ctypes.c_ulonglong), ("used", ctypes.c_ulonglong)]
+_NV = [None, None]  # dll, handle (False = não tem)
+
+
+def estado():
+    """(uso da placa em %, GB livres) ou None sem placa NVIDIA."""
+    if _NV[0] is False: return None
+    try:
+        if _NV[0] is None:
+            n = ctypes.WinDLL(r"C:\Windows\System32\nvml.dll"); h = ctypes.c_void_p()
+            if n.nvmlInit_v2() or n.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(h)): raise OSError("nvml")
+            _NV[:] = [n, h]
+        n, h = _NV; u, m = _U(), _M(); usos = []
+        for i in range(3):  # o uso pula muito: média de 3 leituras
+            if n.nvmlDeviceGetUtilizationRates(h, ctypes.byref(u)): raise OSError("nvml")
+            usos.append(u.gpu); time.sleep(0.01) if i < 2 else None
+        n.nvmlDeviceGetMemoryInfo(h, ctypes.byref(m))
+        return sum(usos) / 3, m.free / 1e9
+    except Exception:
+        _NV[0] = False; return None
+
+
+USO_MAX, LIVRE_MIN = 60, 2.0  # misto: placa acima de 60% de uso ou com menos de 2 GB livres = ocupada (jogo, render, vídeo)
+
+
+def livre(em_jogo=None, ler=None):
+    """Misto: dá pra usar a placa agora?"""
+    if em_jogo is None:
+        try:
+            import acoes
+            em_jogo = acoes.em_jogo()
+        except Exception: em_jogo = False
+    if em_jogo: return False
+    e = (ler or estado)()
+    return e is None or (e[0] < USO_MAX and e[1] >= LIVRE_MIN)
+
+
+def usar(cfg, **k):
+    """Esse pedido vai pra placa?"""
+    m = modo(cfg)
+    return m == "gpu" or (m == "misto" and livre(**k))

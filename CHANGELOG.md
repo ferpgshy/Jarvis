@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.92
+- "Processamento" com 3 opções (Configurações do launcher): Só CPU (zero VRAM, o padrão), Só placa (IA e voz sempre na placa de vídeo) e Misto, que usa a placa quando ela está livre e passa pra CPU na hora com jogo em tela cheia ou placa ocupada, igual o modo automático dos jogos.
+
 ## 1.0.91
 - Nova opção "Usar a placa de vídeo" (Configurações do launcher, desligada por padrão): a IA roda na placa, com a primeira palavra em 0,2 s em vez de 1,7 s e até 4x mais rápida pra escrever. Com 8 GB de placa ou mais, usa uma IA maior, que entende melhor; a voz passa pro modelo completo, com pronúncia melhor. O launcher baixa tudo sozinho.
 - Com jogo em tela cheia, a IA volta pra CPU e não rouba FPS.
