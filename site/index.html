@@ -72,6 +72,9 @@ details.opc summary{cursor:pointer;padding:22px 28px;font-size:18px;font-weight:
 details.opc summary::after{content:'+';float:right;color:var(--ciano);font-size:22px;line-height:1}details.opc[open] summary::after{content:'−'}
 .opc-corpo{padding:0 28px 26px}
 .perf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}@media(max-width:1000px){.perf{grid-template-columns:minmax(0,1fr)}}
+.sub-h{font-size:24px;margin:56px 0 4px}.modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:8px 0 18px}@media(max-width:1000px){.modos{grid-template-columns:minmax(0,1fr)}}
+.modo b{display:block;font-size:20px;margin:6px 0 4px}.modo.eu{border-color:var(--ciano)}.modo .tag{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.6px}.modo.eu .tag{color:var(--ciano)}
+.perf2{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:1000px){.perf2{grid-template-columns:minmax(0,1fr)}}.perf2 .lin{grid-template-columns:170px minmax(0,1fr)}.rapidos{margin-top:18px}
 .graf{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:22px 24px 18px}
 .graf h3{margin:0;font-size:17px}.graf .un{color:var(--sub);font-size:13px;margin:2px 0 16px}
 .lin{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:10px;height:30px;font-size:14px;cursor:default}
@@ -266,11 +269,25 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
   <p class="sec-sub">O Jarvis esperando o "Ei Jarvis", lado a lado com apps que ficam abertos o dia todo. Todos medidos no mesmo PC, ao mesmo tempo, durante 30 segundos.</p>
   <div class="destaques">
     <div class="card"><b>56 MB</b>de memória em espera, menos que o WhatsApp.</div>
-    <div class="card"><b>0 MB</b>de placa de vídeo. O jogo fica com a GPU inteira.</div>
+    <div class="card"><b>0 MB</b>de placa de vídeo no modo padrão. O jogo fica com a GPU inteira.</div>
     <div class="card"><b>0,1%</b>do processador, com prioridade abaixo do normal.</div>
   </div>
   <div class="perf" id="perf"></div>
   <p class="metodo"><b>Como foi medido:</b> PC com Ryzen 7 9800X3D, 32 GB de RAM e RTX 5070, Windows 11, em 15/12/2026. Memória é a mesma que o Gerenciador de Tarefas mostra (conjunto de trabalho privado), somando todos os processos de cada app. Processador é a média em 30 segundos, em % do processador inteiro. Placa de vídeo é a memória dedicada em uso. Os apps estavam abertos e parados, como ficam no dia a dia. Quando você fala, o Jarvis sobe o reconhecimento de voz por alguns segundos, só no processador, e depois descarrega.</p>
+  <h3 class="sub-h">Na hora de responder</h3>
+  <p class="sec-sub">Você escolhe onde a IA e a voz rodam, em Configurações → Processamento. Igual ao modo gráfico de um jogo.</p>
+  <div class="modos">
+    <div class="card modo"><span class="tag">Padrão</span><b>Só CPU</b>Zero VRAM. Tudo no processador, com prioridade baixa. Ideal pra quem joga competitivo.</div>
+    <div class="card modo eu"><span class="tag">Recomendado com placa</span><b>Misto</b>Usa a placa quando ela está livre. Abriu jogo em tela cheia ou a placa ficou ocupada? Passa pra CPU na hora, sem você fazer nada.</div>
+    <div class="card modo"><span class="tag">Máximo</span><b>Só placa</b>IA e voz sempre na placa de vídeo, até durante o jogo. A resposta mais rápida e a IA mais esperta.</div>
+  </div>
+  <div class="perf perf2" id="perf2"></div>
+  <div class="destaques rapidos">
+    <div class="card"><b>0,14 s</b>pra entender a sua frase, no processador.</div>
+    <div class="card"><b>0,16 s</b>pra gerar 1 segundo de voz, no processador.</div>
+    <div class="card"><b>8x</b>mais rápido pra começar a responder com a placa de vídeo.</div>
+  </div>
+  <p class="metodo"><b>Como foi medido:</b> mesmo PC (Ryzen 7 9800X3D, RTX 5070 de 12 GB), em 17/12/2026. Três perguntas de conversa, com a IA já carregada; o valor é a média. "Primeira palavra" é o tempo até a IA começar a escrever a resposta, e a voz começa a falar logo depois. Na placa de vídeo, com 8 GB ou mais, o Jarvis usa uma IA maior (qwen3.5:9b), que entende melhor; com menos memória, a mesma IA do processador (qwen3.5:4b).</p>
   <div class="dica" id="dica"></div>
 </section>
 
@@ -636,6 +653,17 @@ const PERF={apps:['Jarvis','WhatsApp','Steam','Discord','Spotify','Brave'],
   el.appendChild(g)});
  el.addEventListener('mousemove',e=>{const l=e.target.closest('.lin');if(!l){dica.style.opacity=0;return}const i=+l.dataset.i;
   dica.innerHTML=`<b>${PERF.apps[i]}</b><br>Memória: ${fmt(PERF.ram[i],'MB')}<br>Placa de vídeo: ${fmt(PERF.vram[i],'MB')}<br>Processador: ${fmt(PERF.cpu[i],'%')}`;
+  dica.style.left=(e.clientX+14)+'px';dica.style.top=(e.clientY+14)+'px';dica.style.opacity=1});
+ el.addEventListener('mouseleave',()=>dica.style.opacity=0)})();
+const VEL={nomes:['Processador · 4b','Placa · 4b','Placa · 9b (mais esperta)'],eu:[false,true,true],prim:[1.66,0.20,0.23],esc:[15,68,42]};
+(function(){const el=document.getElementById('perf2'),dica=document.getElementById('dica');if(!el)return;
+ const s=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2})+' s';
+ [['prim','Primeira palavra','segundos até começar a responder, menor é melhor',s],['esc','Velocidade de escrita','pedaços de palavra por segundo, maior é melhor',v=>v+'/s']].forEach(([k,t,u,f])=>{
+  const max=Math.max(...VEL[k]);const g=document.createElement('div');g.className='graf';
+  g.innerHTML=`<h3>${t}</h3><div class="un">${u}</div>`+VEL.nomes.map((a,i)=>`<div class="lin${VEL.eu[i]?' eu':''}" data-i="${i}"><span class="nm">${a}</span><span class="trilho"><span class="barra-g" style="width:${VEL[k][i]/max*70}%"></span><span class="val">${f(VEL[k][i])}</span></span></div>`).join('');
+  el.appendChild(g)});
+ el.addEventListener('mousemove',e=>{const l=e.target.closest('.lin');if(!l){dica.style.opacity=0;return}const i=+l.dataset.i;
+  dica.innerHTML=`<b>${VEL.nomes[i]}</b><br>Primeira palavra: ${s(VEL.prim[i])}<br>Escrita: ${VEL.esc[i]} pedaços/s`;
   dica.style.left=(e.clientX+14)+'px';dica.style.top=(e.clientY+14)+'px';dica.style.opacity=1});
  el.addEventListener('mouseleave',()=>dica.style.opacity=0)})();
 (function(){const r=document.getElementById('relogio');if(!r)return;const f=()=>{const d=new Date();r.innerHTML=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'<br>'+d.toLocaleDateString('pt-BR')};f();setInterval(f,30000)})();
