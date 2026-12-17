@@ -740,8 +740,8 @@ static class N
     static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }  // obsoleta (a voz completa do Kokoro): só pra apagar
     /// Voz perfeita na placa (a voz que a pessoa criou, com PyTorch): processo Python à parte, bibliotecas e modelo numa pasta só dela.
     static string VozPlaca { get { return Path.Combine(Modelos, "voz_placa"); } }
-    /// A voz perfeita na placa só entra com "voz_na_placa" ligado (fica desligado até ser testada de verdade num PC real).
-    public static bool VozPlacaServe() { var v = ConfigEfetiva("voz_na_placa"); return v is bool && (bool)v && PlacaUsavel() && PlacaDeVideoGB() >= 7.5; }
+    /// A voz perfeita na placa: NVIDIA com 11 GB ou mais (ela usa ~5 GB além da IA). "voz_na_placa": false desliga.
+    public static bool VozPlacaServe() { var v = ConfigEfetiva("voz_na_placa"); return !(v is bool && !(bool)v) && PlacaUsavel() && PlacaDeVideoGB() >= 11; }
     public static bool VozPlacaInstalada()
     {
         return Directory.Exists(Path.Combine(VozPlaca, "libs", "torch")) && File.Exists(Path.Combine(VozPlaca, "modelo", "model.safetensors"))

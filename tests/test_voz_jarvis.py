@@ -153,3 +153,19 @@ class SemLigaDesliga(unittest.TestCase):
             self.assertTrue(ouvir._placa_livre(ja_ligada=True))  # com a voz: é ela mesma
         with mock.patch.object(ouvir.caminhos, "config", lambda: cfg), mock.patch.object(acoes, "em_jogo", lambda: True), mock.patch.object(placa, "ia_na_placa", lambda *a, **k: None):
             self.assertFalse(ouvir._placa_livre(ja_ligada=True))  # abriu jogo: solta
+
+
+
+class NaoFicaMudo(unittest.TestCase):
+    """Placa disputada com jogo: se a voz perfeita demorar, a frase sai na leve e a resposta atrasada é descartada."""
+    def test_demora_cai_pra_leve(self):
+        import io, json, struct, threading, time
+        class Lento:
+            def __init__(s): s.ev = threading.Event()
+            def read(s, n): s.ev.wait(3); return b""
+        class Proc:
+            def __init__(s): s.stdin = io.BytesIO(); s.stdout = Lento()
+            def poll(s): return None
+        v = ouvir.VozPlaca(); v.proc = Proc(); v.pronto = True
+        t = time.time(); self.assertIsNone(v.falar("Oi.", limite=0.2)); self.assertLess(time.time() - t, 1.0)
+        self.assertIsNone(v.falar("Outra.", limite=0.2))  # ainda esperando a atrasada: nem manda outra

@@ -291,14 +291,22 @@ class VozPlaca:
             if s.proc is not p or s.pronto: return
             s.proc = None; s.falhou = time.time()
         print("[voz] a voz da placa não abriu:", ultima.decode("utf-8", "replace"), flush=True)
-    def falar(s, texto):
-        """(áudio, taxa) ou None (erro: a frase sai com a voz leve; se o servidor caiu, ele fecha e tenta de novo depois)."""
+    LIMITE = 8.0  # segundos: se a voz perfeita não responder nisso (placa disputada com um jogo), a frase sai na voz leve
+    def falar(s, texto, limite=None):
+        """(áudio, taxa) ou None (erro ou demora: a frase sai com a voz leve; se o servidor caiu, ele fecha e tenta de novo depois).
+        Nunca deixa o Jarvis mudo esperando: passou do limite, desiste da frase e a resposta atrasada é lida e jogada fora."""
         p = s.proc
-        if p is None or not s.pronto: return None
-        try:
-            p.stdin.write(_quadro(json.dumps({"texto": texto}).encode("utf-8"))); p.stdin.flush()
-            r = _le_quadro(p.stdout.read)
-        except (OSError, ValueError): r = None
+        if p is None or not s.pronto or getattr(s, "ocupado", False): return None
+        res = {}
+        def pede():
+            try:
+                p.stdin.write(_quadro(json.dumps({"texto": texto}).encode("utf-8"))); p.stdin.flush()
+                res["r"] = _le_quadro(p.stdout.read)
+            except (OSError, ValueError): res["r"] = None
+            finally: s.ocupado = False
+        s.ocupado = True; t = threading.Thread(target=pede, daemon=True); t.start(); t.join(limite if limite is not None else s.LIMITE)
+        if t.is_alive(): print("[voz] a voz perfeita demorou: essa frase sai na leve", flush=True); return None
+        r = res.get("r")
         if r is None: s.parar(); s.falhou = time.time(); return None
         if not r: return None
         a = np.frombuffer(r, np.float32); m = np.abs(a).max() if len(a) else 0

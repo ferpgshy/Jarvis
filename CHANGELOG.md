@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.104
+- A voz do Jarvis na placa de vídeo: com NVIDIA de 11 GB ou mais, no modo Misto ou Só placa, ele fala com a voz completa, mais natural. O launcher baixa uns 6 GB pra isso (e apaga se você voltar pro Só CPU).
+- Com jogo aberto ou a placa ocupada, a voz volta na hora pra versão leve, na CPU. Se a placa demorar numa frase, aquela frase sai na leve: o Jarvis nunca fica mudo esperando.
+
 ## 1.0.103
 - Modo Misto: jogos com anti-cheat (Valorant, Rocket League) escondem o caminho do programa do Windows e não eram reconhecidos como abertos. Agora o Jarvis reconhece pelo nome do executável.
 - Programas que ficam abertos o tempo todo (Wallpaper Engine e parecidos) não contam mais como jogo: com eles na lista, o Misto ficava sempre na CPU.

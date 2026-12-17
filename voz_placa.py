@@ -7,10 +7,7 @@ import json, os, struct, sys, pathlib
 
 AQUI = pathlib.Path(__file__).parent
 REF_WAV = AQUI / "jarvis_voz.wav"
-REF_TXT = ("Fala, parceiro! Tudo certo por aí? Hmm... deixa eu ver aqui. Pronto: abri o Discord, coloquei aquela playlist de sempre e baixei o "
-           "volume pra trinta. Ah, e tenho uma notícia boa: amanhã vai fazer sol em São Paulo, máxima de vinte e oito graus! Quer que eu te lembre "
-           "da reunião às três e meia? Fica tranquilo, eu cuido disso. Agora me conta: bora jogar uma partida de Valorant, ou hoje é dia de "
-           "descansar? E olha, depois, se quiser, eu te passo as novidades do dia, tudo bem resumidinho, beleza?")
+REF_TXT = "Fala, parceiro! Tudo certo por aí? Hmm... deixa eu ver aqui. Pronto: abri o Discord, coloquei aquela playlist de sempre e baixei o volume pra trinta."  # 10 s: referência longa gasta o dobro de memória da placa e piora a cópia
 PASSOS = 16  # testado: ~2 s por frase numa RTX 5070, qualidade aprovada
 
 

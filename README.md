@@ -12,14 +12,14 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`A9A49204FFFBEBB96E175C3E825C56EEDF453FFEF920ECF1A9CA7519FB19F66E` (versão 1.0.103)<!--/sha-->
+<!--sha-->`441F100381DE045F0373DCFA40A7FB70BC692D30390AD8E1D0ECAF31FF7E7462` (versão 1.0.104)<!--/sha-->
 
 ## O que o launcher faz
 
 - **Instalar / Abrir / Atualizar e abrir**: o botão muda conforme o estado e mostra as novidades da versão nova.
 - **Launcher**: menu na lateral (Início, IA local, Conexões, Configurações); o Início mostra o que está configurado e o que falta, cada item com o botão pra resolver.
 - **Calibrar voz** (obrigatório no primeiro uso, leva 1 minuto): você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo). Se o "Ei Jarvis" sair fraco mas a voz for claramente a sua, ele atende mesmo assim.
-- **Voz do Jarvis**: uma voz só, a do Jarvis. O volume ajusta de 5 em 5.
+- **Voz do Jarvis**: uma voz só, a do Jarvis. Com placa NVIDIA de 11 GB ou mais (modo Misto ou Só placa), ela fala na versão completa, mais natural, gerada na placa; com jogo aberto ou placa ocupada, volta pra versão leve na CPU na hora, e se a placa demorar numa frase, aquela frase sai na leve (o Jarvis nunca fica mudo esperando). O launcher baixa uns 6 GB pra isso e apaga se você sair da placa. O volume ajusta de 5 em 5.
 - **Ver o núcleo**: mostra, dentro do launcher, a esfera de 640 neurônios com núcleo de energia, órbitas e anel que reage ao som; ela muda com o que o Jarvis está fazendo (ouvindo, pensando, falando, erro). Dá pra soltar na área de trabalho, ou pedir por voz: "mostra o núcleo".
 - **Procurar atualização**: confere na hora, além da verificação automática.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
