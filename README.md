@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`7D0883850E08FF99AB45704AF8CED71105CA82B997B608A3BA2111E1E94BF730` (versão 1.0.85)<!--/sha-->
+<!--sha-->`0488013C4740A3F0707826724E828A22CD58948D282A029AFDCC6F6EEC540B43` (versão 1.0.86)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -20,10 +20,10 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Launcher**: menu na lateral (Início, IA local, Conexões, Configurações); o Início mostra o que está configurado e o que falta, cada item com o botão pra resolver.
 - **Calibrar voz** (obrigatório no primeiro uso, leva 1 minuto): você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo). Se o "Ei Jarvis" sair fraco mas a voz for claramente a sua, ele atende mesmo assim.
 - **Voz do Jarvis**: Faber (padrão) ou Kokoro (Alex, Santa, Dora), com prévia, estilo e volume de 5 em 5.
-- **Ver o núcleo**: abre a esfera de rede neural na área de trabalho, que reage ao que ele está fazendo (ouvindo, pensando, falando). Também por voz: "mostra o núcleo".
+- **Ver o núcleo**: mostra, dentro do launcher, a esfera de 640 neurônios com núcleo de energia, órbitas e anel que reage ao som; ela muda com o que o Jarvis está fazendo (ouvindo, pensando, falando, erro). Dá pra soltar na área de trabalho, ou pedir por voz: "mostra o núcleo".
 - **Procurar atualização**: confere na hora, além da verificação automática.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
-- **IA local (opcional)**: no launcher, IA → "Instalar a IA local" (uns 4 GB, uma vez só). Instalada, ela já fica ligada; roda só no processador, pra perguntas e pedidos fora do comum.
+- **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa e o texto dos pedidos que não entendeu (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.
 - **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).

@@ -1,6 +1,7 @@
-"""Núcleo do Jarvis: esfera de rede neural flutuando na área de trabalho (fundo transparente), que reage ao que ele está fazendo.
-- parado: respira devagar, ciano;  ouvindo: ondula com o volume REAL do microfone;  pensando: âmbar, gira rápido, com anéis;
-- falando: pulsa com o volume REAL da voz que está tocando;  erro: treme em vermelho.
+"""Núcleo do Jarvis (versão 2): esfera de rede neural em 3D com um núcleo de energia, flutuando na área de trabalho (fundo transparente).
+Casca de 640 neurônios ligados, duas órbitas com faíscas e um anel de 72 barras que reage ao som.
+- parado: respira devagar, ciano;  ouvindo: a casca ondula com o volume REAL do microfone;  pensando: âmbar, gira rápido, raios do centro até a casca;
+- falando: ondas de choque a cada sílaba da voz que está tocando;  erro: vermelho, treme e falha.
 Desenho por software (numpy), sem GPU. Só existe enquanto está aberta: fechada, não gasta nada. 60 quadros/s fixos.
 Arrasta com o mouse; duplo clique ou clique direito fecha. Abre por "Ei Jarvis, mostra o núcleo" ou pelo botão do launcher."""
 import ctypes, math, threading, time
@@ -8,12 +9,12 @@ from ctypes import wintypes as W
 import numpy as np
 import ilha as I  # reaproveita as definições do Windows (janela em camadas) da ilha
 
-ESTADOS = {  # cor, giro (rad/s), ondulação, linhas, raio relativo, anéis, tremor
-    "parado":   ((63, 215, 255), 0.15, 0.02, 0.55, 0.86, 0.0, 0.0),
-    "ouvindo":  ((63, 215, 255), 0.35, 0.05, 0.75, 0.86, 0.25, 0.0),
-    "pensando": ((255, 181, 71), 1.60, 0.05, 0.90, 0.80, 1.0, 0.0),
-    "falando":  ((120, 230, 255), 0.45, 0.03, 0.80, 0.90, 0.35, 0.0),
-    "erro":     ((255, 90, 95), 0.25, 0.02, 0.60, 0.84, 0.0, 1.0),
+ESTADOS = {  # cor, giro (rad/s), ondulação com a voz, brilho do núcleo, raios (pensando), tremor (erro)
+    "parado":   ((34, 211, 238), 0.12, 0.0, 0.10, 0.0, 0.0),
+    "ouvindo":  ((56, 232, 255), 0.22, 1.0, 0.20, 0.0, 0.0),
+    "pensando": ((255, 181, 71), 0.90, 0.3, 0.35, 1.0, 0.0),
+    "falando":  ((165, 243, 252), 0.30, 1.0, 0.20, 0.0, 0.0),
+    "erro":     ((255, 90, 90), 0.05, 0.0, 0.10, 0.0, 1.0),
 }
 
 class Nucleo:
@@ -28,7 +29,7 @@ class Nucleo:
     def resposta(s, *_a, **_k):
         if s.estado != "falando": s._muda("falando", 1.6)  # resposta só na tela (sem voz): um pulso curto
     def erro(s, *_a, **_k): s._muda("erro", 2.5)
-    def ocioso(s, depois=2.5, *_a): s.ate = time.time() + depois if s.estado != "parado" else 0.0
+    def ocioso(s, depois=2.5, *_a): s.ate = time.time() + depois if s.estado != "parado" else 0.0; s._anota()
     def online(s, *_a, **_k): pass
     def mudo(s, *_a): pass
     def fala(s, audio, taxa):
@@ -37,7 +38,12 @@ class Nucleo:
         if q == 0: return
         rms = np.sqrt((a[:q * n].reshape(q, n) ** 2).mean(1)); rms /= (np.percentile(rms, 95) + 1e-6)
         s.env = (time.time(), np.clip(rms, 0, 1.3)); s._muda("falando", q / 30 + 0.4)
-    def _muda(s, e, dura=0.0): s.estado = e; s.ate = time.time() + dura if dura else 0.0
+    def _muda(s, e, dura=0.0): s.estado = e; s.ate = time.time() + dura if dura else 0.0; s._anota()
+    ARQ = [None]  # dados/nucleo_estado.txt: o launcher desenha o núcleo dele com o estado de verdade
+    def _anota(s):
+        if not Nucleo.ARQ[0]: return
+        try: Nucleo.ARQ[0].write_text(f"{s.estado} {s.ate:.1f}", "ascii")
+        except OSError: pass
 
     # ---------- abrir e fechar ----------
     def abrir(s):
@@ -87,61 +93,96 @@ class Nucleo:
 
     # ---------- esfera ----------
     def _prepara(s):
-        N = 520; i = np.arange(N); y = 1 - i / (N - 1) * 2; r = np.sqrt(1 - y * y); a = math.pi * (3 - math.sqrt(5)) * i
-        s.P = np.stack([np.cos(a) * r, y, np.sin(a) * r], 1).astype(np.float32)
+        N = 640; i = np.arange(N); y = 1 - i / (N - 1) * 2; r = np.sqrt(1 - y * y); a = math.pi * (3 - math.sqrt(5)) * i
+        s.P = np.stack([np.cos(a) * r, y, np.sin(a) * r], 1).astype(np.float32); s.fase = np.random.random(N).astype(np.float32) * 6.283
         d = ((s.P[:, None, :] - s.P[None, :, :]) ** 2).sum(-1); np.fill_diagonal(d, 9)
-        viz = np.argsort(d, 1)[:, :2]; pares = {tuple(sorted((a, b))) for a in range(N) for b in viz[a]}
+        viz = np.argsort(d, 1)[:, :3]; pares = {tuple(sorted((a, int(b)))) for a in range(N) for b in viz[a] if d[a, b] < 0.022}
         s.A, s.B = np.array([p[0] for p in pares]), np.array([p[1] for p in pares])
-        s.T = np.linspace(0, 1, 14, dtype=np.float32)[None, :, None]  # amostras por linha (linha contínua, não pontilhada)
-        S = s.S; Y, X = np.mgrid[0:S, 0:S].astype(np.float32); s.R2 = np.hypot(X - S / 2, Y - S / 2) / (S / 2)
+        s.T = np.linspace(0, 1, 10, dtype=np.float32)[None, :, None]  # amostras por ligação
+        S = s.S; Y, X = np.mgrid[0:S, 0:S].astype(np.float32); s.D = np.hypot(X - S / 2, Y - S / 2); s.R2 = s.D / (S / 2); s.borda = np.clip((1 - s.R2) * 5, 0, 1).astype(np.float32)
+        s.barras = np.zeros(72, np.float32); s.ang_b = np.linspace(0, 2 * math.pi, 72, endpoint=False).astype(np.float32)
+        s.th = np.linspace(0, 2 * math.pi, 200, endpoint=False).astype(np.float32); s.u_barra = np.linspace(0, 1, 18, dtype=np.float32)
+        s.raios = []; s.ondas = []; s.ult_silaba = 0.0
         s.rastro = np.zeros((S, S), np.float32); s._tmp = np.zeros((S, S), np.float32); s.cur = None; s.ang = 0.0; s.t0 = time.perf_counter(); s.ultimo = s.t0; s.fala_v = 0.0; s.mic_v = 0.0
 
     def _quadro(s):
-        agora = time.perf_counter(); dt = min(0.1, agora - s.ultimo); s.ultimo = agora; t = agora - s.t0
+        agora = time.perf_counter(); dt = min(0.1, agora - s.ultimo); s.ultimo = agora; t = agora - s.t0; q = dt * 60  # q: quantos quadros de 60/s se passaram
         if s.ate and time.time() > s.ate: s.estado, s.ate = "parado", 0.0
         alvo = ESTADOS.get(s.estado, ESTADOS["parado"]); vet = np.array([*alvo[0], *alvo[1:]], np.float32)
         if s.cur is None: s.cur = vet
         else:
             k = np.full(len(vet), 1 - 0.03 ** dt, np.float32); k[:3] = 1 - 0.0005 ** dt  # cor troca rápido (ciano -> âmbar sem passar por um verde no meio)
             s.cur = s.cur + (vet - s.cur) * k
-        cor, gira, onda, linhas, raio, aneis, tremor = s.cur[:3], *s.cur[3:]
+        cor, gira, onda, nucleo, raios, tremor = s.cur[:3], *s.cur[3:]
         # volume real: microfone (ouvindo) e voz (falando)
         s.mic_v += ((min(1.0, s.mic * 14) if s.estado == "ouvindo" else 0.0) - s.mic_v) * 0.35
         f = 0.0
         if s.env and s.estado == "falando":
             i = int((time.time() - s.env[0]) * 30); f = float(s.env[1][i]) if 0 <= i < len(s.env[1]) else 0.0
         s.fala_v += (f - s.fala_v) * 0.45
-        s.ang += gira * dt; S = s.S; R = S / 2 * raio * 0.78 * (1 + 0.03 * math.sin(t * 1.3) + 0.10 * s.fala_v + 0.07 * s.mic_v)
-        P = s.P; ond = 1 + onda * np.sin(P[:, 0] * 6 + t * 3) * np.cos(P[:, 1] * 5 - t * 2) + 0.07 * s.mic_v * np.sin(P[:, 1] * 9 + t * 14)
-        if tremor > 0.02: ond = ond + (np.random.random(len(P)).astype(np.float32) - 0.5) * 0.06 * tremor
-        Q = P * ond[:, None]; ca, sa, cb, sb = math.cos(s.ang), math.sin(s.ang), math.cos(0.35), math.sin(0.35)
-        x1 = Q[:, 0] * ca + Q[:, 2] * sa; z1 = -Q[:, 0] * sa + Q[:, 2] * ca; y1 = Q[:, 1] * cb - z1 * sb; z2 = Q[:, 1] * sb + z1 * cb
-        esc = 600 / (600 - z2 * R * 0.9); V = np.stack([S / 2 + x1 * R * esc, S / 2 + y1 * R * esc, z2], 1)
-        # linhas (amostradas) + pontos + anéis, somados num mapa de brilho
+        nv = max(s.mic_v, s.fala_v) if s.estado in ("ouvindo", "falando") else 0.35 * raios + 0.08 + 0.06 * math.sin(t * 1.3)
+        S = s.S; C = S / 2; sc = S / 600; s.ang += gira * dt
+        R = 170 * sc * (1 + (0.025 * math.sin(t * 1.4) if s.estado == "parado" else 0.05 * nv))
+        xs, ys, ws = [], [], []
+        def poe(x, y, w): xs.append(np.asarray(x, np.float32).ravel()); ys.append(np.asarray(y, np.float32).ravel()); ws.append(np.broadcast_to(np.asarray(w, np.float32), np.shape(x)).ravel())
+        # anel de barras que reage ao som
+        alvo_b = nv * (0.35 + 0.65 * np.abs(np.sin(np.arange(72) * 0.7 + t * 4 + np.sin(np.arange(72)) * 3)))
+        s.barras += (alvo_b - s.barras) * min(1.0, 0.25 * q)
+        ab = s.ang_b + t * 0.15; r0 = R + 46 * sc; r1 = r0 + (6 + s.barras * 46) * sc
+        rr = r0 + (r1 - r0)[:, None] * s.u_barra[None, :]
+        poe(C + np.cos(ab)[:, None] * rr, C + np.sin(ab)[:, None] * rr, np.repeat((0.025 + s.barras * 0.11)[:, None], len(s.u_barra), 1))
+        # casca 3D: ondula com a voz, gira, com profundidade
+        P = s.P; ond = 1 + onda * 0.09 * nv * np.sin(P[:, 1] * 9 + t * 7 + s.fase) + raios * 0.03 * np.sin(s.fase + t * 5)
+        Q = P * ond[:, None]; ay, ax = s.ang, 0.42 + 0.12 * math.sin(t * 0.3); cy, sy, cx, sx = math.cos(ay), math.sin(ay), math.cos(ax), math.sin(ax)
+        x1 = Q[:, 0] * cy + Q[:, 2] * sy; z1 = -Q[:, 0] * sy + Q[:, 2] * cy; y1 = Q[:, 1] * cx - z1 * sx; z2 = Q[:, 1] * sx + z1 * cx
+        fz = 1 / (1.9 - z2 * 0.55); V = np.stack([C + x1 * R * fz * 1.25, C + y1 * R * fz * 1.25, np.clip((z2 + 1) / 2, 0, 1)], 1)
         a, b = V[s.A][:, None, :], V[s.B][:, None, :]; L = (a + (b - a) * s.T).reshape(-1, 3)
-        pw = np.concatenate([linhas * 0.15 * (0.35 + 0.65 * (L[:, 2] + 1) / 2), 0.55 * (0.3 + 0.7 * (V[:, 2] + 1) / 2)])
-        xy = np.concatenate([L[:, :2], V[:, :2]])
-        if aneis > 0.02:
-            th = np.linspace(0, 2 * math.pi, 220, endpoint=False, dtype=np.float32); extra = []
-            for n in range(3):
-                rx, ry, rot = R * (1.25 + n * 0.14), R * (0.32 + n * 0.1), s.ang * (-1.3 if n % 2 else 1) + n
-                ex, ey = rx * np.cos(th), ry * np.sin(th); extra.append(np.stack([S / 2 + ex * math.cos(rot) - ey * math.sin(rot), S / 2 + ex * math.sin(rot) + ey * math.cos(rot)], 1))
-            ext = np.concatenate(extra); xy = np.concatenate([xy, ext]); pw = np.concatenate([pw, np.full(len(ext), 0.22 * aneis, np.float32)])
-        xi, yi = np.clip(xy[:, 0].astype(np.int32), 0, S - 1), np.clip(xy[:, 1].astype(np.int32), 0, S - 1)
-        mapa = np.bincount(yi * S + xi, weights=pw.astype(np.float64), minlength=S * S).reshape(S, S).astype(np.float32)
-        s.rastro *= 0.45 ** (dt * 30); s.rastro += mapa * min(1.0, dt * 30)  # rastro e brilho pelo TEMPO (não pelo nº de quadros): igual a 30 ou 60 quadros/s
-        brilho = s._brilho(s.rastro)
-        chave = round(raio * 200)  # brilho do centro: o formato só muda com o raio (devagar); guarda e só escala
-        if getattr(s, "_nuc", (None,))[0] != chave: s._nuc = (chave, (np.clip(1 - s.R2 / max(0.05, raio * 0.62), 0, 1) ** 2).astype(np.float32))
-        brilho += s._nuc[1] * (0.22 + 0.45 * s.fala_v + 0.25 * s.mic_v)
-        np.multiply(brilho, -2.6, out=brilho); np.exp(brilho, out=brilho); np.subtract(1.0, brilho, out=brilho); brilho *= 255  # 1 - e^(-x): satura suave
-        c = cor / 255; out = s.px
-        for canal, v in ((0, c[2]), (1, c[1]), (2, c[0]), (3, max(c))): np.multiply(brilho, v, out=s._tmp); out[..., canal] = s._tmp
+        poe(L[:, 0], L[:, 1], 0.02 + 0.10 * L[:, 2] ** 2)
+        poe(V[:, 0], V[:, 1], 0.10 + 0.62 * V[:, 2] ** 1.5)
+        # duas órbitas com uma faísca cada
+        for n in range(2):
+            inc, raio_o, vel = (1.1, R * 0.92, 1.4) if n else (-0.55, R * 1.12, -0.9)
+            rot = inc + t * 0.05; ex, ey = raio_o * np.cos(s.th), raio_o * 0.32 * np.sin(s.th); cr, sr = math.cos(rot), math.sin(rot)
+            poe(C + ex * cr - ey * sr, C + ex * sr + ey * cr, 0.05)
+            fa = t * vel * (1 + gira); fx, fy = raio_o * math.cos(fa), raio_o * 0.32 * math.sin(fa)
+            px_, py_ = C + fx * cr - fy * sr, C + fx * sr + fy * cr; d_ = np.array([0, 1.5, -1.5, 0, 0], np.float32) * sc * 2
+            poe(px_ + d_, py_ + np.array([0, 0, 0, 1.5, -1.5], np.float32) * sc * 2, np.array([3.0, 1.2, 1.2, 1.2, 1.2], np.float32))  # faísca: um ponto quente e uma cruz em volta
+        # raios do centro até a casca (pensando)
+        if raios > 0.5 and np.random.random() < 0.18 * q: s.raios.append([int(np.random.randint(len(P))), 1.0])
+        for r_ in s.raios: r_[1] -= 0.06 * q
+        s.raios = [r_ for r_ in s.raios if r_[1] > 0]
+        for alvo_r, vida in s.raios:
+            u = np.linspace(0, 1, 36, dtype=np.float32); tremido = (np.random.random((2, 36)).astype(np.float32) - 0.5) * 14 * sc * (1 - u)
+            poe(C + (V[alvo_r, 0] - C) * u + tremido[0], C + (V[alvo_r, 1] - C) * u + tremido[1], 0.55 * vida)
+        # ondas de choque a cada sílaba (falando)
+        if s.estado == "falando" and nv > 0.55 and t - s.ult_silaba > 0.22: s.ondas.append(0.0); s.ult_silaba = t
+        s.ondas = [o + 0.018 * q for o in s.ondas if o + 0.018 * q < 1]
+        for o in s.ondas:
+            ro = R * (0.4 + o * 1.3); poe(C + ro * np.cos(s.th * 1.5), C + ro * np.sin(s.th * 1.5), 0.16 * (1 - o))
+        xy_x, xy_y, w = np.concatenate(xs), np.concatenate(ys), np.concatenate(ws)
+        xi, yi = np.clip(xy_x.astype(np.int32), 0, S - 1), np.clip(xy_y.astype(np.int32), 0, S - 1)
+        mapa = np.bincount(yi * S + xi, weights=w.astype(np.float64), minlength=S * S).reshape(S, S).astype(np.float32)
+        s.rastro *= 0.45 ** (dt * 30); s.rastro += mapa * min(1.0, dt * 30)  # rastro e brilho pelo TEMPO (não pelo nº de quadros)
+        brilho = s._brilho(s.rastro, 0.45, 1.1)  # brilho mais curto que o da versão 1: a rede fica nítida
+        # núcleo de energia (branco no centro) e halo em volta
+        rn = (34 + nv * 26 + (4 * math.sin(t * 1.4) if s.estado == "parado" else 0)) * sc
+        brilho += np.exp(-(s.D / (rn * 0.5)) ** 2) * (1.9 + 1.2 * nucleo) + np.exp(-(s.D / (rn * 1.8)) ** 2) * 0.32 + np.exp(-(s.D / (S * 0.3)) ** 2) * (0.04 + 0.12 * nv)
+        brilho *= s.borda  # tudo some antes da borda da janela: nunca aparece um quadrado tingido na área de trabalho
+        # cor: satura suave na cor do estado e, onde passa do limite, esquenta pro branco (núcleo e faíscas)
+        sat = 1 - np.exp(-2.2 * brilho); quente = np.clip((brilho - 1.2) * 0.45, 0, 1)
+        if tremor > 0.5 and math.sin(t * 23) > 0.6:  # erro: falha, com faixas e a imagem pulando pro lado
+            y0 = np.random.randint(S); sat[y0:y0 + int(6 + np.random.random() * 18)] *= 1.6
+            sl = int((np.random.random() - 0.5) * 14 * sc); sat = np.roll(sat, sl, 1); quente = np.roll(quente, sl, 1)
+        c = cor / 255; out = s.px; alfa = None
+        for canal, v in ((0, c[2]), (1, c[1]), (2, c[0])):
+            np.multiply(sat, v, out=s._tmp); s._tmp += quente * (1 - v); np.clip(s._tmp, 0, 1, out=s._tmp); s._tmp *= 255
+            out[..., canal] = s._tmp; alfa = s._tmp.copy() if alfa is None else np.maximum(alfa, s._tmp, out=alfa)
+        out[..., 3] = alfa  # pré-multiplicado: alfa = o canal mais forte
         bf = I.BLENDFUNCTION(0, 0, 255, 1)
         I.u32.UpdateLayeredWindow(s.hwnd, s.tela, ctypes.byref(s.pos), ctypes.byref(W.SIZE(S, S)), s.dc, ctypes.byref(W.POINT(0, 0)), 0, ctypes.byref(bf), 2)
 
     @staticmethod
-    def _brilho(r):
+    def _brilho(r, meio=0.9, quarto=3.2):
         """rastro + brilho suave (borrado a 1/2 e a 1/4 da resolução), sem ampliar cópias: soma por "broadcast"."""
         S = r.shape[0]; h, q = S // 2, S // 4
         r2 = (r[0::2, 0::2] + r[1::2, 0::2] + r[0::2, 1::2] + r[1::2, 1::2]) * 0.25
@@ -153,7 +194,7 @@ class Nucleo:
         def amplia(p):  # dobra a resolução misturando vizinhos (bilinear): sem quadradinhos
             v = (p + np.roll(p, -1, 0)) * 0.5; a = np.stack([p, (p + np.roll(p, -1, 1)) * 0.5], -1); b = np.stack([v, (v + np.roll(v, -1, 1)) * 0.5], -1)
             return np.stack([a, b], 1).reshape(p.shape[0] * 2, p.shape[1] * 2)
-        return r + amplia(caixa(r2) * 0.9 + amplia(caixa(r4) * 3.2))
+        return r + amplia(caixa(r2) * meio + amplia(caixa(r4) * quarto))
 
     @staticmethod
     def _borra(m, f):

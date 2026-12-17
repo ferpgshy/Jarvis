@@ -545,6 +545,7 @@ def main():
     if not CALIBRAR:
         from nucleo import Nucleo
         nucleo = Nucleo(tamanho={"pequena": 0.8, "grande": 1.25, "enorme": 1.5}.get(CFG.get("tamanho_ilha"), 1.0))
+        Nucleo.ARQ[0] = DADOS / "nucleo_estado.txt"; nucleo._anota()  # o launcher mostra o núcleo com o estado de verdade
         if not TEXTO: ouve_pedido_do_nucleo()
     if CFG.get("ilha", True) and not CALIBRAR:
         from ilha import Ilha

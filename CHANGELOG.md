@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.86
+- Núcleo novo: esfera de 640 neurônios ligados em 3D, núcleo de energia, órbitas com faísca e um anel de barras que reage ao som. Pensando tem raios, falando solta ondas a cada sílaba.
+- O núcleo aparece dentro do próprio launcher ("Ver o núcleo"), com o estado de verdade do Jarvis; dá pra soltar na área de trabalho se quiser.
+- A IA local agora faz parte do Jarvis: vem junto na instalação, e quem já tinha recebe sozinho na atualização.
+
 ## 1.0.85
 - Launcher novo: menu na lateral (Início, IA local, Conexões, Configurações), um cartão dizendo como o Jarvis está e uma lista do que está configurado, cada item com o botão pra resolver.
 - IA local mostra a instalação em etapas; Spotify, ar LG e as IAs que executam tarefas ficam em Conexões.

@@ -133,6 +133,124 @@ class Marca : Control
     }
 }
 
+/// O núcleo do Jarvis (versão 2) desenhado dentro do launcher: casca 3D de neurônios ligados, núcleo de energia,
+/// órbitas com faísca e anel de barras. Lê o estado de verdade do Jarvis (dados/nucleo_estado.txt); só anima enquanto aparece.
+class NucleoVivo : Control
+{
+    readonly System.Windows.Forms.Timer tm = new System.Windows.Forms.Timer { Interval = 33 }; readonly Stopwatch rel = Stopwatch.StartNew();
+    readonly float[] px, py, pz, fase, X, Y, Z; readonly int[] la, lb; readonly float[] barras = new float[72];
+    readonly List<float[]> raios = new List<float[]>(); readonly List<float> ondas = new List<float>(); readonly Random rnd = new Random(7);
+    float ultSilaba, ultT, ang; double lido = -1; public string Estado = "parado"; public bool Dormindo, LerDoJarvis = true;
+    public NucleoVivo(int n)
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        px = new float[n]; py = new float[n]; pz = new float[n]; fase = new float[n]; X = new float[n]; Y = new float[n]; Z = new float[n];
+        double ouro = Math.PI * (3 - Math.Sqrt(5));
+        for (int i = 0; i < n; i++) { double y = 1 - i / (double)(n - 1) * 2, r = Math.Sqrt(1 - y * y), th = i * ouro; px[i] = (float)(Math.Cos(th) * r); py[i] = (float)y; pz[i] = (float)(Math.Sin(th) * r); fase[i] = (float)(rnd.NextDouble() * 6.28); }
+        double lim = 0.022 * 640.0 / n; var A = new List<int>(); var B = new List<int>();
+        for (int i = 0; i < n; i++)
+        {
+            var viz = new List<KeyValuePair<double, int>>();
+            for (int j = i + 1; j < n; j++) { double d = (px[i] - px[j]) * (px[i] - px[j]) + (py[i] - py[j]) * (py[i] - py[j]) + (pz[i] - pz[j]) * (pz[i] - pz[j]); if (d < lim) viz.Add(new KeyValuePair<double, int>(d, j)); }
+            foreach (var v in viz.OrderBy(v => v.Key).Take(3)) { A.Add(i); B.Add(v.Value); }
+        }
+        la = A.ToArray(); lb = B.ToArray();
+        tm.Tick += (s, e) => { if (LerDoJarvis && rel.Elapsed.TotalSeconds - lido > 0.25) { lido = rel.Elapsed.TotalSeconds; LeEstado(); } Invalidate(); };
+    }
+    protected override void OnVisibleChanged(EventArgs e) { if (Visible) tm.Start(); else tm.Stop(); base.OnVisibleChanged(e); }
+    protected override void Dispose(bool d) { if (d) tm.Dispose(); base.Dispose(d); }
+    void LeEstado()
+    {
+        if (!N.Instalado() || !N.JarvisRodando()) { Dormindo = N.Instalado(); Estado = "parado"; return; }
+        Dormindo = false;
+        try
+        {
+            var p = File.ReadAllText(Path.Combine(N.Dados, "nucleo_estado.txt")).Trim().Split(' ');
+            double ate = double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture), agora = (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
+            Estado = ate > 0 && agora > ate ? "parado" : p[0];
+        }
+        catch { Estado = "parado"; }
+    }
+    static float Voz(float t)  // a voz de verdade fica no Jarvis; aqui, sílabas com pausas no mesmo ritmo
+    {
+        double s = Math.Max(0, Math.Sin(t * 9.3) * 0.6 + Math.Sin(t * 3.1) * 0.5 + Math.Sin(t * 17) * 0.2);
+        return (float)Math.Min(1, s * (0.6 + 0.4 * Math.Pow(Math.Sin(t * 0.7), 2)));
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Parent.BackColor);
+        float t = (float)rel.Elapsed.TotalSeconds, dt = Math.Min(0.1f, t - ultT), q = dt * 60; ultT = t; string est = Estado;
+        Color cor = est == "pensando" ? Color.FromArgb(255, 181, 71) : est == "falando" ? Color.FromArgb(165, 243, 252) : est == "erro" ? Color.FromArgb(255, 90, 90) : est == "ouvindo" ? Color.FromArgb(56, 232, 255) : Color.FromArgb(34, 211, 238);
+        float dim = Dormindo ? 0.45f : 1f;
+        float nivel = est == "ouvindo" || est == "falando" ? Voz(t) : est == "pensando" ? 0.35f : 0.08f + 0.06f * (float)Math.Sin(t * 1.3);
+        float giro = est == "pensando" ? 0.9f : est == "ouvindo" ? 0.22f : est == "falando" ? 0.3f : est == "erro" ? 0.05f : 0.12f; ang += giro * dt * (Dormindo ? 0.4f : 1f);
+        float Wd = Math.Min(Width, Height), sc = Wd / 600f, R = 170 * sc * (1 + (est == "parado" ? 0.025f * (float)Math.Sin(t * 1.4) : 0.05f * nivel));
+        float jit = est == "erro" && Math.Sin(t * 23) > 0.6 ? (float)(rnd.NextDouble() - 0.5) * 14 * sc : 0, Cx = Width / 2f + jit, Cy = Height / 2f;
+        Func<float, int> A = a => Math.Max(0, Math.Min(255, (int)(a * 255 * dim)));
+        Func<float, Color> tom = a => Color.FromArgb(A(a), cor);
+        using (var gp = new GraphicsPath())  // halo
+        {
+            float hr = 290 * sc; gp.AddEllipse(Cx - hr, Cy - hr, 2 * hr, 2 * hr);
+            using (var pb = new PathGradientBrush(gp) { CenterColor = tom(0.16f + 0.22f * nivel), SurroundColors = new[] { Color.FromArgb(0, cor) } }) g.FillPath(pb, gp);
+        }
+        using (var pen = new Pen(cor, Math.Max(1.2f, 3 * sc)) { StartCap = LineCap.Round, EndCap = LineCap.Round })  // anel de barras
+            for (int i = 0; i < 72; i++)
+            {
+                float alvo = nivel * (0.35f + 0.65f * (float)Math.Abs(Math.Sin(i * 0.7 + t * 4 + Math.Sin(i) * 3)));
+                barras[i] += (alvo - barras[i]) * Math.Min(1, 0.25f * q);
+                double a = i / 72.0 * Math.PI * 2 + t * 0.15; float r0 = R + 46 * sc, r1 = r0 + (6 + barras[i] * 46) * sc;
+                pen.Color = tom(0.16f + barras[i] * 0.7f);
+                g.DrawLine(pen, Cx + (float)Math.Cos(a) * r0, Cy + (float)Math.Sin(a) * r0, Cx + (float)Math.Cos(a) * r1, Cy + (float)Math.Sin(a) * r1);
+            }
+        // casca 3D
+        double ax = 0.42 + Math.Sin(t * 0.3) * 0.12; float cy_ = (float)Math.Cos(ang), sy_ = (float)Math.Sin(ang), cx_ = (float)Math.Cos(ax), sx_ = (float)Math.Sin(ax);
+        bool onda = est == "ouvindo" || est == "falando";
+        for (int i = 0; i < px.Length; i++)
+        {
+            float o = 1 + (onda ? 0.09f * nivel * (float)Math.Sin(py[i] * 9 + t * 7 + fase[i]) : 0) + (est == "pensando" ? 0.03f * (float)Math.Sin(fase[i] + t * 5) : 0);
+            float x = px[i] * o, y = py[i] * o, z = pz[i] * o, x1 = x * cy_ + z * sy_, z1 = -x * sy_ + z * cy_, y1 = y * cx_ - z1 * sx_, z2 = y * sx_ + z1 * cx_, f = 1 / (1.9f - z2 * 0.55f);
+            X[i] = Cx + x1 * R * f * 1.25f; Y[i] = Cy + y1 * R * f * 1.25f; Z[i] = Math.Max(0, Math.Min(1, (z2 + 1) / 2));
+        }
+        var canetas = new Pen[6]; for (int k = 0; k < 6; k++) canetas[k] = new Pen(tom(0.08f + 0.42f * k / 5f), Math.Max(0.6f, sc * 1.3f));
+        for (int i = 0; i < la.Length; i++) { int a = la[i], b = lb[i]; g.DrawLine(canetas[(int)((Z[a] + Z[b]) / 2 * 5.99f)], X[a], Y[a], X[b], Y[b]); }
+        foreach (var c in canetas) c.Dispose();
+        var pinceis = new SolidBrush[6]; for (int k = 0; k < 6; k++) { float p = k / 5f; pinceis[k] = new SolidBrush(Color.FromArgb(A(0.25f + 0.75f * p), Math.Min(255, cor.R + (int)(70 * p)), Math.Min(255, cor.G + (int)(40 * p)), Math.Min(255, cor.B + (int)(40 * p)))); }
+        for (int i = 0; i < px.Length; i++) { float r = Math.Max(0.5f, (0.35f + Z[i] * 1.15f) * sc * 1.5f); g.FillEllipse(pinceis[(int)(Z[i] * 5.99f)], X[i] - r, Y[i] - r, 2 * r, 2 * r); }
+        foreach (var b in pinceis) b.Dispose();
+        for (int k = 0; k < 2; k++)  // órbitas com faísca
+        {
+            double inc = k == 1 ? 1.1 : -0.55, rot = inc + t * 0.05; float rr = R * (k == 1 ? 0.92f : 1.12f), vel = (k == 1 ? 1.4f : -0.9f) * (1 + giro);
+            var st = g.Save(); g.TranslateTransform(Cx, Cy); g.RotateTransform((float)(rot * 180 / Math.PI)); g.ScaleTransform(1, 0.32f);
+            using (var pen = new Pen(tom(0.22f), Math.Max(0.8f, 1.4f * sc))) g.DrawEllipse(pen, -rr, -rr, 2 * rr, 2 * rr);
+            g.Restore(st);
+            double fa = t * vel; float fx = rr * (float)Math.Cos(fa), fy = rr * 0.32f * (float)Math.Sin(fa), sx = Cx + fx * (float)Math.Cos(rot) - fy * (float)Math.Sin(rot), sy = Cy + fx * (float)Math.Sin(rot) + fy * (float)Math.Cos(rot), fr = 16 * sc;
+            using (var gp = new GraphicsPath()) { gp.AddEllipse(sx - fr, sy - fr, 2 * fr, 2 * fr); using (var pb = new PathGradientBrush(gp) { CenterColor = Color.FromArgb(A(1), Color.White), SurroundColors = new[] { Color.FromArgb(0, cor) } }) g.FillPath(pb, gp); }
+        }
+        if (est == "pensando" && rnd.NextDouble() < 0.18 * q) raios.Add(new float[] { rnd.Next(px.Length), 1 });  // raios do centro até a casca
+        raios.RemoveAll(r => (r[1] -= 0.06f * q) <= 0);
+        foreach (var r in raios)
+        {
+            int alvo = (int)r[0]; var pts = new PointF[7]; pts[0] = new PointF(Cx, Cy);
+            for (int s2 = 1; s2 <= 6; s2++) { float u = s2 / 6f; pts[s2] = new PointF(Cx + (X[alvo] - Cx) * u + (float)(rnd.NextDouble() - 0.5) * 14 * sc * (1 - u), Cy + (Y[alvo] - Cy) * u + (float)(rnd.NextDouble() - 0.5) * 14 * sc * (1 - u)); }
+            using (var pen = new Pen(Color.FromArgb(A(r[1]), Math.Min(255, cor.R + 60), Math.Min(255, cor.G + 50), Math.Min(255, cor.B + 50)), Math.Max(1, 1.6f * sc))) g.DrawLines(pen, pts);
+        }
+        if (est == "falando" && nivel > 0.55f && t - ultSilaba > 0.22f) { ondas.Add(0); ultSilaba = t; }  // ondas de choque a cada sílaba
+        for (int i = ondas.Count - 1; i >= 0; i--) { ondas[i] += 0.018f * q; if (ondas[i] >= 1) ondas.RemoveAt(i); }
+        foreach (var o in ondas) { float ro = R * (0.4f + o * 1.3f); using (var pen = new Pen(tom((1 - o) * 0.7f), Math.Max(0.6f, (2.5f * (1 - o) + 0.5f) * sc * 1.4f))) g.DrawEllipse(pen, Cx - ro, Cy - ro, 2 * ro, 2 * ro); }
+        float rn = (34 + nivel * 26 + (est == "parado" ? 4 * (float)Math.Sin(t * 1.4) : 0)) * sc * 2.6f;  // núcleo de energia
+        using (var gp = new GraphicsPath())
+        {
+            gp.AddEllipse(Cx - rn, Cy - rn, 2 * rn, 2 * rn);
+            using (var pb = new PathGradientBrush(gp))
+            {
+                pb.InterpolationColors = new ColorBlend { Colors = new[] { Color.FromArgb(0, cor), tom(0.28f), Color.FromArgb(A(0.9f), Math.Min(255, cor.R + 90), Math.Min(255, cor.G + 60), Math.Min(255, cor.B + 40)), Color.FromArgb(A(0.97f), Color.White) }, Positions = new[] { 0f, 0.5f, 0.82f, 1f } };
+                g.FillPath(pb, gp);
+            }
+        }
+        if (jit != 0) using (var b = new SolidBrush(Color.FromArgb(30, 255, 90, 90))) g.FillRectangle(b, 0, (float)rnd.NextDouble() * Height, Width, 6 + (float)rnd.NextDouble() * 18);
+    }
+}
+
 /// Barra de progresso fina e arredondada, ciano.
 class Barra : Control
 {
@@ -239,7 +357,7 @@ class Janela : Form
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
     Botao bProcurar;
-    Orbe orbe, orbeGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
+    Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
     NavItem navInicio, navIA, navCon, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
@@ -258,7 +376,7 @@ class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1000), S(680)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -301,9 +419,9 @@ class Janela : Form
 
     void Mostra(Panel p)
     {
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes }) if (x != null) x.Visible = x == p;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
-        navInicio.Selecionado = p == pPrincipal || p == pCalibrar; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pSpotify || p == pAr;
+        navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pSpotify || p == pAr;
         navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar;
         foreach (var n in new[] { navInicio, navIA, navCon, navCfg }) n.Invalidate();
     }
@@ -333,13 +451,13 @@ class Janela : Form
         pPrincipal = Pagina(); var W = pPrincipal.Width;
         // cartão do topo: o estado do Jarvis e o que fazer
         var hero = new Cartao { Location = new Point(0, 0), Size = new Size(W, S(148)), BackColor = Color.FromArgb(16, 30, 36), Borda = Color.FromArgb(31, 58, 66), Raio = S(18) }; pPrincipal.Controls.Add(hero);
-        orbeGrande = new Orbe { Location = new Point(S(18), S(22)), Size = new Size(S(104), S(104)) }; hero.Controls.Add(orbeGrande);
+        nucleoHero = new NucleoVivo(220) { Location = new Point(S(14), S(18)), Size = new Size(S(112), S(112)) }; hero.Controls.Add(nucleoHero);  // o núcleo de verdade, pequeno
         lTitulo = Rotulo(hero, "Jarvis", 16, true, Cor.Texto, S(140), S(28), W - S(140) - S(236), S(54));
         lSub = Rotulo(hero, "", 9.5f, false, Color.FromArgb(180, 180, 188), S(140), S(84), W - S(140) - S(236), S(42));
         principal = NovoBotao(hero, "…", Botao.Estilo.Principal, W - S(222), S(24), S(202), S(46), 11); principal.Enabled = false;
         principal.Click += (s, e) => AcaoPrincipal();
         bNucleo = NovoBotao(hero, "Ver o núcleo", Botao.Estilo.Normal, W - S(222), S(80), S(98), S(38), 9); bNucleo.Visible = false;
-        bNucleo.Click += (s, e) => { if (!N.AlternarNucleo()) lStatus.Text = "O Jarvis precisa estar acordado pra mostrar o núcleo."; };
+        bNucleo.Click += (s, e) => { if (!ocupado) Mostra(pNucleo); };
         bDormir = NovoBotao(hero, "Dormir", Botao.Estilo.Normal, W - S(118), S(80), S(98), S(38), 9); bDormir.Visible = false;
         bDormir.Click += (s, e) => Dormir();
         lStatus = Rotulo(pPrincipal, "", 9.5f, false, Cor.Sub, S(2), S(156), W, S(22));
@@ -377,7 +495,8 @@ class Janela : Form
     {
         if (lTitulo == null) return;
         bool inst = N.Instalado(), rodando = inst && N.JarvisRodando(); var est = Estado();
-        if (!inst) { lTitulo.Text = "Vamos instalar o Jarvis"; lSub.Text = "Tudo que ele precisa é baixado e configurado sozinho, sem administrador."; }
+        if (!inst) { lTitulo.Text = "Vamos instalar o Jarvis"; lSub.Text = "Tudo que ele precisa, inclusive a IA (uns 4 GB), é baixado e configurado sozinho, sem administrador."; }
+        else if (est == "Instalar a IA") { lTitulo.Text = "Falta a IA do Jarvis"; lSub.Text = "Ela é parte dele: responde perguntas e pedidos livres, só no processador. Uns 4 GB, uma vez só."; }
         else if (est == "Atualizar e abrir") { lTitulo.Text = "Versão nova: " + maisNova; lSub.Text = "Atualizar leva menos de um minuto, e o launcher já volta com as novidades."; }
         else if (!N.Calibrado()) { lTitulo.Text = "Falta calibrar a sua voz"; lSub.Text = "Um minuto, uma vez só: você fala \"Ei Jarvis\" algumas vezes."; }
         else if (rodando)
@@ -397,7 +516,7 @@ class Janela : Form
         var mic = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); poe(itens[1], 0, mic.Length == 0 ? "Padrão do Windows" : mic, "Trocar");
         bool spot = File.Exists(Path.Combine(N.Dados, "spotify_token.json")); poe(itens[2], spot ? 0 : 2, spot ? "Conectado" : "Opcional · toca a música exata", spot ? "Ver" : "Conectar");
         bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); bool ligada = cc == "local" || (cc == "auto" && pronta);
-        poe(itens[3], pronta && ligada ? 0 : 1, pronta ? (ligada ? "Ligada · só no processador" : "Instalada, mas desligada") : "Pra perguntas livres · uns 4 GB", pronta ? (ligada ? "Ver" : "Ligar") : "Instalar");
+        poe(itens[3], pronta && ligada ? 0 : 1, pronta ? (ligada ? "Ligada · só no processador" : "Instalada, mas desligada") : "Faltando · parte do Jarvis (≈ 4 GB)", pronta ? (ligada ? "Ver" : "Ligar") : "Instalar");
         bool lg = N.LGConfigurado(); poe(itens[4], lg ? 0 : 2, lg ? "Conectado" : "Opcional", lg ? "Ver" : "Conectar");
         lConta.Text = itens.Count(i => i.M.Tipo == 0) + " de " + itens.Count + " prontos";
     }
@@ -409,10 +528,10 @@ class Janela : Form
         if (dormindo) return;
         bool r = N.Instalado() && N.JarvisRodando();
         if (acordado.HasValue && r == acordado.Value && bDormir.Visible == (r && !ocupado)) return;
-        acordado = r; orbe.Ativo = orbeGrande.Ativo = r || !N.Instalado();
+        acordado = r; orbe.Ativo = r || !N.Instalado();
         lFale.Text = !N.Instalado() ? "Jarvis" : r ? "Acordado" : "Dormindo";
         lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : r ? "fale \"Ei Jarvis\"" : "não está ouvindo";
-        bDormir.Visible = r && !ocupado; bNucleo.Visible = r && !ocupado; AtualizaHero();
+        bDormir.Visible = r && !ocupado; bNucleo.Visible = N.Instalado() && !ocupado; AtualizaHero();
     }
 
     /// Fecha só o Jarvis (igual a falar "Ei Jarvis, dormir"); o PC não é tocado.
@@ -458,6 +577,7 @@ class Janela : Form
     {
         if (!N.Instalado()) return "Instalar";
         if (maisNova != null && N.Compara(maisNova, N.VersaoInstalada()) > 0) return "Atualizar e abrir";
+        if (!(N.OllamaInstalado() && N.ModeloIAInstalado())) return "Instalar a IA";  // a IA é parte do Jarvis: sem ela, falta um pedaço
         return "Abrir";
     }
 
@@ -489,7 +609,7 @@ class Janela : Form
             Extras(false); return;
         }
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
-        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Abrir" && !N.Calibrado() ? "Calibrar a voz e abrir" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
+        principal.Text = est == "Instalar" ? "Instalar o Jarvis" : est == "Instalar a IA" ? "Instalar a IA (≈ 4 GB)" : est == "Abrir" && !N.Calibrado() ? "Calibrar a voz e abrir" : est == "Abrir" && !N.JarvisRodando() ? "Acordar o Jarvis" : est; principal.Enabled = !(est == "Instalar" && v == null);
         lVerSide.Text = "Versão " + (inst ?? "—");
         bool nova = v != null && inst != null && N.Compara(v, inst) > 0;
         lVersoes.Text = v == null ? "Sem internet agora" : inst == null ? "Mais nova: " + v : nova ? "Versão nova: " + v : "Em dia";
@@ -506,6 +626,7 @@ class Janela : Form
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if (args.Contains("/conexoes") && N.Instalado()) AbreConexoes();
+        else if (args.Contains("/nucleo") && N.Instalado()) Mostra(pNucleo);
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
         else if (args.Contains("/atalhos") && N.Instalado()) AbreAtalhos();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
@@ -533,7 +654,21 @@ class Janela : Form
         var est = Estado();
         if (est == "Abrir" && !N.Calibrado()) { AbreCalibrar(true); return; }  // primeiro uso: calibrar é obrigatório
         if (est == "Abrir") { N.AbrirJarvis(maisNova == null ? "Sem internet: não deu pra conferir atualização" : null); Close(); return; }
-        Roda(est == "Instalar" ? "Instalando" : "Atualizando", (msg, prog) => N.InstalarOuAtualizar(maisNova, msg, prog), () =>
+        if (est == "Instalar a IA")
+        {
+            Roda("Instalando a IA", (msg, prog) => N.InstalarIA(msg, prog), () =>
+            {
+                if (!N.Calibrado()) { Extras(true); AbreCalibrar(true); return; }
+                N.AbrirJarvis(null); principal.Text = "Jarvis aberto"; lStatus.Text = "IA instalada. Pode perguntar o que quiser: \"Ei Jarvis, ...\""; Extras(true);
+            });
+            return;
+        }
+        Roda(est == "Instalar" ? "Instalando" : "Atualizando", (msg, prog) =>
+        {
+            bool semIA = !(N.OllamaInstalado() && N.ModeloIAInstalado());  // o kit inteiro: o Jarvis e a IA dele
+            N.InstalarOuAtualizar(maisNova, msg, p => prog(semIA ? p * 0.25 : p));
+            if (semIA) N.InstalarIA(msg, p => prog(0.25 + p * 0.75));
+        }, () =>
         {
             if (est == "Instalar" && !N.AbreComWindows()) N.DefineAbrirComWindows(true);  // padrão: abre com o Windows (dá pra desligar no botão)
             if (!N.Calibrado()) { Extras(true); AbreCalibrar(true); return; }  // instalou: antes de abrir, calibra a voz (obrigatório)
@@ -676,7 +811,7 @@ class Janela : Form
     {
         pIA = Pagina(); var W = pIA.Width;
         Rotulo(pIA, "IA local", 20, true, Cor.Texto, 0, 0, W, S(40));
-        Rotulo(pIA, "Pra perguntas e pedidos fora do comum. Roda só no seu processador, sem placa de vídeo, e sem internet depois de instalada. Uns 4 GB, uma vez só.", 10, false, Cor.Sub, S(2), S(44), W, S(42));
+        Rotulo(pIA, "Parte do Jarvis: responde perguntas e pedidos fora do comum. Roda só no seu processador, sem placa de vídeo, e sem internet depois de instalada. Uns 4 GB, uma vez só.", 10, false, Cor.Sub, S(2), S(44), W, S(42));
         var card = new Cartao { Location = new Point(0, S(98)), Size = new Size(W, S(206)) }; pIA.Controls.Add(card);
         for (int i = 0; i < 4; i++) lEtapa[i] = Rotulo(card, "", 10.5f, false, Cor.Sub, S(22), S(18) + i * S(46), W - S(44), S(24));
         barraIA = new Barra { Location = new Point(S(56), S(18) + 2 * S(46) + S(27)), Size = new Size(W - S(78), S(6)), Visible = false }; card.Controls.Add(barraIA);
@@ -685,7 +820,7 @@ class Janela : Form
         bIAacao.Click += (s, e) =>
         {
             var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var c = Convert.ToString(N.ConfigEfetiva("cerebro")); var ligada = c == "local" || (c == "auto" && pronta);
-            if (pronta) { N.SalvarConfig("cerebro", ligada ? "nenhum" : "local"); AtualizaIA(); return; }
+            if (pronta) { if (!ligada) N.SalvarConfig("cerebro", "local"); AtualizaIA(); return; }
             ocupado = true; erroIA = false; bIAacao.Enabled = false; bIAacao.Text = "Instalando…"; Extras(N.Instalado());
             Action<string> msg = m => BeginInvoke((Action)(() => { lIA.ForeColor = Cor.Sub; lIA.Text = m; MarcaEtapa(m); }));
             Action<double> prog = p => BeginInvoke((Action)(() => barraIA.Valor = p));
@@ -728,7 +863,7 @@ class Janela : Form
         if (erroIA) return;
         lIA.ForeColor = pronta && ligada ? Cor.Verde : Cor.Sub;
         lIA.Text = pronta ? (ligada ? "Instalada e ligada. Pode perguntar o que quiser." : "Instalada, mas desligada.") : "Ainda não instalada. Pode continuar usando o PC enquanto baixa.";
-        bIAacao.Text = pronta ? (ligada ? "Desligar a IA local" : "Ligar a IA local") : "Instalar a IA local (≈ 4 GB)";
+        bIAacao.Text = pronta ? (ligada ? "A IA está pronta" : "Ligar a IA local") : "Instalar a IA local (≈ 4 GB)"; bIAacao.Enabled = !(pronta && ligada) && !ocupado;
     }
 
     void AbreIA() { AtualizaIA(); Mostra(pIA); }
@@ -756,6 +891,36 @@ class Janela : Form
         lAgente = Rotulo(pConexoes, "", 9.5f, false, Cor.Sub, S(2), S(352), W - S(190), S(44));
         bLogin = NovoBotao(pConexoes, "Entrar na conta", Botao.Estilo.Normal, W - S(180), S(354), S(180), S(36), 9.5f);
         bLogin.Click += (s, e) => { var ia = Convert.ToString(N.ConfigEfetiva("agente")); if (N.AgenteExe(ia) != null) N.LoginAgente(ia); };
+    }
+
+    // ---------- o núcleo, grande, dentro do launcher ----------
+    Panel pNucleo; Label lNucEstado; readonly System.Windows.Forms.Timer tNuc = new System.Windows.Forms.Timer { Interval = 300 };
+    void MontaNucleo()
+    {
+        pNucleo = Pagina(); var W = pNucleo.Width; int lado = Math.Min(pNucleo.Height, S(470));
+        nucleoGrande = new NucleoVivo(640) { Location = new Point(0, (pNucleo.Height - lado) / 2), Size = new Size(lado, lado) }; pNucleo.Controls.Add(nucleoGrande);
+        int x = lado + S(18), w = W - x;
+        Rotulo(pNucleo, "Núcleo", 20, true, Cor.Texto, x, S(40), w, S(40));
+        lNucEstado = Rotulo(pNucleo, "", 10.5f, true, Cor.Ciano, x, S(84), w, S(24));
+        Rotulo(pNucleo, "Reage ao que o Jarvis está fazendo:", 9.5f, false, Cor.Sub, x, S(124), w, S(20));
+        var leg = new[] { new { n = "Parado", d = "respira devagar", c = Cor.Ciano }, new { n = "Ouvindo", d = "ondula com a voz", c = Color.FromArgb(56, 232, 255) }, new { n = "Pensando", d = "âmbar, com raios", c = Color.FromArgb(255, 181, 71) }, new { n = "Falando", d = "ondas a cada sílaba", c = Color.FromArgb(165, 243, 252) }, new { n = "Erro", d = "vermelho, com falha", c = Color.FromArgb(255, 90, 90) } };
+        for (int i = 0; i < leg.Length; i++)
+        {
+            Rotulo(pNucleo, "●", 10, false, leg[i].c, x, S(152) + i * S(28), S(20), S(24));
+            Rotulo(pNucleo, leg[i].n + " · " + leg[i].d, 9.5f, false, Cor.Texto, x + S(22), S(153) + i * S(28), w - S(22), S(22));
+        }
+        var soltar = NovoBotao(pNucleo, "Soltar na área de trabalho", Botao.Estilo.Normal, x, S(320), w, S(36), 9);
+        soltar.Click += (s, e) => { if (!N.AlternarNucleo()) lNucEstado.Text = "Acorde o Jarvis pra soltar o núcleo"; };
+        var voltar = NovoBotao(pNucleo, "Voltar", Botao.Estilo.Normal, x, S(364), w, S(36), 9);
+        voltar.Click += (s, e) => Mostra(pPrincipal);
+        tNuc.Tick += (s, e) =>
+        {
+            if (!pNucleo.Visible) return;
+            var nomes = new Dictionary<string, string> { { "parado", "Parado: esperando \"Ei Jarvis\"" }, { "ouvindo", "Ouvindo" }, { "pensando", "Pensando" }, { "falando", "Falando" }, { "erro", "Deu erro" } };
+            string est; lNucEstado.Text = !N.Instalado() ? "" : nucleoGrande.Dormindo ? "Dormindo" : nomes.TryGetValue(nucleoGrande.Estado, out est) ? est : nucleoGrande.Estado;
+            lNucEstado.ForeColor = nucleoGrande.Dormindo ? Cor.Sub : nucleoGrande.Estado == "pensando" ? Color.FromArgb(255, 181, 71) : nucleoGrande.Estado == "erro" ? Color.FromArgb(255, 90, 90) : Cor.Ciano;
+        };
+        tNuc.Start();
     }
 
     void AbreConexoes()
@@ -1155,6 +1320,8 @@ static class Programa
                     N.InstalarOuAtualizar(v, m => N.Log("  " + m), p => { });
                     if (acordado) N.AbrirJarvis(null);
                     N.Log("atualizado em segundo plano para " + v);
+                    if (!(N.OllamaInstalado() && N.ModeloIAInstalado()))  // quem já tinha o Jarvis ganha a IA (parte do kit), com ele já aberto de novo
+                        try { N.InstalarIA(m => N.Log("  IA: " + m), p => { }); } catch (Exception e) { N.Log("IA em segundo plano: " + e.Message + " (tenta de novo na próxima)"); }
                     if (reabrir) N.ReabrirLauncher();  // estava aberta: volta já com a interface nova
                 }
                 else N.Log("silencioso: nada pra atualizar (" + (v ?? "sem internet") + ")");
