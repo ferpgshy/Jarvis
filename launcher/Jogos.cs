@@ -69,7 +69,7 @@ static class Jogos
         }).ToList();
     }
 
-    static readonly Regex NaoJogo = new Regex(@"redistributable|steamworks|proton|runtime|directx|vcredist|launcher|battle\.net|ea app|origin|ubisoft connect|uplay|epic games|riot client|benchmark|dedicated server|sdk|soundtrack|gamesave|vanguard|shader|anti ?cheat|battleye|easyanticheat", RegexOptions.IgnoreCase);
+    static readonly Regex NaoJogo = new Regex(@"redistributable|steamworks|proton|runtime|directx|vcredist|launcher|battle\.net|ea app|origin|ubisoft connect|uplay|epic games|riot client|benchmark|dedicated server|sdk|soundtrack|gamesave|vanguard|shader|anti ?cheat|battleye|easyanticheat|wallpaper engine|lively wallpaper|rainmeter", RegexOptions.IgnoreCase);
 
     static IEnumerable<Jogo> Steam()
     {

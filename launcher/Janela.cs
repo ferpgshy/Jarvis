@@ -1301,7 +1301,7 @@ class Janela : Form
             : m == "gpu" ? "Processamento em Só placa: a IA fica na placa até durante o jogo. Pra a lista valer, mude pra Misto."
             : "Processamento em Só CPU: o Jarvis nunca usa a placa. A lista vale quando você usar o Misto.";
         jogos = Jogos.Salvos(); Mostra(pJogos); DesenhaJogos();
-        if (!Jogos.JaProcurou()) ProcuraJogos();  // primeira vez: varre sozinho
+        ProcuraJogos();  // varre de novo toda vez (jogo instalado depois entra sozinho); o liga/desliga de cada um é mantido
     }
 
     void ProcuraJogos()

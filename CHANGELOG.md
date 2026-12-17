@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.103
+- Modo Misto: jogos com anti-cheat (Valorant, Rocket League) escondem o caminho do programa do Windows e não eram reconhecidos como abertos. Agora o Jarvis reconhece pelo nome do executável.
+- Programas que ficam abertos o tempo todo (Wallpaper Engine e parecidos) não contam mais como jogo: com eles na lista, o Misto ficava sempre na CPU.
+- A aba Jogos procura de novo toda vez que abre: jogo instalado depois entra sozinho, e o liga/desliga de cada um é mantido.
+
 ## 1.0.102
 - Uma voz só: as opções de voz saíram do launcher. Fica a voz do Jarvis (a versão final, feita a partir da voz criada pro Jarvis, chega numa próxima atualização).
 - "Abre o Rocket League", "abre o Forza": jogos da Epic e da Steam agora abrem por voz, pela própria loja, mesmo sem atalho no Menu Iniciar.

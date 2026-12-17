@@ -1,7 +1,7 @@
 """Onde roda o trabalho pesado (IA e voz): config "processamento" = "cpu" (zero VRAM), "gpu" (sempre na placa) ou "misto"
 (na placa quando ela está livre; com jogo em tela cheia ou placa ocupada, na CPU, igual o "automático" dos jogos).
 O uso da placa vem do driver da NVIDIA (nvml.dll, ~2 ms). Sem NVIDIA, o misto decide só pelo jogo em tela cheia."""
-import ctypes, time
+import ctypes, os, time
 
 MODOS = ("cpu", "gpu", "misto")
 
@@ -79,13 +79,36 @@ def ia_na_placa(procs=None, meu=None):
     return None
 
 
-def jogo_aberto(cfg, abertos=None):
-    """Algum jogo ligado na aba Jogos do launcher está aberto (qualquer programa de dentro da pasta dele)? Devolve o nome."""
-    pastas = [(str(j.get("pasta", "")).rstrip("\\/").lower() + "\\", j.get("nome", "")) for j in (cfg.get("jogos") or []) if isinstance(j, dict) and j.get("ativo", True) and j.get("pasta")]
+_EXES = {}  # pasta do jogo -> nomes dos .exe dentro dela (montado uma vez: jogo com anti-cheat esconde o caminho do processo)
+_IGNORA = ("unins", "crash", "setup", "redist", "report", "update", "install", "vc_", "dxsetup", "eac", "easyanticheat", "be_service", "cef", "helper", "launcher",
+           "webview", "msedge", "notification", "python", "node", "java", "ffmpeg", "7z", "dotnet", "steamerror", "unitycrash", "handler", "service")
+# programa que fica aberto o tempo todo não é jogo: com ele na lista, o Misto ficaria sempre na CPU
+SEMPRE_ABERTOS = ("wallpaper engine", "wallpaper64", "wallpaper32", "lively", "rainmeter")
+
+
+def _exes_da_pasta(pasta):
+    if pasta not in _EXES:
+        nomes, vistos = set(), 0
+        for raiz, dirs, arqs in os.walk(pasta):
+            vistos += 1
+            if vistos > 400 or raiz.count(os.sep) - pasta.count(os.sep) > 4: dirs[:] = []
+            nomes |= {a.lower() for a in arqs if a.lower().endswith(".exe") and not any(x in a.lower() for x in _IGNORA)}
+        _EXES[pasta] = nomes
+    return _EXES[pasta]
+
+
+def jogo_aberto(cfg, abertos=None, nomes=None):
+    """Algum jogo ligado na aba Jogos do launcher está aberto? Pelo caminho do programa (dentro da pasta dele) ou, quando o
+    Windows esconde o caminho (jogo com anti-cheat, como Valorant e Rocket League), pelo nome do .exe. Devolve o nome do jogo."""
+    pastas = [(str(j.get("pasta", "")).rstrip("\\/").lower() + "\\", j.get("nome", "")) for j in (cfg.get("jogos") or []) if isinstance(j, dict) and j.get("ativo", True) and j.get("pasta")
+              and not any(x in (str(j.get("nome", "")) + str(j.get("pasta", ""))).lower() for x in SEMPRE_ABERTOS)]
     if not pastas: return None
     for exe in (abertos if abertos is not None else _abertos()):
         for pasta, nome in pastas:
             if exe.startswith(pasta): return nome or True
+    if nomes is None: _abertos(); nomes = {n for _, n in _ABERTOS[2]}
+    for pasta, nome in pastas:
+        if nomes & _exes_da_pasta(pasta): return nome or True
     return None
 
 

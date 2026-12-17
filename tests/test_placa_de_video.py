@@ -45,6 +45,13 @@ class Modos(unittest.TestCase):
         self.assertIsNone(placa.jogo_aberto(cfg, {"d:\\steam\\forza\\forza.exe"}))  # desligado na lista
         self.assertIsNone(placa.jogo_aberto(cfg, {"c:\\riot games\\valorant\\livex\\a.exe"}))  # pasta parecida não conta
         self.assertTrue(placa.usar(cfg, em_jogo=False, ler=lambda: (5, 9.0), abertos={"c:\\windows\\explorer.exe"}))
+    def test_jogo_com_anti_cheat_pelo_nome(self):
+        import tempfile, os
+        d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, "Binaries", "Win64")); open(os.path.join(d, "Binaries", "Win64", "RocketLeague.exe"), "w").close()
+        open(os.path.join(d, "unins000.exe"), "w").close()
+        cfg = {"jogos": [{"nome": "Rocket League", "pasta": d, "ativo": True}]}
+        self.assertEqual(placa.jogo_aberto(cfg, abertos=set(), nomes={"rocketleague.exe"}), "Rocket League")  # caminho escondido pelo anti-cheat
+        self.assertIsNone(placa.jogo_aberto(cfg, abertos=set(), nomes={"unins000.exe", "discord.exe"}))
     def test_outra_ia_na_placa(self):
         self.assertEqual(_velho([(1, "explorer.exe"), (2, "lm studio.exe")], meu=999), "lm studio.exe")
         self.assertEqual(_velho([(3, "comfyui.exe")], meu=999), "comfyui.exe")
