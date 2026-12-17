@@ -358,7 +358,7 @@ class Janela : Form
     readonly float k; string maisNova; bool ocupado;
     Botao bProcurar;
     Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
-    NavItem navInicio, navIA, navCon, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
+    NavItem navInicio, navIA, navCon, navJogos, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
@@ -376,7 +376,7 @@ class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1000), S(680)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaJogos(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -419,11 +419,11 @@ class Janela : Form
 
     void Mostra(Panel p)
     {
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo }) if (x != null) x.Visible = x == p;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pJogos }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pSpotify || p == pAr;
-        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar;
-        foreach (var n in new[] { navInicio, navIA, navCon, navCfg }) n.Invalidate();
+        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navJogos.Selecionado = p == pJogos;
+        foreach (var n in new[] { navInicio, navIA, navCon, navJogos, navCfg }) n.Invalidate();
     }
 
     void MontaPrincipal()
@@ -440,7 +440,8 @@ class Janela : Form
         navInicio = nav("Início", "", 0, () => Mostra(pPrincipal));
         navIA = nav("IA local", "", 1, () => AbreIA());
         navCon = nav("Conexões", "", 2, () => AbreConexoes());
-        navCfg = nav("Configurações", "", 3, () => AbreConfig());
+        navJogos = nav("Jogos", "\uE7FC", 3, () => AbreJogos());
+        navCfg = nav("Configurações", "", 4, () => AbreConfig());
         var ver = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(ver);
         lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
         lVersoes = Rotulo(ver, "Conferindo…", 10, true, Cor.Sub, S(14), S(28), S(168), S(20));
@@ -552,7 +553,7 @@ class Janela : Form
 
     void Extras(bool instalado)
     {
-        foreach (var n in new[] { navIA, navCon, navCfg }) n.Enabled = instalado && !ocupado;
+        foreach (var n in new[] { navIA, navCon, navJogos, navCfg }) n.Enabled = instalado && !ocupado;
         bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
         novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();
@@ -625,6 +626,7 @@ class Janela : Form
         else if (N.Instalado() && !N.Calibrado() && est == "Abrir") AbreCalibrar(true);  // nunca calibrou: começa por aqui
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
+        else if (args.Contains("/jogos") && N.Instalado()) AbreJogos();
         else if (args.Contains("/conexoes") && N.Instalado()) AbreConexoes();
         else if (args.Contains("/nucleo") && N.Instalado()) Mostra(pNucleo);
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
@@ -1259,6 +1261,99 @@ class Janela : Form
 
     // ---------- desinstalar ----------
     Botao bSim;
+    // ---------- jogos: com um destes aberto, o modo Misto deixa a placa de vídeo pro jogo ----------
+    Panel pJogos, pLista; Label lJogosModo, lJogosConta; TextBox tCaminho; Botao bProcJogos; List<Jogo> jogos = new List<Jogo>();
+    readonly Dictionary<string, Image> iconesJogo = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
+    void MontaJogos()
+    {
+        pJogos = Pagina(); var W = pJogos.Width;
+        Rotulo(pJogos, "Jogos", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pJogos, "Com um destes jogos aberto, o modo Misto deixa a placa de vídeo inteira pro jogo e o Jarvis usa só a CPU.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
+        var topo = new Cartao { Location = new Point(0, S(80)), Size = new Size(W, S(60)) }; pJogos.Controls.Add(topo);
+        lJogosModo = Rotulo(topo, "", 9.5f, false, Cor.Texto, S(16), S(10), W - S(220), S(40));
+        var bModo = NovoBotao(topo, "Mudar o processamento", Botao.Estilo.Normal, W - S(196), S(14), S(180), S(32), 9); bModo.Click += (s, e) => AbreConfig();
+        // adicionar: procurar sozinho, escolher no Explorer ou colar o caminho
+        bProcJogos = NovoBotao(pJogos, "Procurar jogos", Botao.Estilo.Principal, 0, S(154), S(150), S(36), 9.5f); bProcJogos.Click += (s, e) => ProcuraJogos();
+        var bExp = NovoBotao(pJogos, "Escolher no Explorer…", Botao.Estilo.Normal, S(160), S(154), S(180), S(36), 9.5f);
+        bExp.Click += (s, e) =>
+        {
+            using (var d = new OpenFileDialog { Title = "Escolha o .exe do jogo", Filter = "Jogo (*.exe)|*.exe", CheckFileExists = true })
+                if (d.ShowDialog(this) == DialogResult.OK) AdicionaJogo(d.FileName);
+        };
+        tCaminho = new TextBox { Location = new Point(S(352), S(158)), Size = new Size(W - S(352) - S(112), S(28)), Font = Desenho.Fonte(10f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+        pJogos.Controls.Add(tCaminho);
+        var bAdd = NovoBotao(pJogos, "Adicionar", Botao.Estilo.Normal, W - S(102), S(154), S(102), S(36), 9.5f);
+        bAdd.Click += (s, e) => AdicionaJogo(tCaminho.Text);
+        tCaminho.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AdicionaJogo(tCaminho.Text); } };
+        Rotulo(pJogos, "ou cole o caminho do jogo (.exe ou pasta) e clique em Adicionar", 8.5f, false, Cor.Sub, S(352), S(190), W - S(352), S(18));
+        lJogosConta = Rotulo(pJogos, "", 9, true, Cor.Sub, S(2), S(214), W, S(20));
+        var caixa = new Cartao { Location = new Point(0, S(238)), Size = new Size(W, pJogos.Height - S(238)) }; pJogos.Controls.Add(caixa);
+        pLista = new Panel { Location = new Point(S(6), S(6)), Size = new Size(W - S(12), caixa.Height - S(12)), BackColor = Cor.Cartao, AutoScroll = true }; caixa.Controls.Add(pLista);
+    }
+
+    void AbreJogos()
+    {
+        var m = N.Processamento();
+        lJogosModo.Text = m == "misto" ? "Processamento em Misto: com um jogo ligado aqui aberto, a IA vai pra CPU e a placa fica toda pro jogo."
+            : m == "gpu" ? "Processamento em Só placa: a IA fica na placa até durante o jogo. Pra a lista valer, mude pra Misto."
+            : "Processamento em Só CPU: o Jarvis nunca usa a placa. A lista vale quando você usar o Misto.";
+        jogos = Jogos.Salvos(); Mostra(pJogos); DesenhaJogos();
+        if (!Jogos.JaProcurou()) ProcuraJogos();  // primeira vez: varre sozinho
+    }
+
+    void ProcuraJogos()
+    {
+        bProcJogos.Enabled = false; bProcJogos.Text = "Procurando…"; lJogosConta.Text = "Procurando jogos na Steam, Epic, Riot, GOG, Ubisoft, Xbox e no Windows…";
+        System.Threading.Tasks.Task.Factory.StartNew(() =>
+        {
+            List<Jogo> achados; try { achados = Jogos.Procurar(); } catch (Exception ex) { N.Log("jogos: " + ex); achados = new List<Jogo>(); }
+            BeginInvoke((Action)(() =>
+            {
+                jogos = Jogos.Atualizar(jogos, achados); Jogos.Salvar(jogos);
+                bProcJogos.Enabled = true; bProcJogos.Text = "Procurar jogos"; DesenhaJogos();
+                N.Log("jogos: " + achados.Count + " achados, " + jogos.Count + " na lista");
+            }));
+        });
+    }
+
+    void AdicionaJogo(string caminho)
+    {
+        var j = Jogos.Manual(caminho);
+        if (j == null) { MessageBox.Show(this, "Não achei esse arquivo ou pasta. Confira o caminho.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        var lista = new List<Jogo>(jogos) { j };
+        jogos = Jogos.Atualizar(lista, lista.Where(x => !x.Manual).ToList()); Jogos.Salvar(jogos); tCaminho.Text = ""; DesenhaJogos();
+    }
+
+    void DesenhaJogos()
+    {
+        pLista.SuspendLayout(); foreach (Control c in pLista.Controls.Cast<Control>().ToList()) c.Dispose(); pLista.Controls.Clear();
+        int ativos = jogos.Count(j => j.Ativo);
+        lJogosConta.Text = jogos.Count == 0 ? "Nenhum jogo na lista ainda." : jogos.Count + (jogos.Count == 1 ? " jogo" : " jogos") + " · " + ativos + " deixando a placa pro jogo";
+        int y = 0, h = S(52), w = pLista.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
+        foreach (var jg in jogos)
+        {
+            var j = jg; var linha = new Panel { Location = new Point(0, y), Size = new Size(w, h), BackColor = Cor.Cartao }; pLista.Controls.Add(linha);
+            var ico = new PictureBox { Location = new Point(S(10), S(12)), Size = new Size(S(28), S(28)), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Cor.Cartao }; linha.Controls.Add(ico);
+            Image img; if (iconesJogo.TryGetValue(j.Pasta, out img)) ico.Image = img;
+            else System.Threading.Tasks.Task.Factory.StartNew(() =>
+            {
+                var ic = Jogos.Icone(j.Pasta); Image b = null; if (ic != null) using (ic) b = ic.ToBitmap();
+                try { BeginInvoke((Action)(() => { iconesJogo[j.Pasta] = b; if (!ico.IsDisposed) ico.Image = b; })); } catch { }
+            });
+            Rotulo(linha, j.Nome, 10, true, j.Ativo ? Cor.Texto : Cor.Sub, S(50), S(7), w - S(170), S(20));
+            Rotulo(linha, j.Origem + " · " + j.Pasta, 8, false, Cor.Sub, S(50), S(27), w - S(170), S(18));
+            var c = new Chave { Location = new Point(w - S(104), S(14)), Size = new Size(S(42), S(24)), Ligado = j.Ativo, AccessibleDescription = j.Nome }; linha.Controls.Add(c);
+            c.Click += (s, e) => { j.Ativo = !j.Ativo; Jogos.Salvar(jogos); DesenhaJogos(); };
+            if (j.Manual)  // os achados sozinhos voltam na próxima busca: pra eles, o liga/desliga
+            {
+                var x = NovoBotao(linha, "×", Botao.Estilo.Normal, w - S(52), S(12), S(32), S(28), 11); x.AccessibleName = "Tirar " + j.Nome + " da lista";
+                x.Click += (s, e) => { jogos.Remove(j); Jogos.Salvar(jogos); DesenhaJogos(); };
+            }
+            y += h;
+        }
+        pLista.ResumeLayout();
+    }
+
     void MontaDesinstalar()
     {
         pDesinstalar = Pagina(); var W = pDesinstalar.Width;

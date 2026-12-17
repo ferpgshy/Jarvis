@@ -36,6 +36,14 @@ class Modos(unittest.TestCase):
         u = lambda e, j=False: placa.usar({"processamento": "misto"}, em_jogo=j, ler=lambda: e)
         self.assertTrue(u((20, 6.0))); self.assertFalse(u((85, 6.0))); self.assertFalse(u((20, 1.0))); self.assertFalse(u((20, 6.0), True))
         self.assertTrue(u(None))  # sem NVIDIA: só o jogo decide
+    def test_jogo_da_lista_aberto(self):
+        cfg = {"processamento": "misto", "jogos": [{"nome": "VALORANT", "pasta": "C:\\Riot Games\\VALORANT\\live", "ativo": True}, {"nome": "Forza", "pasta": "D:\\Steam\\Forza", "ativo": False}]}
+        val = {"c:\\riot games\\valorant\\live\\shootergame\\binaries\\win64\\valorant-win64-shipping.exe"}
+        self.assertEqual(placa.jogo_aberto(cfg, val), "VALORANT")
+        self.assertFalse(placa.usar(cfg, em_jogo=False, ler=lambda: (5, 9.0), abertos=val))
+        self.assertIsNone(placa.jogo_aberto(cfg, {"d:\\steam\\forza\\forza.exe"}))  # desligado na lista
+        self.assertIsNone(placa.jogo_aberto(cfg, {"c:\\riot games\\valorant\\livex\\a.exe"}))  # pasta parecida não conta
+        self.assertTrue(placa.usar(cfg, em_jogo=False, ler=lambda: (5, 9.0), abertos={"c:\\windows\\explorer.exe"}))
     def test_cpu_nunca(self):
         self.assertFalse(placa.usar({"processamento": "cpu"}, em_jogo=False, ler=lambda: (0, 12.0)))
 

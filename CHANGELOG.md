@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.93
+- Aba Jogos no launcher: procura sozinha os jogos instalados (Steam, Epic, Riot, GOG, Ubisoft, Xbox e EA, Blizzard e outros pelo Windows), com ícone e liga/desliga por jogo. Dá pra adicionar um jogo escolhendo o .exe no Explorer ou colando o caminho.
+- No modo Misto, com qualquer jogo ligado da lista aberto (mesmo em janela), a IA vai pra CPU e a placa de vídeo fica toda pro jogo.
+
 ## 1.0.92
 - "Processamento" com 3 opções (Configurações do launcher): Só CPU (zero VRAM, o padrão), Só placa (IA e voz sempre na placa de vídeo) e Misto, que usa a placa quando ela está livre e passa pra CPU na hora com jogo em tela cheia ou placa ocupada, igual o modo automático dos jogos.
 

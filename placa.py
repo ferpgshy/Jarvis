@@ -38,8 +38,34 @@ def estado():
 USO_MAX, LIVRE_MIN = 60, 2.0  # misto: placa acima de 60% de uso ou com menos de 2 GB livres = ocupada (jogo, render, vídeo)
 
 
-def livre(em_jogo=None, ler=None):
-    """Misto: dá pra usar a placa agora?"""
+_ABERTOS = [0.0, set()]  # cache de 3 s dos programas abertos (caminho do .exe em minúsculas)
+
+
+def _abertos():
+    if time.time() - _ABERTOS[0] > 3:
+        import psutil
+        exes = set()
+        for p in psutil.process_iter(["exe"]):
+            try:
+                if p.info["exe"]: exes.add(p.info["exe"].lower())
+            except Exception: pass
+        _ABERTOS[:] = [time.time(), exes]
+    return _ABERTOS[1]
+
+
+def jogo_aberto(cfg, abertos=None):
+    """Algum jogo ligado na aba Jogos do launcher está aberto (qualquer programa de dentro da pasta dele)? Devolve o nome."""
+    pastas = [(str(j.get("pasta", "")).rstrip("\\/").lower() + "\\", j.get("nome", "")) for j in (cfg.get("jogos") or []) if isinstance(j, dict) and j.get("ativo", True) and j.get("pasta")]
+    if not pastas: return None
+    for exe in (abertos if abertos is not None else _abertos()):
+        for pasta, nome in pastas:
+            if exe.startswith(pasta): return nome or True
+    return None
+
+
+def livre(em_jogo=None, ler=None, cfg=None, abertos=None):
+    """Misto: dá pra usar a placa agora? Não, com jogo em tela cheia, com um jogo da lista aberto ou com a placa ocupada."""
+    if cfg is not None and jogo_aberto(cfg, abertos): return False
     if em_jogo is None:
         try:
             import acoes
@@ -53,4 +79,4 @@ def livre(em_jogo=None, ler=None):
 def usar(cfg, **k):
     """Esse pedido vai pra placa?"""
     m = modo(cfg)
-    return m == "gpu" or (m == "misto" and livre(**k))
+    return m == "gpu" or (m == "misto" and livre(cfg=cfg, **k))
