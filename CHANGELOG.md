@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.82
+- A pílula de música no topo mostra o nome do que está tocando ("Numb · Linkin Park", ou "Som no Brave" num vídeo sem nome). Antes ficava só a capa e a onda, e sem capa sobrava uma pílula preta.
+
 ## 1.0.81
 - "Abre o Jarvis", "abre o app do Jarvis" e "abre suas configurações" abrem o launcher em qualquer PC (antes dependia do atalho aparecer na lista de programas, e às vezes abria um site).
 - Vídeo do Instagram (ou outro som sem nome no navegador) não deixa mais a ilha sem nome: aparece "Som no Brave", por exemplo.

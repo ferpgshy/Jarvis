@@ -496,6 +496,9 @@ class Ilha:
             else:
                 cor = s._capa(x0 + 12 * k, meio - lado / 2, lado, s.musica.get("titulo"))
                 s._texto([("♪", x0 + 12 * k, meio - lado / 2, x0 + 12 * k + lado, meio + lado / 2, 8, True, BRANCO, UMA | MEIO_V | 0x01)])
+            m = s.musica; nome = m.get("titulo") or ""; art = m.get("artista") or ""
+            if nome:  # o nome no meio da pílula (antes ficava só capa e onda, e sem capa sobrava uma pílula preta)
+                s._texto([(f"{nome} · {art}" if art else nome, x0 + 12 * k + lado + 10 * k, 0, x1 - 44 * k, h, 9, False, CINZA if m.get("sem_nome") else BRANCO, UMA | MEIO_V)])
             s._onda(x1 - 34 * k, meio, cor, t)
         elif e == "musica_expandida" and s.musica:
             m = s.musica; lado = 52 * k
