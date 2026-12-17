@@ -242,6 +242,8 @@ class MusicaComVolume(unittest.TestCase):
         self.assertEqual(spotify.numeros_en("lote de twin one savage"), "lote de 21 savage")
         self.assertEqual(spotify.numeros_en("in da club do fifty cent"), "in da club do 50 cent")
         self.assertEqual(spotify.numeros_en("twin peaks"), "twin peaks")
+        for f in ("a lot de twan one savage", "a lot de tuan one savage", "a lot de tween one savage", "a lot de twenty one savage"): self.assertEqual(spotify.numeros_en(f), "a lot de 21 savage", f)
+        self.assertEqual(spotify.numeros_en("tuan"), "tuan")
 
 
 class DoSeuRegistro(unittest.TestCase):

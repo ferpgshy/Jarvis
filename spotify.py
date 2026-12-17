@@ -119,12 +119,13 @@ def _buscar(cid, busca, tipo, dito=None):
     return max(comeca or itens, key=lambda i: _nota_faixa(q, i))  # antes: o 1º da lista, que às vezes era uma versão slowed de artista desconhecido
 
 _UNI = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
-_DEZ = {"twenty": 20, "twin": 20, "twen": 20, "tuenti": 20, "tuenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60}
+_DEZ = {"twenty": 20, "twin": 20, "twen": 20, "twan": 20, "tuan": 20, "tuin": 20, "tween": 20, "tuenti": 20, "tuenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60}
+_SO_COM_UNIDADE = ("twin", "twen", "twan", "tuan", "tuin", "tween")  # sozinhas são palavras ("twin peaks"); só viram 20 antes de "one", "two"...
 def numeros_en(t):
     """Número falado em inglês vira algarismo: "twin one savage" (21 Savage mal ouvido) -> "21 savage", "fifty cent" -> "50 cent"."""
     def n(m):
         d, u = m.group(1), m.group(2)
-        if d in ("twin", "twen") and not u: return m.group(0)  # "twin" sozinho é palavra
+        if d in _SO_COM_UNIDADE and not u: return m.group(0)  # "twin" sozinho é palavra
         return str(_DEZ[d] + (_UNI[u] if u else 0))
     return re.sub(rf"\b({'|'.join(_DEZ)})(?:[ -]({'|'.join(_UNI)}))?\b", n, t)
 

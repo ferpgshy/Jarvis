@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.78
+- "A lot de Twan One Savage" (21 Savage mal ouvido) agora acha o 21 Savage; antes tocava outro artista.
+- Site: o Valorant ganhou uma seção própria.
+
 ## 1.0.77
 - Modo spike: depois de explodir, a mesma spike não é contada de novo. Em alguns modos o ícone continua na tela depois da explosão e pisca; agora ele só aceita um plant novo depois que o ícone some de vez.
 

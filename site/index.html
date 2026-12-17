@@ -165,6 +165,13 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 .jogo .tag{position:absolute;right:4%;top:6%;font-size:.7em;color:#fff9;border:1px solid #fff3;border-radius:.4em;padding:.2em .6em}
 .tela .wj .corpo pre{margin:.8em .9em;font:.62em/1.6 Consolas,monospace;color:#9fe6a0;white-space:pre-wrap}
 @media(max-width:1000px){#dia .dia{grid-template-columns:1fr}.palco-dia{top:8px;z-index:2;order:-1}.momento{min-height:48vh}}
+#valorant .vava{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:4vw;align-items:start}@media(max-width:1000px){#valorant .vava{grid-template-columns:1fr}}
+#valorant .foto{width:100%;height:auto;border-radius:18px;border:1px solid var(--linha);background:#0b0b0d}
+#valorant .selo{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#ff4655;border:1px solid #ff465566;border-radius:999px;padding:3px 10px;margin-bottom:14px}
+#valorant .fases{list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}#valorant .fases li{display:grid;grid-template-columns:14px 110px 1fr;gap:12px;align-items:baseline;color:var(--sub)}
+#valorant .fases i{width:10px;height:10px;border-radius:50%;display:inline-block}#valorant .fases b{color:var(--txt);font-weight:600}
+#valorant .fatos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}#valorant .fatos .card{padding:18px 20px}#valorant .fatos h3{font-size:16px;margin:0 0 4px}#valorant .fatos p{margin:0;font-size:14px}
+#valorant .aviso{border-left:3px solid #ff4655;padding:8px 14px;color:var(--sub);font-size:14px;margin-top:18px}
 #launcher .lan{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:4vw;align-items:center}
 @media(max-width:1000px){#launcher .lan{grid-template-columns:1fr}}
 .foto{border-radius:20px;border:1px solid #2a2f38;box-shadow:0 30px 80px #000a,0 0 0 1px #ffffff08;width:100%;height:auto;display:block;transform:perspective(1600px) rotateY(-7deg) rotateX(3deg);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
@@ -178,7 +185,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 </head>
 <body>
 <div class="wrap">
-<nav><b>Jarvis</b><div><a href="#dia">Um dia</a><a href="#nucleo">Núcleo</a><a href="#comandos">Comandos</a><a href="#launcher">Launcher</a><a href="#desempenho">Desempenho</a><a href="#como">Como funciona</a><a href="#ajuda">Ajuda</a></div></nav>
+<nav><b>Jarvis</b><div><a href="#dia">Um dia</a><a href="#nucleo">Núcleo</a><a href="#comandos">Comandos</a><a href="#valorant">Valorant</a><a href="#launcher">Launcher</a><a href="#desempenho">Desempenho</a><a href="#como">Como funciona</a><a href="#ajuda">Ajuda</a></div></nav>
 
 <header class="hero" id="topo">
   <div>
@@ -277,7 +284,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
     <div class="card cat"><h3>Mensagens no Discord e no WhatsApp</h3><p>Pelos apps do seu PC, com a sua conta. Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord ele confere se abriu a conversa certa antes de escrever. Fora de jogo apenas.</p><div class="exemplos"><span class="fala">manda no Discord pro João que tô chegando</span><span class="fala">manda no zap pra Maria: bom dia</span><span class="fala">manda um oi pro Pedro no zap</span><span class="fala">pergunta pro João no WhatsApp se ele vem hoje</span></div></div>
     <div class="card cat"><h3>Anotações e área de transferência</h3><p>Anota na hora, lê e apaga, tudo guardado só no seu PC. Lê o que você copiou, lembra do que você tinha copiado antes e copia de novo. O histórico fica só na memória e senha copiada do gerenciador de senhas é ignorada.</p><div class="exemplos"><span class="fala">anota: comprar ração</span><span class="fala">o que eu anotei?</span><span class="fala">apaga a última anotação</span><span class="fala">lê o que eu copiei</span><span class="fala">o que eu copiei antes?</span><span class="fala">copia de novo o anterior</span><span class="fala">copia o que você falou</span></div></div>
     <div class="card cat"><h3>Pra quem joga</h3><p>FPS do jogo, ping e temperatura, lidos do RivaTuner e do MSI Afterburner, sem tocar no jogo. Se a placa de vídeo passar de 85 graus ou o processador de 90, ele avisa sozinho. Timer e cronômetro aparecem rodando na ilha, por cima do jogo.</p><div class="exemplos"><span class="fala">quantos FPS?</span><span class="fala">qual o ping?</span><span class="fala">tô com lag?</span><span class="fala">temperatura da placa de vídeo</span><span class="fala">a CPU tá esquentando?</span></div></div>
-    <div class="card cat"><h3>Modo Valorant (timer da spike)</h3><p>Ligado por voz, ele olha só o topo da tela (em qualquer resolução, até 4:3 esticado e ultrawide) e, quando reconhece o ícone da spike plantada, mostra os 45 segundos na ilha, com uma barra marcando até quando dá pra desarmar inteiro e com meia. O tempo se ajusta sozinho medindo cada explosão (em partida, erra uns 0,05 s) e a ilha some quando o round acaba. Avisa "Defusa agora!" no último momento de desarmar inteiro, "Só se fez meia!" quando só dá com meio defuse e "Foge!" quando não dá mais. Não toca no jogo. Atenção: a Riot não permite timer de spike em partida e isso pode render punição na conta; por isso vem desligado e é por sua conta.</p><div class="exemplos"><span class="fala">modo valorant</span><span class="fala">modo spike</span><span class="fala">desliga o modo spike</span><span class="fala">para o modo valorant</span></div></div>
+    <div class="card cat"><h3>Valorant</h3><p>Timer da spike na ilha, com a voz avisando a hora de desarmar ou fugir. Tem um canto só dele: <a href="#valorant">ver o Jarvis no Valorant</a>.</p><div class="exemplos"><span class="fala">modo valorant</span><span class="fala">desliga o modo spike</span></div></div>
     <div class="card cat"><h3>Arquivos</h3><p>Acha o que você baixou ou salvou e procura qualquer arquivo pelo nome, sem acento e pela metade. Programa baixado só abre depois do seu "sim".</p><div class="exemplos"><span class="fala">abre o último download</span><span class="fala">qual foi o último download?</span><span class="fala">mostra onde salvou</span><span class="fala">procura o arquivo relatório final</span><span class="fala">acha o PDF do contrato</span></div></div>
     <div class="card cat"><h3>Resumo do dia</h3><p>Quanto tempo de PC, os programas que você mais usou, quanto jogou e a música que mais tocou. Fica só no seu PC, por 30 dias.</p><div class="exemplos"><span class="fala">o que eu fiz hoje?</span><span class="fala">quanto tempo eu joguei hoje?</span><span class="fala">o que eu mais ouvi hoje?</span><span class="fala">o que eu fiz ontem?</span></div></div>
     <div class="card cat"><h3>Vídeos e internet</h3><p>Abre direto o vídeo que mais combina com o pedido, abre sites e pesquisa onde você quiser. Cria uma reunião no Google Meet e já deixa o link copiado pra colar.</p><div class="exemplos"><span class="fala">coloca um vídeo do Casimiro</span><span class="fala">abre o site do TikTok</span><span class="fala">cria uma reunião</span><span class="fala">pesquisa preço da RTX 5070</span><span class="fala">procura Elden Ring na Steam</span><span class="fala">pesquisa no Mercado Livre teclado mecânico</span></div></div>
@@ -292,6 +299,35 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
     <div class="card cat"><h3>Mandar a IA fazer</h3><p>Passa a tarefa pro Claude, Codex, Antigravity ou Copilot, com a sua conta. Ela mostra o plano, só faz depois do seu sim e te avisa quando termina.</p><div class="exemplos"><span class="fala">pede pro Claude organizar os Downloads por tipo</span><span class="fala">manda o Codex criar um script que renomeia as fotos</span><span class="fala">IA, descobre por que o PC tá lento</span><span class="fala">cancela</span></div></div>
     <div class="card cat"><h3>Dois pedidos de uma vez</h3><p>Junte pedidos numa frase só e ele faz tudo em sequência.</p><div class="exemplos"><span class="fala">abre o Valorant e aumenta o volume</span><span class="fala">abre o YouTube e pesquisa receita de bolo</span><span class="fala">toca minhas curtidas em ordem aleatória</span></div></div>
     <div class="card cat"><h3>O próprio Jarvis</h3><p>Fala com calma, no estilo de um mordomo digital, com a voz Kokoro: natural e rodando só no processador (dá pra escolher entre Alex, Santa, Dora ou a voz antiga, e ligar um efeito de IA; cada troca no launcher toca uma amostra; o volume da voz também se ajusta lá). A pronúncia foi conferida frase por frase com reconhecimento de voz: lh, números por extenso e nomes como Riot, launcher e Claude com a sílaba forte certa. Aparece só quando você fala com ele, numa ilha no topo da tela com ícone pra cada resposta, o ícone real do programa que ele abriu e a capa da música (4 tamanhos). Tem também o núcleo: uma esfera de rede neural que flutua na área de trabalho e reage ao vivo a 60 quadros/s, ondulando com a sua voz, ficando âmbar enquanto pensa e pulsando quando fala. Ele se atualiza sozinho em segundo plano (nunca no meio do jogo) e tudo se configura pelo launcher.</p><div class="exemplos"><span class="fala">Ei Jarvis, dormir</span><span class="fala">mostra o núcleo</span><span class="fala">Eaê Jarvis</span><span class="fala">esquece</span><span class="fala">para de falar</span><span class="fala">tchau Jarvis</span></div></div>
+  </div>
+</section>
+
+<section id="valorant">
+  <div class="vava">
+    <div>
+      <span class="selo">Novo · mais coisas vindo</span>
+      <h2>Jarvis no Valorant</h2>
+      <p class="sec-sub">Um canto só pro Valorant. A primeira função é o modo spike: o tempo da spike na ilha, com a voz te dizendo se ainda dá pra desarmar.</p>
+      <div class="card">
+        <h3>Modo spike</h3>
+        <p>Fala "modo valorant" (ou "modo spike"). Com o jogo na frente, ele olha só o pedacinho do topo onde o relógio da rodada vira o ícone da spike. Quando plantam, os 45 segundos aparecem na ilha, com uma barra dos últimos 12 s marcando até quando dá pra desarmar inteiro e com meia. Quando o round acaba, a ilha some.</p>
+        <ul class="fases">
+          <li><i style="background:#f5f5f7"></i><b>Contando</b><span>quanto tempo ainda dá pra começar o defuse inteiro</span></li>
+          <li><i style="background:#30d158"></i><b>Defusa agora</b><span>último momento de começar o defuse inteiro · voz: "Defusa agora!"</span></li>
+          <li><i style="background:#ffb547"></i><b>Só com meia</b><span>só dá se você já fez meia · voz: "Só se fez meia!"</span></li>
+          <li><i style="background:#ff453a"></i><b>Foge</b><span>não dá mais tempo · voz: "Foge!" (e a ilha treme)</span></li>
+        </ul>
+        <div class="exemplos"><span class="fala">modo valorant</span><span class="fala">modo spike</span><span class="fala">desliga o modo spike</span><span class="fala">para o modo valorant</span></div>
+      </div>
+      <div class="fatos">
+        <div class="card"><h3>Medido em partida</h3><p>Erra uns 0,05 s, sempre mostrando um pouco menos de tempo do que sobra. O tempo se ajusta sozinho a cada spike que explode.</p></div>
+        <div class="card"><h3>Qualquer resolução</h3><p>16:9, 16:10, 4:3 esticado ou com faixas, 21:9 e 32:9, em janela e em qualquer monitor.</p></div>
+        <div class="card"><h3>Leve</h3><p>Uns 2% de um núcleo com a spike na tela; nada fora do Valorant ou com o modo desligado.</p></div>
+        <div class="card"><h3>Não toca no jogo</h3><p>Não lê memória nem mexe em arquivo do jogo: só olha a imagem, como uma câmera.</p></div>
+      </div>
+      <p class="aviso"><b>Atenção:</b> a Riot não permite timer de spike em partida e isso pode render punição na conta. Por isso o modo vem desligado e usar é por sua conta.</p>
+    </div>
+    <img class="foto" src="spike.png" width="753" height="676" alt="A ilha do Jarvis no modo spike em quatro momentos: contando 29,9 s, Defusa agora com 8,9 s em verde, só com meia com 6,4 s em âmbar e Foge com 3,4 s em vermelho" loading="lazy">
   </div>
 </section>
 
