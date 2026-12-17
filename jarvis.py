@@ -349,7 +349,7 @@ def _papo():
                 if sem_resposta >= 2: break
                 continue
         print("Você:", f); sem_resposta = 0
-        if encerra_papo(f): falar("Falou! Qualquer coisa, me chama."); break
+        if encerra_papo(f): cerebro.esquece(); falar("Falou! Qualquer coisa, me chama."); break  # encerrou: a próxima conversa começa do zero
         if interpretar(f, CFG["correcoes_de_fala"]): atender(f, papo=True); break  # pediu um comando: faz e sai do papo
         atender(f, papo=True)
     if ilha: ilha.ocioso(2)

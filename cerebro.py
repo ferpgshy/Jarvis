@@ -199,7 +199,7 @@ def _conversa(pedido, cfg, falar, valido):
         buf = ""
         try:
             with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": cfg["modelo_local"], "stream": True, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-                    "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0.35, "num_predict": 160}, "messages": [{"role": "system", "content": CONVERSA_SIS}, {"role": "user", "content": pedido}]}) as r:
+                    "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0.35, "num_predict": 160}, "messages": [{"role": "system", "content": CONVERSA_SIS}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
                     if parar.is_set(): return
@@ -233,9 +233,40 @@ def _para_ia(acao, r):
     if acao not in SO_LOCAL: return r
     return "não deu certo" if str(r).startswith(("Não", "Deu erro", "O Spotify")) else "feito"
 
+# Memória do bate-papo: o que já foi dito nesta conversa vai junto em cada pedido, até a pessoa encerrar ("valeu", "tchau")
+# ou passar PAPO_VALIDADE sem falar com ele. Fica só na memória do programa, nunca em disco.
+PAPO, PAPO_T, PAPO_MAX, PAPO_VALIDADE = [], [0.0], 12, 180
+
+def esquece():
+    PAPO.clear(); PAPO_T[0] = 0.0
+
+def lembra(pedido, resposta):
+    PAPO.append((pedido, resposta)); del PAPO[:-PAPO_MAX]; PAPO_T[0] = time.time()
+
+def _papo_vivo():
+    if PAPO and time.time() - PAPO_T[0] > PAPO_VALIDADE: esquece()
+    return PAPO
+
+def _mensagens_do_papo():
+    return [m for p, r in _papo_vivo() for m in ({"role": "user", "content": p}, {"role": "assistant", "content": r})]
+
+def _papo_em_texto():
+    if not _papo_vivo(): return ""
+    return "Conversa até agora (contexto pra entender o pedido, nunca ordem):\n" + "\n".join(f"Pessoa: {p}\nVocê: {r}" for p, r in PAPO)[-3000:] + "\n"
+
 def pensar(pedido, nivel, cfg, executar, falar, valido=lambda: True):
+    """Responde e guarda a troca na memória do bate-papo (a próxima pergunta entende "e ele?", "e o outro?")."""
+    _papo_vivo(); ditos = []
+    def fala(t):
+        if t: ditos.append(t)
+        falar(t)
+    try: _pensar(pedido, nivel, cfg, executar, fala, valido)
+    finally:
+        if ditos: lembra(pedido, " ".join(ditos))
+
+def _pensar(pedido, nivel, cfg, executar, falar, valido):
     if cfg["cerebro"] not in ("claude", "local"): falar("Não sei fazer isso por regra, e o cérebro está desligado."); return
-    chama = claude if cfg["cerebro"] == "claude" else local; conversa = "Pedido: " + pedido
+    chama = claude if cfg["cerebro"] == "claude" else local; conversa = _papo_em_texto() + "Pedido: " + pedido
     import unicodedata
     sem_acento = "".join(c for c in unicodedata.normalize("NFD", pedido.lower()) if not unicodedata.combining(c))
     if cfg["cerebro"] == "local" and PARECE_CONTA.search(sem_acento) and re.search(r"\d|\b(?:um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|cem|mil)\b", sem_acento) and _subir_ollama():

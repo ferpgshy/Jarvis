@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`A2793883220839FBAD8DBFEF0A644F88E7B0EDFC82D3F8E74D72D87A2D9EBCE8` (versão 1.0.88)<!--/sha-->
+<!--sha-->`F748D19666306A8620B40B0F46929F2236769F090F133179172AE74DCF1D63CB` (versão 1.0.89)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -25,7 +25,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
-- **Modo conversa**: num bate-papo com a IA, ele continua ouvindo sem "Ei Jarvis" até você ficar uns segundos quieto, dizer "valeu", "tchau" ou "chega", ou pedir um comando. Só a sua voz continua o papo (`modo_conversa`, `papo_segundos`).
+- **Modo conversa**: num bate-papo com a IA, ele continua ouvindo sem "Ei Jarvis" até você ficar uns segundos quieto, dizer "valeu", "tchau" ou "chega", ou pedir um comando. A IA lembra do que já foi dito na conversa ("e ele?", "qual dos dois?") até você encerrar ou passar 3 minutos sem falar; nada disso vai pro disco. Só a sua voz continua o papo (`modo_conversa`, `papo_segundos`).
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa, o texto dos pedidos que não entendeu e um resumo só com números de como ele foi chamado (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.
 - **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.

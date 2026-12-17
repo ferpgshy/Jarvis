@@ -123,3 +123,33 @@ class ModoConversa(unittest.TestCase):
     def test_comando_sai_do_papo(self):
         atendidas, _ = self._roda(["abre o discord", "isso não devia ser ouvido"])
         self.assertEqual(atendidas, [("abre o discord", True)])
+
+
+class MemoriaDoPapo(unittest.TestCase):
+    """O bate-papo lembra do que já foi dito até a pessoa encerrar (ou ficar uns minutos sem falar)."""
+    def setUp(self): J.cerebro.esquece()
+    tearDown = setUp
+    def test_lembra_e_manda_junto(self):
+        c = J.cerebro; c.lembra("quem é o melhor jogador do Brasil?", "Hoje eu diria o Vini Jr.")
+        m = c._mensagens_do_papo()
+        self.assertEqual([x["role"] for x in m], ["user", "assistant"]); self.assertIn("Vini", c._papo_em_texto())
+    def test_esquece_depois_de_um_tempo(self):
+        c = J.cerebro; c.lembra("a", "b"); c.PAPO_T[0] -= c.PAPO_VALIDADE + 1
+        self.assertEqual(c._mensagens_do_papo(), [])
+    def test_limite(self):
+        c = J.cerebro
+        for i in range(30): c.lembra(str(i), "r")
+        self.assertEqual(len(c.PAPO), c.PAPO_MAX); self.assertEqual(c.PAPO[-1][0], "29")
+    def test_pensar_guarda_o_que_falou(self):
+        c = J.cerebro; falas = []
+        velho = c._pensar; c._pensar = lambda p, n, cfg, ex, falar, v: falar("Canberra.")
+        try: c.pensar("capital da Austrália?", 1, {"cerebro": "local"}, None, falas.append)
+        finally: c._pensar = velho
+        self.assertEqual(falas, ["Canberra."]); self.assertEqual(c.PAPO, [("capital da Austrália?", "Canberra.")])
+    def test_valeu_apaga(self):
+        J.cerebro.lembra("oi", "fala!")
+        velhos = (J.escutar, J.atender, J.falar, J.muta_call, J.esvaziar, J.ilha, J.LOCUTOR[0])
+        J.escutar = lambda **k: "valeu"; J.falar = lambda t: None; J.muta_call = lambda v: None; J.esvaziar = lambda: None; J.ilha = None; J.LOCUTOR[0] = None
+        try: J._papo()
+        finally: J.escutar, J.atender, J.falar, J.muta_call, J.esvaziar, J.ilha, J.LOCUTOR[0] = velhos
+        self.assertEqual(J.cerebro.PAPO, [])

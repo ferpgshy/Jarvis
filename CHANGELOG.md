@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.89
+- O bate-papo tem memória: a IA lembra do que já foi dito e entende "e ele?", "e o outro?", "qual dos dois?". A memória dura até você encerrar ("valeu", "tchau") ou ficar 3 minutos sem falar com ele, e nunca é salva no disco.
+
 ## 1.0.88
 - Modo conversa: num bate-papo, ele continua ouvindo sem precisar de "Ei Jarvis" a cada frase. Acaba quando você fica quieto uns segundos, diz "valeu", "tchau" ou "chega", ou pede um comando. Fala de outra pessoa da call é ignorada.
 
