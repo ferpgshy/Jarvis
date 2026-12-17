@@ -142,7 +142,7 @@ def abrir_launcher():
     import caminhos
     lanc = os.environ.get("JARVIS_LAUNCHER") or str(caminhos.DADOS.parent / "Jarvis-Launcher.exe")
     if not os.path.exists(lanc): return "Não achei o launcher do Jarvis nesta instalação."
-    subprocess.Popen([lanc], creationflags=0x00000008 | 0x00000200); return "Abrindo o launcher do Jarvis."
+    subprocess.Popen([lanc], cwd=os.path.dirname(lanc), creationflags=0x00000008 | 0x00000200); return "Abrindo o launcher do Jarvis."
 
 def abrir(nome):
     n = norm(nome)

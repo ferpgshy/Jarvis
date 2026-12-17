@@ -329,8 +329,9 @@ static class N
             CopiaPasta(origem, novo, new[] { "site", "launcher", ".github", "tests", "ferramentas", "dist" });
             foreach (var a in Directory.GetFiles(novo, "*", SearchOption.AllDirectories)) TiraMarcaDaWeb(a);
             var velho = App + ".velho"; ApagaPasta(velho);
-            if (Directory.Exists(App)) Directory.Move(App, velho);
-            Directory.Move(novo, App); ApagaPasta(velho);
+            if (!Directory.Exists(App)) Directory.Move(novo, App);
+            else if (TentaMover(App, velho)) { Directory.Move(novo, App); ApagaPasta(velho); }
+            else { Log("a pasta app continua presa (algum programa aberto nela): atualizando por cima"); CopiaPorCima(novo, App); ApagaPasta(novo); }
         }
         finally { ApagaPasta(tmp); }
         prog(0.05);
@@ -699,6 +700,16 @@ static class N
     // ---------- IA local (opcional) ----------
     static string OllamaExe { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama.exe"); } }
     public static bool OllamaInstalado() { return File.Exists(OllamaExe); }
+    /// O servidor do Ollama está respondendo (porta 11434)?
+    public static bool OllamaNoAr()
+    {
+        try
+        {
+            var r = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:11434/"); r.Timeout = 1000; r.Proxy = null;
+            using (var resp = (HttpWebResponse)r.GetResponse()) return (int)resp.StatusCode < 500;
+        }
+        catch { return false; }
+    }
     public static bool ModeloIAInstalado()
     {
         var p = MODELO_IA.Split(':');
@@ -722,13 +733,31 @@ static class N
         prog(0.3);
         if (!ModeloIAInstalado())
         {
-            msg("Baixando o modelo de IA (3,3 GB)");
-            Rodar(OllamaExe, "pull " + MODELO_IA, Raiz, l =>
+            // o "ollama pull" conversa com o servidor do Ollama: sem ele no ar, dá "conexão recusada" (o instalador acabou de fechar tudo)
+            Process servidor = null;
+            if (!OllamaNoAr())
             {
-                var m = Regex.Match(l, "(\\d+)%");
-                if (m.Success) { prog(0.3 + 0.7 * int.Parse(m.Groups[1].Value) / 100.0); msg("Baixando o modelo de IA · " + m.Groups[1].Value + "%"); }
-            });
-            foreach (var p in Process.GetProcessesByName("ollama")) try { p.Kill(); } catch { }
+                msg("Ligando o motor de IA");
+                var psi = new ProcessStartInfo(OllamaExe, "serve") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Raiz };
+                Ambiente(psi); Log("rodando: " + OllamaExe + " serve");
+                servidor = Process.Start(psi);
+                for (int i = 0; i < 60 && !OllamaNoAr(); i++) System.Threading.Thread.Sleep(500);  // até 30 s pra ele responder
+                if (!OllamaNoAr()) Log("o servidor do Ollama não respondeu em 30 s");
+            }
+            try
+            {
+                msg("Baixando o modelo de IA (3,3 GB)");
+                Rodar(OllamaExe, "pull " + MODELO_IA, Raiz, l =>
+                {
+                    var m = Regex.Match(l, "(\\d+)%");
+                    if (m.Success) { prog(0.3 + 0.7 * int.Parse(m.Groups[1].Value) / 100.0); msg("Baixando o modelo de IA · " + m.Groups[1].Value + "%"); }
+                });
+            }
+            finally
+            {
+                if (servidor != null) try { servidor.Kill(); } catch { }
+                foreach (var p in Process.GetProcessesByName("ollama")) try { p.Kill(); } catch { }
+            }
         }
         if (!ModeloIAInstalado()) throw new Exception("Não consegui baixar o modelo de IA.");
         SalvarConfig("cerebro", "local"); prog(1.0); msg("IA local pronta");
@@ -743,6 +772,30 @@ static class N
             try { Directory.Delete(p, true); return; }
             catch (Exception e) { if (i == 4) Log("apagar " + p + ": " + e.Message); Thread.Sleep(400); }
         }
+    }
+
+    /// Renomear a pasta falha se algum programa está com ela aberta (antivírus olhando, janela do Explorer): tenta por uns 10 s.
+    static bool TentaMover(string de, string para)
+    {
+        for (int i = 1; i <= 10; i++)
+        {
+            try { Directory.Move(de, para); return true; }
+            catch (Exception e) { if (!(e is IOException || e is UnauthorizedAccessException)) throw; Log("trocar a pasta (tentativa " + i + "): " + e.Message); EncerraProcessosDoRuntime(); Thread.Sleep(1000); }
+        }
+        return false;
+    }
+
+    /// Último recurso: copia os arquivos novos por cima dos antigos e apaga os que não existem mais (a pasta app nunca tem dados do usuário).
+    static void CopiaPorCima(string de, string para)
+    {
+        foreach (var f in Directory.GetFiles(de, "*", SearchOption.AllDirectories))
+        {
+            var alvo = Path.Combine(para, f.Substring(de.Length).TrimStart('\\'));
+            Directory.CreateDirectory(Path.GetDirectoryName(alvo));
+            for (int i = 0; i < 5; i++) { try { File.Copy(f, alvo, true); break; } catch (Exception e) { if (!(e is IOException || e is UnauthorizedAccessException)) throw; Thread.Sleep(500); } }
+        }
+        foreach (var f in Directory.GetFiles(para, "*", SearchOption.AllDirectories))
+            if (!File.Exists(Path.Combine(de, f.Substring(para.Length).TrimStart('\\')))) try { File.Delete(f); } catch { }
     }
 
     static void CopiaPasta(string de, string para, string[] pular)

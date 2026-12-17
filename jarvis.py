@@ -209,7 +209,7 @@ def _salva_modo_spike(v):
 
 def _abre_launcher():
     lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
-    if lanc.exists(): subprocess.Popen([str(lanc)], creationflags=0x00000008 | 0x00000200)
+    if lanc.exists(): subprocess.Popen([str(lanc)], cwd=str(lanc.parent), creationflags=0x00000008 | 0x00000200)
     else: print("[bandeja] não achei o Jarvis-Launcher.exe")
 
 def _salva_tempo_spike(medidas):
@@ -275,7 +275,7 @@ def executar(acao, args, quieto=False):
         if quieto: return "atualizar só vale por regra"
         lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
         if not lanc.exists(): falar("A atualização é feita pelo Jarvis-Launcher, e não achei ele aqui."); return "sem launcher"
-        falar("Abrindo o atualizador."); subprocess.Popen([str(lanc), "/atualizar"], creationflags=0x00000008); return ""
+        falar("Abrindo o atualizador."); subprocess.Popen([str(lanc), "/atualizar"], cwd=str(lanc.parent), creationflags=0x00000008); return ""
     if acao == "agente":  # a IA configurada executa a tarefa (plano -> confirmação por voz -> execução em segundo plano)
         if quieto: return "mandar a IA executar só vale por pedido de voz"
         return agente.fazer(args.get("tarefa", ""), args.get("ia", ""), CFG, falar, confirmar, lambda t: ilha.entendi(t) if ilha else None)
@@ -421,7 +421,7 @@ def vigia_atualizacao():
                 if CFG.get("atualizar_sozinho", True) and lanc.exists():
                     while acoes.em_jogo(): time.sleep(60)  # nunca no meio de um jogo em tela cheia
                     print(f"Versão nova: {m.group(1)}. Atualizando em segundo plano.")
-                    subprocess.Popen([str(lanc), "/atualizar", "/silencioso"], creationflags=0x00000008 | 0x00000200)  # o launcher fecha este Jarvis e abre o novo
+                    subprocess.Popen([str(lanc), "/atualizar", "/silencioso"], cwd=str(lanc.parent), creationflags=0x00000008 | 0x00000200)  # o launcher fecha este Jarvis e abre o novo
                     return
                 avisada = m.group(1); print(f"Versão nova disponível: {avisada}")
                 if ilha: ilha.online([f"Versão {avisada} disponível. Fale: Ei Jarvis, atualiza"])

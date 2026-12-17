@@ -913,6 +913,7 @@ static class Programa
     static void Main(string[] args)
     {
         System.Net.ServicePointManager.SecurityProtocol |= (System.Net.SecurityProtocolType)3072;  // TLS 1.2
+        try { if (Directory.Exists(N.Raiz)) Directory.SetCurrentDirectory(N.Raiz); } catch { }  // aberto pelo Jarvis, herdava a pasta "app" e travava a troca dela na atualização
         try { SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);

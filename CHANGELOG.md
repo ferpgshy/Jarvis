@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.83
+- Instalar a IA local funciona num PC sem nada: o launcher liga o motor de IA antes de baixar o modelo (antes dava "Não consegui baixar o modelo de IA").
+- A atualização automática não falha mais com "arquivo em uso": o launcher aberto pelo Jarvis ficava preso na pasta do programa.
+
 ## 1.0.82
 - A pílula de música no topo mostra o nome do que está tocando ("Numb · Linkin Park", ou "Som no Brave" num vídeo sem nome). Antes ficava só a capa e a onda, e sem capa sobrava uma pílula preta.
 

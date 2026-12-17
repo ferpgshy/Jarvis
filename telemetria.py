@@ -1,0 +1,120 @@
+"""Telemetria (só com autorização): manda pro site do Jarvis os ERROS do programa e os PEDIDOS QUE ELE NÃO ENTENDEU,
+pra corrigir o que acontece com todo mundo. Nunca manda áudio, nunca manda o que ele entendeu e fez, e só liga se a pessoa
+disser "Sim" na pergunta (config "telemetria": true). Antes de sair do PC, tira o nome de usuário dos caminhos, e-mails,
+links e números longos. Vai em segundo plano, junto, no máximo 30 por dia."""
+import hashlib, json, os, pathlib, platform, re, sys, threading, time, traceback, uuid
+
+URL = "https://ei-jarvis.vercel.app/api/telemetria"
+LIMITE_DIA = 30
+_E = {"ligada": False, "arq": None, "versao": "?", "fila": [], "vistos": set(), "thread": None}
+_T = threading.Lock()
+
+def _home():
+    try: return str(pathlib.Path.home())
+    except Exception: return ""
+
+def limpa(txt, n=3000):
+    """Tira o que identifica a pessoa: pasta do usuário (e o nome dele), e-mail, link, número longo."""
+    t = str(txt or "")
+    h = _home(); usuario = os.environ.get("USERNAME") or (pathlib.Path(h).name if h else "")
+    if h: t = t.replace(h, "~").replace(h.replace("\\", "/"), "~")
+    if usuario and len(usuario) >= 3: t = re.sub(re.escape(usuario), "<usuario>", t, flags=re.I)
+    t = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "<email>", t)
+    t = re.sub(r"https?://\S+|www\.\S+", "<link>", t)
+    t = re.sub(r"\d{5,}", "<numero>", t)
+    return t[:n]
+
+def assinatura(*partes):
+    return hashlib.sha1("|".join(str(p) for p in partes).encode("utf-8", "ignore")).hexdigest()[:10]
+
+def _assinatura_erro(e, tb):
+    """O mesmo erro em PCs diferentes dá a mesma assinatura: tipo do erro + último lugar no código do Jarvis."""
+    nosso = [f for f in traceback.extract_tb(tb) if "jarvis" in f.filename.lower() or "/app/" in f.filename.replace("\\", "/").lower()] or traceback.extract_tb(tb)
+    f = nosso[-1] if nosso else None
+    return assinatura(type(e).__name__, pathlib.Path(f.filename).name if f else "", f.name if f else "")
+
+def iniciar(ligada, arq, versao):
+    """ligada: a pessoa disse Sim. arq: dados/telemetria.json (id anônimo da instalação e a conta do dia)."""
+    _E.update(ligada=bool(ligada), arq=pathlib.Path(arq) if arq else None, versao=versao)
+    if _E["ligada"] and not _E["thread"]:
+        _E["thread"] = threading.Thread(target=_laco, daemon=True, name="telemetria"); _E["thread"].start()
+        sys.excepthook = _gancho(sys.excepthook)
+        threading.excepthook = _gancho_thread(threading.excepthook)
+
+def ligar(sim): iniciar(sim, _E["arq"], _E["versao"])
+
+def _estado():
+    try: return json.loads(_E["arq"].read_text("utf-8")) if _E["arq"] and _E["arq"].exists() else {}
+    except (OSError, ValueError): return {}
+
+def _salva(d):
+    if not _E["arq"]: return
+    try: _E["arq"].parent.mkdir(parents=True, exist_ok=True); _E["arq"].write_text(json.dumps(d), "utf-8")
+    except OSError: pass
+
+def _id():
+    d = _estado()
+    if not d.get("id"): d["id"] = uuid.uuid4().hex; _salva(d)  # anônimo: só pra contar quantas instalações têm o mesmo erro
+    return d["id"]
+
+def _poe(ev):
+    if not _E["ligada"]: return False
+    with _T:
+        if ev["sig"] in _E["vistos"] or len(_E["fila"]) >= 50: return False  # o mesmo erro só uma vez por sessão
+        _E["vistos"].add(ev["sig"]); _E["fila"].append(ev)
+    return True
+
+def erro(e, onde=""):
+    """Um erro do programa (com o traceback limpo)."""
+    try:
+        tb = e.__traceback__
+        detalhe = limpa("".join(traceback.format_exception(type(e), e, tb)[-12:]))
+        return _poe({"tipo": "erro", "sig": _assinatura_erro(e, tb), "onde": limpa(onde, 80), "detalhe": detalhe, "quando": int(time.time())})
+    except Exception: return False
+
+def nao_entendi(frase):
+    """Um pedido que nenhuma regra entendeu (o texto, limpo e curto)."""
+    t = limpa(re.sub(r"\s+", " ", str(frase or "")).strip().lower(), 160)
+    if len(t) < 3: return False
+    return _poe({"tipo": "nao_entendi", "sig": assinatura("ne", re.sub(r"<numero>|\d+", "#", t)), "texto": t, "quando": int(time.time())})
+
+def _gancho(antigo):
+    def h(tipo, valor, tb):
+        try: erro(valor.with_traceback(tb), "não tratado")
+        except Exception: pass
+        antigo(tipo, valor, tb)
+    return h
+
+def _gancho_thread(antigo):
+    def h(args):
+        try: erro(args.exc_value.with_traceback(args.exc_traceback), f"thread {getattr(args.thread, 'name', '')}")
+        except Exception: pass
+        antigo(args)
+    return h
+
+def pacote(eventos):
+    return {"id": _id(), "versao": _E["versao"], "windows": limpa(platform.platform(), 60), "eventos": eventos}
+
+def enviar_agora(post=None):
+    """Manda o que estiver na fila (respeitando o limite do dia). Devolve quantos foram."""
+    with _T: fila, _E["fila"] = _E["fila"], []
+    if not fila: return 0
+    d = _estado(); hoje = time.strftime("%Y-%m-%d")
+    if d.get("dia") != hoje: d.update(dia=hoje, enviados=0)
+    cabe = max(0, LIMITE_DIA - d.get("enviados", 0)); fila = fila[:cabe]
+    if not fila: return 0
+    try:
+        if post is None:
+            import requests; r = requests.post(URL, json=pacote(fila), timeout=6); ok = r.status_code < 300
+        else: ok = post(pacote(fila))
+    except Exception: ok = False
+    if ok: d["enviados"] = d.get("enviados", 0) + len(fila); _salva(d); return len(fila)
+    with _T: _E["fila"][:0] = fila[:50]  # sem internet: tenta depois
+    return 0
+
+def _laco():
+    while True:
+        time.sleep(60)
+        if _E["ligada"]:
+            try: enviar_agora()
+            except Exception: pass
