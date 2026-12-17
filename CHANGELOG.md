@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.98
+- Corrigido: às vezes apareciam dois ícones do Jarvis na bandeja. Quando o Jarvis era fechado à força (numa atualização, por exemplo), o ícone antigo ficava "fantasma" até alguém passar o mouse. Agora o ícone tem identidade fixa e o Jarvis novo apaga o antigo antes de aparecer.
+
 ## 1.0.97
 - Tema da ilha (Configurações do launcher → Tamanho e tema): Escura, Clara ou Automático, que acompanha o tema do Windows sozinho. No tema claro, os destaques ficam mais fortes pra continuar legíveis no fundo branco.
 

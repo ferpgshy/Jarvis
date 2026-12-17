@@ -28,6 +28,10 @@ class WNDCLASSW(ctypes.Structure):
 
 AVISO = 0x8000 + 77  # WM_APP + 77: o Windows avisa o clique no ícone por aqui
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
+NIF_GUID = 0x20
+# identidade fixa do ícone: se o Jarvis foi fechado à força (atualização, gerenciador de tarefas), o ícone velho fica "fantasma"
+# na bandeja até alguém passar o mouse. Com o GUID, o Jarvis novo apaga o fantasma antes de pôr o dele: nunca aparecem dois.
+GUID_JARVIS = _GUID(0x6A7C1E52, 0x3B1D, 0x4C2E, (ctypes.c_ubyte * 8)(0x9A, 0x51, 0x2F, 0x3E, 0x7D, 0x40, 0x18, 0x6B))
 NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_SHOWTIP = 0x1, 0x2, 0x4, 0x80
 ABRIR, FECHAR = 1, 2
 _E = {"hwnd": None, "nid": None, "titulo": "Jarvis", "estado": "", "abrir": None, "fechar": None, "pronto": threading.Event(), "proc": None}
@@ -70,9 +74,15 @@ def _laco(icone, dica):
     hwnd = u32.CreateWindowExW(0x80, "JarvisBandeja", "Jarvis", 0, 0, 0, 0, 0, None, None, inst, None)  # TOOLWINDOW, nunca mostrada
     _E["recriado"] = u32.RegisterWindowMessageW("TaskbarCreated")
     nid = NOTIFYICONDATAW(); nid.cbSize = ctypes.sizeof(NOTIFYICONDATAW); nid.hWnd = hwnd; nid.uID = 1
-    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP; nid.uCallbackMessage = AVISO; nid.hIcon = _icone(icone); nid.szTip = dica
+    nid.uCallbackMessage = AVISO; nid.hIcon = _icone(icone); nid.szTip = dica; nid.guidItem = GUID_JARVIS
     _E["hwnd"], _E["nid"] = hwnd, nid
-    ok = s32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid)); _E["pronto"].set()
+    velho = NOTIFYICONDATAW(); velho.cbSize = nid.cbSize; velho.uFlags = NIF_GUID; velho.guidItem = GUID_JARVIS
+    s32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(velho))  # some com o ícone fantasma de um Jarvis anterior
+    _E["base"] = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP | NIF_GUID; nid.uFlags = _E["base"]
+    ok = s32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
+    if not ok:  # o Windows liga o GUID ao caminho do programa: se mudou de pasta, recusa. Sem GUID funciona igual (só sem a limpeza)
+        _E["base"] = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP; nid.uFlags = _E["base"]; ok = s32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
+    _E["pronto"].set()
     if not ok: print("[bandeja] o Windows não aceitou o ícone")
     msg = W.MSG()
     while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0: u32.TranslateMessage(ctypes.byref(msg)); u32.DispatchMessageW(ctypes.byref(msg))
@@ -88,7 +98,8 @@ def estado(texto):
     """Atualiza o que aparece passando o mouse ("ouvindo", "modo spike ligado"...)."""
     if _E["nid"] is None or texto == _E["estado"]: return
     _E["estado"] = texto; _E["nid"].szTip = texto_dica(_E["titulo"], texto); _E["nid"].uFlags = NIF_TIP | NIF_SHOWTIP
-    s32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(_E["nid"])); _E["nid"].uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP
+    _E["nid"].uFlags = NIF_TIP | NIF_SHOWTIP | (_E.get("base", 0) & NIF_GUID)
+    s32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(_E["nid"])); _E["nid"].uFlags = _E.get("base", NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP)
 
 def remover():
     if _E["nid"] is not None: s32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(_E["nid"])); _E["nid"] = None
