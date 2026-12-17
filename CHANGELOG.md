@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.76
+- Modo spike: desarme no último segundo não é confundido com explosão na hora de aprender o tempo da spike.
+- O tempo da contagem é a média das últimas 5 explosões medidas (do plant detectado até a explosão), e a primeira medição já vale inteira.
+- Lê 20 vezes por segundo (antes 10): o plant é visto no máximo 0,05 s depois. Com a spike rodando, ele procura o ícone só perto de onde estava, então gasta uns 2% de um núcleo.
+
 ## 1.0.75
 - Modo spike: a contagem não acaba mais no meio. O ícone pisca por 0,2 s durante a spike (medido no jogo) e às vezes era confundido com o relógio da rodada; agora o relógio tem que ficar 0,7 s, e se a spike reaparecer a contagem continua.
 - O timer aprende o tempo de verdade: cada spike que explode mede o tempo do plant detectado até a explosão (já com o atraso da detecção) e ajusta a contagem.

@@ -31,7 +31,7 @@
   "modo_spike": false,
   "spike_defuse": 7.0,
   "spike_folga": 1.0,
-  "spike_explode": 45.0,
+  "spike_medidas": [],
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",
   "apelidos_apps": {

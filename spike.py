@@ -1,5 +1,5 @@
 """Modo spike (Valorant): quando a spike é plantada, mostra os 45 s na ilha e avisa por voz quando o tempo aperta.
-Como sabe: lê 10 vezes por segundo SÓ um recorte pequeno do topo da tela (onde o relógio da rodada vira o ícone vermelho da spike).
+Como sabe: lê 20 vezes por segundo SÓ um recorte pequeno do topo da tela (onde o relógio da rodada vira o ícone vermelho da spike).
 Não toca no jogo, não lê memória e só roda com o Valorant na frente e o modo ligado ("Jarvis, modo spike").
 Atenção: a Riot não permite timer de spike em partida. Vem desligado; quem liga assume o risco."""
 import ctypes, pathlib, re, struct, threading, time, zlib
@@ -18,6 +18,7 @@ ROI = (0.475, 0.012, 0.525, 0.085)  # onde fica o relógio da rodada / ícone da
 LIMIAR = 0.06  # fração de vermelho-escuro no recorte: com a spike plantada deu 0,20; fora dela, 0
 FALAS = {"agora": "Defusa agora!", "meio": "Só se fez meia!", "nao": "Foge!"}
 SUMIU = 2.5  # o ícone sumir por menos que isso (pulsou, algo passou na frente) não esconde a contagem
+INTERVALO = 0.05  # 20 leituras por segundo pela tela: o plant é visto no máximo 0,05 s depois (e a média dos dois lados zera o erro)
 FIM_RELOGIO = 0.7  # o relógio tem que ficar isso no lugar do ícone pra contar como fim de round (o ícone pisca 0,2 s no meio; medido)
 RETOMA = 6.0  # achou de novo até 6 s depois de perder: é a mesma spike, continua de onde estava (plant novo não acontece tão rápido)
 AVISO = 1.5  # "defusa agora" sai 1,5 s antes do último momento de começar o defuse inteiro
@@ -123,14 +124,16 @@ def _normaliza(img):
     if (h, w) == (_TH, _TW): return img
     return img[(np.arange(_TH) * h // _TH)[:, None], (np.arange(_TW) * w // _TW)[None, :]]
 
-def formato(img):
+ONDE = [None]  # onde o ícone estava na última vez (com a spike rodando, só procura perto dali: 9 posições em vez de 81)
+def formato(img, perto=None):
     """Quanto o vermelho do recorte parece o ícone da spike (0 a 1) e onde está o anel branco."""
     m = _mascara(img); melhor, onde = -1.0, (0, 0)
-    for dy, dx in _DESLOCA:
+    for dy, dx in (_DESLOCA if perto is None else [(a, b) for a, b in _DESLOCA if abs(a - perto[0]) <= 2 and abs(b - perto[1]) <= 2]):
         g = np.roll(np.roll(m, dy, 0), dx, 1)[:78, :96].reshape(13, _C, 16, _C).mean(axis=(1, 3)); g = g - g.mean()
         d = float(np.sqrt((g * g).sum())) * _NM
         c = float((g * _MOLDE).sum() / d) if d else 0.0
         if c > melhor: melhor, onde = c, (dy, dx)
+    ONDE[0] = onde
     anel = np.roll(np.roll(_ANEL, -onde[0], 0), -onde[1], 1)
     return melhor, float((img.min(axis=2) >= 160)[anel].mean())
 
@@ -146,7 +149,7 @@ def tem_spike(img, seguindo=False):
     if img is None: return False
     img = _normaliza(img)
     if vermelho(img) < LIMIAR / 2: return False  # sem vermelho nenhum: nem compara (quase todo quadro para aqui)
-    f, anel = formato(img)
+    f, anel = formato(img, ONDE[0] if seguindo else None)
     if seguindo: return f >= SEGUINDO_MIN
     return vermelho(img) >= LIMIAR and f >= FORMATO_MIN  # o "anel branco" é transparente (só parecia branco com céu atrás): não dá pra exigir
 
@@ -198,16 +201,17 @@ def passo(t, visto, intervalo=0.1, acabou=False):
     if fala and FALAR[0]: threading.Thread(target=FALAR[0], args=(fala,), daemon=True).start()
     return fala
 
-SALVAR_TEMPO = [None]  # guarda o tempo medido na config (jarvis preenche)
+SALVAR_TEMPO = [None]  # guarda as medições na config (jarvis preenche)
+MEDIDAS = []  # as últimas 5 medições do plant detectado até a explosão
 def _calibra(e):
     """O tempo de verdade, do plant que ele detectou até a explosão (o último quadro com o ícone + meio intervalo), já com o atraso da detecção.
     Só conta se parece explosão (perto do tempo esperado); entra na média devagar, pra um round esquisito não estragar."""
     global EXPLODE
     dur = e["visto"] - e["inicio"] + e.get("intervalo", 0.1) / 2
-    if not 43.5 <= dur <= 46.5 or abs(dur - EXPLODE) > 1.5: return
-    novo = round(0.7 * EXPLODE + 0.3 * dur, 2)
-    print(f"[spike] explodiu: medi {dur:.2f} s do plant até a explosão; o timer agora usa {novo:.2f} s"); EXPLODE = novo
-    if SALVAR_TEMPO[0]: threading.Thread(target=SALVAR_TEMPO[0], args=(novo,), daemon=True).start()
+    if not 43.5 <= dur <= 46.5 or abs(dur - EXPLODE) > 0.8: return  # desarme no último segundo (relógio volta também) não ensina
+    MEDIDAS.append(round(dur, 2)); del MEDIDAS[:-5]; EXPLODE = round(sum(MEDIDAS) / len(MEDIDAS), 2)  # média justa das últimas 5 explosões
+    print(f"[spike] explodiu: medi {dur:.2f} s do plant detectado até a explosão; o timer agora usa {EXPLODE:.2f} s (média de {len(MEDIDAS)})")
+    if SALVAR_TEMPO[0]: threading.Thread(target=SALVAR_TEMPO[0], args=(list(MEDIDAS),), daemon=True).start()
 
 def _zera(): _E.update(inicio=None, visto=0.0, seguidos=0, fase=None, perdida=None, relogio=None)
 
@@ -252,10 +256,10 @@ def _laco():
         else: pretas = 0
         if img is None and coberta: time.sleep(0.2); continue
         antes = _E["inicio"]; visto = tem_spike(img, antes is not None)
-        passo(t0, visto, 0.2 if coberta else 0.1, antes is not None and not visto and relogio_voltou(img))
+        passo(t0, visto, 0.2 if coberta else INTERVALO, antes is not None and not visto and relogio_voltou(img))
         if antes is None and _E["inicio"] is not None and img is not None: _guarda(img)
         if antes is not None and _E["inicio"] is None and not _E["espera_sumir"] and img is not None and not relogio_voltou(img): _guarda(img, "sumiu")  # pra ver por que perdeu (o relógio de volta é o normal)
-        time.sleep(max(0.0, (0.2 if coberta else 0.1) - (time.time() - t0)))
+        time.sleep(max(0.0, (0.2 if coberta else INTERVALO) - (time.time() - t0)))
 
 PASTA = [None]  # dados/spike: o recorte de cada vez que achou a spike (as 10 últimas), pra conferir disparo errado
 def _guarda(img, nome="plantada"):
@@ -272,8 +276,9 @@ def iniciar(cfg, falar, ligado, pasta=None):
     if pasta: PASTA[0] = pathlib.Path(pasta)
     global EXPLODE
     CFG.update({k: cfg[k] for k in ("spike_defuse", "spike_folga") if k in cfg}); FALAR[0] = falar; LIGADO[0] = bool(ligado)
-    try: EXPLODE = min(46.5, max(43.5, float(cfg.get("spike_explode", 45.0))))  # o tempo medido nas explosões anteriores
-    except (TypeError, ValueError): EXPLODE = 45.0
+    try: MEDIDAS[:] = [float(x) for x in cfg.get("spike_medidas", []) if 43.5 <= float(x) <= 46.5][-5:]  # as explosões medidas antes
+    except (TypeError, ValueError): MEDIDAS[:] = []
+    EXPLODE = round(sum(MEDIDAS) / len(MEDIDAS), 2) if MEDIDAS else 45.0
     if not _LACO[0]: _LACO[0] = threading.Thread(target=_laco, daemon=True, name="spike"); _LACO[0].start()
 
 SALVAR = [None]  # salva "modo_spike" na config (jarvis preenche)

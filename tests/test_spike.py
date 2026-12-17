@@ -42,7 +42,7 @@ class Detector(unittest.TestCase):
 class Tempo(unittest.TestCase):
     def setUp(s):
         spike._zera(); spike._E["espera_sumir"] = False; spike.LIGADO[0] = True; s.falas = []; spike.FALAR[0] = None
-        spike.CFG.update(spike_defuse=7.0, spike_folga=1.0); spike.EXPLODE = 45.0; spike.SALVAR_TEMPO[0] = None
+        spike.CFG.update(spike_defuse=7.0, spike_folga=1.0); spike.EXPLODE = 45.0; spike.SALVAR_TEMPO[0] = None; spike.MEDIDAS.clear()
     def roda(s, ate, visto=True, de=0.0, passo=0.1):
         t = de; ditas = []
         while t <= ate + 1e-9:
@@ -83,10 +83,15 @@ class Tempo(unittest.TestCase):
         t = 0.2
         while t < 45.4: spike.passo(round(t, 2), True); t += 0.1  # ícone até 45,3 s depois do plant detectado
         while t < 46.3: spike.passo(round(t, 2), False, acabou=True); t += 0.1  # explodiu: o relógio volta
-        s.assertAlmostEqual(spike.EXPLODE, 0.7 * 45 + 0.3 * 45.4, delta=0.02)  # mediu ~45,4 s (já com o atraso da detecção)
-        import time as _t; _t.sleep(0.05); s.assertEqual(len(salvo), 1)
+        s.assertAlmostEqual(spike.EXPLODE, 45.4, delta=0.02)  # mediu ~45,4 s (já com o atraso da detecção) e já usa
+        import time as _t; _t.sleep(0.05); s.assertEqual(len(salvo), 1); s.assertEqual(salvo[0], [45.4])
+        spike.iniciar({"spike_medidas": [45.4, 45.0]}, None, False); s.assertEqual(spike.EXPLODE, 45.2)  # volta com a média salva
     def test_desarme_nao_ensina(s):
         s.roda(30); s.roda(34, visto=False, de=30.1); s.assertEqual(spike.EXPLODE, 45.0)
+        s.roda(44.0, de=34.1)  # desarmou com 1 s faltando: o relógio volta, mas não é explosão
+        t = 44.1
+        while t < 45.0: spike.passo(round(t, 2), False, acabou=True); t += 0.1
+        s.assertEqual(spike.EXPLODE, 45.0)
     def test_piscada_do_icone_nao_encerra(s):
         """Medido no jogo: no meio da spike o ícone some por 1 quadro (0,2 s) e às vezes aparece só o cenário claro."""
         t = 0.0; seq = []

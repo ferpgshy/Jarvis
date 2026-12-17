@@ -207,9 +207,9 @@ def _salva_modo_spike(v):
     global _versao, _visto
     caminhos.salvar_config(modo_spike=bool(v)); CFG["modo_spike"] = bool(v); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
 
-def _salva_tempo_spike(v):
+def _salva_tempo_spike(medidas):
     global _versao, _visto
-    caminhos.salvar_config(spike_explode=float(v)); CFG["spike_explode"] = float(v); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
+    caminhos.salvar_config(spike_medidas=list(medidas)); CFG["spike_medidas"] = list(medidas); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
 
 def aviso_temperatura(texto):
     with trava:
