@@ -73,7 +73,7 @@ def iniciar(pasta, em_jogo, musica_info, passo=15):
                 if n % 2 == 0 and musica_info:
                     try:
                         m = musica_info()
-                        if m and m.get("tocando") and m.get("titulo"): mus = f"{m['titulo']} — {m.get('artista') or ''}".strip(" —")
+                        if m and m.get("tocando") and m.get("titulo") and not m.get("sem_nome"): mus = f"{m['titulo']} — {m.get('artista') or ''}".strip(" —")
                     except Exception: pass
                 registrar(exe, jogo, passo, mus, passo * 2)
                 if n % 20 == 0: salvar()  # a cada 5 min

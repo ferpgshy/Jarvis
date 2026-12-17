@@ -23,4 +23,14 @@ class CerebroAuto(unittest.TestCase):
     def test_quem_desligou_continua_desligado(s):
         s.assertEqual(s.roda(True, {"cerebro": "nenhum"}), "nenhum"); s.assertEqual(s.roda(True, {"cerebro": "claude"}), "claude")
 
+class AbreOJarvis(unittest.TestCase):
+    def test_vai_pro_launcher(s):
+        import acoes
+        for n in ("jarvis", "app jarvis", "app do jarvis", "launcher do jarvis", "jarvis launcher", "configuracoes do jarvis", "suas configuracoes", "usas configuracoes", "seus ajustes", "sua config"):
+            s.assertTrue(acoes.JARVIS_APP.fullmatch(n), n)
+        for n in ("launcher", "configuracoes", "jarvis rpg", "minhas configuracoes"): s.assertFalse(acoes.JARVIS_APP.fullmatch(n), n)  # Minecraft Launcher, configurações do Windows
+    def test_nome_da_fonte(s):
+        import acoes
+        s.assertEqual([acoes.nome_da_fonte(a) for a in ("Brave", "brave.exe", "MSEdge", "Chrome", "")], ["Brave", "Brave", "Edge", "Chrome", "navegador"])
+
 if __name__ == "__main__": unittest.main()

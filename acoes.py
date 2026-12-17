@@ -134,6 +134,16 @@ def acha_app(n, inteiro=False):
             if not melhor or nota > melhor[0]: melhor = (nota, v)
     return melhor[1] if melhor else None
 
+# "abre o Jarvis", "o app do Jarvis", "o launcher do Jarvis", "suas configurações" ("usas", como o reconhecimento às vezes ouve): é o launcher
+JARVIS_APP = re.compile(r"(?:(?:o )?(?:app|aplicativo|programa|launcher|painel|configurac\w*|config\w*|ajustes?) (?:do |da )?)?jarvis(?: launcher)?|jarvis (?:app|launcher)"
+                        r"|(?:a |as |o |os )?(?:suas?|seus?|tuas?|teus?|usas?) (?:configurac\w*|config\w*|ajustes?|opcoes|preferencias|painel|launcher)")
+def abrir_launcher():
+    """O app do Jarvis é o Jarvis-Launcher (fica na pasta da instalação)."""
+    import caminhos
+    lanc = os.environ.get("JARVIS_LAUNCHER") or str(caminhos.DADOS.parent / "Jarvis-Launcher.exe")
+    if not os.path.exists(lanc): return "Não achei o launcher do Jarvis nesta instalação."
+    subprocess.Popen([lanc], creationflags=0x00000008 | 0x00000200); return "Abrindo o launcher do Jarvis."
+
 def abrir(nome):
     n = norm(nome)
     n = re.sub(r"^(?:o|a|os|as|de|do|da|dos|das)\s+", "", n)
@@ -146,6 +156,7 @@ def abrir(nome):
     pasta = re.sub(r"^(?:a\s+)?(?:pasta\s+(?:de\s+|do\s+|da\s+)?)?(?:meus\s+|minhas\s+)?", "", n)
     if pasta in PASTAS: os.startfile("shell:" + {"Documents": "Personal", "Pictures": "My Pictures", "Videos": "My Video", "Music": "My Music"}.get(PASTAS[pasta], PASTAS[pasta])); return f"Abrindo {pasta}."
     if n == "navegador": webbrowser.open("https://www.google.com"); return "Abrindo o navegador."
+    if JARVIS_APP.fullmatch(n): return abrir_launcher()
     app = acha_app(n, inteiro=n in CFG["sites"])  # com site conhecido, só um programa de nome igual ganha do site. programa instalado vem antes do site: "battle.net" é o app, não o domínio; "outlook" instalado abre o app
     if not app and n in CFG["sites"]: webbrowser.open(CFG["sites"][n]); return f"Abrindo {nome}."
     if not app: return site(n)  # não é programa: abre o site oficial (1º resultado), nunca a página de pesquisa
@@ -278,7 +289,9 @@ def tocando_agora():
     async def go():
         s = await _sessao()
         if not s: return "Não tem nada tocando."
-        p = await s.try_get_media_properties_async(); return f"{p.title}, de {p.artist}."
+        p = await s.try_get_media_properties_async()
+        if not (p.title or "").strip(): return f"Está tocando um som no {nome_da_fonte(s.source_app_user_model_id)}, mas sem nome."
+        return f"{p.title}, de {p.artist}." if p.artist else f"{p.title}."
     return asyncio.run(go())
 def musica_info():
     """Pra ilha: o que está tocando pelo controle de mídia do Windows (sem API, sem internet). None se nada."""
@@ -296,9 +309,22 @@ def musica_info():
                     buf = bytearray(n); rd.read_bytes(buf); dados = bytes(buf)
             except Exception: dados = None
             _CAPA[:] = [chave, dados]
-        return {"titulo": p.title, "artista": p.artist, "tocando": int(st) == 4, "pos": tl.position.total_seconds() if tl else 0, "fim": tl.end_time.total_seconds() if tl else 0, "capa": _CAPA[1]}
+        titulo = (p.title or "").strip(); sem_nome = not titulo
+        if sem_nome: titulo = f"Som no {nome_da_fonte(s.source_app_user_model_id)}"  # vídeo do Instagram etc.: o navegador avisa que toca, mas sem título
+        return {"titulo": titulo, "sem_nome": sem_nome, "artista": "" if sem_nome else p.artist, "tocando": int(st) == 4, "pos": tl.position.total_seconds() if tl else 0, "fim": tl.end_time.total_seconds() if tl else 0, "capa": _CAPA[1]}
     return asyncio.run(go())
 _CAPA = [None, None]  # (título, artista) -> bytes da capa (PNG/JPEG) da música atual
+_FONTES = {"brave": "Brave", "chrome": "Chrome", "msedge": "Edge", "edge": "Edge", "firefox": "Firefox", "opera": "Opera", "vivaldi": "Vivaldi",
+           "spotify": "Spotify", "vlc": "VLC", "discord": "Discord", "deezer": "Deezer", "tidal": "Tidal", "itunes": "iTunes", "music.ui": "Media Player", "zunemusic": "Media Player"}
+def nome_da_fonte(aumid):
+    """De onde vem o som, pelo id que o Windows dá ("Brave", "Chrome"...)."""
+    a = (aumid or "").lower()
+    for nome, app_id in list(APPS.values()):
+        if str(app_id).lower() == a: return nome
+    for k, v in _FONTES.items():
+        if k in a: return v
+    base = re.sub(r"\.exe$", "", re.split(r"[\\/!]", aumid or "")[-1], flags=re.I)
+    return (base[:1].upper() + base[1:]) if base else "navegador"
 
 def tocar(busca, tipo="track", dito=None): return spotify.tocar(busca, tipo, CFG["spotify_client_id"], dito)
 def spotify_cmd(cmd, busca=""): return spotify.controle(cmd, busca, CFG["spotify_client_id"])

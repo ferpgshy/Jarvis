@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.81
+- "Abre o Jarvis", "abre o app do Jarvis" e "abre suas configurações" abrem o launcher em qualquer PC (antes dependia do atalho aparecer na lista de programas, e às vezes abria um site).
+- Vídeo do Instagram (ou outro som sem nome no navegador) não deixa mais a ilha sem nome: aparece "Som no Brave", por exemplo.
+
 ## 1.0.80
 - Ícone do Jarvis na bandeja (perto do relógio): passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis; clique duplo abre o launcher.
 - O cérebro (IA local) já vem ligado quando está instalado. Antes ficava desligado até ligar no launcher. Pra instalar num PC novo: launcher → IA → Instalar a IA local.
