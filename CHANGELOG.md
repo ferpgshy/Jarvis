@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.101
+- A lista da aba Jogos ganhou barra de rolagem escura, no tema do launcher.
+
 ## 1.0.100
 - Os modelos da IA agora se chamam Rápida (4b) e Inteligente (9b) no launcher.
 

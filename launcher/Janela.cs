@@ -1309,7 +1309,13 @@ class Janela : Form
         lJogosConta = Rotulo(pJogos, "", 9, true, Cor.Sub, S(2), S(214), W, S(20));
         var caixa = new Cartao { Location = new Point(0, S(238)), Size = new Size(W, pJogos.Height - S(238)) }; pJogos.Controls.Add(caixa);
         pLista = new Panel { Location = new Point(S(6), S(6)), Size = new Size(W - S(12), caixa.Height - S(12)), BackColor = Cor.Cartao, AutoScroll = true }; caixa.Controls.Add(pLista);
+        pLista.HandleCreated += (s, e) => TemaEscuro(pLista); if (pLista.IsHandleCreated) TemaEscuro(pLista);
     }
+
+    [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int SetWindowTheme(IntPtr janela, string app, string idLista);
+    /// Barra de rolagem escura (o tema escuro do próprio Windows), combinando com o launcher.
+    static void TemaEscuro(Control c) { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { } }
 
     void AbreJogos()
     {
