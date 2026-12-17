@@ -226,6 +226,7 @@ def _volume(r):
 # A voz do Jarvis é uma só, a criada pra ele, em duas versões: a perfeita (OmniVoice com a gravação de referência, na placa de vídeo
 # NVIDIA, num processo à parte: voz_placa.py) e a leve (Piper treinado com a perfeita, na CPU). Sem as duas, a padrão (Kokoro ou Piper).
 PLACA = M / "voz_placa"; LEVE = "pt_BR-jarvis-medium.onnx"; TAXA_PLACA = 24000
+VOZ_APP = pathlib.Path(__file__).with_name("voz_jarvis")  # a voz leve do Jarvis vem junto do app
 
 def _quadro(dados):
     """Protocolo com o voz_placa.py: 4 bytes de tamanho (little-endian) + os dados."""
@@ -336,7 +337,8 @@ class Falante:
     def _carrega(s):
         with s.trava:
             if s.leve is not None or s.padrao is not None: return
-            arq = M / "voz" / LEVE
+            # a voz leve vem junto do app (pasta voz_jarvis); a de dados/modelos/voz vale pra testes
+            arq = next((p for p in (VOZ_APP / LEVE, M / "voz" / LEVE) if p.exists()), M / "voz" / LEVE)
             if arq.exists():
                 try:
                     from piper_tts import PiperVoice

@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.105
+- A voz do Jarvis em qualquer PC: chegou a versão leve, que roda na CPU (cada frase em menos de 0,2 s). Ela foi treinada a partir da voz completa, falando 2.021 frases, então soa como ela. Agora o Jarvis tem uma voz só: a leve na CPU, ou com jogo aberto, e a completa na placa NVIDIA quando ela está livre.
+
 ## 1.0.104
 - A voz do Jarvis na placa de vídeo: com NVIDIA de 11 GB ou mais, no modo Misto ou Só placa, ele fala com a voz completa, mais natural. O launcher baixa uns 6 GB pra isso (e apaga se você voltar pro Só CPU).
 - Com jogo aberto ou a placa ocupada, a voz volta na hora pra versão leve, na CPU. Se a placa demorar numa frase, aquela frase sai na leve: o Jarvis nunca fica mudo esperando.

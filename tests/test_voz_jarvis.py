@@ -21,7 +21,7 @@ class Escolha(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, {"JARVIS_VOZ_PLACA": "1"}); self.env.start()
         self.livre = True; self.carregadas = []
         piper = types.ModuleType("piper_tts"); piper.PiperVoice = types.SimpleNamespace(load=lambda arq: self.carregadas.append(pathlib.Path(arq).name) or "leve")
-        self.patches = [mock.patch.object(ouvir, "M", pathlib.Path(self.pasta.name)), mock.patch.object(ouvir, "_placa_instalada", lambda: True),
+        self.patches = [mock.patch.object(ouvir, "M", pathlib.Path(self.pasta.name)), mock.patch.object(ouvir, "VOZ_APP", pathlib.Path(self.pasta.name) / "sem_voz_no_app"), mock.patch.object(ouvir, "_placa_instalada", lambda: True),
                         mock.patch.object(ouvir, "_placa_livre", lambda **k: self.livre), mock.patch.dict(sys.modules, {"piper_tts": piper}),
                         mock.patch.object(ouvir, "_carrega_padrao", lambda: ("kokoro", "padrao")),
                         mock.patch.object(ouvir, "_sintetiza", lambda voz, t: ("piper:" + voz, t)), mock.patch.object(ouvir, "_sintetiza_kokoro", lambda k, t: ("kokoro:" + k, t))]
@@ -169,3 +169,14 @@ class NaoFicaMudo(unittest.TestCase):
         v = ouvir.VozPlaca(); v.proc = Proc(); v.pronto = True
         t = time.time(); self.assertIsNone(v.falar("Oi.", limite=0.2)); self.assertLess(time.time() - t, 1.0)
         self.assertIsNone(v.falar("Outra.", limite=0.2))  # ainda esperando a atrasada: nem manda outra
+
+
+class VozLeveDeVerdade(unittest.TestCase):
+    """A voz leve do Jarvis (treinada a partir da voz dele) vem com o app e fala na CPU."""
+    def test_fala_na_cpu(self):
+        aqui = pathlib.Path(ouvir.__file__).parent / "voz_jarvis" / ouvir.LEVE
+        self.assertTrue(aqui.exists() and aqui.with_suffix(".onnx.json").exists())
+        with mock.patch.dict(os.environ, {"JARVIS_VOZ_PLACA": "0"}):
+            f = ouvir.Falante(); r, _ = f.falar("Pronto, abri o Discord.")
+        self.assertIsNotNone(f.leve)  # usou a voz leve do Jarvis, não a padrão
+        a, taxa = r; self.assertEqual(taxa, 22050); self.assertGreater(len(a) / taxa, 0.8)
