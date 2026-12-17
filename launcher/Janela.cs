@@ -547,7 +547,7 @@ class Janela : Form
         voltar.Click += (s, e) => { if (!ocupado) Mostra(pPrincipal); };
         bIAacao.Click += (s, e) =>
         {
-            var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var ligada = string.Equals(Convert.ToString(N.ConfigEfetiva("cerebro")), "local");
+            var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var c = Convert.ToString(N.ConfigEfetiva("cerebro")); var ligada = c == "local" || (c == "auto" && pronta);
             if (pronta) { N.SalvarConfig("cerebro", ligada ? "nenhum" : "local"); AtualizaIA(); return; }
             ocupado = true; bIAacao.Enabled = false; barraIA.Visible = true;
             Action<string> msg = m => BeginInvoke((Action)(() => lIA.Text = m)); Action<double> prog = p => BeginInvoke((Action)(() => barraIA.Valor = p));
@@ -561,7 +561,7 @@ class Janela : Form
 
     void AtualizaIA()
     {
-        var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var ligada = string.Equals(Convert.ToString(N.ConfigEfetiva("cerebro")), "local");
+        var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); var ligada = cc == "local" || (cc == "auto" && pronta);  // "auto": ligada se instalada
         lIA.ForeColor = pronta && ligada ? Cor.Verde : Cor.Texto;
         lIA.Text = pronta ? (ligada ? "IA local instalada e ligada." : "IA local instalada, mas desligada.") : "IA local não instalada.";
         bIAacao.Text = pronta ? (ligada ? "Desligar a IA local" : "Ligar a IA local") : "Instalar a IA local (≈ 4 GB)";

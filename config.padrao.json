@@ -1,7 +1,7 @@
 {
   "microfone": "",
   "sensibilidade": 0.3,
-  "cerebro": "nenhum",
+  "cerebro": "auto",
   "niveis": {
     "1": {
       "modelo": "haiku",
@@ -32,6 +32,7 @@
   "spike_defuse": 7.0,
   "spike_folga": 1.0,
   "spike_medidas": [],
+  "icone_bandeja": true,
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",
   "apelidos_apps": {

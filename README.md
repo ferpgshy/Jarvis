@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`8558719324500D370747BD4DE33BE9AD4842391C45B2B8424B185CF7AF7D0E54` (versão 1.0.79)<!--/sha-->
+<!--sha-->`A15579D0213C4230FBA574B8E6DEE0E8CF301650D4A9E123266504E9CA1EFE74` (versão 1.0.80)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -22,7 +22,8 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Ver o núcleo**: abre a esfera de rede neural na área de trabalho, que reage ao que ele está fazendo (ouvindo, pensando, falando). Também por voz: "mostra o núcleo".
 - **Procurar atualização**: confere na hora, além da verificação automática.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
-- **IA local (opcional)**: instala uma IA que roda só no processador, pra perguntas e pedidos fora do comum.
+- **IA local (opcional)**: no launcher, IA → "Instalar a IA local" (uns 4 GB, uma vez só). Instalada, ela já fica ligada; roda só no processador, pra perguntas e pedidos fora do comum.
+- **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.
 - **Atalhos de voz**: "clipa" aperta Alt+F8 do Medal (ou o que você cadastrar), até em jogo. Prontos pra Medal, NVIDIA, AMD, Xbox Game Bar e Steam (ele pergunta antes de trocar os seus); a tecla você marca apertando.
@@ -62,7 +63,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 
 - **Não ativa ou ativa sozinho:** no launcher, **Calibrar voz**. Música alta por cima é o que mais atrapalha.
 - **Ei Jarvis, dormir** fecha só o Jarvis, nunca o PC. Pra abrir de novo, o atalho "Jarvis".
-- **Cérebro** (pedidos fora dos comandos prontos), campo `cerebro` da config: `local` (IA no próprio PC, só processador, instalada pelo launcher), `claude` (usa o seu plano do Claude Code, depois de `npm install -g @anthropic-ai/claude-code` e login) ou `nenhum` (só os comandos prontos). `limite_chamadas_dia` trava o gasto.
+- **Cérebro** (pedidos fora dos comandos prontos), campo `cerebro` da config: `auto` (padrão: liga a IA local sozinho quando ela está instalada), `local` (IA no próprio PC, só processador, instalada pelo launcher), `claude` (usa o seu plano do Claude Code, depois de `npm install -g @anthropic-ai/claude-code` e login) ou `nenhum` (só os comandos prontos). `limite_chamadas_dia` trava o gasto.
 
 ## Achou um problema ou tem uma ideia?
 

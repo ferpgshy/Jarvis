@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.80
+- Ícone do Jarvis na bandeja (perto do relógio): passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis; clique duplo abre o launcher.
+- O cérebro (IA local) já vem ligado quando está instalado. Antes ficava desligado até ligar no launcher. Pra instalar num PC novo: launcher → IA → Instalar a IA local.
+
 ## 1.0.79
 - "Pesquisa um vídeo pra mim no YouTube por favor sobre carros" agora busca "carros" no YouTube (antes ia pro Google com a frase inteira). Pedir vídeo sem dizer onde vai pro YouTube, e "procura um vídeo de..." não vira mais busca de arquivo no PC.
 

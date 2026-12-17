@@ -10,7 +10,21 @@ DADOS.mkdir(parents=True, exist_ok=True)
 CONFIG_USUARIO = DADOS / "config.json"
 REPO = os.environ.get("JARVIS_REPO_BASE", "https://github.com/ferpgshy/Jarvis")  # testes apontam pra um GitHub de mentira
 
+def ia_local_instalada(modelo):
+    """O Ollama e o modelo já estão no PC (o botão IA do launcher instala os dois)?"""
+    import shutil
+    exe = shutil.which("ollama") or os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
+    nome, _, tag = str(modelo).partition(":")
+    manifesto = pathlib.Path.home() / ".ollama" / "models" / "manifests" / "registry.ollama.ai" / "library" / nome / (tag or "latest")
+    return pathlib.Path(exe).exists() and manifesto.exists()
+
 def config():
+    base = _config()
+    if base.get("cerebro") == "auto":  # padrão: com a IA local instalada, o cérebro já vem ligado (desligar no launcher grava "nenhum")
+        base["cerebro"] = "local" if ia_local_instalada(base.get("modelo_local", "")) else "nenhum"
+    return base
+
+def _config():
     base = json.loads((CODIGO / "config.padrao.json").read_text(encoding="utf-8"))
     if CONFIG_USUARIO.exists():
         try: meu = json.loads(CONFIG_USUARIO.read_text(encoding="utf-8-sig"))  # aceita arquivo salvo com BOM (Bloco de Notas antigo, PowerShell)

@@ -207,6 +207,11 @@ def _salva_modo_spike(v):
     global _versao, _visto
     caminhos.salvar_config(modo_spike=bool(v)); CFG["modo_spike"] = bool(v); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
 
+def _abre_launcher():
+    lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
+    if lanc.exists(): subprocess.Popen([str(lanc)], creationflags=0x00000008 | 0x00000200)
+    else: print("[bandeja] não achei o Jarvis-Launcher.exe")
+
 def _salva_tempo_spike(medidas):
     global _versao, _visto
     caminhos.salvar_config(spike_medidas=list(medidas)); CFG["spike_medidas"] = list(medidas); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
@@ -528,6 +533,12 @@ def main():
                     contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None))
         spike.COBERTA[0] = lambda i=ilha: i.visivel  # a ilha aberta no topo tapa o ícone da spike: aí ele lê a janela do jogo
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
+    if CFG.get("icone_bandeja", True) and not CALIBRAR and not TEXTO:  # o ícone do Jarvis perto do relógio
+        try:
+            import bandeja
+            ico = next((p for p in (AQUI / "launcher" / "Jarvis.ico", DADOS.parent / "Jarvis.ico") if p.exists()), None)
+            bandeja.iniciar(ico, f"Jarvis {VERSAO}", _abre_launcher, lambda: (print("Fechando pelo ícone da bandeja."), SAIR.set()), "ouvindo")
+        except Exception as e: print("[bandeja]", repr(e))
     if not CALIBRAR:
         relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)
         notas.iniciar(DADOS / "notas.json"); transferencia.iniciar(acoes.copiar, acoes.colado)
