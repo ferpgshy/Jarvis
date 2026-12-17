@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, cerebro, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike
+import acoes, agente, cerebro, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -307,7 +307,7 @@ def executar(acao, args, quieto=False):
             if acao == "powershell": print("\n>>> COMANDO:", args.get("comando"), "\n")
             if not confirmar(p): falar("Beleza, não fiz nada."); return "o usuário recusou"
         try: r = acoes.FUNCOES[acao](**args)
-        except Exception as e: print(f"[erro] {acao}: {e!r}"); r = f"Deu erro em {acao}."
+        except Exception as e: print(f"[erro] {acao}: {e!r}"); telemetria.erro(e, f"ação {acao}"); r = f"Deu erro em {acao}."
     if not quieto or (r and r.startswith(("Não", "Deu erro", "Tem jogo"))): falar(r)
     if not r and not quieto and ilha: ilha.resposta(FEITO.get(args.get("cmd") or args.get("tipo") or acao, "Feito"))  # comando silencioso: só mostra
     return r
@@ -330,7 +330,7 @@ def atender(frase):
         m = re.search(r"(?i)\bjarvis\b[\s,.!]*(?!.*\bjarvis\b)(.+)$", frase)
         if m and m.group(1).strip(): cmds = interpretar(m.group(1), CFG["correcoes_de_fala"])
     cmds = _continua(frase, cmds)  # "aumenta mais" logo depois de "aumenta o Spotify": continua no Spotify
-    if cmds == []: falar("Não entendi."); return
+    if cmds == []: telemetria.nao_entendi(frase); falar("Não entendi."); return
     if cmds:
         for a, g in cmds:
             executar(a, g)
@@ -338,7 +338,28 @@ def atender(frase):
         return
     if not comandos.parece_pedido(frase):  # conversa com outra pessoa que acordou ele: fica quieto em vez de a IA inventar resposta
         print("[ignorei] não parece um pedido pra mim"); ilha and ilha.resposta("Não era comigo?", "x"); return
+    if CFG.get("cerebro") not in ("local", "claude") or cerebro.VERBO_ACAO.match(comandos.norm(frase)): telemetria.nao_entendi(frase)  # nenhuma regra serviu a um pedido de ação (ou não tem cérebro pra tentar)
     cerebro.pensar(frase, nivel(frase), CFG, executar, falar, _valido)
+
+def _pergunta_telemetria(espera=90):
+    """Uma vez só (pra quem instalou agora e pra quem já tinha): pode mandar os erros e os pedidos não entendidos?
+    Espera o Jarvis abrir e ninguém estar jogando; a resposta fica salva (dá pra mudar no launcher)."""
+    time.sleep(espera)
+    while acoes.em_jogo() or FALANDO.is_set(): time.sleep(30)
+    sim = ctypes.windll.user32.MessageBoxW(None, TEXTO_TELEMETRIA, "Jarvis", 0x4 | 0x20 | 0x40000 | 0x10000) == 6  # Sim/Não, pergunta, na frente, com foco
+    _salva_telemetria(sim)
+
+TEXTO_TELEMETRIA = ("Ajudar a melhorar o Jarvis?\n\n"
+                    "Se você deixar, ele manda pro criador do Jarvis:\n"
+                    "  • os erros do programa;\n"
+                    "  • o texto dos pedidos que ele não entendeu.\n\n"
+                    "Nunca manda gravação de voz nem o resto do que você pede. Seu nome de usuário, e-mails, links e números longos "
+                    "são apagados antes de sair do PC. Dá pra mudar quando quiser no launcher, em Configurações.")
+
+def _salva_telemetria(sim):
+    global _versao, _visto
+    caminhos.salvar_config(telemetria=bool(sim)); CFG["telemetria"] = bool(sim); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
+    telemetria.ligar(sim); print("[telemetria]", "ligada" if sim else "a pessoa preferiu não mandar")
 
 ULTIMO_AJUSTE = {"acao": None, "args": {}, "quando": 0.0}  # o último volume/ar mexido: "mais", "de novo" continuam nele
 
@@ -386,7 +407,7 @@ def _roda_pedido(f, gen):
     _local.gen = gen
     try: atender(f)
     except SystemExit as e: SAIDA[0] = e.code if e.code is not None else 0  # "dormir": o laço principal fecha
-    except Exception as e: print("[erro]", repr(e)); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
+    except Exception as e: print("[erro]", repr(e)); telemetria.erro(e, "pedido"); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
     finally:
         if _valido() and ilha: ilha.ocioso(3)
 
@@ -544,6 +565,8 @@ def main():
         notas.iniciar(DADOS / "notas.json"); transferencia.iniciar(acoes.copiar, acoes.colado)
         diario.iniciar(DADOS / "diario", acoes.em_jogo, acoes.musica_info); sensores.vigiar(CFG, aviso_temperatura)
         spike.iniciar(CFG, fala_spike, CFG.get("modo_spike", False), DADOS / "spike"); spike.SALVAR[0] = _salva_modo_spike; spike.SALVAR_TEMPO[0] = _salva_tempo_spike
+        telemetria.iniciar(CFG.get("telemetria") is True, DADOS / "telemetria.json", VERSAO)
+        if CFG.get("telemetria") is None: threading.Thread(target=_pergunta_telemetria, daemon=True, name="pergunta-telemetria").start()
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
         if ilha: ilha.online([f"{r}: {v}" for r, v, ok in itens if not ok])
@@ -622,7 +645,7 @@ def main():
                 try: f = escutar(pre)
                 finally: muta_call(False)  # entendeu o pedido: a call volta a ouvir antes dele executar e responder
                 print("Você:", f if f else "(nada: disparo à toa ou fala muito baixa)")
-            except Exception as e: print("[erro] ouvindo:", repr(e))
+            except Exception as e: print("[erro] ouvindo:", repr(e)); telemetria.erro(e, "ouvindo")
             if f:
                 if ilha: ilha.entendi(f)
                 PEDIDO[0] = threading.Thread(target=_roda_pedido, args=(f, GERACAO[0]), daemon=True, name="pedido"); PEDIDO[0].start()  # o laço volta a ouvir na hora

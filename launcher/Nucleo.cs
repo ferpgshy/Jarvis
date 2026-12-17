@@ -572,19 +572,27 @@ static class N
     // ---------- o launcher se atualiza ----------
     /// Atualização em segundo plano: fecha as JANELAS de launcher abertas (versão velha na tela, que ainda gravaria config com regras antigas).
     /// Pede pra fechar normalmente; só força se não fechar em 3 s. Processo de launcher sem janela não é tocado.
-    public static void FecharLaunchersAbertos()
+    public static bool FecharLaunchersAbertos()
     {
-        var eu = Process.GetCurrentProcess();
+        var eu = Process.GetCurrentProcess(); bool fechou = false;
         foreach (var p in Process.GetProcessesByName(eu.ProcessName))
         {
             try
             {
                 if (p.Id == eu.Id || p.MainWindowHandle == IntPtr.Zero) continue;
-                Log("fechando o launcher aberto (pid " + p.Id + ") pra atualizar"); p.CloseMainWindow();
+                Log("fechando o launcher aberto (pid " + p.Id + ") pra atualizar"); p.CloseMainWindow(); fechou = true;
                 if (!p.WaitForExit(3000)) { p.Kill(); p.WaitForExit(2000); }
             }
             catch (Exception e) { Log("fechar launcher aberto: " + e.Message); }
         }
+        return fechou;
+    }
+
+    /// Abre a janela do launcher de novo (a versão nova, com a interface nova). Ela espera esta sair antes de abrir.
+    public static void ReabrirLauncher()
+    {
+        Log("reabrindo o launcher com a interface nova");
+        Process.Start(new ProcessStartInfo(System.Windows.Forms.Application.ExecutablePath, "/reaberto") { UseShellExecute = false, WorkingDirectory = Raiz });
     }
 
     public static bool AutoAtualizar(string maisNova, string[] args, string versaoLauncher)
@@ -594,7 +602,7 @@ static class N
         try
         {
             Log("launcher " + versaoLauncher + " -> " + maisNova);
-            if (args.Contains("/silencioso")) FecharLaunchersAbertos();
+            if (args.Contains("/silencioso") && FecharLaunchersAbertos() && !args.Contains("/reabrir-ui")) args = args.Concat(new[] { "/reabrir-ui" }).ToArray();  // a janela estava aberta: volta depois
             Baixar(Base + "/releases/latest/download/Jarvis-Launcher.exe", novo, null);
             var fv = FileVersionInfo.GetVersionInfo(novo).ProductVersion;
             if (Compara(fv, versaoLauncher) <= 0) { File.Delete(novo); Log("o launcher baixado não é mais novo (" + fv + ")"); return false; }

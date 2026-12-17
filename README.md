@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`861C59AA939EA3014EF5CE0B7097A4FF929089CEFC0485DBBA543A40CA2CD58F` (versão 1.0.83)<!--/sha-->
+<!--sha-->`AF87312E8F8E1A3123CC4A8E7093BD7C9538CE09731BDD98EE6E8C9CCCA969E0` (versão 1.0.84)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -24,6 +24,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (opcional)**: no launcher, IA → "Instalar a IA local" (uns 4 GB, uma vez só). Instalada, ela já fica ligada; roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
+- **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa e o texto dos pedidos que não entendeu (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.
 - **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.

@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.84
+- "Ajudar a melhorar o Jarvis": na primeira vez ele pergunta se pode mandar os erros do programa e o texto dos pedidos que não entendeu (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Só manda com o seu sim; muda quando quiser em Configurações.
+- Depois de atualizar, o launcher reinicia sozinho e já abre com a interface nova.
+- Configurações: cidade do clima e limite de IA na mesma linha, pra caber tudo.
+
 ## 1.0.83
 - Instalar a IA local funciona num PC sem nada: o launcher liga o motor de IA antes de baixar o modelo (antes dava "Não consegui baixar o modelo de IA").
 - A atualização automática não falha mais com "arquivo em uso": o launcher aberto pelo Jarvis ficava preso na pasta do programa.

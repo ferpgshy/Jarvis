@@ -394,7 +394,8 @@ class Janela : Form
             if (!N.Calibrado()) { Extras(true); AbreCalibrar(true); return; }  // instalou: antes de abrir, calibra a voz (obrigatório)
             N.AbrirJarvis(null);
             principal.Text = "Jarvis aberto"; lStatus.Text = "Pronto! Fale \"Ei Jarvis\". Pode fechar esta janela.";
-            if (fecharAoTerminar || modoAtualizar) Close();
+            if (fecharAoTerminar || modoAtualizar) { Close(); return; }
+            if (est != "Instalar") { N.ReabrirLauncher(); Close(); }  // atualizou: reinicia pra mostrar a interface nova
         });
     }
 
@@ -640,6 +641,7 @@ class Janela : Form
         chave("Música tocando na ilha", "Mostra a música atual quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
         chave("Confirmar antes de desligar", "Pergunta antes de desligar, reiniciar ou sair", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
+        chave("Ajudar a melhorar o Jarvis", "Manda erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
         {   // voz: qual (Kokoro: Alex, Santa, Dora; ou a antiga do Piper), estilo, efeito "IA" e pronúncia dos nomes em inglês, numa linha só
             Rotulo(pConfig, "Voz", 10, false, Cor.Texto, S(2), y + S(2), S(120), S(20));
             Rotulo(pConfig, "Clique e ouça uma amostra", 8.5f, false, Cor.Sub, S(2), y + S(21), S(160), S(18));
@@ -700,14 +702,17 @@ class Janela : Form
         };
         atualizaConfig.Add(mostraMic); y += h;
 
-        Func<string, int, TextBox> campo = (texto, largura) =>
+        // cidade do clima e limite da IA na mesma linha (a página não cabia mais uma linha com o "Ajudar a melhorar")
+        Func<int, int, TextBox> campo = (x, largura) =>
         {
-            Rotulo(pConfig, texto, 10, false, Cor.Texto, S(2), y + S(8), W - largura - S(12), S(22));
-            var t = new TextBox { Location = new Point(W - largura, y + S(5)), Size = new Size(largura, S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
-            pConfig.Controls.Add(t); y += h; return t;
+            var t = new TextBox { Location = new Point(x, y + S(5)), Size = new Size(largura, S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+            pConfig.Controls.Add(t); return t;
         };
-        var tCidade = campo("Cidade do clima (vazio = onde você está)", S(200));
-        var tLimite = campo("Limite de chamadas de IA por dia", S(80));
+        Rotulo(pConfig, "Cidade do clima", 10, false, Cor.Texto, S(2), y + S(2), S(150), S(20));
+        Rotulo(pConfig, "vazio = onde você está", 8.5f, false, Cor.Sub, S(2), y + S(21), S(150), S(18));
+        var tCidade = campo(S(156), W - S(156) - S(250));
+        Rotulo(pConfig, "Limite de IA por dia", 10, false, Cor.Texto, W - S(70) - S(160), y + S(8), S(154), S(22));
+        var tLimite = campo(W - S(70), S(70)); y += h;
         tCidade.Leave += (s, e) => N.SalvarConfig("cidade", tCidade.Text.Trim());
         tLimite.Leave += (s, e) => { int n; if (int.TryParse(tLimite.Text.Trim(), out n) && n >= 0 && n <= 10000) N.SalvarConfig("limite_chamadas_dia", n); else tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia")); };
         foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
@@ -918,6 +923,10 @@ static class Programa
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);
         bool soPrint = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_PRINT") == "1";  // teste de tela (área de trabalho escondida): não mexe no launcher aberto
+        if (!criado && args.Contains("/reaberto"))  // reiniciando depois de atualizar: espera a janela antiga fechar e assume o lugar dela
+        {
+            try { criado = unico.WaitOne(20000); } catch (AbandonedMutexException) { criado = true; }
+        }
         if (!criado && !soPrint && !args.Contains("/atualizar") && !args.Contains("/silencioso"))  // só um launcher por vez: traz pra frente o que já está aberto
         {
             var eu = Process.GetCurrentProcess();
@@ -945,10 +954,11 @@ static class Programa
                 if (v != null && N.Compara(v, N.VersaoInstalada()) > 0)
                 {
                     bool acordado = N.JarvisRodando();
-                    N.FecharLaunchersAbertos();  // a janela velha aberta não fica rodando código antigo
+                    bool reabrir = N.FecharLaunchersAbertos() | args.Contains("/reabrir-ui");  // a janela velha aberta não fica rodando código antigo
                     N.InstalarOuAtualizar(v, m => N.Log("  " + m), p => { });
                     if (acordado) N.AbrirJarvis(null);
                     N.Log("atualizado em segundo plano para " + v);
+                    if (reabrir) N.ReabrirLauncher();  // estava aberta: volta já com a interface nova
                 }
                 else N.Log("silencioso: nada pra atualizar (" + (v ?? "sem internet") + ")");
             }

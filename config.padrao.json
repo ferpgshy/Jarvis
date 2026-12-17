@@ -33,6 +33,7 @@
   "spike_folga": 1.0,
   "spike_medidas": [],
   "icone_bandeja": true,
+  "telemetria": null,
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",
   "apelidos_apps": {
