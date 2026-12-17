@@ -356,6 +356,7 @@ def encerra_papo(texto):
     """"valeu", "tchau", "beleza, valeu", "chega"...: encerra. "para onde eu vou viajar?" não (fala curta só)."""
     t = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", norm(texto))).strip()
     return bool(ENCERRA_QUALQUER.search(t) or (ENCERRA_INICIO.match(t) and len(t.split()) <= 4))
+AVISOU_EXCLUSIVA = [False]  # aviso da tela cheia exclusiva: uma vez por sessão
 LOCUTOR = [None]  # a voz do dono (o laço do "Ei Jarvis" preenche): no modo conversa, só ele continua o papo
 
 def _papo():
@@ -719,6 +720,10 @@ def main():
             if PEDIDO[0] and PEDIDO[0].is_alive(): interromper("chamou de novo enquanto ele pensava/falava")
             quase.zera(); muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido
             if ilha: ilha.ouvindo()
+            if ilha and not AVISOU_EXCLUSIVA[0] and acoes.tela_cheia_exclusiva():  # a ilha não consegue aparecer: explica uma vez, sem atrapalhar o jogo
+                AVISOU_EXCLUSIVA[0] = True; print("[ilha] jogo em tela cheia exclusiva: a ilha não aparece por cima (a voz funciona normal)")
+                try: bandeja.aviso("A ilha não aparece nesse modo", "O jogo está em tela cheia exclusiva. Pra ver a ilha por cima, use \"Tela cheia em janela\" (sem bordas) nas opções de vídeo do jogo. A voz funciona normal.")
+                except Exception: pass
             if not TEXTO:  # enquanto a pessoa fala: voz e IA já vão carregando (a resposta não espera modelo)
                 try: voz.preparar()
                 except Exception as e: print("[voz] preparar:", repr(e))

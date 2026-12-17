@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`D38040DD67037ADB020958C2480521CBC4DD82A5091FAC469CE9948D6BCCA28B` (versão 1.0.98)<!--/sha-->
+<!--sha-->`4C771C01D643E8245CE7FE8C76544DE53987302E988ADA0E12F8BC5DE6F7A488` (versão 1.0.99)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -25,7 +25,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
-- **Placa de vídeo (opcional)**: em Configurações, "Processamento" tem Só CPU (padrão, zero VRAM), Só placa e Misto (usa a placa quando está livre e volta pra CPU com jogo em tela cheia ou placa ocupada, lendo o uso direto do driver). Na placa, a primeira palavra sai em 0,2 s (1,7 s na CPU) e ela escreve até 4x mais rápido. Com 8 GB de placa ou mais, usa uma IA maior (qwen3.5:9b), que entende melhor, e a voz usa o modelo completo, com pronúncia melhor. O launcher baixa o que precisa e, se você voltar pro Só CPU, apaga o que era só da placa (uns 7 GB) pra não deixar sobra (`processamento`: cpu, gpu ou misto).
+- **Cérebro e placa de vídeo**: em Configurações → Cérebro você escolhe a IA (**4b leve**, o padrão, 3,3 GB; ou **9b mais esperta**, 6,6 GB) e onde ela roda: **Misto** (padrão: usa a placa NVIDIA quando ela está livre e volta pra CPU com jogo, outra IA local ou placa ocupada), Só placa ou Só CPU (zero VRAM). Sem placa NVIDIA, fica tudo na CPU. Na placa, a primeira palavra sai em 0,2 s (1,7 s na CPU). O launcher mantém só o que está em uso: trocou de 4b pra 9b, ele apaga a 4b (e vice-versa); saiu da placa, apaga o que era só dela (`modelo_local`, `processamento`: cpu, misto ou gpu).
 - **Aba Jogos**: o launcher acha sozinho os jogos instalados (Steam, Epic, Riot, GOG, Ubisoft, Xbox e outros pelo Windows) e você pode adicionar qualquer um pelo .exe ou pela pasta. No modo Misto, com um jogo ligado da lista aberto, mesmo em janela, a IA vai pra CPU e a placa fica toda pro jogo (`jogos`). O mesmo vale com outra IA local aberta (LM Studio, ComfyUI, Stable Diffusion, outro Ollama, Topaz...) ou com a placa ocupada por qualquer programa.
 - **Modo conversa**: num bate-papo com a IA, ele continua ouvindo sem "Ei Jarvis" até você ficar uns segundos quieto, dizer "valeu", "tchau" ou "chega", ou pedir um comando. A IA lembra do que já foi dito na conversa ("e ele?", "qual dos dois?") até você encerrar ou passar 3 minutos sem falar; nada disso vai pro disco. Só a sua voz continua o papo (`modo_conversa`, `papo_segundos`).
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa, o texto dos pedidos que não entendeu e um resumo só com números de como ele foi chamado (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.

@@ -101,5 +101,11 @@ def estado(texto):
     _E["nid"].uFlags = NIF_TIP | NIF_SHOWTIP | (_E.get("base", 0) & NIF_GUID)
     s32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(_E["nid"])); _E["nid"].uFlags = _E.get("base", NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP)
 
+def aviso(titulo, texto):
+    """Balão discreto do ícone da bandeja (o Windows guarda na central de notificações se estiver em jogo)."""
+    if _E["nid"] is None: return
+    n = _E["nid"]; n.uFlags = 0x10 | (_E.get("base", 0) & NIF_GUID); n.szInfoTitle = titulo[:63]; n.szInfo = texto[:255]; n.dwInfoFlags = 0x1  # NIF_INFO, NIIF_INFO
+    s32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(n)); n.uFlags = _E.get("base", NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP)
+
 def remover():
     if _E["nid"] is not None: s32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(_E["nid"])); _E["nid"] = None

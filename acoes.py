@@ -70,6 +70,13 @@ def janelas():
         return True
     u32.EnumWindows(cb, 0); return out
 
+def tela_cheia_exclusiva():
+    """Jogo em tela cheia EXCLUSIVA (DirectX): nenhuma janela aparece por cima, nem a ilha. O Windows informa isso (QUNS_RUNNING_D3D_FULL_SCREEN)."""
+    try:
+        q = ctypes.c_int(0)
+        return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(q)) == 0 and q.value == 3
+    except Exception: return False
+
 def em_jogo():
     """Janela da frente cobrindo o monitor inteiro e que não é navegador/Explorer."""
     h = u32.GetForegroundWindow()

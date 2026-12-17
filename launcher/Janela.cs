@@ -1007,9 +1007,9 @@ class Janela : Form
         grupo("Ilha", 0, S(52), col, 4);
         chave("Ilha no topo da tela", "Mostra o que ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
         {   // tamanho da ilha: Pequena, Normal, Grande, Enorme
-            var bTam = botao("Tamanho e tema", "Tamanho da ilha e cores: escura, clara ou igual ao Windows", S(110));
+            var bTam = botao("Visual", "Tema e tamanho", S(96));
             {   // tema da ilha: Escura, Clara, Automático (segue o tema do Windows)
-                var bTema = NovoBotao(bTam.Parent, "", Botao.Estilo.Normal, bTam.Left - S(8) - S(118), bTam.Top, S(118), bTam.Height, 9);
+                var bTema = NovoBotao(bTam.Parent, "", Botao.Estilo.Normal, bTam.Left - S(6) - S(100), bTam.Top, S(100), bTam.Height, 9); bTema.BringToFront();  // o texto da linha é desenhado por cima se não
                 string[] temas = { "escuro", "claro", "auto" }; string[] nomesT = { "Escura", "Clara", "Automático" };
                 Func<int> tema = () => { int i = Array.IndexOf(temas, Convert.ToString(N.ConfigEfetiva("tema_ilha") ?? "escuro").ToLower()); return i < 0 ? 0 : i; };
                 Action mostraTema = () => { bTema.Text = nomesT[tema()]; bTema.Invalidate(); };
@@ -1022,7 +1022,7 @@ class Janela : Form
             bTam.Click += (s, e) => { N.SalvarConfig("tamanho_ilha", tams[(tam() + 1) % tams.Length]); mostraTam(); };
             atualizaConfig.Add(mostraTam);
         }
-        chave("Por cima de jogos", "Aparece mesmo com jogo em tela cheia", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
+        chave("Por cima de jogos", "No jogo, use Tela cheia em janela (sem bordas)", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
         chave("Música tocando", "Nome e capa quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
 
         grupo("Comportamento", 0, S(52) + S(32) + 4 * h + S(8) + S(12), col, 4);
@@ -1034,31 +1034,37 @@ class Janela : Form
         int x2 = col + S(12);
         grupo("Privacidade e IA", x2, S(52), col, 4);
         chave("Ajudar a melhorar o Jarvis", "Erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
-        {   // onde roda a IA e a voz: Só CPU (zero VRAM), Misto (placa quando livre, CPU com jogo ou placa ocupada), Só placa
-            var bProc = botao("Processamento", "IA e voz na placa de vídeo", S(124));
+        {   // a IA: modelo (4b leve, padrão; 9b mais esperta) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
+            var bProc = botao("Cérebro", "Modelo e onde roda", S(96));
+            var bMod = NovoBotao(bProc.Parent, "", Botao.Estilo.Normal, bProc.Left - S(6) - S(112), bProc.Top, S(112), bProc.Height, 9); bMod.BringToFront();
             string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
-            Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 0 : k; };
-            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); };
+            Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
+            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.ModeloAtual() == N.MODELO_IA_GRANDE ? "IA 9b (esperta)" : "IA 4b (leve)"; bMod.Invalidate(); };
+            Action prepara = () =>  // baixa o que falta (se falta) e apaga o que deixou de ser usado
+            {
+                if (ocupado || !N.Instalado()) return;
+                if (!N.ModeloIAInstalado()) { Mostra(pPrincipal); Roda("Preparando a IA", (msg, prog) => N.InstalarIA(msg, prog), null); return; }
+                System.Threading.Tasks.Task.Factory.StartNew(() =>
+                {
+                    var gb = N.LimparSobras();
+                    if (gb > 0.05) BeginInvoke((Action)(() => MessageBox.Show(this, string.Format("Apaguei o que não é mais usado. Liberei {0:0.0} GB.", gb), "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+                });
+            };
             bProc.Click += (s2, e2) =>
             {
                 var prox = modos[(atual() + 1) % modos.Length];
-                if (prox != "cpu" && N.Processamento() == "cpu")
-                {
-                    var gb = N.PlacaDeVideoGB();
-                    if (gb < 3.5) { MessageBox.Show(this, "Não achei uma placa de vídeo com memória suficiente (precisa de 4 GB ou mais). O Jarvis continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-                    N.SalvarConfig("modelo_local_gpu", gb >= 7.5 ? "qwen3.5:9b" : "qwen3.5:4b");
-                }
-                N.SalvarConfig("processamento", prox); mostraProc();
-                if (prox == "cpu") System.Threading.Tasks.Task.Factory.StartNew(() =>
-                {
-                    var gb = N.LimparSobras();
-                    if (gb > 0.05) BeginInvoke((Action)(() => MessageBox.Show(this, string.Format("Voltou pro Só CPU: apaguei a IA da placa de vídeo e a voz completa, que não são mais usadas. Liberei {0:0.0} GB.", gb), "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information)));
-                });
-                if (prox != "cpu" && !ocupado && N.Instalado() && !N.ModeloIAInstalado())
-                {
-                    Mostra(pPrincipal);
-                    Roda("Preparando a placa de vídeo", (msg, prog) => N.InstalarIA(msg, prog), () => { lStatus.Text = "Placa de vídeo pronta. A IA responde bem mais rápido."; });
-                }
+                if (prox != "cpu" && !N.PlacaUsavel() && !(N.PlacaNvidia() && N.PlacaDeVideoGB() >= 3.5))
+                    MessageBox.Show(this, "Não achei uma placa NVIDIA com 4 GB ou mais. Nesse modo, a IA continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                N.SalvarConfig("processamento", prox); mostraProc(); prepara();
+            };
+            bMod.Click += (s2, e2) =>
+            {
+                var novo = N.ModeloAtual() == N.MODELO_IA_GRANDE ? N.MODELO_IA : N.MODELO_IA_GRANDE;
+                var texto = novo == N.MODELO_IA_GRANDE
+                    ? "Trocar pra IA 9b (mais esperta)? Ela baixa 6,6 GB e, na CPU, responde bem mais devagar. A IA 4b é apagada depois que a 9b estiver pronta."
+                    : "Voltar pra IA 4b (leve)? Ela baixa 3,3 GB se precisar, e a IA 9b é apagada depois que a 4b estiver pronta.";
+                if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                N.SalvarConfig("modelo_local", novo); mostraProc(); prepara();
             };
             atualizaConfig.Add(mostraProc);
         }

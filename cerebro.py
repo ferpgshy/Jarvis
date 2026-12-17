@@ -73,8 +73,8 @@ def _morre_junto(proc):
     h = k.OpenProcess(0x0101, False, proc.pid)  # PROCESS_SET_QUOTA | PROCESS_TERMINATE
     k.AssignProcessToJobObject(wintypes.HANDLE(_JOB), wintypes.HANDLE(h)); k.CloseHandle(wintypes.HANDLE(h))
 
-# Placa de vídeo (opção "placa_de_video", desligada por padrão): a IA roda na placa, até 8x mais rápida, com um modelo maior
-# ("modelo_local_gpu"). Com jogo em tela cheia ela volta pra CPU (modelo normal) pra não roubar FPS do jogo.
+# Placa de vídeo (config "processamento": cpu, misto ou gpu; padrão misto): a IA roda na placa NVIDIA quando ela está livre, até 8x mais rápida
+# ("modelo_local", 4b padrão ou 9b se a pessoa escolher). No Misto, com jogo ou placa ocupada, ela volta pra CPU pra não roubar FPS.
 _SRV_GPU = [None]  # o servidor que o Jarvis subiu enxerga a placa?
 
 def _quer_gpu(cfg=None):
@@ -87,8 +87,8 @@ def usa_gpu(cfg):
     return _SRV_GPU[0] is True and placa.usar(cfg)
 
 def modelo(cfg):
-    m = cfg.get("modelo_local_gpu") or ""
-    return m if m and usa_gpu(cfg) and caminhos.ia_local_instalada(m) else cfg["modelo_local"]
+    """Um modelo só (config "modelo_local": qwen3.5:4b padrão, ou o 9b se a pessoa escolher no launcher), na placa ou na CPU."""
+    return cfg["modelo_local"]
 
 def opcoes(cfg, **o):
     """Opções do Ollama: na CPU, nenhuma camada na placa (num_gpu 0) e 6 núcleos; na placa, o Ollama põe tudo nela."""

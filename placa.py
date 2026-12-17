@@ -101,7 +101,7 @@ def livre(em_jogo=None, ler=None, cfg=None, abertos=None):
         except Exception: em_jogo = False
     if em_jogo: return False
     e = (ler or estado)()
-    return e is None or (e[0] < USO_MAX and e[1] >= LIVRE_MIN)
+    return e is not None and e[0] < USO_MAX and e[1] >= LIVRE_MIN  # sem NVIDIA, o Misto fica na CPU
 
 
 def usar(cfg, **k):

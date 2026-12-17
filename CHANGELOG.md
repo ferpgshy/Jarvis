@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 1.0.99
+- Cérebro (Configurações do launcher): escolha a IA 4b (leve, o padrão) ou a 9b (mais esperta, 6,6 GB), valendo pra CPU e placa. O launcher mantém só a escolhida no disco e apaga a outra depois que a nova estiver pronta.
+- O modo Misto virou o padrão: usa a placa NVIDIA quando ela está livre. Sem placa NVIDIA, fica tudo na CPU e nada da placa é baixado.
+- Jogo em tela cheia exclusiva: a ilha não consegue aparecer por cima (limite do Windows). O Jarvis avisa uma vez pelo ícone da bandeja e o launcher explica: use "Tela cheia em janela".
+
 ## 1.0.98
 - Corrigido: às vezes apareciam dois ícones do Jarvis na bandeja. Quando o Jarvis era fechado à força (numa atualização, por exemplo), o ícone antigo ficava "fantasma" até alguém passar o mouse. Agora o ícone tem identidade fixa e o Jarvis novo apaga o antigo antes de aparecer.
 

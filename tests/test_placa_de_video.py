@@ -17,19 +17,16 @@ class Placa(unittest.TestCase):
     def test_ligada_vai_pra_placa(self):
         cerebro._SRV_GPU[0] = True; acoes.em_jogo = lambda: False
         o = cerebro.opcoes(self.cfg(True), temperature=0); self.assertNotIn("num_gpu", o); self.assertEqual(o["temperature"], 0)
-        self.assertEqual(cerebro.modelo(self.cfg(True)), "qwen3.5:9b")
+        self.assertEqual(cerebro.modelo(self.cfg(True)), "qwen3.5:4b")  # um modelo só
     def test_em_jogo_volta_pra_cpu(self):
         cerebro._SRV_GPU[0] = True; acoes.em_jogo = lambda: True
         self.assertEqual(cerebro.opcoes(self.cfg(True))["num_gpu"], 0); self.assertEqual(cerebro.modelo(self.cfg(True)), "qwen3.5:4b")
     def test_servidor_sem_placa(self):
         cerebro._SRV_GPU[0] = None; acoes.em_jogo = lambda: False
         self.assertEqual(cerebro.opcoes(self.cfg(True))["num_gpu"], 0)
-    def test_modelo_grande_ainda_baixando(self):
-        cerebro._SRV_GPU[0] = True; acoes.em_jogo = lambda: False; caminhos.ia_local_instalada = lambda m: m != "qwen3.5:9b"
-        self.assertEqual(cerebro.modelo(self.cfg(True)), "qwen3.5:4b")
     def test_padrao_desligada(self):
         import json, pathlib
-        c = json.loads((pathlib.Path(cerebro.__file__).parent / "config.padrao.json").read_text("utf-8")); self.assertEqual(c["processamento"], "cpu")
+        c = json.loads((pathlib.Path(cerebro.__file__).parent / "config.padrao.json").read_text("utf-8")); self.assertEqual(c["processamento"], "misto"); self.assertEqual(c["modelo_local"], "qwen3.5:4b")
 
 class Modos(unittest.TestCase):
     def test_config_antiga(self):
@@ -39,7 +36,7 @@ class Modos(unittest.TestCase):
     def test_misto(self):
         u = lambda e, j=False: placa.usar({"processamento": "misto"}, em_jogo=j, ler=lambda: e)
         self.assertTrue(u((20, 6.0))); self.assertFalse(u((85, 6.0))); self.assertFalse(u((20, 1.0))); self.assertFalse(u((20, 6.0), True))
-        self.assertTrue(u(None))  # sem NVIDIA: só o jogo decide
+        self.assertFalse(u(None))  # sem NVIDIA: o Misto fica na CPU
     def test_jogo_da_lista_aberto(self):
         cfg = {"processamento": "misto", "jogos": [{"nome": "VALORANT", "pasta": "C:\\Riot Games\\VALORANT\\live", "ativo": True}, {"nome": "Forza", "pasta": "D:\\Steam\\Forza", "ativo": False}]}
         val = {"c:\\riot games\\valorant\\live\\shootergame\\binaries\\win64\\valorant-win64-shipping.exe"}

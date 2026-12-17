@@ -731,7 +731,12 @@ static class N
         var v = ConfigEfetiva("placa_de_video"); return v is bool && (bool)v ? "misto" : "cpu";  // config da 1.0.91
     }
     public static bool PlacaLigada() { return Processamento() != "cpu"; }
-    static string ModeloGpu() { return Convert.ToString(ConfigEfetiva("modelo_local_gpu") ?? "qwen3.5:9b"); }
+    /// A placa só é usada de verdade se for NVIDIA com 4 GB ou mais; sem ela, o Misto fica na CPU e nada da placa é baixado.
+    public static bool PlacaUsavel() { return PlacaLigada() && PlacaNvidia() && PlacaDeVideoGB() >= 3.5; }
+    /// Um modelo de IA só (config "modelo_local"): o 4b é o padrão; o 9b, se a pessoa escolher. O outro é apagado.
+    public const string MODELO_IA_GRANDE = "qwen3.5:9b";
+    public static string ModeloAtual() { var m = Convert.ToString(ConfigEfetiva("modelo_local") ?? ""); return m == "" ? MODELO_IA : m; }
+    public static string TamanhoModelo(string m) { return m == MODELO_IA_GRANDE ? "6,6 GB" : "3,3 GB"; }
     static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }
     static string Manifesto(string modelo)
     {
@@ -744,33 +749,50 @@ static class N
         if (v != null && !(v is string)) foreach (var o in v) r.Add(Convert.ToString(o));
         return r;
     }
-    /// Sem a placa de vídeo (Só CPU), apaga o que só ela usava: a IA maior e a voz completa. Só o que o Jarvis baixou;
-    /// os arquivos grandes do modelo o próprio Ollama limpa quando abre (ele apaga o que nenhum modelo usa). Devolve os GB liberados.
+    /// Limpeza: só fica no disco o que está em uso. Apaga a IA que não é a escolhida (4b ou 9b) e, sem placa usável, a voz completa.
+    /// Só mexe no que é do Jarvis; os arquivos grandes do modelo o Ollama limpa sozinho quando abre. Devolve os GB liberados.
     public static double LimparSobras()
     {
-        if (PlacaLigada()) return 0;
         double gb = 0;
-        try { if (File.Exists(VozCompleta)) { gb += new FileInfo(VozCompleta).Length / 1e9; File.Delete(VozCompleta); } } catch (Exception e) { Log("limpar voz: " + e.Message); }
-        var baixados = BaixadosPeloJarvis();
-        foreach (var m in baixados.ToList())
+        if (!PlacaUsavel())
+            try { if (File.Exists(VozCompleta)) { gb += new FileInfo(VozCompleta).Length / 1e9; File.Delete(VozCompleta); } } catch (Exception e) { Log("limpar voz: " + e.Message); }
+        var atual = ModeloAtual();
+        if (ModeloInstalado(atual))  // nunca apaga o velho antes do novo estar pronto
         {
-            if (m == MODELO_IA) continue;
-            var man = Manifesto(m); if (!File.Exists(man)) { baixados.Remove(m); continue; }
-            try
+            var baixados = BaixadosPeloJarvis();
+            var doJarvis = new HashSet<string>(baixados) { MODELO_IA, MODELO_IA_GRANDE };
+            var velhoGpu = Convert.ToString(ConfigEfetiva("modelo_local_gpu") ?? ""); if (velhoGpu != "") doJarvis.Add(velhoGpu);  // config da 1.0.91 a 1.0.98
+            foreach (var m in doJarvis)
             {
-                foreach (Match t in Regex.Matches(File.ReadAllText(man), "\"size\"\\s*:\\s*(\\d+)")) gb += double.Parse(t.Groups[1].Value) / 1e9;
-                File.Delete(man); baixados.Remove(m); Log("limpei o modelo " + m + " (não usa mais a placa de vídeo)");
+                if (m == atual) continue;
+                var man = Manifesto(m); if (!File.Exists(man)) { baixados.Remove(m); continue; }
+                try
+                {
+                    foreach (Match t in Regex.Matches(File.ReadAllText(man), "\"size\"\\s*:\\s*(\\d+)")) gb += double.Parse(t.Groups[1].Value) / 1e9;
+                    File.Delete(man); baixados.Remove(m); Log("limpei o modelo " + m + " (não é o escolhido)");
+                }
+                catch (Exception e) { Log("limpar " + m + ": " + e.Message); }
             }
-            catch (Exception e) { Log("limpar " + m + ": " + e.Message); }
+            SalvarConfig("modelos_baixados", baixados);
         }
-        SalvarConfig("modelos_baixados", baixados);
         if (gb > 0.01) Log(string.Format("liberei {0:0.0} GB", gb));
         return gb;
     }
 
     public static bool ModeloIAInstalado()
     {
-        return ModeloInstalado(MODELO_IA) && (!PlacaLigada() || (ModeloInstalado(ModeloGpu()) && File.Exists(VozCompleta)));
+        return ModeloInstalado(ModeloAtual()) && (!PlacaUsavel() || File.Exists(VozCompleta));
+    }
+    public static bool PlacaNvidia()
+    {
+        try
+        {
+            using (var cls = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+                foreach (var n in cls.GetSubKeyNames())
+                    try { using (var k = cls.OpenSubKey(n)) if (k != null && Convert.ToString(k.GetValue("ProviderName") ?? k.GetValue("DriverDesc") ?? "").ToUpper().Contains("NVIDIA")) return true; } catch { }
+        }
+        catch { }
+        return false;
     }
     /// Memória da maior placa de vídeo, em GB (o Windows guarda no registro; o WMI erra acima de 4 GB). 0 = sem placa.
     public static double PlacaDeVideoGB()
@@ -801,7 +823,7 @@ static class N
             foreach (var p in Process.GetProcessesByName("ollama app").Concat(Process.GetProcessesByName("ollama"))) try { p.Kill(); } catch { }
         }
         prog(0.3);
-        if (PlacaLigada() && !File.Exists(VozCompleta))
+        if (PlacaUsavel() && !File.Exists(VozCompleta))
         {
             msg("Baixando a voz completa (330 MB)");
             Directory.CreateDirectory(Path.GetDirectoryName(VozCompleta));
@@ -824,12 +846,11 @@ static class N
             try
             {
                 var faltam = new List<string>();
-                if (!ModeloInstalado(MODELO_IA)) faltam.Add(MODELO_IA);
-                if (PlacaLigada() && !ModeloInstalado(ModeloGpu())) faltam.Add(ModeloGpu());
+                if (!ModeloInstalado(ModeloAtual())) faltam.Add(ModeloAtual());
                 foreach (var mod in faltam)
                 {
-                    if (mod != MODELO_IA) { var b = BaixadosPeloJarvis(); if (!b.Contains(mod)) { b.Add(mod); SalvarConfig("modelos_baixados", b); } }  // pra limpar depois, se a pessoa voltar pro Só CPU
-                    var nome = mod == MODELO_IA ? "Baixando o modelo de IA" : "Baixando a IA da placa de vídeo";
+                    { var b = BaixadosPeloJarvis(); if (!b.Contains(mod)) { b.Add(mod); SalvarConfig("modelos_baixados", b); } }  // do Jarvis: pode apagar se a pessoa trocar
+                    var nome = "Baixando a IA (" + TamanhoModelo(mod) + ")";
                     msg(nome);
                     Rodar(OllamaExe, "pull " + mod, Raiz, l =>
                     {
@@ -845,7 +866,8 @@ static class N
             }
         }
         if (!ModeloIAInstalado()) throw new Exception("Não consegui baixar o modelo de IA.");
-        SalvarConfig("cerebro", "local"); prog(1.0); msg("IA local pronta");
+        SalvarConfig("cerebro", "local"); prog(1.0);
+        var livre = LimparSobras(); msg(livre > 0.05 ? string.Format("IA local pronta. Liberei {0:0.0} GB do que não é mais usado.", livre) : "IA local pronta");
     }
 
     // ---------- pastas ----------
