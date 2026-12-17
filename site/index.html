@@ -460,6 +460,7 @@ function entender(original){
  if(/temperatura da placa|cpu ta esquentando/.test(t))return r('estrela','Placa de vídeo em 63 graus e processador em 78 graus.',{grande:'63°'});
  if(/ultimo download/.test(t))return r('janela',/qual/.test(t)?'O último download é o instalador do Discord, agora há pouco.':'Abrindo o último download.');
  if(/onde salvou/.test(t))return r('janela','Está em Downloads. Mostrei na pasta.');
+ if(/^(pesquis|procur|busc|ach)\w*\b/.test(t)&&/\bv[ií]deos?\b/.test(t)&&!/\b(pc|computador|arquivo|pasta|meus?|minhas?|google)\b/.test(t)){const q=t.replace(/^\S+\s+/,'').replace(/\b(pra|para) (mim|gente)\b|\bpor favor\b|\b(no|na) youtube\b/g,' ').replace(/\s+/g,' ').trim().replace(/^((o|um|uns|algum) )?v[ií]deos?\s*/,'').replace(/^((de|do|da|sobre|com) )+/,'').trim();return r('globo',`Pesquisando ${q} no YouTube.`)}
  if(/^(procura|acha)/.test(t)){if(/relatorio final/.test(t))return r('janela','Achei Relatório Final em Documentos. Mostrei na pasta.');const q=t.replace(/^(procura|acha)\w* (o |a )?(arquivo |pdf |planilha |documento )?(do |da |de )?/,'');return r('janela',`Achei ${q} em Documentos. Mostrei na pasta.`)}
  if(/^apaga isso$/.test(t))return r('teclado','No ditado, isso apaga a última frase.');
  if(/^nova linha$/.test(t))return r('teclado','No ditado, isso pula uma linha.');
@@ -496,7 +497,7 @@ function entender(original){
  if(/^pede pro (claude|codex|copilot)/.test(t))return r('check','Tudo pronto. Organizei 42 arquivos nos Downloads.',{pensa:1});
  return r('estrela','Pergunta livre: a IA local responde no seu PC.',{pensa:1})}
 function ilhaResposta(x,el=il){
- const ic=x.icone==='app'?`<span class="app" style="background:${corDe(x.app)}">${esc(x.app[0].toUpperCase())}</span>`:x.icone==='capa'?`<span class="capa" style="width:2.1em;height:2.1em;border-radius:.45em;background:linear-gradient(135deg,${corDe(x.capa)},#111)">&#9835;</span>`:ICO[x.icone];
+ const ic=x.icone==='app'?`<span class="app" style="background:${corDe(x.app)}">${esc(x.app[0].toUpperCase())}</span>`:x.icone==='capa'?`<span class="capa" style="width:2.1em;height:2.1em;border-radius:.45em;background:linear-gradient(135deg,${corDe(x.capa)},#111)">&#9835;</span>`:(ICO[x.icone]||ICO.check);
  const g=x.grande?`<b class="grande">${esc(x.grande)}</b>`:'';const w=Math.min(500,Math.max(220,x.texto.length*7.6+(x.grande?140:80)));
  mostra(w,x.grande||x.icone==='capa'?60:48,ic+g+`<span>${esc(x.texto)}</span>`,el)}
 let ocupado=false,usuario=0;
