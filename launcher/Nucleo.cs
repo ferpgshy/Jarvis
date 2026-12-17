@@ -718,10 +718,31 @@ static class N
         }
         catch { return false; }
     }
+    static bool ModeloInstalado(string modelo)
+    {
+        var p = (modelo + ":latest").Split(':');
+        return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", "library", p[0], p[1]));
+    }
+    // modo placa de vídeo: IA maior na placa e a voz completa (melhor pronúncia)
+    public static bool PlacaLigada() { var v = ConfigEfetiva("placa_de_video"); return v is bool && (bool)v; }
+    static string ModeloGpu() { return Convert.ToString(ConfigEfetiva("modelo_local_gpu") ?? "qwen3.5:9b"); }
+    static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }
     public static bool ModeloIAInstalado()
     {
-        var p = MODELO_IA.Split(':');
-        return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", "library", p[0], p[1]));
+        return ModeloInstalado(MODELO_IA) && (!PlacaLigada() || (ModeloInstalado(ModeloGpu()) && File.Exists(VozCompleta)));
+    }
+    /// Memória da maior placa de vídeo, em GB (o Windows guarda no registro; o WMI erra acima de 4 GB). 0 = sem placa.
+    public static double PlacaDeVideoGB()
+    {
+        double maior = 0;
+        try
+        {
+            using (var cls = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+                foreach (var n in cls.GetSubKeyNames())
+                    try { using (var k = cls.OpenSubKey(n)) { var v = k == null ? null : k.GetValue("HardwareInformation.qwMemorySize"); if (v != null) maior = Math.Max(maior, Convert.ToDouble(v) / 1073741824.0); } } catch { }
+        }
+        catch { }
+        return maior;
     }
 
     public static void InstalarIA(Action<string> msg, Action<double> prog)
@@ -739,6 +760,13 @@ static class N
             foreach (var p in Process.GetProcessesByName("ollama app").Concat(Process.GetProcessesByName("ollama"))) try { p.Kill(); } catch { }
         }
         prog(0.3);
+        if (PlacaLigada() && !File.Exists(VozCompleta))
+        {
+            msg("Baixando a voz completa (330 MB)");
+            Directory.CreateDirectory(Path.GetDirectoryName(VozCompleta));
+            Baixar("https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx", VozCompleta + ".parte", (f, t) => prog(Faixa(0.3, 0.4, f, t)));
+            File.Move(VozCompleta + ".parte", VozCompleta);
+        }
         if (!ModeloIAInstalado())
         {
             // o "ollama pull" conversa com o servidor do Ollama: sem ele no ar, dá "conexão recusada" (o instalador acabou de fechar tudo)
@@ -754,12 +782,19 @@ static class N
             }
             try
             {
-                msg("Baixando o modelo de IA (3,3 GB)");
-                Rodar(OllamaExe, "pull " + MODELO_IA, Raiz, l =>
+                var faltam = new List<string>();
+                if (!ModeloInstalado(MODELO_IA)) faltam.Add(MODELO_IA);
+                if (PlacaLigada() && !ModeloInstalado(ModeloGpu())) faltam.Add(ModeloGpu());
+                foreach (var mod in faltam)
                 {
-                    var m = Regex.Match(l, "(\\d+)%");
-                    if (m.Success) { prog(0.3 + 0.7 * int.Parse(m.Groups[1].Value) / 100.0); msg("Baixando o modelo de IA · " + m.Groups[1].Value + "%"); }
-                });
+                    var nome = mod == MODELO_IA ? "Baixando o modelo de IA" : "Baixando a IA da placa de vídeo";
+                    msg(nome);
+                    Rodar(OllamaExe, "pull " + mod, Raiz, l =>
+                    {
+                        var m = Regex.Match(l, "(\\d+)%");
+                        if (m.Success) { prog(0.4 + 0.6 * int.Parse(m.Groups[1].Value) / 100.0); msg(nome + " · " + m.Groups[1].Value + "%"); }
+                    });
+                }
             }
             finally
             {

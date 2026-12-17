@@ -73,14 +73,50 @@ def _morre_junto(proc):
     h = k.OpenProcess(0x0101, False, proc.pid)  # PROCESS_SET_QUOTA | PROCESS_TERMINATE
     k.AssignProcessToJobObject(wintypes.HANDLE(_JOB), wintypes.HANDLE(h)); k.CloseHandle(wintypes.HANDLE(h))
 
-def _subir_ollama():
-    """Sobe o servidor como filho do Jarvis: herda a prioridade abaixo do normal e não enxerga GPU nenhuma (zero VRAM)."""
+# Placa de vídeo (opção "placa_de_video", desligada por padrão): a IA roda na placa, até 8x mais rápida, com um modelo maior
+# ("modelo_local_gpu"). Com jogo em tela cheia ela volta pra CPU (modelo normal) pra não roubar FPS do jogo.
+_SRV_GPU = [None]  # o servidor que o Jarvis subiu enxerga a placa?
+
+def _quer_gpu(cfg=None):
+    cfg = cfg if cfg is not None else caminhos.config()
+    return bool(cfg.get("placa_de_video"))
+
+def usa_gpu(cfg):
+    """Agora a IA vai pra placa? Opção ligada, servidor que enxerga a placa e nenhum jogo em tela cheia."""
+    if not _quer_gpu(cfg) or _SRV_GPU[0] is not True: return False
+    try:
+        import acoes
+        return not acoes.em_jogo()
+    except Exception: return True
+
+def modelo(cfg):
+    m = cfg.get("modelo_local_gpu") or ""
+    return m if m and usa_gpu(cfg) and caminhos.ia_local_instalada(m) else cfg["modelo_local"]
+
+def opcoes(cfg, **o):
+    """Opções do Ollama: na CPU, nenhuma camada na placa (num_gpu 0) e 6 núcleos; na placa, o Ollama põe tudo nela."""
+    base = {"num_ctx": 4096} if usa_gpu(cfg) else {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096}
+    return {**base, **o}
+
+def _subir_ollama(cfg=None):
+    """Sobe o servidor como filho do Jarvis: herda a prioridade abaixo do normal. Sem a opção da placa de vídeo, não enxerga
+    GPU nenhuma (zero VRAM). Se a opção mudou com o servidor do Jarvis no ar, ele é reiniciado do jeito certo."""
     global _srv
-    if _ollama_no_ar(): return True
+    gpu = _quer_gpu(cfg)
+    if _ollama_no_ar():
+        if _srv is None or _SRV_GPU[0] == gpu or _srv.poll() is not None: return True
+        try:  # só o servidor que o próprio Jarvis abriu (e o llama-server filho dele)
+            import psutil
+            for c in psutil.Process(_srv.pid).children(recursive=True): c.kill()
+            _srv.kill(); _srv.wait(5)
+        except Exception: pass
+        for _ in range(20):
+            if not _ollama_no_ar(): break
+            time.sleep(0.25)
     exe = shutil.which("ollama") or os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
     if not os.path.exists(exe): return False
-    _srv = subprocess.Popen([exe, "serve"], env={**os.environ, **SEM_GPU}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    _morre_junto(_srv)
+    _srv = subprocess.Popen([exe, "serve"], env={**os.environ, **({"OLLAMA_HOST": OLLAMA[7:]} if gpu else SEM_GPU)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    _morre_junto(_srv); _SRV_GPU[0] = gpu
     for _ in range(30):
         if _ollama_no_ar(): return True
         time.sleep(0.5)
@@ -132,13 +168,13 @@ def _parcial(buf):
 
 def local(conversa, nivel, cfg, ao_acao=None, ao_fala=None):
     """ao_acao/ao_fala: chamados AO VIVO, enquanto a IA escreve (cada ação assim que fica completa; a fala assim que fecha)."""
-    if not _subir_ollama(): return {"fala": "Não consegui ligar a IA local. Vê se o Ollama está instalado.", "acoes": [], "continuar": False, "nivel": nivel}
+    if not _subir_ollama(cfg): return {"fala": "Não consegui ligar a IA local. Vê se o Ollama está instalado.", "acoes": [], "continuar": False, "nivel": nivel}
     import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
     try:
         if ao_acao:
             buf, feitas, falou = "", 0, False
-            with requests.post(OLLAMA + "/api/chat", timeout=180, stream=True, json={"model": cfg["modelo_local"], "stream": True, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-                    "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0, "num_predict": 300}, "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]}) as r:
+            with requests.post(OLLAMA + "/api/chat", timeout=180, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+                    "options": opcoes(cfg, temperature=0, num_predict=300), "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]}) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
                     if not linha: continue
@@ -151,8 +187,8 @@ def local(conversa, nivel, cfg, ao_acao=None, ao_fala=None):
             for a in fim["acoes"][feitas:]: ao_acao(*a)  # alguma que o leitor parcial não pegou
             if not falou: ao_fala(fim["fala"])
             return {**fim, "nivel": nivel, "ao_vivo": True}
-        r = requests.post(OLLAMA + "/api/chat", timeout=180, json={"model": cfg["modelo_local"], "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-            "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0, "num_predict": 300}, "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]})
+        r = requests.post(OLLAMA + "/api/chat", timeout=180, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+            "options": opcoes(cfg, temperature=0, num_predict=300), "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]})
         r.raise_for_status(); return {**extrai(r.json()["message"]["content"]), "nivel": nivel}
     except requests.RequestException as e: print("[cérebro]", e); return {"fala": "A IA local não respondeu. Vê se o Ollama está aberto.", "acoes": [], "continuar": False, "nivel": nivel}
     finally: parar.set()
@@ -162,9 +198,9 @@ def aquecer(cfg):
     if cfg.get("cerebro") != "local": return
     def vai():
         try:
-            if not _subir_ollama(): return
-            if any(m.get("name", "").startswith(cfg["modelo_local"].split(":")[0]) for m in requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", [])): return
-            requests.post(OLLAMA + "/api/generate", timeout=60, json={"model": cfg["modelo_local"], "prompt": "", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m", "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096}})
+            if not _subir_ollama(cfg): return
+            if any(m.get("name", "").startswith(modelo(cfg)) for m in requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", [])): return
+            requests.post(OLLAMA + "/api/generate", timeout=60, json={"model": modelo(cfg), "prompt": "", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m", "options": opcoes(cfg)})
         except Exception: pass
     import threading; threading.Thread(target=vai, daemon=True).start()
 
@@ -176,8 +212,8 @@ PARECE_CONTA = re.compile(r"\b(?:quanto (?:e|da|fica|sai|seria|tempo)|calcul|con
 def _so_conta(pedido, cfg):
     """Atalho de conta na IA local: instruções curtas (~200 pedaços em vez de ~700) e resposta só com a expressão. ~2 s em vez de ~8."""
     try:
-        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": cfg["modelo_local"], "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-            "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0, "num_predict": 120}, "messages": [{"role": "system", "content": CONTA_SIS}, {"role": "user", "content": pedido}]})
+        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+            "options": opcoes(cfg, temperature=0, num_predict=120), "messages": [{"role": "system", "content": CONTA_SIS}, {"role": "user", "content": pedido}]})
         r.raise_for_status(); d = json.loads(re.search(r"\{.*\}", r.json()["message"]["content"], re.S).group())
         return str(d.get("e") or d.get("expressao") or "").strip()
     except (requests.RequestException, ValueError, AttributeError, KeyError) as e: print("[cérebro] conta:", e); return ""
@@ -198,8 +234,8 @@ def _conversa(pedido, cfg, falar, valido):
     def gera():
         buf = ""
         try:
-            with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": cfg["modelo_local"], "stream": True, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
-                    "options": {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096, "temperature": 0.35, "num_predict": 160}, "messages": [{"role": "system", "content": CONVERSA_SIS}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
+            with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+                    "options": opcoes(cfg, temperature=0.35, num_predict=160), "messages": [{"role": "system", "content": CONVERSA_SIS}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
                     if parar.is_set(): return
@@ -269,7 +305,7 @@ def _pensar(pedido, nivel, cfg, executar, falar, valido):
     chama = claude if cfg["cerebro"] == "claude" else local; conversa = _papo_em_texto() + "Pedido: " + pedido
     import unicodedata
     sem_acento = "".join(c for c in unicodedata.normalize("NFD", pedido.lower()) if not unicodedata.combining(c))
-    if cfg["cerebro"] == "local" and PARECE_CONTA.search(sem_acento) and re.search(r"\d|\b(?:um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|cem|mil)\b", sem_acento) and _subir_ollama():
+    if cfg["cerebro"] == "local" and PARECE_CONTA.search(sem_acento) and re.search(r"\d|\b(?:um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|cem|mil)\b", sem_acento) and _subir_ollama(cfg):
         import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
         try: e = _so_conta(pedido, cfg)
         finally: parar.set()
@@ -277,7 +313,7 @@ def _pensar(pedido, nivel, cfg, executar, falar, valido):
             import conta
             if not conta.resolve(e, pedido).startswith(("Não consegui", "Isso")): executar("calcular", {"expressao": e}); return
         # não virou conta válida: segue pelo caminho normal
-    if cfg["cerebro"] == "local" and not VERBO_ACAO.match(sem_acento.strip()) and _subir_ollama():
+    if cfg["cerebro"] == "local" and not VERBO_ACAO.match(sem_acento.strip()) and _subir_ollama(cfg):
         import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
         try: _conversa(pedido, cfg, falar, valido); return
         finally: parar.set()

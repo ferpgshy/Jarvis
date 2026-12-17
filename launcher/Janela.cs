@@ -1021,8 +1021,20 @@ class Janela : Form
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
 
         int x2 = col + S(12);
-        grupo("Privacidade e IA", x2, S(52), col, 3);
+        grupo("Privacidade e IA", x2, S(52), col, 4);
         chave("Ajudar a melhorar o Jarvis", "Erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
+        chave("Usar a placa de vídeo", "IA até 8x mais rápida e mais esperta", () => N.PlacaLigada(), v =>
+        {
+            if (!v) { N.SalvarConfig("placa_de_video", false); return; }
+            var gb = N.PlacaDeVideoGB();
+            if (gb < 3.5) { MessageBox.Show(this, "Não achei uma placa de vídeo com memória suficiente (precisa de 4 GB ou mais). O Jarvis continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            N.SalvarConfig("modelo_local_gpu", gb >= 7.5 ? "qwen3.5:9b" : "qwen3.5:4b"); N.SalvarConfig("placa_de_video", true);
+            if (!ocupado && N.Instalado() && !N.ModeloIAInstalado())
+            {
+                Mostra(pPrincipal);
+                Roda("Preparando a placa de vídeo", (msg, prog) => N.InstalarIA(msg, prog), () => { lStatus.Text = "Placa de vídeo pronta. A IA responde bem mais rápido."; });
+            }
+        });
         var tCidade = campo("Cidade do clima", "Vazio = onde você está", S(150));
         var tLimite = campo("Limite da IA por dia", "Chamadas no máximo", S(70));
         tCidade.Leave += (s, e) => N.SalvarConfig("cidade", tCidade.Text.Trim());
@@ -1030,7 +1042,7 @@ class Janela : Form
         foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
         atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
 
-        grupo("Atalhos", x2, S(52) + S(32) + 3 * h + S(8) + S(12), col, 4);
+        grupo("Atalhos", x2, S(52) + S(32) + 4 * h + S(8) + S(12), col, 4);
         chave("No Menu Iniciar", "Pra abrir o launcher pelo Iniciar", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
         chave("Na área de trabalho", "Um ícone do Jarvis na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
         var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();

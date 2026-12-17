@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 1.0.91
+- Nova opção "Usar a placa de vídeo" (Configurações do launcher, desligada por padrão): a IA roda na placa, com a primeira palavra em 0,2 s em vez de 1,7 s e até 4x mais rápida pra escrever. Com 8 GB de placa ou mais, usa uma IA maior, que entende melhor; a voz passa pro modelo completo, com pronúncia melhor. O launcher baixa tudo sozinho.
+- Com jogo em tela cheia, a IA volta pra CPU e não rouba FPS.
+
 ## 1.0.90
 - "Qual música é essa?" agora reconhece a música mesmo quando o Windows não sabe o nome (Instagram, vídeo, jogo ou alguém tocando perto): ele ouve o som do PC e, se o PC estiver quieto, o microfone. Fala o nome e o artista e mostra a capa na ilha. Também entende "reconhece essa música", "identifica essa música" e "dá um shazam".
 - Só a impressão digital do som vai pro reconhecimento (gratuito, do Shazam); o áudio não sai do PC. O launcher instala o que precisa sozinho.

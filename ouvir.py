@@ -213,7 +213,7 @@ def ambiente_da_voz(cfg):
     """Passa a escolha de voz da config pras variáveis que o processo de voz lê (o Jarvis e a prévia do launcher usam isto)."""
     os.environ.update({"JARVIS_VOZ": cfg.get("voz", ""), "JARVIS_VOZ_INGLES": "1" if cfg.get("voz_ingles", True) else "0", "JARVIS_VOZ_ESTILO": str(cfg.get("voz_estilo", "calmo")),
                        "JARVIS_VOZ_EFEITO": "1" if cfg.get("voz_efeito") else "0", "JARVIS_VOZ_MOTOR": str(cfg.get("voz_motor", "kokoro")), "JARVIS_VOZ_KOKORO": str(cfg.get("voz_kokoro", "pm_alex")),
-                       "JARVIS_VOZ_VOLUME": str(cfg.get("volume_voz", 100))})
+                       "JARVIS_VOZ_VOLUME": str(cfg.get("volume_voz", 100)), "JARVIS_VOZ_COMPLETA": "1" if cfg.get("placa_de_video") else "0"})
 
 def _volume(r):
     """Volume da voz (config "volume_voz", 10 a 100%) sobre o áudio já normalizado."""
@@ -237,7 +237,7 @@ def fala_audio(texto):
     except Exception as e: print("[voz] Kokoro não abriu, uso o Piper:", repr(e), flush=True)
     return _volume(_sintetiza(*_carrega_piper(), texto))
 
-KOKORO_PT, KOKORO_EN = "kokoro-v1.0.int8.onnx", "voices-v1.0.bin"
+KOKORO_PT, KOKORO_EN, KOKORO_COMPLETO = "kokoro-v1.0.int8.onnx", "voices-v1.0.bin", "kokoro-v1.0.onnx"
 
 def _carrega_kokoro():
     """Kokoro (config "voz_motor": "kokoro"): voz bem mais natural que o Piper, também só na CPU. Sem os arquivos, None (fica o Piper)."""
@@ -245,7 +245,8 @@ def _carrega_kokoro():
     if os.environ.get("JARVIS_VOZ_MOTOR", "kokoro") != "kokoro" or not ((d / KOKORO_PT).exists() and (d / KOKORO_EN).exists()): return None
     from kokoro_onnx import Kokoro
     o = ort.SessionOptions(); o.intra_op_num_threads = 4; o.inter_op_num_threads = 1; o.add_session_config_entry("session.intra_op.allow_spinning", "0")  # 4 núcleos, prioridade abaixo do normal (herdada do Jarvis)
-    return Kokoro.from_session(ort.InferenceSession(str(d / KOKORO_PT), o, providers=["CPUExecutionProvider"]), str(d / KOKORO_EN))
+    arq = KOKORO_COMPLETO if os.environ.get("JARVIS_VOZ_COMPLETA") == "1" and (d / KOKORO_COMPLETO).exists() else KOKORO_PT  # modo placa de vídeo: modelo completo, pronúncia melhor
+    return Kokoro.from_session(ort.InferenceSession(str(d / arq), o, providers=["CPUExecutionProvider"]), str(d / KOKORO_EN))
 
 def _sintetiza_kokoro(k, texto):
     """Fala com o Kokoro. Calmo = 10% mais devagar (o estilo que você escolheu ouvindo). Trechos em inglês (modo Misto) com voz inglesa dele."""

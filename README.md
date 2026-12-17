@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`9D3010B3B4DAA0D638526CE2106A57A488D5448AD08146F6F5FA10815DF86AC9` (versão 1.0.90)<!--/sha-->
+<!--sha-->`3626673B8F272A0C142F0BDF55161580FAB55B1164802388ED95A9F1F209ACA5` (versão 1.0.91)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -25,6 +25,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
 - **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
+- **Placa de vídeo (opcional)**: em Configurações, "Usar a placa de vídeo" põe a IA na placa: a primeira palavra sai em 0,2 s (1,7 s na CPU) e ela escreve até 4x mais rápido. Com 8 GB de placa ou mais, usa uma IA maior (qwen3.5:9b), que entende melhor, e a voz usa o modelo completo, com pronúncia melhor. O launcher baixa o que precisa. Com jogo em tela cheia, volta pra CPU pra não roubar FPS. Desligada, continua zero VRAM (`placa_de_video`).
 - **Modo conversa**: num bate-papo com a IA, ele continua ouvindo sem "Ei Jarvis" até você ficar uns segundos quieto, dizer "valeu", "tchau" ou "chega", ou pedir um comando. A IA lembra do que já foi dito na conversa ("e ele?", "qual dos dois?") até você encerrar ou passar 3 minutos sem falar; nada disso vai pro disco. Só a sua voz continua o papo (`modo_conversa`, `papo_segundos`).
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa, o texto dos pedidos que não entendeu e um resumo só com números de como ele foi chamado (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.
 - **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).
