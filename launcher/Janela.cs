@@ -448,6 +448,7 @@ class Janela : Form
         bProcurar = NovoBotao(ver, "Procurar atualização", Botao.Estilo.Normal, S(10), S(56), S(172), S(30), 8.5f);
         bProcurar.Click += (s, e) => ProcurarAtualizacao();
         vigia.Tick += (s, e) => VeSeAcordado(); vigia.Start();
+        System.Threading.Tasks.Task.Factory.StartNew(() => { try { N.LimparSobras(); } catch (Exception ex) { N.Log("limpar: " + ex.Message); } });  // sobras de quando usava a placa de vídeo
 
         pPrincipal = Pagina(); var W = pPrincipal.Width;
         // cartão do topo: o estado do Jarvis e o que fazer
@@ -1040,6 +1041,11 @@ class Janela : Form
                     N.SalvarConfig("modelo_local_gpu", gb >= 7.5 ? "qwen3.5:9b" : "qwen3.5:4b");
                 }
                 N.SalvarConfig("processamento", prox); mostraProc();
+                if (prox == "cpu") System.Threading.Tasks.Task.Factory.StartNew(() =>
+                {
+                    var gb = N.LimparSobras();
+                    if (gb > 0.05) BeginInvoke((Action)(() => MessageBox.Show(this, string.Format("Voltou pro Só CPU: apaguei a IA da placa de vídeo e a voz completa, que não são mais usadas. Liberei {0:0.0} GB.", gb), "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+                });
                 if (prox != "cpu" && !ocupado && N.Instalado() && !N.ModeloIAInstalado())
                 {
                     Mostra(pPrincipal);
