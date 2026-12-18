@@ -1,21 +1,24 @@
 # Novidades do Jarvis
 
-## 1.1.0
-- Versões agora seguem a regra certa: funcionalidade nova sobe o número do meio (1.1, 1.2...), correção sobe o último (1.1.1, 1.1.2...). Esta é a primeira: a 1.0 juntou 115 entregas.
+## 2.1.7
+- Versões renumeradas: agora contam como número decimal, 1.0.9 vira 1.1.0 e 1.9.9 vira 2.0.0. Todas as versões antigas foram corrigidas (a antiga "1.0.115" é a 2.1.5). Funciona normal: o Jarvis instalado se atualiza sozinho pra esta.
 - Seu nome: o Jarvis te chama pelo nome de vez em quando, sem forçar. Escreva no campo Seu nome, no Início do launcher.
 - Corrigido: depois de clicar em Dormir, o botão "Acordar o Jarvis" ficava apagado e não dava pra acordar ele pelo launcher.
 - As novidades no launcher não mostram mais os asteriscos da formatação.
 
-## 1.0.115
+## 2.1.6
+- (publicada como "1.1.0") Mesmas mudanças da 2.1.7, com o número antigo.
+
+## 2.1.5
 - Novo: o Jarvis te chama pelo nome de vez em quando, do jeito que um amigo falaria ("...tipo essa conversa que a gente tá tendo agora, Ana."). Coloque o nome no campo **Seu nome**, no Início do launcher. Quem decide a vez é o próprio Jarvis, não a IA: no máximo uma resposta a cada quatro, nunca seguidas, e também nas despedidas ("Falou, Ana!"). Comando ("abre o Discord") não leva nome.
 
-## 1.0.114
-- Corrigido: o Jarvis travava (parava de responder e nem fechava sozinho) depois de abrir um jogo. O vigia da 1.0.113 mandava "solta a placa" pelo mesmo canal das falas; quando a resposta atrasava, as falas se desencontravam e tudo travava. Agora a voz da placa se fecha sozinha dentro do processo da voz, e a IA sai da placa pelo servidor dela: nada passa pelo canal das falas. Fechar a voz da placa também nunca mais prende quem pediu.
+## 2.1.4
+- Corrigido: o Jarvis travava (parava de responder e nem fechava sozinho) depois de abrir um jogo. O vigia da 2.1.3 mandava "solta a placa" pelo mesmo canal das falas; quando a resposta atrasava, as falas se desencontravam e tudo travava. Agora a voz da placa se fecha sozinha dentro do processo da voz, e a IA sai da placa pelo servidor dela: nada passa pelo canal das falas. Fechar a voz da placa também nunca mais prende quem pediu.
 
-## 1.0.113
+## 2.1.3
 - Corrigido: no modo Misto, abrir um jogo não tirava da placa a IA e a voz que já estavam carregadas (ficavam lá até 10 minutos, uns 3,5 GB da IA). Agora o Jarvis confere a cada 10 s e, com jogo aberto, tira as duas da placa na hora; a próxima resposta vai pela CPU. Testado com o Valorant aberto: a placa caiu de 6,9 GB para 3,3 GB usados.
 
-## 1.0.112
+## 2.1.2
 - Cotação de verdade: "quanto tá o dólar?", "100 dólares em reais", "50 reais em euro", "quanto tá o bitcoin?". Antes a IA chutava ("em torno de 5,00" com o dólar a 5,66).
 - A IA não inventa mais: valor do dia (preço, placar, notícia) ela não chuta, diz que não tem e oferece pesquisar no Google, e o "sim" pesquisa de verdade (antes ela dizia que buscou e inventava outro número). Pergunta de fato só com o resumo da Wikipédia; sem texto que sirva, "não sei". Curiosidade sai de artigo destacado da Wikipédia. Filme, música e livro indicados são conferidos antes de falar. Frases de "já pesquisei", "vou te avisar" são cortadas.
 - Escolha ("pizza ou hambúrguer?") vira uma frase de gosto, sem característica inventada; piada continua liberada.
@@ -23,46 +26,46 @@
 - "Beleza, mano. Valeu." encerra o papo, e "pode ir embora" no meio do papo só encerra a conversa (antes desligava o Jarvis).
 - "toca Running de 21 Savage e Metro Boomin" toca a música (com dois artistas, basta um bater).
 
-## 1.0.111
+## 2.1.1
 - O launcher sabe direito se o Jarvis está acordado: agora tem também o estado "Acordando…" (abrindo ou reiniciando), e ele não mostra mais "Dormindo/Acordar" por alguns segundos quando o Jarvis só está reiniciando.
 - Com o Jarvis acordado, o botão grande vira "Fechar o launcher" (antes era "Abrir", que só fazia a ilha mostrar "Já estou rodando").
 - Mudar opções no launcher não reinicia mais o Jarvis (cada reinício mostrava "Jarvis online" na ilha): música tocando, tema da ilha, ilha por cima de jogos, volume da voz, confirmar antes de desligar, atualizar sozinho, ajudar a melhorar, outras IAs e a lista de jogos entram na hora.
 
-## 1.0.110
+## 2.1.0
 - Launcher maior (1160 × 800; em tela pequena ele encolhe sozinho) e Configurações com mais espaço entre as linhas.
 - Microfone agora é uma caixa de seleção, com "Padrão do Windows" e cada microfone, e o volume da voz é um controle deslizante (solta e ele fala uma amostra).
 - Corrigido: abrir a aba Conexões travava o launcher por um instante (ele procurava o Claude Code na pasta inteira do app Claude, duas vezes). Agora a página abre na hora e a busca é rápida e em segundo plano.
 - O cartão "IA local" do Início diz onde ela roda de verdade (processador, placa, ou placa quando livre).
 
-## 1.0.109
+## 2.0.9
 - Corrigido: a voz bonita (na placa de vídeo) nunca abria no Jarvis instalado ("No module named 'torch'"), então ele falava sempre com a voz leve, que soa mais robótica. O Python embutido ignora PYTHONPATH; agora a voz da placa acha as bibliotecas sozinha. Testado com o Python do Jarvis instalado: abre em ~22 s e cada frase sai em 0,6 s.
 - Corrigido: "toca jingle bell de MC Teteu". O reconhecimento escreve "MC TT" ou "MCT", e no Spotify ele é "Menor Teteu": agora o Jarvis entende que é o mesmo artista, prefere a música original a uploads com a letra no título e não cai mais em artista nada a ver (Tate McRae). Também não lê mais títulos enormes em voz alta.
 - Corrigido: "você tocou errado, eu quero X" e "não é essa, quero X" tocam X na hora, em vez de virar conversa com a IA.
 - Corrigido: "que música você tá tocando?" agora responde o que está tocando de verdade no Spotify, sem a IA inventar.
 - A tela de abertura não diz mais "zero VRAM" quando o Jarvis usa a placa de vídeo.
 
-## 1.0.108
+## 2.0.8
 - Novo: aba **Desempenho** no launcher. Mostra ao vivo o que o Jarvis usa do PC: processador, RAM, memória reservada, placa de vídeo (uso e memória dedicada e compartilhada), disco lendo e gravando, energia (nível e os watts da placa NVIDIA, medidos) e o armazenamento de cada parte com o espaço livre no disco. Tem a divisão por parte (Jarvis, voz na placa, IA local) e linha do tempo de cada número.
 
-## 1.0.107
+## 2.0.7
 - Novo: na aba Jogos, a chave **Outras IAs abertas liberam a placa**. Ligada, com Claude, ChatGPT, Gemini, Copilot, LM Studio, ComfyUI e parecidas abertas, o Jarvis usa só a CPU. Desligada (padrão), ele segue na placa e só sai se ela ficar ocupada de verdade. Antes, qualquer IA local aberta tirava o Jarvis da placa sem perguntar.
 
-## 1.0.106
+## 2.0.6
 - Corrigido: com o launcher aberto, o Jarvis reiniciava várias vezes (a ilha mostrava "Jarvis online" de novo). O launcher regravava a configuração sem mudar nada, e a aba Jogos regravava a lista a cada busca. Agora ele só grava o que mudou, e a lista de jogos entra no Jarvis na hora, sem reiniciar.
 
-## 1.0.105
+## 2.0.5
 - A voz do Jarvis em qualquer PC: chegou a versão leve, que roda na CPU (cada frase em menos de 0,2 s). Ela foi treinada a partir da voz completa, falando 2.021 frases, então soa como ela. Agora o Jarvis tem uma voz só: a leve na CPU, ou com jogo aberto, e a completa na placa NVIDIA quando ela está livre.
 
-## 1.0.104
+## 2.0.4
 - A voz do Jarvis na placa de vídeo: com NVIDIA de 11 GB ou mais, no modo Misto ou Só placa, ele fala com a voz completa, mais natural. O launcher baixa uns 6 GB pra isso (e apaga se você voltar pro Só CPU).
 - Com jogo aberto ou a placa ocupada, a voz volta na hora pra versão leve, na CPU. Se a placa demorar numa frase, aquela frase sai na leve: o Jarvis nunca fica mudo esperando.
 
-## 1.0.103
+## 2.0.3
 - Modo Misto: jogos com anti-cheat (Valorant, Rocket League) escondem o caminho do programa do Windows e não eram reconhecidos como abertos. Agora o Jarvis reconhece pelo nome do executável.
 - Programas que ficam abertos o tempo todo (Wallpaper Engine e parecidos) não contam mais como jogo: com eles na lista, o Misto ficava sempre na CPU.
 - A aba Jogos procura de novo toda vez que abre: jogo instalado depois entra sozinho, e o liga/desliga de cada um é mantido.
 
-## 1.0.102
+## 2.0.2
 - Uma voz só: as opções de voz saíram do launcher. Fica a voz do Jarvis (a versão final, feita a partir da voz criada pro Jarvis, chega numa próxima atualização).
 - "Abre o Rocket League", "abre o Forza": jogos da Epic e da Steam agora abrem por voz, pela própria loja, mesmo sem atalho no Menu Iniciar.
 - A aba Jogos acha jogos da Epic instalados em qualquer disco ou na pasta do usuário (o Rocket League ficava de fora).
@@ -70,155 +73,155 @@
 - Aviso de temperatura: um pico de um instante não avisa mais, e a ilha some sozinha depois do aviso.
 - Corrigido: na aba Jogos, ligar um jogo com a lista rolada deixava um espaço vazio no topo.
 
-## 1.0.101
+## 2.0.1
 - A lista da aba Jogos ganhou barra de rolagem escura, no tema do launcher.
 
-## 1.0.100
+## 2.0.0
 - Os modelos da IA agora se chamam Rápida (4b) e Inteligente (9b) no launcher.
 
-## 1.0.99
+## 1.9.9
 - Cérebro (Configurações do launcher): escolha a IA 4b (leve, o padrão) ou a 9b (mais esperta, 6,6 GB), valendo pra CPU e placa. O launcher mantém só a escolhida no disco e apaga a outra depois que a nova estiver pronta.
 - O modo Misto virou o padrão: usa a placa NVIDIA quando ela está livre. Sem placa NVIDIA, fica tudo na CPU e nada da placa é baixado.
 - Jogo em tela cheia exclusiva: a ilha não consegue aparecer por cima (limite do Windows). O Jarvis avisa uma vez pelo ícone da bandeja e o launcher explica: use "Tela cheia em janela".
 
-## 1.0.98
+## 1.9.8
 - Corrigido: às vezes apareciam dois ícones do Jarvis na bandeja. Quando o Jarvis era fechado à força (numa atualização, por exemplo), o ícone antigo ficava "fantasma" até alguém passar o mouse. Agora o ícone tem identidade fixa e o Jarvis novo apaga o antigo antes de aparecer.
 
-## 1.0.97
+## 1.9.7
 - Tema da ilha (Configurações do launcher → Tamanho e tema): Escura, Clara ou Automático, que acompanha o tema do Windows sozinho. No tema claro, os destaques ficam mais fortes pra continuar legíveis no fundo branco.
 
-## 1.0.96
+## 1.9.6
 - O launcher não deixa sobra no seu PC: voltando pro Só CPU, ele apaga a IA da placa de vídeo e a voz completa (uns 7 GB) e avisa quanto liberou. Só apaga o que o próprio Jarvis baixou; modelos que você usa por conta própria ficam.
 
-## 1.0.95
+## 1.9.5
 - Detector próprio de "Jarvis" falado em português, treinado com 57 vozes e vários jeitos de falar (Djárvis, Járvis, Jarvis?, Jaaarvis) e de chamar (Olá, Fala, Eaê, Coé, Salve, Bom dia...). Quando ele dispara, o Jarvis confere a transcrição dos últimos 2 segundos antes de atender. Em vozes que ele nunca ouviu, atendeu cerca de 4x mais chamados sem "Ei", com o mesmo nível de alarme falso de antes. Continua exigindo a sua voz.
 
-## 1.0.94
+## 1.9.4
 - Modo Misto cede a placa de vídeo pra outras IAs locais: com LM Studio, ComfyUI, Stable Diffusion, outro Ollama, Jan, GPT4All, Topaz e parecidos abertos, o Jarvis usa a CPU. Qualquer outro programa puxando a placa (uso alto ou pouca memória livre) também faz ele ir pra CPU.
 
-## 1.0.93
+## 1.9.3
 - Aba Jogos no launcher: procura sozinha os jogos instalados (Steam, Epic, Riot, GOG, Ubisoft, Xbox e EA, Blizzard e outros pelo Windows), com ícone e liga/desliga por jogo. Dá pra adicionar um jogo escolhendo o .exe no Explorer ou colando o caminho.
 - No modo Misto, com qualquer jogo ligado da lista aberto (mesmo em janela), a IA vai pra CPU e a placa de vídeo fica toda pro jogo.
 
-## 1.0.92
+## 1.9.2
 - "Processamento" com 3 opções (Configurações do launcher): Só CPU (zero VRAM, o padrão), Só placa (IA e voz sempre na placa de vídeo) e Misto, que usa a placa quando ela está livre e passa pra CPU na hora com jogo em tela cheia ou placa ocupada, igual o modo automático dos jogos.
 
-## 1.0.91
+## 1.9.1
 - Nova opção "Usar a placa de vídeo" (Configurações do launcher, desligada por padrão): a IA roda na placa, com a primeira palavra em 0,2 s em vez de 1,7 s e até 4x mais rápida pra escrever. Com 8 GB de placa ou mais, usa uma IA maior, que entende melhor; a voz passa pro modelo completo, com pronúncia melhor. O launcher baixa tudo sozinho.
 - Com jogo em tela cheia, a IA volta pra CPU e não rouba FPS.
 
-## 1.0.90
+## 1.9.0
 - "Qual música é essa?" agora reconhece a música mesmo quando o Windows não sabe o nome (Instagram, vídeo, jogo ou alguém tocando perto): ele ouve o som do PC e, se o PC estiver quieto, o microfone. Fala o nome e o artista e mostra a capa na ilha. Também entende "reconhece essa música", "identifica essa música" e "dá um shazam".
 - Só a impressão digital do som vai pro reconhecimento (gratuito, do Shazam); o áudio não sai do PC. O launcher instala o que precisa sozinho.
 
-## 1.0.89
+## 1.8.9
 - O bate-papo tem memória: a IA lembra do que já foi dito e entende "e ele?", "e o outro?", "qual dos dois?". A memória dura até você encerrar ("valeu", "tchau") ou ficar 3 minutos sem falar com ele, e nunca é salva no disco.
 
-## 1.0.88
+## 1.8.8
 - Modo conversa: num bate-papo, ele continua ouvindo sem precisar de "Ei Jarvis" a cada frase. Acaba quando você fica quieto uns segundos, diz "valeu", "tchau" ou "chega", ou pede um comando. Fala de outra pessoa da call é ignorada.
 
-## 1.0.87
+## 1.8.7
 - A IA ficou com jeito de parceiro: descontraída, entra na brincadeira e não dá mais sermão nem conselho que ninguém pediu. Em pergunta de fato, a resposta certa vem primeiro.
 - "Ajudar a melhorar" também manda um resumo, só com números, de como as pessoas chamam o Jarvis (quantas vezes atendeu, recusou a voz ou ficou no quase), pra melhorar o chamado.
 
-## 1.0.86
+## 1.8.6
 - Núcleo novo: esfera de 640 neurônios ligados em 3D, núcleo de energia, órbitas com faísca e um anel de barras que reage ao som. Pensando tem raios, falando solta ondas a cada sílaba.
 - O núcleo aparece dentro do próprio launcher ("Ver o núcleo"), com o estado de verdade do Jarvis; dá pra soltar na área de trabalho se quiser.
 - A IA local agora faz parte do Jarvis: vem junto na instalação, e quem já tinha recebe sozinho na atualização.
 
-## 1.0.85
+## 1.8.5
 - Launcher novo: menu na lateral (Início, IA local, Conexões, Configurações), um cartão dizendo como o Jarvis está e uma lista do que está configurado, cada item com o botão pra resolver.
 - IA local mostra a instalação em etapas; Spotify, ar LG e as IAs que executam tarefas ficam em Conexões.
 - Configurações em grupos, com chaves de ligar e desligar.
 
-## 1.0.84
+## 1.8.4
 - "Ajudar a melhorar o Jarvis": na primeira vez ele pergunta se pode mandar os erros do programa e o texto dos pedidos que não entendeu (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Só manda com o seu sim; muda quando quiser em Configurações.
 - Depois de atualizar, o launcher reinicia sozinho e já abre com a interface nova.
 - Configurações: cidade do clima e limite de IA na mesma linha, pra caber tudo.
 
-## 1.0.83
+## 1.8.3
 - Instalar a IA local funciona num PC sem nada: o launcher liga o motor de IA antes de baixar o modelo (antes dava "Não consegui baixar o modelo de IA").
 - A atualização automática não falha mais com "arquivo em uso": o launcher aberto pelo Jarvis ficava preso na pasta do programa.
 
-## 1.0.82
+## 1.8.2
 - A pílula de música no topo mostra o nome do que está tocando ("Numb · Linkin Park", ou "Som no Brave" num vídeo sem nome). Antes ficava só a capa e a onda, e sem capa sobrava uma pílula preta.
 
-## 1.0.81
+## 1.8.1
 - "Abre o Jarvis", "abre o app do Jarvis" e "abre suas configurações" abrem o launcher em qualquer PC (antes dependia do atalho aparecer na lista de programas, e às vezes abria um site).
 - Vídeo do Instagram (ou outro som sem nome no navegador) não deixa mais a ilha sem nome: aparece "Som no Brave", por exemplo.
 
-## 1.0.80
+## 1.8.0
 - Ícone do Jarvis na bandeja (perto do relógio): passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis; clique duplo abre o launcher.
 - O cérebro (IA local) já vem ligado quando está instalado. Antes ficava desligado até ligar no launcher. Pra instalar num PC novo: launcher → IA → Instalar a IA local.
 
-## 1.0.79
+## 1.7.9
 - "Pesquisa um vídeo pra mim no YouTube por favor sobre carros" agora busca "carros" no YouTube (antes ia pro Google com a frase inteira). Pedir vídeo sem dizer onde vai pro YouTube, e "procura um vídeo de..." não vira mais busca de arquivo no PC.
 
-## 1.0.78
+## 1.7.8
 - "A lot de Twan One Savage" (21 Savage mal ouvido) agora acha o 21 Savage; antes tocava outro artista.
 - Site: o Valorant ganhou uma seção própria.
 
-## 1.0.77
+## 1.7.7
 - Modo spike: depois de explodir, a mesma spike não é contada de novo. Em alguns modos o ícone continua na tela depois da explosão e pisca; agora ele só aceita um plant novo depois que o ícone some de vez.
 
-## 1.0.76
+## 1.7.6
 - Modo spike: desarme no último segundo não é confundido com explosão na hora de aprender o tempo da spike.
 - O tempo da contagem é a média das últimas 5 explosões medidas (do plant detectado até a explosão), e a primeira medição já vale inteira.
 - Lê 20 vezes por segundo (antes 10): o plant é visto no máximo 0,05 s depois. Com a spike rodando, ele procura o ícone só perto de onde estava, então gasta uns 2% de um núcleo.
 
-## 1.0.75
+## 1.7.5
 - Modo spike: a contagem não acaba mais no meio. O ícone pisca por 0,2 s durante a spike (medido no jogo) e às vezes era confundido com o relógio da rodada; agora o relógio tem que ficar 0,7 s, e se a spike reaparecer a contagem continua.
 - O timer aprende o tempo de verdade: cada spike que explode mede o tempo do plant detectado até a explosão (já com o atraso da detecção) e ajusta a contagem.
 
-## 1.0.74
+## 1.7.4
 - Modo spike: quando o round acaba (desarmaram ou alguém ganhou) e o relógio da rodada volta no topo, a ilha some na hora, sem esperar.
 
-## 1.0.73
+## 1.7.3
 - Modo spike em qualquer resolução: 16:9, 16:10, 4:3 (esticado ou com faixas pretas), 5:4, 21:9 e 32:9, de 720p a 4K. Também funciona com o Valorant em janela, em outro monitor e com a escala do Windows em 125% ou 150%.
 
-## 1.0.72
+## 1.7.2
 - Modo spike: agora acha a spike com qualquer fundo. O meio do ícone é transparente (só parecia branco com céu atrás) e ele exigia esse branco; com fundo escuro, o timer não aparecia.
 
-## 1.0.71
+## 1.7.1
 - Modo spike: a contagem não recomeça mais do 45. Se ele perde o ícone (ele pulsa) e acha de novo em até 6 s, continua de onde estava; a ilha só some depois de 2,5 s sem o ícone.
 - "Parar moda valorante", "desativar mod spike" e outras variações que o reconhecimento ouve agora ligam e desligam o modo (antes iam pra IA).
 - Quando perde o ícone, guarda o recorte em dados/spike (sumiu_...png), pra conferir.
 
-## 1.0.70
+## 1.7.0
 - A ilha volta pro topo no Valorant, como sempre foi. Enquanto ela está aberta por cima do ícone da spike, o modo spike lê a janela do jogo (que vem sem a ilha) em vez da tela, 5 vezes por segundo.
 
-## 1.0.69
+## 1.6.9
 - Modo spike: a ilha não pisca mais. Com o modo ligado e o Valorant na frente, ela desce e fica logo abaixo do relógio do jogo, sem tapar o ícone da spike (nem o relógio e o placar).
-- A ilha volta a aparecer em transmissões e gravações (a 1.0.67 e a 1.0.68 escondiam).
+- A ilha volta a aparecer em transmissões e gravações (a 1.6.7 e a 1.6.8 escondiam).
 
-## 1.0.68
+## 1.6.8
 - Modo spike: com ele ligado, a ilha fica de fora das capturas em qualquer estado (ouvindo, pensando, respostas), não só na contagem. Era ela que tapava o ícone quando você falava com o Jarvis no meio da rodada, e a contagem recomeçava.
 - Se o ícone some por menos de 1,2 s, a contagem continua em vez de recomeçar.
 - "Desabilitar mode spike", "parar o modo spike", "chega de modo spike" e "modo spike off" agora desligam (antes iam pra IA ou até ligavam).
 
-## 1.0.67
+## 1.6.7
 - "Coloca uma música" (sem dizer qual) continua de onde parou e agora diz o que está tocando e mostra a capa na ilha.
 - Modo spike: a contagem não recomeça mais sozinha. A própria ilha tapava o ícone da spike e ele achava que tinha sumido; enquanto a spike está na tela, a ilha fica de fora das capturas de tela (e das gravações).
 - "Moto spike" (como o reconhecimento às vezes ouve) também liga o modo spike.
 
-## 1.0.66
+## 1.6.6
 - Modo spike: a ilha ganhou uma barra dos últimos 12 s com as marcas "inteiro" e "meia", e uma frase dizendo quanto tempo ainda dá pra cada uma ("inteiro até 21,9 s", "só com meia · 1,9 s").
 
-## 1.0.65
+## 1.6.5
 - Chamar o Jarvis falha menos: a conferência da sua voz estava exigente demais com jogo e call ligados (te recusava e você tinha que repetir). Outras vozes continuam ignoradas.
 - Quando o "Ei Jarvis" fica por pouco abaixo da sensibilidade e a voz é claramente a sua, ele atende.
 
-## 1.0.64
+## 1.6.4
 - Modo spike: o timer não dispara mais sozinho. Agora ele só conta quando vê o formato do ícone da spike (triângulo com o anel branco), não qualquer vermelho no topo da tela.
 - Cada vez que ele acha a spike, guarda o recorte em dados/spike (os 10 últimos), pra conferir se foi disparo errado.
 
-## 1.0.63
+## 1.6.3
 - Modo spike (Valorant): "modo spike" e, quando plantarem, os 45 s aparecem na ilha com "Defusa agora!", "Só se fez meia!" e "Foge!" na voz. A Riot não permite timer de spike em partida: vem desligado e é por sua conta.
 
-## 1.0.62
+## 1.6.2
 - "Toca uma música aleatória" agora sorteia uma das suas curtidas e liga o aleatório (antes tocava a música chamada "Aleatória"). Na primeira vez, o Spotify pede pra você autorizar a leitura das curtidas.
 
-## 1.0.61
+## 1.6.1
 - Timer e cronômetro aparecem rodando na ilha, até por cima do jogo.
 - Anotações por voz ("anota: comprar ração", "o que eu anotei?", "apaga a última").
 - Área de transferência: "lê o que eu copiei", "o que eu copiei antes?", "copia de novo o anterior", "copia o que você falou".
@@ -228,209 +231,209 @@
 - Resumo do dia: "o que eu fiz hoje?", "quanto tempo eu joguei?".
 - Mensagem no Discord e no WhatsApp, sempre com "Mando?" antes de enviar.
 
-## 1.0.60
+## 1.6.0
 - Relógio: timer (com nome, vários de uma vez, pausa, "adiciona 2 minutos", "quanto falta?"), despertador (uma vez, todo dia ou dias úteis, com soneca), lembrete com hora ("me lembra às 3 de ligar pro João") e cronômetro com voltas. Toca um som e fala; "ok" desliga. Fechou ou atualizou o Jarvis? Continua marcado.
 
-## 1.0.59
+## 1.5.9
 - Reunião: funciona no Brave (o título da aba não mostra o código; agora ele lê o link na barra de endereço, sem apertar nada) e avisa "Criando a reunião" na hora, em vez de ficar calado.
 
-## 1.0.58
+## 1.5.8
 - "Cria uma reunião": abre uma reunião nova no Google Meet (na sua conta do navegador) e deixa o link copiado, é só colar. Entende "faz uma call no meet", "me dá um link de reunião", "nova reunião", "new meeting"...
 
-## 1.0.57
+## 1.5.7
 - Mais rápido: comando curto ("pausa", "volume em 30", "clipa") responde ~0,4 s depois que você para de falar; reconhecimento e voz ficam carregados 30 min.
 - IA começa a falar em ~2 s (fala enquanto escreve) e já age enquanto escreve; ela também é carregada no "Ei Jarvis".
 - Ilha sem repetir o número: "20°  Liguei o ar." em vez de "...deixei em 20 graus".
 - Calibrar a voz é obrigatório no primeiro uso.
 - Trava: a IA não mexe no ar se você não falou de ar.
 
-## 1.0.56
+## 1.5.6
 - Contas: na hora por regra ("quanto é 32 vezes 1 milhão", "15% de 200", "seno de 30", "fatorial de 5") e qualquer conta de exatas pela IA, que monta a expressão e uma calculadora precisa resolve (equação, derivada, integral, limite, juros, combinatória).
 - IA local mais rápida: ~3 s em contas e ~5 s em perguntas (antes 8 a 13 s); nunca mais fica minutos escrevendo.
 - A IA responde pergunta, curiosidade, opinião e ideia ("como você criaria um agente do Valorant?") em vez de recusar.
 - Ilha: o fim da sua frase em "Você disse" não pisca mais.
 
-## 1.0.55
+## 1.5.5
 - Conversa com outra pessoa que acorda ele ("mas é um nome americano, né", "o Jarvis é bom, né") não vai mais pra IA: ele fica quieto.
 - Respondem na hora: "não", "que não", "novo clipe", "clipa de novo", só "Olá Jarvis", "sei lá, faz alguma coisa" e "... Jarvis, dormir" no fim da frase.
 - Música com artista acha mais rápido (buscas em paralelo).
 
-## 1.0.54
+## 1.5.4
 - "Toca A Lot do 21 Savage com 15% de volume": toca a música certa e deixa o Spotify em 15 (antes o volume entrava no nome e tocava outra coisa).
 - Nomes com número em inglês ("twenty one", "fifty") e "música de artista" acham a faixa do artista certo.
 
-## 1.0.53
+## 1.5.3
 - "Faça nada", "não era com você", "foi sem querer", "pode voltar a dormir": ele para na hora (antes ia pra IA e demorava).
 
-## 1.0.52
+## 1.5.2
 - "Aumenta mais", "abaixa um pouco" sem dizer o quê: resposta na hora por regra (antes ia pra IA e demorava).
 - "Aumenta o volume do Spotify" sobe o Spotify (antes tocava uma música chamada "Volume").
 
-## 1.0.51
+## 1.5.1
 - Continua no mesmo alvo: "aumenta mais", "mais um pouco", "abaixa", "de novo" logo depois de mexer no volume do Spotify (ou do ar) continuam nele, não no volume do sistema.
 - "Deixa o Spotify em 30" ajusta o volume do Spotify (antes tentava tocar uma música).
 
-## 1.0.50
+## 1.5.0
 - Playlist: "quero uma playlist de X" funciona; "músicas de X" e "toca X", quando X não é artista nem música, tocam a playlist (sua primeiro). Quando a IA pede pra tocar playlist, também.
 - Comando em inglês no meio do português: "close spotify" (antes RETOMAVA a música), "open discord", "dá um skip", "volume up", "unmute", "liga o AC", "search no google X", "lock no pc".
 
-## 1.0.49
+## 1.4.9
 - "Me fala que dia é hoje", "me diz como tá o tempo" e cumprimentos ("Eaê Jarvis", "Bom dia Jarvis") antes do pedido entendidos.
 
-## 1.0.48
+## 1.4.8
 - Chamar de outros jeitos: além de "Ei Jarvis", "Eaê", "Olá", "Fala", "Opa", "Bom dia Jarvis". Detector de "Jarvis" em qualquer frase, cerca de 1% de um núcleo.
 - Interromper: chamar "Ei Jarvis" enquanto ele pensa ou fala corta na hora e escuta o pedido novo; o anterior é descartado.
 - Cancelar por voz: "esquece", "deixa pra lá", "para de falar", "cala a boca", "silêncio", "chega", "cancela isso", "nada não".
 - Ícone real de jogo da Steam na ilha (o Warframe aparecia com uma folha em branco).
 
-## 1.0.47
+## 1.4.7
 - Fala natural: "você pode", "tem como", "pra mim", "aí", "rapidinho", "por favor", "valeu" não mudam mais o pedido. Testado em 11.610 variações de 33 comandos (antes 61% erravam: "abre o discord rapidinho" procurava o app "discord rapidinho").
 - Pesquisa: "pesquisa pra mim no google quanto tá o dólar" pesquisa só "quanto tá o dólar".
 
-## 1.0.46
+## 1.4.6
 - Atalhos "Prontos" (Medal, NVIDIA…) perguntam antes de trocar os seus, mostrando o que sai e o que entra (antes apagavam sem perguntar).
 - A atualização fecha o launcher que estiver aberto (a janela velha gravava config com as regras antigas).
 - Atalhos apertam a tecla pelo código físico e seguram 150 ms: app de clipe dentro de jogo pega melhor.
 
-## 1.0.45
+## 1.4.5
 - Atalhos de voz na hora mesmo com enrolação: "clipe isso", "clipa aí", "faz um clipe", "salva o clipe agora". Antes iam pra IA, que demorava.
 
-## 1.0.44
+## 1.4.4
 - Animações a 60 quadros/s fixos, medidos nas janelas reais: ilha 16,67 ms ± 0,27 ms por quadro, nenhum atrasado; núcleo 16,67 ms ± 0,38 ms (antes 30 quadros/s).
 - Ilha até 7x mais leve por quadro (a música expandida engasgava: 15,6 ms -> 2,3 ms). Núcleo 2x mais leve, com brilho mais suave.
 
-## 1.0.43
+## 1.4.3
 - Volume da voz de 5 em 5 (de 5% a 100%).
 - O log não mostra mais "Jarvis abrindo" quando só a voz é carregada.
 
-## 1.0.42
+## 1.4.2
 - Música: a resposta "Tocando…" mostra a capa do álbum na ilha.
 - "Toca Ai Calica" tocava outra (o "ai" era apagado e "Kalica" com K valia mais que "Calica"). Agora compara pelo som e respeita a ordem do Spotify.
 - "Melhores do X", "sucessos do X", "hits do X": tocam as mais tocadas do artista. Playlist só vale se bater com o nome pedido.
 
-## 1.0.41
+## 1.4.1
 - Launcher maior e menos espremido: janela, botões e espaços 15% maiores, texto do mesmo tamanho.
 
-## 1.0.40
-- Corrigido: na 1.0.39 o Jarvis fechava a cada "Ei Jarvis". Atualize.
+## 1.4.0
+- Corrigido: na 1.3.9 o Jarvis fechava a cada "Ei Jarvis". Atualize.
 - Launcher: as novidades não abrem mais uma faixa gigante ao passar o mouse; clique no quadro pra ler tudo.
 
-## 1.0.39
+## 1.3.9
 - Ilha nova: ícone pra cada tipo de resposta (clima com chuva ou sol, ar com floco ou vento, timer, clipe, volume, música, YouTube, erro…), número em destaque ("24°", "22°", "30%"), o ícone REAL do programa que ele abriu e a capa real da música. "Pensando" em âmbar quando a resposta demora e aviso de call mutada enquanto ele ouve.
 - Núcleo: uma esfera de rede neural que flutua na área de trabalho e reage ao vivo: ondula com o volume do seu microfone, fica âmbar e gira com anéis enquanto pensa, pulsa com cada sílaba da fala e treme em vermelho no erro. Abre com "Ei Jarvis, mostra o núcleo" ou no botão "Ver o núcleo" do launcher; arrasta com o mouse, duplo clique fecha. Sem placa de vídeo: 30 quadros/s com cerca de 1% do processador, e fechada não gasta nada.
 
-## 1.0.38
+## 1.3.8
 - Ar LG completo, conferido no perfil do aparelho na API: modo (frio, quente, ventilar, secar), ventilação (baixa a alta, automática, vento natural, nível 1 a 5), aleta subindo e descendo, luz do painel, meio grau ("ar em 22 e meio"), desligar daqui a X tempo, ligar e desligar num horário ("às 7 da manhã", "às 11 da noite") e cancelar o timer.
 - Qualquer jeito de falar: testado com 22.145 frases geradas (verbos, ordem, "por favor", "Ei Jarvis", hífen, sem acento). "Mudar o modo do ar-condicionado para ventilador" ia pra IA, demorava e falhava.
 - Com o ar desligado, pedir modo, ventilação ou temperatura liga e ajusta. Pedir temperatura no modo ventilar passa pro frio (nesse modo a LG recusa temperatura).
 - Só manda o que o aparelho aceita: "modo automático" num ar que não tem responde quais modos ele tem, em vez de dar erro.
 
-## 1.0.37
+## 1.3.7
 - "Só a minha voz" com mais folga: o mínimo pra reconhecer o dono caiu de 0,45 pra 0,40 (na prática o dono deu de 0,52 a 0,86). Vale também pra quem já calibrou, sem calibrar de novo.
 
-## 1.0.36
+## 1.3.6
 - Ar LG: a temperatura do ar funciona com qualquer verbo ("deixar a temperatura do ar-condicionado em 24 graus" ia pra previsão do tempo; "quero o ar a 23", "ajustar o ar para 21" não faziam nada). Frase com ar-condicionado nunca cai no clima.
 
-## 1.0.35
+## 1.3.5
 - Atalhos de clipe já prontos: na primeira vez, o Jarvis vê qual app de clipe está instalado (Medal, NVIDIA, AMD; sem nenhum, o Xbox Game Bar do Windows) e deixa "clipa" e "grava" com as teclas de fábrica dele. Teclas pesquisadas: Medal F8 e Alt+F7, NVIDIA Alt+F10 e Alt+F9, AMD Ctrl+Shift+S, Xbox Win+Alt+G e Win+Alt+R.
 - Launcher, Atalhos: prontos pra Medal, NVIDIA, AMD, Xbox e Steam (Ctrl+F11 grava, Ctrl+F12 marca), com as teclas de fábrica.
 - Tamanho da ilha: Pequena, Normal, Grande ou Enorme (Configurações, linha da ilha).
 - Padrão pra quem instala: voz antiga, natural, com efeito de IA, tudo em português, volume 80% e ilha por cima de jogos.
 
-## 1.0.34
+## 1.3.4
 - Só a sua voz ativa o Jarvis: a calibração (launcher, Calibrar voz) grava a sua voz, e um "Ei Jarvis" de outra pessoa (na call ou na sala) é ignorado, sem apitar nem mutar a call. Testado com 21 vozes: a mesma voz deu de 0,78 a 1; outra voz pela call, no máximo 0,48. Dá pra desligar no botão "Só a minha voz". Quem já calibrou precisa calibrar de novo uma vez.
 - Botão "Procurar atualização" no launcher, além da conferência automática.
 - Música: prefere a versão original e mais popular; slowed, sped up, remix, cover e afins só quando você pede.
 
-## 1.0.33
-- Corrigido: o "Ei Jarvis" voltou a ativar de primeira. A regra da 1.0.30 (2 quadros seguidos) barrava "Ei Jarvis" de verdade que dava um pico curto. Pra barrar voz de outras pessoas e ruído vem aí o filtro "só a minha voz".
+## 1.3.3
+- Corrigido: o "Ei Jarvis" voltou a ativar de primeira. A regra da 1.3.0 (2 quadros seguidos) barrava "Ei Jarvis" de verdade que dava um pico curto. Pra barrar voz de outras pessoas e ruído vem aí o filtro "só a minha voz".
 
-## 1.0.32
+## 1.3.2
 - Volume da voz do Jarvis: no launcher, Configurações, linha "Microfone e volume", botões − e + (de 10% a 100%). Cada clique toca a amostra no volume novo.
 
-## 1.0.31
+## 1.3.1
 - Prévia da voz no launcher: em Configurações, cada clique na linha Voz (voz, estilo, efeito, Misto ou Tudo PT) toca uma amostra curta do jeito escolhido. Clicar de novo corta a amostra anterior.
 
-## 1.0.30
+## 1.3.0
 - Menos disparo à toa: o "Ei Jarvis" agora precisa ficar acima do limite por 2 quadros seguidos (160 ms). Um "Ei Jarvis" de verdade fica alto por 3 a 8 quadros; ruído de jogo ou call costuma ser um pico só, que agora é ignorado (e anotado no log).
 
-## 1.0.29
+## 1.2.9
 - Voz nova: Kokoro (voz Alex, calma). Bem mais natural que a antiga e ainda só na CPU, sem placa de vídeo. A antiga (Piper) fica de reserva.
 - Medido nas 155 frases que o Jarvis fala, com reconhecimento de voz: 97,9% das palavras certas (a antiga: 91%); frases com algum erro caíram de 50 para 17.
 - A fala começa antes: ele gera a primeira frase, já começa a falar e prepara a próxima enquanto fala. Primeiro som em 0,1 a 0,6 s.
 - Launcher, Configurações, Voz: escolha entre Alex, Santa, Dora (feminina) ou a voz antiga.
 - Pronúncia ajustada pro Kokoro: Spotify, Claude Code, Xbox, NVIDIA, Wi-Fi, Excel e launcher.
 
-## 1.0.28
+## 1.2.8
 - Pronúncia validada no vocabulário inteiro: todas as 155 frases que o Jarvis fala passaram pela voz e por reconhecimento de voz, palavra por palavra.
 - Nomes estrangeiros com a sílaba forte certa: "Djárvis" (antes "Jar-VÍS"), launcher, Riot, Client, Claude, anti-cheat, IA ("i-á"), Premium, Medal, Gmail, Bluetooth.
 - Números falados por extenso ("24" saía "vintchi-iquatro"). Versão, IP e hora continuam como estão.
 - Palavras em português entendidas: Faber 91%, Cadu 95,5%.
 
-## 1.0.27
+## 1.2.7
 - O log mostra a nota de cada "Ei Jarvis" ouvido e marca quando o disparo veio sem fala, pra investigar ativação à toa.
 
-## 1.0.26
+## 1.2.6
 - Pronúncia do "lh": a voz engolia o som ("trabalho" saía "trabaho", "mulher" saía "moe"). Agora sai certo. Medido com reconhecimento de voz: palavras com lh de 2/30 para 20/30 (calmo) e 23/30 (natural); em frases, 24/24.
 - Conferido sílaba por sílaba (lha, lhe, lhi, lho, lhu, nha… nhu, ch, rr, ç, ão, ã, õe, x, qu, gu): os outros sons já saíam bem e não mudaram.
 
-## 1.0.25
+## 1.2.5
 - Voz mais calma: estilo "Calmo" (padrão) fala mais devagar, com ritmo regular, um pouco mais grave e pausa entre as frases. Em Configurações > Voz dá pra voltar pro "Natural" e ligar um efeito leve de "IA".
 - "Música. Parar música." (palavra solta antes do comando) não vai mais pra IA, que demora: ele tenta cada frase e pausa na hora.
 
-## 1.0.24
+## 1.2.4
 - "Abre o Roblox" (e qualquer programa que se atualiza e muda de pasta): a lista de programas se atualiza sozinha a cada 10 minutos e na hora em que o atalho guardado não existe mais. Antes ele dizia "Abrindo" e nada abria.
 - Valorant: a Riot desligou a abertura automática do jogo pelo atalho. O Jarvis abre o Riot Client na página do jogo e avisa pra clicar em Jogar (não fecha mais o Riot Client à toa).
 
-## 1.0.23
+## 1.2.3
 - "Abre o Valorant" com o Riot Client já aberto: antes só trazia o cliente pra frente (o Riot não abre o jogo se o cliente já está aberto); agora ele reinicia o Riot Client e o jogo abre sozinho. Vale pro LoL também.
 - Configurações: "Pronúncia" com "Misto" (nomes em inglês com voz inglesa) ou "Tudo em português".
 
-## 1.0.22
+## 1.2.2
 - Mutar a call: modo "Alternar" (padrão), pro atalho "Ativar/desativar microfone" do Discord: aperta uma vez no "Ei Jarvis" e outra quando ele entende o pedido. O modo "Segurar" continua pra "Pressionar para silenciar".
 - Agora desmuta assim que ele entende o pedido (antes esperava a resposta) e também muta enquanto ele espera o seu "sim" numa confirmação.
 - O log registra quando ele muta e desmuta.
 
-## 1.0.21
+## 1.2.1
 - Mutar a call enquanto fala com o Jarvis: no "Ei Jarvis" ele segura a tecla de "Pressionar para silenciar" do Discord (ou outro app de chamada) e solta quando termina de responder. Se travar, solta sozinho em 60 s.
 - No launcher, em Atalhos de voz: escolha a tecla (sugestão: F13) e o botão "Apertar em 3 s" pra gravar ela no Discord.
 
-## 1.0.20
+## 1.2.0
 - Ar LG: "a temperatura do ar-condicionado em 20" (com hífen) caía no clima; agora muda a temperatura. Também entende "muda/altera/troca a temperatura do ar".
 - Ar LG: usa a chave de temperatura que o seu modelo informa e os limites dele; com o ar desligado, avisa pra ligar antes (a LG recusa).
 
-## 1.0.19
+## 1.1.9
 - Acentos na fala: quando ele repete o que você disse ("Abrindo área de trabalho", "Lembrete: ligar pra mãe", "Clima em São Paulo"), agora fala com acento. Antes lia "area", "mae", "sao paulo".
 - A busca no Spotify e no YouTube também vai com acento ("matuê", "joão gomes").
 
-## 1.0.18
+## 1.1.8
 - Launcher com reparo ("/reparar"): refaz atalhos com ícone, registro em Programas e abrir com o Windows, apontando pro lugar certo.
 
-## 1.0.17
+## 1.1.7
 - Spotify sem Premium: "toca tal música" agora funciona com conta grátis, abrindo a música no Spotify do PC. A janela que você estava usando (até o jogo) volta pra frente sozinha.
 - Álbum e artista sem Premium: toca a primeira faixa do álbum ou a mais tocada do artista.
 
-## 1.0.16
+## 1.1.6
 - Abrir o launcher no meio de uma atualização em segundo plano mostra "Atualizando em segundo plano…" (antes aparecia "Instalada: nenhuma") e a tela se atualiza sozinha quando termina.
 
-## 1.0.15
+## 1.1.5
 - Atalho com ID de app próprio (ferpgshy.Jarvis): a pesquisa do Iniciar passa a mostrar o ícone do Jarvis em vez de uma folha em branco.
 
-## 1.0.14
+## 1.1.4
 - O atalho "Jarvis" não é mais regravado a cada atualização (isso fazia a pesquisa do Iniciar mostrar um ícone em branco).
 
-## 1.0.13
+## 1.1.3
 - Atalhos de voz: "Ei Jarvis, clipa" aperta o atalho do seu app de clipe (Medal, NVIDIA, Xbox Game Bar ou o que você cadastrar), também durante o jogo.
 - No launcher: Configurações > Atalhos de voz. Botões prontos e a tecla você marca apertando a combinação.
 
-## 1.0.12
+## 1.1.2
 - Só uma instalação por vez: se o Jarvis estiver se atualizando sozinho e você clicar em Atualizar, uma espera a outra em vez de brigar pelos arquivos.
 
-## 1.0.11
+## 1.1.1
 - Ar-condicionado LG pela voz (API oficial ThinQ): "liga o ar", "ar em 23", "modo frio", "ventilação alta", "aumenta o ar", "como tá o ar?". Configura no launcher, em "Ar LG".
 - "Fecha a Steam" com ela só na bandeja: agora fecha (pelo comando oficial da Steam). Outros apps de bandeja: ele avisa e oferece o "força o fechamento".
 
-## 1.0.10
+## 1.1.0
 - Nomes e títulos em inglês com pronúncia de inglês ("Shape of You", "Counter Strike", "Ed Sheeran"): esses trechos saem com uma voz inglesa e o resto continua com a voz brasileira. Medido: acerto de 58% para 90%.
 - Dá pra desligar em Configurações, "Voz em inglês nos nomes".
 
