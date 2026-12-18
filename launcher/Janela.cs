@@ -644,8 +644,9 @@ partial class Janela : Form
     {
         if (principal == null || ocupado || esperandoInstalacao) return;
         var est = Estado(); var t = TextoPrincipal(est);
-        if (principal.Text == t) return;
-        principal.Text = t; if (est == "Abrir") principal.Enabled = Vivo() != 1; principal.Invalidate();
+        bool liga = est != "Abrir" || Vivo() != 1;  // sempre confere o ligado/desligado, mesmo com o texto igual (antes ficava desligado pra sempre)
+        if (principal.Text == t && principal.Enabled == liga) return;
+        principal.Text = t; principal.Enabled = liga; principal.Invalidate();
     }
 
     /// Fecha só o Jarvis (igual a falar "Ei Jarvis, dormir"); o PC não é tocado.
@@ -657,8 +658,9 @@ partial class Janela : Form
             N.FecharJarvis();
             BeginInvoke((Action)(() =>
             {
-                dormindo = false; bDormir.Enabled = true; bDormir.Text = "Dormir"; VeSeAcordado();
-                if (Estado() == "Abrir") { principal.Text = "Acordar o Jarvis"; principal.Invalidate(); }
+                dormindo = false; bDormir.Enabled = true; bDormir.Text = "Dormir";
+                if (!N.JarvisRodando()) { semSinal = 2; vivo = 1; }  // acabou de fechar: já é "dormindo", sem passar por "Acordando…"
+                VeSeAcordado();
                 N.Log("Jarvis foi dormir pelo launcher");
             }));
         });
@@ -761,7 +763,7 @@ partial class Janela : Form
 
     static string Limpa(string md)
     {
-        var linhas = md.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Select(l => l.StartsWith("- ") || l.StartsWith("* ") ? "•  " + l.Substring(2) : l.TrimStart('#', ' '));
+        var linhas = md.Replace("**", "").Replace("`", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Select(l => l.StartsWith("- ") || l.StartsWith("* ") ? "•  " + l.Substring(2) : l.TrimStart('#', ' '));
         return string.Join("\n", linhas.Take(7));
     }
 

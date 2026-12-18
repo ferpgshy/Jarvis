@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 1.1.0
+- Versões agora seguem a regra certa: funcionalidade nova sobe o número do meio (1.1, 1.2...), correção sobe o último (1.1.1, 1.1.2...). Esta é a primeira: a 1.0 juntou 115 entregas.
+- Seu nome: o Jarvis te chama pelo nome de vez em quando, sem forçar. Escreva no campo Seu nome, no Início do launcher.
+- Corrigido: depois de clicar em Dormir, o botão "Acordar o Jarvis" ficava apagado e não dava pra acordar ele pelo launcher.
+- As novidades no launcher não mostram mais os asteriscos da formatação.
+
 ## 1.0.115
 - Novo: o Jarvis te chama pelo nome de vez em quando, do jeito que um amigo falaria ("...tipo essa conversa que a gente tá tendo agora, Ana."). Coloque o nome no campo **Seu nome**, no Início do launcher. Quem decide a vez é o próprio Jarvis, não a IA: no máximo uma resposta a cada quatro, nunca seguidas, e também nas despedidas ("Falou, Ana!"). Comando ("abre o Discord") não leva nome.
 
