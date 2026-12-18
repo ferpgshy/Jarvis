@@ -81,13 +81,29 @@ class SaiDaPlacaComJogo(unittest.TestCase):
 
     def test_vigia(self):
         import jarvis as J
-        voz = mock.Mock(); voz.soltar_placa.return_value = True; chamadas = []
+        chamadas = []
         def para(*a):
             chamadas.append(1)
             if len(chamadas) > 1: J.SAIR.set()
-        with mock.patch.dict(J.CFG, {"processamento": "misto"}), mock.patch.object(J, "voz", voz, create=True), \
-             mock.patch.object(J.acoes, "em_jogo", return_value=False), mock.patch.object(placa, "jogo_aberto", return_value="VALORANT"), \
+        with mock.patch.dict(J.CFG, {"processamento": "misto"}), mock.patch.object(J.acoes, "em_jogo", return_value=False), \
+             mock.patch.object(placa, "jogo_aberto", return_value="VALORANT"), \
              mock.patch.object(J.cerebro, "soltar_placa", return_value=["qwen3.5:4b"]) as solta, mock.patch.object(J.time, "sleep", para):
             try: J.vigia_placa()
             finally: J.SAIR.clear()
-        solta.assert_called(); voz.soltar_placa.assert_called()
+        solta.assert_called()
+
+    def test_voz_se_fecha_sozinha(self):
+        """O processo da voz fecha a voz da placa sozinho com jogo aberto, sem ordem pelo canal das falas (era o que travava o Jarvis)."""
+        import ouvir, threading
+        f = mock.Mock(); f.placa.ativa.return_value = True; parado = threading.Event()
+        f.placa.parar.side_effect = lambda: parado.set()
+        with mock.patch.object(ouvir, "_placa_livre", return_value=False):
+            t = threading.Thread(target=ouvir._vigia_placa, args=(f, 0.01, parado), daemon=True); t.start(); t.join(2)
+        self.assertFalse(t.is_alive()); f.placa.parar.assert_called_once()
+
+    def test_parar_nao_prende(self):
+        """Fechar a voz da placa com uma fala no meio não pode travar quem pediu."""
+        import ouvir, time
+        vp = ouvir.VozPlaca(); p = mock.Mock(); trava = __import__("threading").Event()
+        p.stdout.close.side_effect = lambda: trava.wait(5)  # fechar o canal "demora" (alguém lendo)
+        vp.proc = p; t0 = time.time(); vp.parar(); self.assertLess(time.time() - t0, 0.5); trava.set()

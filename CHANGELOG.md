@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.114
+- Corrigido: o Jarvis travava (parava de responder e nem fechava sozinho) depois de abrir um jogo. O vigia da 1.0.113 mandava "solta a placa" pelo mesmo canal das falas; quando a resposta atrasava, as falas se desencontravam e tudo travava. Agora a voz da placa se fecha sozinha dentro do processo da voz, e a IA sai da placa pelo servidor dela: nada passa pelo canal das falas. Fechar a voz da placa também nunca mais prende quem pediu.
+
 ## 1.0.113
 - Corrigido: no modo Misto, abrir um jogo não tirava da placa a IA e a voz que já estavam carregadas (ficavam lá até 10 minutos, uns 3,5 GB da IA). Agora o Jarvis confere a cada 10 s e, com jogo aberto, tira as duas da placa na hora; a próxima resposta vai pela CPU. Testado com o Valorant aberto: a placa caiu de 6,9 GB para 3,3 GB usados.
 

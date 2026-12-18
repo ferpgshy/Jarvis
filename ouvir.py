@@ -177,9 +177,20 @@ def _fechado(txt, dado):
     r = comandos.interpretar(txt, dado.get("correcoes"))
     return bool(r) and all(a in FECHADOS or (a == "relogio" and g.get("cmd") in RELOGIO_FECHADO) for a, g in r)
 
+def _vigia_placa(f, intervalo=10, parado=None):
+    """Dentro do processo da voz: com jogo aberto (ou outra IA, se a opção pede), fecha a voz da placa e devolve a memória dela.
+    Fica aqui dentro de propósito: uma ordem pelo canal das falas, se a resposta atrasasse, desencontrava as falas e travava o Jarvis."""
+    parado = parado or threading.Event()
+    while not parado.wait(intervalo):
+        try:
+            if f.placa.ativa() and not _placa_livre(ja_ligada=True):
+                print("[voz] jogo aberto: fechei a voz da placa (as próximas frases saem na leve)", flush=True); f.placa.parar()
+        except Exception as e: print("[voz] vigia da placa:", repr(e), flush=True)
+
 def _trabalhador(tubo):
     """Processo separado com os modelos pesados. Quando fica parado ele é encerrado e devolve toda a RAM (e a placa de vídeo)."""
     o = Ouvido(); f = Falante()
+    threading.Thread(target=_vigia_placa, args=(f,), daemon=True, name="vigia-placa-voz").start()
     threading.Thread(target=o.carregar, daemon=True).start()  # já começa a carregar ao ligar (o "Ei Jarvis" liga este processo)
     while True:
         try: ordem, dado = tubo.recv()
@@ -205,8 +216,6 @@ def _trabalhador(tubo):
                 tubo.send(("texto", r))
             elif ordem == "transcrever":  # conferência do "Jarvis" em português: só o texto de um trecho curto
                 tubo.send(("texto", o.texto(np.frombuffer(dado, np.int16).astype(np.float32) / 32768)))
-            elif ordem == "soltar_placa":  # jogo abriu (Misto): fecha a voz da placa e devolve a memória dela na hora
-                tinha = f.placa.ativa(); f.placa.parar(); tubo.send(("ok", tinha))
             elif ordem == "preparar_voz":  # carrega a voz em paralelo enquanto a pessoa ainda fala: a resposta sai sem esperar o modelo
                 threading.Thread(target=f.preparar, daemon=True).start()
             elif ordem == "falar":
@@ -320,9 +329,11 @@ class VozPlaca:
         if p is None: return
         try: p.terminate()
         except Exception: pass
-        for f in (p.stdin, p.stdout):
-            try: f.close()
-            except Exception: pass
+        def fecha():
+            for f in (p.stdin, p.stdout):
+                try: f.close()
+                except Exception: pass
+        threading.Thread(target=fecha, daemon=True).start()
 
 class Falante:
     """Quem fala no processo de voz: a voz perfeita quando a placa está livre e o servidor já carregou; enquanto ele carrega, com jogo
@@ -458,14 +469,6 @@ class Voz:
         with s.trava: s._liga(); s.tubo.send(("preparar_voz", None))
     def desligar(s):
         if s.proc: s.proc.kill(); s.proc.join(); s.tubo.close(); s.proc = None
-    def soltar_placa(s):
-        """Fecha a voz da placa (se estiver aberta) sem esperar: falando agora, tenta de novo na próxima conferida. True = liberou memória."""
-        if not s.proc or not s.trava.acquire(blocking=False): return False
-        try:
-            s.tubo.send(("soltar_placa", None)); r = s.tubo.recv() if s.tubo.poll(10) else ("erro", "sem resposta")
-            return r[0] == "ok" and bool(r[1])
-        except Exception: return False
-        finally: s.trava.release()
     def descarregar_se_parado(s, minutos):
         if s.proc and time.time() - s.usado > minutos * 60 and s.trava.acquire(blocking=False):
             try: s.desligar()

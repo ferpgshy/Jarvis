@@ -470,7 +470,7 @@ def _continua(frase, cmds):
 # ---------- placa de vídeo: jogo abriu, o Jarvis sai dela na hora ----------
 def vigia_placa(intervalo=10):
     """Misto: a IA e a voz da placa ficavam carregadas na placa (até 10 min) quando um jogo abria, porque só o PRÓXIMO pedido ia pra CPU.
-    A cada 10 s: com jogo da lista, jogo em tela cheia ou outra IA (se a opção pede), tira as duas da placa. Leve: lista de processos."""
+    A cada 10 s: com jogo da lista, jogo em tela cheia ou outra IA (se a opção pede), tira a IA da placa (pelo servidor dela). Leve."""
     import placa
     while not SAIR.is_set():
         time.sleep(intervalo)
@@ -479,8 +479,8 @@ def vigia_placa(intervalo=10):
             if placa.modo(cfg) != "misto": continue
             motivo = acoes.em_jogo() and "jogo em tela cheia" or placa.jogo_aberto(cfg) or placa.outra_ia(cfg)
             if not motivo: continue
-            v = globals().get("voz"); ia = cerebro.soltar_placa(); fala = v.soltar_placa() if v else False
-            if ia or fala: print(f"[placa] {motivo if isinstance(motivo, str) else 'jogo'} aberto: tirei da placa " + " e ".join((["a IA"] if ia else []) + (["a voz"] if fala else [])) + " (a próxima resposta vai pela CPU)")
+            if cerebro.soltar_placa(): print(f"[placa] {motivo if isinstance(motivo, str) else 'jogo'} aberto: tirei a IA da placa (a próxima resposta vai pela CPU)")
+            # a voz da placa se fecha sozinha, dentro do processo da voz (ouvir._vigia_placa)
         except Exception as e: print("[placa] vigia:", repr(e))
 
 # ---------- um Jarvis só ----------
