@@ -417,6 +417,14 @@ partial class Janela : Form
     Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
     NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
+    Cartao cNome; TextBox tNome; Label lNomeDica;
+    void MostraNome()
+    {
+        var n = Convert.ToString(N.ConfigEfetiva("nome_usuario") ?? "");
+        if (!tNome.Focused) tNome.Text = n;
+        lNomeDica.Text = n.Length == 0 ? "Como ele te chama?" : "Ele usa às vezes";
+        cNome.Borda = n.Length == 0 ? Cor.Ciano : Color.FromArgb(34, 34, 42); cNome.Invalidate();
+    }
     readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer { Interval = 1500 };
     Panel pPrincipal, pCalibrar, pSpotify, pIA, pDesinstalar;
 
@@ -541,6 +549,23 @@ partial class Janela : Form
         item("Spotify", () => AbreSpotify());
         item("IA local", () => AbreIA());
         item("Ar-condicionado LG", () => AbreAr());
+        {   // seu nome: o Jarvis chama você por ele de vez em quando. Fica no lugar livre da lista, com borda ciano pra chamar atenção.
+            cNome = new Cartao { Location = new Point(cw + S(12), S(228) + 2 * S(72)), Size = new Size(cw, S(62)), Borda = Cor.Ciano, BackColor = Color.FromArgb(16, 30, 36) }; pPrincipal.Controls.Add(cNome);
+            Rotulo(cNome, "Seu nome", 10, true, Cor.Texto, S(16), S(11), S(150), S(21));
+            lNomeDica = Rotulo(cNome, "", 8.5f, false, Cor.Sub, S(16), S(32), S(160), S(19));
+            tNome = new TextBox { Location = new Point(S(184), S(17)), Size = new Size(cw - S(184) - S(100), S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, MaxLength = 30, AccessibleName = "Seu nome" };
+            cNome.Controls.Add(tNome);
+            var bNome = NovoBotao(cNome, "Salvar", Botao.Estilo.Principal, cw - S(90), S(14), S(76), S(34), 9);
+            Action salva = () =>
+            {
+                var v = string.Join(" ", tNome.Text.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
+                if (v != Convert.ToString(N.ConfigEfetiva("nome_usuario") ?? "")) N.SalvarConfig("nome_usuario", v);
+                tNome.Text = v; MostraNome(); pPrincipal.Focus();
+            };
+            bNome.Click += (s2, e2) => salva();
+            tNome.KeyDown += (s2, e2) => { if (e2.KeyCode == Keys.Enter) { e2.SuppressKeyPress = true; salva(); } };
+            tNome.TextChanged += (s2, e2) => lNomeDica.Text = tNome.Text.Trim() != Convert.ToString(N.ConfigEfetiva("nome_usuario") ?? "") ? "Enter ou Salvar" : lNomeDica.Text;
+        }
         // novidades da versão
         novidades = new Cartao { Location = new Point(0, S(452)), Size = new Size(W, pPrincipal.Height - S(452)) }; pPrincipal.Controls.Add(novidades);
         lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(12), W - S(36), S(22));
@@ -579,7 +604,7 @@ partial class Janela : Form
         bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); bool ligada = cc == "local" || (cc == "auto" && pronta);
         poe(itens[3], pronta && ligada ? 0 : 1, pronta ? (ligada ? "Ligada · " + (N.Processamento() == "cpu" ? "só no processador" : N.Processamento() == "gpu" ? "na placa de vídeo" : "na placa quando livre") : "Instalada, mas desligada") : "Faltando · parte do Jarvis (≈ 4 GB)", pronta ? (ligada ? "Ver" : "Ligar") : "Instalar");
         bool lg = N.LGConfigurado(); poe(itens[4], lg ? 0 : 2, lg ? "Conectado" : "Opcional", lg ? "Ver" : "Conectar");
-        lConta.Text = itens.Count(i => i.M.Tipo == 0) + " de " + itens.Count + " prontos";
+        lConta.Text = itens.Count(i => i.M.Tipo == 0) + " de " + itens.Count + " prontos"; MostraNome();
     }
 
     /// Jarvis aberto ou dormindo: o orbe pulsa ou apaga, e o botão "Fazer o Jarvis dormir" só aparece com ele aberto.
@@ -642,7 +667,7 @@ partial class Janela : Form
     void Extras(bool instalado)
     {
         foreach (var n in new[] { navIA, navCon, navJogos, navDes, navCfg }) n.Enabled = instalado && !ocupado;
-        bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
+        bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = cNome.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
         novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();
         AtualizaHero();

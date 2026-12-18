@@ -20,6 +20,7 @@
   "modelo_local": "qwen3.5:4b",
   "minutos_ia_carregada": 30,
   "processamento": "misto",
+  "nome_usuario": "",
   "outra_ia": "placa",
   "voz_na_placa": true,
   "spotify_client_id": "",

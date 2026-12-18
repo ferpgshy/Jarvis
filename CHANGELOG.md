@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 1.0.115
+- Novo: o Jarvis te chama pelo nome de vez em quando, do jeito que um amigo falaria ("...tipo essa conversa que a gente tá tendo agora, Ana."). Coloque o nome no campo **Seu nome**, no Início do launcher. Quem decide a vez é o próprio Jarvis, não a IA: no máximo uma resposta a cada quatro, nunca seguidas, e também nas despedidas ("Falou, Ana!"). Comando ("abre o Discord") não leva nome.
+
 ## 1.0.114
 - Corrigido: o Jarvis travava (parava de responder e nem fechava sozinho) depois de abrir um jogo. O vigia da 1.0.113 mandava "solta a placa" pelo mesmo canal das falas; quando a resposta atrasava, as falas se desencontravam e tudo travava. Agora a voz da placa se fecha sozinha dentro do processo da voz, e a IA sai da placa pelo servidor dela: nada passa pelo canal das falas. Fechar a voz da placa também nunca mais prende quem pediu.
 

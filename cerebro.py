@@ -332,7 +332,8 @@ def _conversa(pedido, cfg, falar, valido):
     import queue, threading
     sem_acento = "".join(c for c in __import__("unicodedata").normalize("NFD", pedido.lower()) if c.isascii())
     if DADO_VIVO.search(sem_acento): _oferece(pedido, falar); return
-    sistema = CONVERSA_SIS
+    import nome_usuario
+    sistema = CONVERSA_SIS + ("\n" + nome_usuario.instrucao(cfg) if nome_usuario.nome(cfg) else "")
     sa = re.sub(r"[^\w\s]", " ", sem_acento).strip()
     escolha = bool(re.search(r"\w \bou\b \w", sa))  # "pizza ou hambúrguer?": uma frase de gosto e pronto (o resto virava característica inventada)
     obra = bool(re.search(r"\b(?:filme|serie|musica|cancao|livro|jogo|game|banda|artista|cantor\w*|anime|desenho|podcast|recomend\w*|indica\w*)\b", sa))
@@ -445,6 +446,9 @@ def _pensar(pedido, nivel, cfg, executar, falar, valido):
         import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
         try: _conversa(pedido, cfg, falar, valido); return
         finally: parar.set()
+    import nome_usuario  # só aqui (a conversa decide a vez do nome por conta própria): cada resposta conta uma vez só
+    sobre_nome = nome_usuario.instrucao(cfg) if nome_usuario.nome(cfg) and not VERBO_ACAO.match(sem_acento.strip()) else ""  # comando ("abre o discord") não leva nome
+    if sobre_nome: conversa = conversa.replace("Pedido: ", f"({sobre_nome})\nPedido: ", 1)
     for passo in range(6):
         if cfg["cerebro"] == "claude" and gasto()["chamadas"] >= cfg["limite_chamadas_dia"]: falar("Bati o limite de chamadas de hoje que tá na configuração."); return
         if cfg["cerebro"] == "local":  # age e fala enquanto a IA escreve

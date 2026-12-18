@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, cerebro, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
+import acoes, agente, cerebro, nome_usuario, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -274,7 +274,7 @@ def executar(acao, args, quieto=False):
         return r or "parei"
     if acao == "dormir":  # encerra só o Jarvis; o jarvis.bat fecha a janela (saída 4)
         if quieto: return "dormir só vale por regra"  # a IA não põe o Jarvis pra dormir sozinha
-        falar("Indo dormir. Até mais.")
+        falar(nome_usuario.na_frase("Indo dormir. Até mais.", nome_usuario.vez(CFG)))
         if voz: voz.desligar()
         if ilha: time.sleep(1.2)  # dá tempo da ilha mostrar
         sys.exit(4)
@@ -390,7 +390,7 @@ def _papo():
                 if sem_resposta >= 2: break
                 continue
         print("Você:", f); sem_resposta = 0
-        if encerra_papo(f): cerebro.esquece(); falar("Falou! Qualquer coisa, me chama."); break  # encerrou: a próxima conversa começa do zero
+        if encerra_papo(f): cerebro.esquece(); falar(nome_usuario.na_frase("Falou! Qualquer coisa, me chama.", nome_usuario.vez(CFG))); break  # encerrou: a próxima conversa começa do zero
         if interpretar(f, CFG["correcoes_de_fala"]): atender(f, papo=True); break  # pediu um comando: faz e sai do papo
         atender(f, papo=True)
     if ilha: ilha.ocioso(2)
@@ -418,7 +418,7 @@ def atender(frase, papo=False):
             executar(a, g)
             if a in ("volume", "ar"): ULTIMO_AJUSTE.update(acao=a, args=dict(g), quando=time.time())
         return
-    if not papo and encerra_papo(frase): falar("Falou!"); return  # "valeu", "nada", "beleza" fora do papo: não é pergunta pra IA
+    if not papo and encerra_papo(frase): falar(nome_usuario.na_frase("Falou!", nome_usuario.vez(CFG))); return  # "valeu", "nada", "beleza" fora do papo: não é pergunta pra IA
     if not papo and comandos.fragmento(frase):  # "meu Deus.", "seis vezes.", "Fiz. Cal": pedaço solto, a IA inventava assunto
         print("[ignorei] pedaço de frase sem pedido"); falar("Não entendi. Fala de novo?"); return
     if not comandos.parece_pedido(frase):  # conversa com outra pessoa que acordou ele: fica quieto em vez de a IA inventar resposta
@@ -578,7 +578,7 @@ def _aplica_ilha(attr, valor):
 # o Jarvis lê estas da CFG a cada uso; as que têm função ainda avisam quem guardou o valor na abertura.
 AO_VIVO = {
     "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None,
-    "outra_ia": None, "leituras_temp": None,
+    "outra_ia": None, "leituras_temp": None, "nome_usuario": None,
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
     "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),
