@@ -745,6 +745,7 @@ partial class Janela : Form
         else if (args.Contains("/desempenho") && N.Instalado()) AbreDesempenho();
         else if (args.Contains("/discord") && N.Instalado()) AbreDiscord();
         else if (args.Contains("/conexoes") && N.Instalado()) AbreConexoes();
+        else if (args.Contains("/spotify") && N.Instalado()) AbreSpotify();
         else if (args.Contains("/nucleo") && N.Instalado()) Mostra(pNucleo);
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
         else if (args.Contains("/atalhos") && N.Instalado()) AbreAtalhos();
@@ -900,7 +901,7 @@ partial class Janela : Form
         pSpotify = Pagina(); var W = pSpotify.Width;
         Rotulo(pSpotify, "Spotify (opcional)", 24, true, Cor.Texto, 0, S(6), W, S(48));
         Rotulo(pSpotify, "Sem configurar nada, o Jarvis já pausa, pula, mexe no volume e diz que música está tocando. Pra ele tocar a música exata que você pedir, cole aqui o Client ID do seu app do Spotify. Funciona com conta grátis; com Premium fica mais rápido.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(70));
-        var link = NovoBotao(pSpotify, "Como pegar o Client ID (2 minutos)", Botao.Estilo.Normal, 0, S(140), W, S(36), 9.5f);
+        var link = NovoBotao(pSpotify, "Como pegar o Client ID: passo a passo com prints", Botao.Estilo.Normal, 0, S(140), W, S(36), 9.5f);
         link.Click += (s, e) => Process.Start(new ProcessStartInfo("https://ei-jarvis.vercel.app/#spotify") { UseShellExecute = true });
         tCid = new TextBox { Location = new Point(0, S(196)), Size = new Size(W, S(34)), Font = Desenho.Fonte(12, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
         pSpotify.Controls.Add(tCid);
@@ -930,13 +931,14 @@ partial class Janela : Form
     void MontaDiscord()
     {
         pDiscord = Pagina(); var W = pDiscord.Width;
-        Rotulo(pDiscord, "Discord (opcional)", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pDiscord, "Discord (opcional)", 20, true, Cor.Texto, 0, 0, W - S(236), S(40));
         Rotulo(pDiscord, "Entra e sai de call, te muta, abaixa uma pessoa e diz quem está na call, sem abrir nada e até no meio do jogo.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
+        var prints = NovoBotao(pDiscord, "Passo a passo com prints", Botao.Estilo.Normal, W - S(222), S(2), S(222), S(36), 9.5f); prints.Click += (s, e) => Process.Start(new ProcessStartInfo("https://ei-jarvis.vercel.app/#discord-tutorial") { UseShellExecute = true });
         string[,] passos = {
-            { "Crie um app no site do Discord", "Clique em New Application, escreva Jarvis e confirme. É grátis e só você usa." },
-            { "Na aba OAuth2, ligue Public Client", "Na mesma aba, em Redirects, adicione http://127.0.0.1/callback e clique em Save Changes." },
-            { "Copie o Application ID", "Fica na aba General Information. É só um número: não precisa de senha nem de chave secreta." },
-            { "Cole aqui e conecte", "O Discord mostra uma janela perguntando se o Jarvis pode. Clique em Autorizar." } };
+            { "Crie um app no site do Discord", "Clique em Novo aplicativo (New Application), escreva Jarvis, marque a caixinha e clique em Criar." },
+            { "Na aba OAuth2, ligue Cliente público (Public Client)", "Clique em Adicionar Redirect, cole http://127.0.0.1/callback e clique em Salvar alterações." },
+            { "Copie o ID do aplicativo (Application ID)", "Fica na aba Informações gerais. É só um número: não precisa de senha nem de chave secreta." },
+            { "Cole aqui embaixo e clique em Conectar", "Com o Discord aberto, aparece nele uma janela perguntando se o Jarvis pode. Clique em Autorizar." } };
         for (int i = 0; i < 4; i++)
         {
             var c = new Cartao { Location = new Point(0, S(84) + i * S(76)), Size = new Size(W, S(66)) }; pDiscord.Controls.Add(c); int bw = i < 2 ? S(160) : 0;
@@ -945,8 +947,8 @@ partial class Janela : Form
             if (i == 0) { var b = NovoBotao(c, "Abrir o site", Botao.Estilo.Normal, W - S(158), S(16), S(142), S(34), 9); b.Click += (s, e) => Process.Start(new ProcessStartInfo("https://discord.com/developers/applications") { UseShellExecute = true }); }
             if (i == 1) { var b = NovoBotao(c, "Copiar endereço", Botao.Estilo.Normal, W - S(158), S(16), S(142), S(34), 9); b.Click += (s, e) => { try { Clipboard.SetText("http://127.0.0.1/callback"); b.Text = "Copiado"; } catch { } }; }
         }
-        Rotulo(pDiscord, "Application ID", 9.5f, true, Cor.Texto, S(2), S(400), W, S(20));
-        tDcId = new TextBox { Location = new Point(0, S(424)), Size = new Size(W - S(172), S(34)), Font = Desenho.Fonte(13, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, MaxLength = 24, AccessibleName = "Application ID do Discord" }; pDiscord.Controls.Add(tDcId);
+        Rotulo(pDiscord, "ID do aplicativo", 9.5f, true, Cor.Texto, S(2), S(400), W, S(20));
+        tDcId = new TextBox { Location = new Point(0, S(424)), Size = new Size(W - S(172), S(34)), Font = Desenho.Fonte(13, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, MaxLength = 24, AccessibleName = "ID do aplicativo do Discord" }; pDiscord.Controls.Add(tDcId);
         bDcLiga = NovoBotao(pDiscord, "Conectar", Botao.Estilo.Principal, W - S(160), S(420), S(160), S(40), 10.5f);
         lDc = Rotulo(pDiscord, "", 10, false, Cor.Sub, S(2), S(474), W, S(46));
         var voltar = NovoBotao(pDiscord, "Voltar", Botao.Estilo.Normal, 0, S(532), S(160), S(36), 9.5f); voltar.Click += (s, e) => AbreConexoes();
@@ -954,7 +956,7 @@ partial class Janela : Form
         bDcLiga.Click += (s, e) =>
         {
             var id = tDcId.Text.Trim();
-            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[0-9]{17,20}$")) { lDc.ForeColor = Cor.Amarelo; lDc.Text = "O Application ID é um número de 17 a 20 algarismos. Copie de novo da aba General Information."; return; }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[0-9]{17,20}$")) { lDc.ForeColor = Cor.Amarelo; lDc.Text = "O ID do aplicativo é um número de 17 a 20 algarismos. Copie de novo da aba Informações gerais."; return; }
             N.SalvarConfig("discord_client_id", id); bDcLiga.Enabled = false; lDc.ForeColor = Cor.Sub; lDc.Text = "Olhe o Discord: ele está perguntando se o Jarvis pode. Clique em Autorizar.";
             Task.Factory.StartNew(() =>
             {
@@ -1290,12 +1292,12 @@ partial class Janela : Form
         pAr = Pagina(); var W = pAr.Width;
         Rotulo(pAr, "Ar-condicionado LG", 22, true, Cor.Texto, 0, S(2), W, S(46));
         Rotulo(pAr, "Pra controlar por voz o ar que você já usa no app LG ThinQ. Uma vez só:\n" +
-            "1. Abra o site da LG e entre com a mesma conta do app ThinQ.\n" +
-            "2. Clique em ADD NEW TOKEN, marque todas as opções e CREATE TOKEN.\n" +
+            "1. Abra o site da LG, escolha Brazil no topo e entre com a conta do app ThinQ.\n" +
+            "2. Clique em CREATE NEW TOKEN, depois em SELECT ALL e em CREATE TOKEN.\n" +
             "3. Copie o token e cole aqui embaixo.", 10, false, Cor.Sub, S(2), S(54), W, S(92));
         var site = NovoBotao(pAr, "Abrir o site da LG", Botao.Estilo.Normal, 0, S(150), S(200), S(34), 9.5f);
         site.Click += (s, e) => Process.Start(new ProcessStartInfo("https://connect-pat.lgthinq.com") { UseShellExecute = true });
-        var tut = NovoBotao(pAr, "Passo a passo no site", Botao.Estilo.Normal, S(210), S(150), S(220), S(34), 9.5f);
+        var tut = NovoBotao(pAr, "Passo a passo com prints", Botao.Estilo.Normal, S(210), S(150), S(220), S(34), 9.5f);
         tut.Click += (s, e) => Process.Start(new ProcessStartInfo("https://ei-jarvis.vercel.app/#ar") { UseShellExecute = true });
         Rotulo(pAr, "Token da LG", 10, false, Cor.Texto, S(2), S(200), W, S(22));
         tToken = new TextBox { Location = new Point(0, S(224)), Size = new Size(W, S(30)), Font = Desenho.Fonte(10.5f, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };

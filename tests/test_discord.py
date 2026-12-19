@@ -61,6 +61,11 @@ class Call(Base):
         s.assertEqual(d.comando(CFG, "entrar", "live"), "Entrei na 🔴 LIVE."); s.assertTrue(s.ult("SELECT_VOICE_CHANNEL")["force"])
         s.assertEqual(d.comando(CFG, "sair"), "Saí da 🔴 LIVE."); s.assertIsNone(s.ult("SELECT_VOICE_CHANNEL")["channel_id"])
         s.assertEqual(d.comando(CFG, "sair"), "Você não está em nenhuma call.")
+    def test_cartao_espera_voce_aparecer_e_guarda_o_servidor(s):
+        todos = s.f.gente; s.f.gente = []  # o Discord responde "entrou" antes de pôr você na lista
+        threading.Timer(0.25, lambda: setattr(s.f, "gente", todos)).start()
+        d.comando(CFG, "entrar", "casa", "the shy"); s.assertEqual([p["nome"] for p in d.CARTAO["gente"]][-1], "Dono"); s.assertEqual(d.CARTAO["servidor"], "The shy")
+        d.comando(CFG, "mudo", valor=True); s.assertEqual(d.CARTAO["servidor"], "The shy")
     def test_call_que_nao_existe(s):
         s.assertEqual(d.comando(CFG, "entrar", "churrasco"), "Não achei a call churrasco."); s.assertNotIn("SELECT_VOICE_CHANNEL", [c for c, _ in s.f.pedidos])
     def test_canal_de_texto_nao_conta(s): s.assertIn("Não achei", d.comando(CFG, "entrar", "chat geral"))

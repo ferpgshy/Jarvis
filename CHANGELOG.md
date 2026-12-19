@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 2.2.0
+- Discord testado numa call de verdade: entrar, ver quem está, mutar, desmutar e sair, sem abrir nada na tela. O passo a passo agora tem prints com setas, no site e no botão "Passo a passo com prints" do launcher.
+- Tutoriais do Spotify e do ar-condicionado LG refeitos, com print de cada tela.
+- Site novo: a barra do topo virou a ilha, e o Spotify e o Discord ganharam um canto cada um, com a ilha funcionando pra testar.
+- "Manda mensagem pro Léo dizendo que já vou", "avisa a Maria que cheguei" e dezenas de outros jeitos funcionam sem dizer o app: o Jarvis pergunta se é no Discord ou no WhatsApp. Se faltar a pessoa ou o recado, ele pergunta também.
+- Corrigido: a IA dizia "Mandei pra ele" sem ter mandado nada. Ela nunca manda mensagem, e agora também não pode dizer que mandou.
+- Corrigido: o recado perdia o "agora" do fim ("vou sair agora" virava "vou sair"), e o cartão da call aparecia vazio logo depois de entrar.
+
 ## 2.1.9
 - Ilha nova pro Spotify: a cor sai da capa, as barras seguem o som de verdade, com progresso, coração e volume. "Toca minhas curtidas" agora mostra a capa.
 - "Inicia do zero as músicas curtidas" e dezenas de outros jeitos de pedir tocam as curtidas da primeira, em ordem. Antes abria um site ou tocava a playlist de outra pessoa.

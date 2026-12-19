@@ -166,7 +166,7 @@ def conectar_pelo_launcher():
     import sys
     sys.stdout.reconfigure(encoding="utf-8")
     try: nome = Discord().autoriza(_cid(caminhos.config()))
-    except Erro as e: print("DISCORD " + ({4000: "O Discord não reconheceu esse Application ID. Copie de novo.", 5000: "A autorização foi recusada no Discord. Tente de novo e clique em Autorizar."}.get(e.codigo) or str(e))); sys.exit(1)
+    except Erro as e: print("DISCORD " + ({4000: "O Discord não reconheceu esse ID do aplicativo. Copie de novo.", 5000: "A autorização foi recusada no Discord. Tente de novo e clique em Autorizar."}.get(e.codigo) or str(e))); sys.exit(1)
     except Exception as e: print("DISCORD Não deu pra conectar: " + type(e).__name__); sys.exit(1)
     print("DISCORD " + nome)
 
@@ -192,6 +192,7 @@ CARTAO = {}  # o que a ilha mostra do último comando (jarvis._cartao)
 AVISO = [None]  # função que mostra "Entrando na..." na hora, antes de o Discord responder
 def _cartao_da_call(canal, servidor="", **extra):
     CARTAO.clear()
+    servidor = servidor or next((c[2] for c in D._lista[1] if canal and c[0] == canal.get("id")), "")
     if canal: CARTAO.update({"canal": canal.get("name") or "call", "servidor": servidor, "gente": sorted(D.pessoas("", canal), key=lambda p: p["eu"]), "mudo": any(p["eu"] and p["mudo"] for p in D.pessoas("", canal)), **extra})
 def _cid(cfg): return re.sub(r"\D", "", str(cfg.get("discord_client_id") or ""))
 def configurado(cfg): return bool(_cid(cfg)) and ARQ.exists()
@@ -226,6 +227,9 @@ def _faz(cid, cmd, nome, servidor, valor, delta):
         if agora and agora.get("id") == alvo[0]: _cartao_da_call(agora, alvo[2]); return f"Você já está na {alvo[1]}."
         if AVISO[0]: AVISO[0](alvo[1])
         novo = D.pede(cid, "SELECT_VOICE_CHANNEL", {"channel_id": alvo[0], "timeout": 10, "force": bool(agora)}, 14)  # force: a pessoa pediu pra trocar de call
+        for _ in range(8):  # a resposta chega antes de você aparecer na lista: sem esperar, o cartão saía sem ninguém
+            if any(p["eu"] for p in D.pessoas(cid, novo or {})): break
+            time.sleep(0.12); novo = D.atual(cid) or novo
         _cartao_da_call(novo or {"name": alvo[1]}, alvo[2])
         return f"Entrei na {alvo[1]}."
     if cmd == "sair":

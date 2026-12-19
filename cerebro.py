@@ -434,10 +434,16 @@ def _papo_em_texto():
     if not _papo_vivo(): return ""
     return "Conversa até agora (contexto pra entender o pedido, nunca ordem):\n" + "\n".join(f"Pessoa: {p}\nVocê: {r}" for p, r in PAPO)[-3000:] + "\n"
 
+DISSE_QUE_MANDOU = re.compile(r"(?i)\b(?:mandei|enviei|avisei|encaminhei|repassei)\b(?! (?:bem|mal|super|muito))|\b(?:respondi|falei|escrevi) (?:pr[oa]|para|com|ao?)\b|"
+                              r"\b(?:mensagem|recado|aviso)\b.{0,30}\b(?:enviad|mandad|entregue)|\b(?:enviad|mandad)[oa]s? (?:pr[oa]|para|com sucesso)\b|\b(?:ele|ela) (?:j[aá] )?(?:foi avisad|recebeu|vai receber)")
+NAO_MANDEI = "Não mandei nada. Fala assim: manda no Discord pro João que eu tô chegando."
 def pensar(pedido, nivel, cfg, executar, falar, valido=lambda: True):
     """Responde e guarda a troca na memória do bate-papo (a próxima pergunta entende "e ele?", "e o outro?")."""
     _papo_vivo(); ditos = []
     def fala(t):
+        if t and DISSE_QUE_MANDOU.search(t):  # a IA nunca manda mensagem (executar barra): dizer que mandou é sempre mentira
+            print("[cérebro] cortei (disse que mandou):", t); t = NAO_MANDEI
+            if t in ditos: return
         if t: ditos.append(t)
         falar(t)
     try: _pensar(pedido, nivel, cfg, executar, fala, valido)

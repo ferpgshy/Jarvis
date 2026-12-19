@@ -35,6 +35,19 @@ def _focado_uia():
         return (e.CurrentName or ""), e.CurrentControlType
     except Exception: return "", 0
 
+def completa(app, nome, texto, perguntar):
+    """Pergunta só o que faltou: pra quem, o quê e em qual app. None = a pessoa não respondeu ou desistiu."""
+    for falta, p in ((nome, "Pra quem?"), (texto, "O que eu escrevo?"), (app, "No Discord ou no WhatsApp?")):
+        if falta: continue
+        r = (perguntar(p) or "").strip(" .!,")
+        if not r or re.fullmatch(r"(?:nao|nada|esquece|cancela|deixa|deixa pra la|ninguem)(?: .*)?", _n(r)): return None
+        if p.startswith("Pra"): nome = re.sub(r"(?i)^(?:(?:pro|pra|para|ao)\s+)?(?:(?:o|a)\s+)?", "", r)
+        elif p.startswith("O que"): texto = re.sub(r"(?i)^(?:escreve|diz|fala|manda)\s+(?:que\s+)?", "", r)
+        else:
+            app = "discord" if re.search(r"disc|dis cord", _n(r)) else "whatsapp" if re.search(r"zap|whats|uats|wpp", _n(r)) else ""
+            if not app: return None
+    return app, nome, texto
+
 def enviar(app, nome, texto, confirmar, em_jogo, janelas, digitar, tecla, espera=0.9):
     if em_jogo(): return "Tem jogo na tela. Mensagem só fora do jogo, porque eu teria que mexer no teclado."
     if not nome or not texto: return "Fala pra quem e o quê. Por exemplo: manda no Discord pro João, tô chegando."
@@ -72,9 +85,30 @@ def enviar(app, nome, texto, confirmar, em_jogo, janelas, digitar, tecla, espera
 
 APP_RE = r"\b(?:n[oa]|pelo|pela|via|no meu|lá no)\s+(discord|whatsapp|whats app|whats|zap zap|zapzap|zap|wpp|uats|uatsap)\b"
 PARA = r"(?:pro|pra|para o|para a|para|ao)"
+# sem dizer o app ("manda mensagem pro Pedro dizendo que..."): o Jarvis pergunta qual. Só com jeito claro de mensagem e um nome que seja de gente.
+NAO_GENTE = re.compile(r"\b(?:mim|me|nos|gente|ele|ela|eles|elas|voce|vc|ia|claude|codex|copilot|antigravity|chatgpt|gpt|gemini|google|youtube|spotify|steam|netflix|jarvis|pc|computador|note|notebook|lixeira|lixo|"
+                       r"tela|monitor|janela|aba|lado|esquerda|direita|tras|frente|baixo|cima|pasta|area|nuvem|drive|downloads?|impressora|tv|musica|tudo|todos|isso|isto|call|chamada|jogo|ar|cada|amanha|hoje|depois|"
+                       r"agora|daqui|quando|email|fila|playlist|site|navegador|volume|som|horas?|minutos?|segundos?|dia|sempre|casa|banho|cama)\b|\d")
+NAO_RECADO = re.compile(r"\b(?:prints?|arquivos?|fotos?|videos?|musicas?|audios?|links?|email|e-mail|codigo|script|planilha|documento|pdf|pasta|janela|texto|toque|jogo|timer|alarme|sinal)\b")
+def sem_app(t):
+    s = re.sub(r"^(?:jarvis )?(?:(?:eu )?(?:quero|queria|preciso|vou)(?: que voce)? )?", "", t).strip(); m = None
+    R = r"(?:(?:uma?|essa|outra) )?(?:mensagem|mensagi|msg|recado)"; DIZ = r"(?:dizendo|falando|escrevendo|avisando|perguntando se|perguntando|com o texto|que diga|que|se)"; P = r"(?:pro|pra|para o|para a|para|ao|no nome d[oa])"
+    if re.search(r" perguntando se .+[^?]$", s): s += "?"
+    for p in (rf"(?:mand|envi|escrev|deix|pass)\w* {R} {P} (?P<c>.+?) {DIZ} (?P<t>.+)", rf"(?:mand|envi|escrev|deix|pass)\w* {R}(?: {P} (?P<c>\S+(?: \S+)?))?", rf"(?:mand|envi|escrev|deix|pass)\w* {R} {DIZ} (?P<t>.+) {P} (?P<c>\S+)", rf"(?:mand|envi|escrev|deix|pass)\w* {R} {P} (?P<c>\S+) (?P<t>.+)",
+              rf"(?:mand|envi|escrev)\w* {P} (?P<c>.+?) {DIZ} (?P<t>.+)", rf"(?:avis|fal|diz|dig|cont|pergunt|respond)\w* {P} (?P<c>.+?) {DIZ} (?P<t>.+)", rf"(?:avis|respond)\w* (?:o |a )?(?P<c>.+?) {DIZ} (?P<t>.+)",
+              rf"(?:pro|pra|ao) (?P<c>\S+) (?:que|se) (?P<t>.+)", rf"(?:mand|envi)\w* (?:um|uma) (?P<t>.+?) {P} (?P<c>\S+(?: \S+)?)"):
+        m = re.fullmatch(p, s)
+        if m: break
+    if not m: return None
+    g = m.groupdict(); c = re.sub(r"^(?:o|a|meu|minha) ", "", (g.get("c") or "").strip()); txt = re.sub(r"^que ", "", (g.get("t") or "").strip())
+    if c and (len(c.split()) > 3 or NAO_GENTE.search(c)): return None
+    if not re.search(r"\b(?:mensagem|mensagi|msg|recado)\b", s) and NAO_RECADO.search(txt.split(" pra ")[0] if p.startswith("(?:mand|envi)\\w* (?:um") else ""): return None
+    if txt and s.startswith("pergunt") and not txt.endswith("?"): txt += "?"
+    return ("mensagem", {"app": "", "nome": c, "texto": txt})
+
 def regra(t):
     m = re.search(APP_RE, t)
-    if not m: return None
+    if not m: return sem_app(t)
     app = "discord" if m.group(1) == "discord" else "whatsapp"
     s = re.sub(r"\s+", " ", (t[:m.start()] + " " + t[m.end():])).strip()
     s = re.sub(r"^(?:jarvis\s+)?", "", s)

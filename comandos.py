@@ -409,6 +409,7 @@ def interpretar(texto, correcoes=None):
     for a, args in r:
         for k in CAMPOS_FALADOS:  # anotação e mensagem guardam do jeito que você falou (João, Jarvis); o resto vai em minúsculas
             if isinstance(args.get(k), str) and args[k]: args[k] = _com_acento(args[k], texto, manter=a in ("nota", "mensagem"))
+        if a == "mensagem" and args.get("texto") and re.search(re.escape(args["texto"].rstrip("?")) + r"\W+agora\W*$", texto, re.I): args["texto"] += " agora"  # "vou sair agora": a limpeza da enrolação comia o "agora" do recado
     return r
 
 def _interpretar(texto, correcoes=None):

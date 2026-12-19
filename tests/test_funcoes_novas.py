@@ -43,7 +43,7 @@ class Regras(unittest.TestCase):
         "pergunta pro João no WhatsApp se ele vem hoje": ("mensagem", {"app": "whatsapp", "nome": "João", "texto": "ele vem hoje?"}),
         # o que não pode mudar
         "volta pra anterior": ("midia", {}), "coloca a anterior": ("midia", {}), "abre o discord": ("abrir", {"nome": "discord"}), "como tá o pc": ("status_pc", {}),
-        "copia o link": None, "fala pro joão que eu já vou": None,
+        "copia o link": None, "fala pro joão que eu já vou": ("mensagem", {"app": "", "nome": "joão", "texto": "eu já vou"}),
     }
     def test_frases(s):
         for f, e in s.CASOS.items():

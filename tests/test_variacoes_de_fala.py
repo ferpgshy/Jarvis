@@ -2,7 +2,7 @@
 import os, pathlib, sys, unittest
 from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import comandos, discord_local
+import comandos, discord_local, mensagem
 
 E = lambda n="", sv="": ("discord", {"cmd": "entrar", "nome": n, "servidor": sv})
 D = lambda c, **k: ("discord", {"cmd": c, **k})
@@ -64,6 +64,44 @@ class Variacoes(unittest.TestCase):
     def test_nao_rouba(s):
         for f in frases(NAO_E_DISCORD): r = comandos.interpretar(f); s.assertNotEqual(r and r[0][0], "discord", f)
         for f in frases(NAO_E_DO_ZERO): r = comandos.interpretar(f); s.assertFalse(r and r[0][1].get("do_zero"), f)
+
+class MensagemSemDizerOApp(unittest.TestCase):
+    """"Manda mensagem pro Léo dizendo que..." sem falar o app caía na IA, que dizia "Mandei pra ele" sem mandar nada."""
+    SIM = """manda mensagem pro Léo dizendo que eu vou sair agora e tô de noite pra jogar|manda mensagem pro Bia.|manda uma mensagem pra Maria falando que eu já vou|envia uma mensagem para o Pedro dizendo que tô chegando|mandar mensagem pro Pedro que eu já vou|manda msg pro Pedro que já vou|manda um recado pro Pedro dizendo que vou atrasar
+manda pro Pedro que eu já vou|avisa o Pedro que eu vou atrasar|avisa pro Pedro que eu vou atrasar|avisa a Maria que eu cheguei|avise o Pedro que eu vou atrasar|fala pro Pedro que eu vou atrasar|diz pro Pedro que eu já vou|diga pro Pedro que eu já vou|pergunta pro Pedro se ele vem hoje|pergunte pra Maria se ela vem hoje
+manda um oi pro Pedro|manda um bom dia pra Maria|manda um beijo pra Maria|responde o Pedro dizendo beleza|responde pro Pedro que sim|escreve uma mensagem pro Pedro dizendo que tô indo|escreve pro Pedro que eu tô indo|quero mandar uma mensagem pro Pedro|quero mandar uma mensagem pro Pedro dizendo que tô indo
+manda uma mensagem|mandar mensagem|envia mensagem pro Pedro|mano manda mensagem pro Pedro dizendo que já vou|você pode mandar mensagem pro Pedro dizendo que já vou|Jarvis, manda mensagem pro Pedro dizendo que já vou|manda mensagem pro meu pai dizendo que cheguei|manda mensagem pro João Pedro dizendo que cheguei|por favor manda mensagem pro Pedro dizendo que cheguei|manda uma mensagem dizendo que já vou pro Pedro|deixa um recado pro Pedro dizendo que liguei|conta pro Pedro que eu passei|manda mensagem pra minha mãe que eu cheguei|manda mensagem pro Pedro perguntando se ele vem"""
+    NAO = """me avisa em 10 minutos|me avisa quando der 5 horas|fala pra mim que horas são|me diz que horas são|manda o Claude organizar os downloads|manda o Codex criar um script que renomeia as fotos|pede pro Claude organizar os downloads|manda isso pra lixeira|manda essa janela pro outro monitor|pergunta pro Google se vai chover|manda um print|tira um print
+para a música que tá tocando|para tudo que tá tocando|escreve um texto|escreve bom dia pessoal|anota que eu tenho que ligar pro João|me lembra de mandar mensagem pro João às 5|me lembra de ligar pro João|toca a música manda um oi|avisa quando terminar|o que é um recado|quem inventou a mensagem de texto|deixa o Spotify em 30|deixa o ar em 22|passa essa música|passa pra próxima|responde uma coisa|responde rápido quanto é 2 mais 2|conta uma piada pra mim|conta uma história pra gente|fala pra mim que dia é hoje|diz pra mim se vai chover|manda ver|manda bala|manda a ver|manda a IA descobrir por que o PC tá lento|abre o Discord|entra na call casa|fala que nem o Mickey|avisa que eu cheguei"""
+    def test_vira_mensagem_e_o_jarvis_pergunta_o_app(s):
+        for f in s.SIM.replace("\n", "|").split("|"):
+            with s.subTest(f):
+                r = comandos.interpretar(f); s.assertTrue(r and r[0][0] == "mensagem", r); s.assertEqual(r[0][1]["app"], "")
+    def test_parecidas_que_nao_sao_mensagem(s):
+        for f in s.NAO.replace("\n", "|").split("|"):
+            with s.subTest(f): r = comandos.interpretar(f); s.assertFalse(r and r[0][0] == "mensagem", r)
+    def test_separa_pessoa_e_texto(s):
+        for f, n, t in (("manda mensagem pro Léo dizendo que eu vou sair agora", "Léo", "eu vou sair agora"), ("pergunta pro Pedro se ele vem hoje", "Pedro", "ele vem hoje?"), ("manda um bom dia pra Maria", "Maria", "bom dia"),
+                        ("quero mandar uma mensagem pro Pedro", "Pedro", ""), ("manda uma mensagem", "", ""), ("manda uma mensagem dizendo que já vou pro Pedro", "Pedro", "já vou")):
+            with s.subTest(f): s.assertEqual(comandos.interpretar(f)[0][1], {"app": "", "nome": n, "texto": t})
+    def test_pergunta_so_o_que_faltou(s):
+        def roda(quem, *respostas):
+            feitas, fila = [], list(respostas); r = mensagem.completa(*quem, lambda p: feitas.append(p) or fila.pop(0)); return r, feitas
+        s.assertEqual(roda(("", "Léo", "oi"), "No Discord."), (("discord", "Léo", "oi"), ["No Discord ou no WhatsApp?"]))
+        s.assertEqual(roda(("", "", ""), "Pro Léo.", "Diz que eu já vou", "no zap"), (("whatsapp", "Léo", "eu já vou"), ["Pra quem?", "O que eu escrevo?", "No Discord ou no WhatsApp?"]))
+        for resposta in ("", "deixa pra lá", "não", "sei lá"): s.assertIsNone(roda(("", "Léo", "oi"), resposta)[0])
+
+
+class IaNaoDizQueMandou(unittest.TestCase):
+    def test_corta_a_mentira(s):
+        import cerebro
+        for f in ("Mandei pra ele.", "Já mandei!", "Mensagem enviada com sucesso.", "Avisei o Léo.", "Enviei a mensagem pra Maria.", "Sua mensagem foi enviada.", "Recado mandado pra ela.", "Pronto, ele já foi avisado.", "Falei pro Léo que você vai sair."):
+            with s.subTest(f):
+                ditos = []
+                with mock.patch.object(cerebro, "_pensar", lambda p, n, c, e, falar, v: (falar(f), falar(f))): cerebro.pensar("x", 1, {}, None, ditos.append)
+                s.assertEqual(ditos, [cerebro.NAO_MANDEI])
+        for f in ("Pizza, sem dúvida.", "Mandei bem nessa, hein?", "O correio entregava cartas a cavalo.", "Você pode mandar pelo Discord.", "Fala com ele amanhã."):
+            with s.subTest(f): s.assertFalse(cerebro.DISSE_QUE_MANDOU.search(f))
 
 
 if __name__ == "__main__": unittest.main()

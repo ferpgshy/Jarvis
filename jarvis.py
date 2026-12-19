@@ -307,16 +307,21 @@ def escutar(pre=None, confirmacao=False, espera=None, grava=None):
         if t and interpretar(t, CFG["correcoes_de_fala"]): return t
     return sem or com
 
-def confirmar(pergunta):
-    if not _valido(): return False
+def perguntar(pergunta):
+    """Pergunta em voz alta e devolve o que a pessoa respondeu, do jeito que foi falado ("" = nada)."""
+    if not _valido(): return ""
     CONFIRMANDO.set()  # o laço principal para de ler o microfone: a resposta é toda desta pergunta
     try:
         falar(pergunta)
         if not TEXTO: esvaziar(); muta_call(True); bip()
-        try: r = norm(escutar(confirmacao=True))
+        try: r = escutar(confirmacao=True) or ""
         finally: muta_call(False)  # a call não ouve o "sim"/"não"
     finally: CONFIRMANDO.clear()
-    print("Você:", r)
+    print("Você:", r); return r
+
+def confirmar(pergunta):
+    if not _valido(): return False
+    r = norm(perguntar(pergunta))
     return bool(re.search(r"\b(?:sim|confirm\w*|pode|manda|isso|claro|com certeza|vai)\b", r)) and not re.search(r"\b(?:nao|cancel\w*|para|deixa)\b", r)
 
 def executar(acao, args, quieto=False):
@@ -353,8 +358,10 @@ def executar(acao, args, quieto=False):
         return ditar()
     if acao == "mensagem":
         if quieto: return "mensagem só vale por pedido de voz"  # a IA nunca manda mensagem sozinha
-        CONTEXTO.update(acao=acao, args=args)
-        r = mensagem.enviar(args.get("app", "discord"), args.get("nome", ""), args.get("texto", ""), confirmar, acoes.em_jogo, acoes.janelas, acoes.digitar, acoes.tecla)
+        CONTEXTO.update(acao=acao, args=args); quem = (args.get("app", "discord"), args.get("nome", ""), args.get("texto", ""))
+        if not all(quem) and not acoes.em_jogo(): quem = mensagem.completa(*quem, perguntar)
+        if not quem: falar("Beleza, não mandei nada."); return "desistiu"
+        r = mensagem.enviar(*(quem[0] or "discord", *quem[1:]), confirmar, acoes.em_jogo, acoes.janelas, acoes.digitar, acoes.tecla)
         falar(r); return r
     if acao == "reuniao" and not quieto: CONTEXTO.update(acao=acao, args=args); falar("Criando a reunião.")  # leva uns segundos: avisa já, em vez de ficar calado
     if acao == "calcular":  # a IA monta a conta, aqui calcula com precisão e fala (mesmo vindo da IA: é a resposta)

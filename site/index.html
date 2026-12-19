@@ -5,16 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jarvis · assistente de voz para Windows</title>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><meta name="theme-color" content="#0b0b0d">
-<meta name="description" content="Jarvis: assistente de voz em português que controla o seu PC. Roda local, leve e sem placa de vídeo.">
+<meta name="description" content="Jarvis: assistente de voz em português que controla o seu PC. Roda no seu computador, com Spotify e call do Discord por voz.">
 <style>
 :root{--bg:#0b0b0d;--card:#141418;--linha:#26262c;--txt:#f5f5f7;--sub:#a1a1aa;--ciano:#22d3ee;--azul:#3b82f6;--verde:#30d158}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.6}
 a{color:var(--ciano)}
 .wrap{width:min(1800px,95vw);margin:0 auto}
-nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
-nav b{font-size:18px;letter-spacing:.5px}nav a{color:var(--sub);text-decoration:none;margin-left:22px;font-size:15px}nav a:hover{color:var(--txt)}
-.hero{min-height:calc(88vh - 70px);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.45fr);gap:4vw;align-items:center;padding:10px 0 50px}
+.hero{min-height:88vh;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.45fr);gap:4vw;align-items:center;padding:84px 0 50px}
 .hero .lead{margin:0 0 38px}
 .demo{position:relative;aspect-ratio:16/9;border-radius:clamp(14px,1.4vw,26px);overflow:hidden;font-size:clamp(11px,1.05vw,20px);border:1px solid #232a34;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
  background:radial-gradient(60% 75% at 62% 58%,#3b6fd8 0%,#1d47a8 28%,transparent 62%),radial-gradient(45% 55% at 38% 70%,#5aa0f0 0%,transparent 60%),radial-gradient(120% 90% at 50% 110%,#0a2a6b 0%,#061533 55%,#030a1c 100%)}
@@ -45,7 +43,7 @@ nav b{font-size:18px;letter-spacing:.5px}nav a{color:var(--sub);text-decoration:
 .notch span{font-size:14px;font-weight:600}
 .bars{display:flex;gap:3px;align-items:center;height:20px}.bars i{width:3px;border-radius:2px;background:var(--ciano);animation:o .5s ease-in-out infinite alternate}
 @keyframes o{from{height:5px}to{height:18px}}
-h1{font-size:clamp(42px,5vw,96px);line-height:1.03;margin:0 0 22px;letter-spacing:-2px}
+h1{font-size:clamp(26px,11.2cqi,96px);line-height:1.06;margin:0 0 22px;letter-spacing:-2px}
 .lead{font-size:clamp(17px,1.5vw,23px);color:var(--sub);max-width:820px;margin:0 auto 38px}
 .btn{display:inline-flex;align-items:center;gap:10px;background:var(--txt);color:#000;text-decoration:none;font-weight:600;padding:14px 26px;border-radius:12px;font-size:17px}
 .btn:hover{background:#fff}
@@ -164,11 +162,11 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 .tela .wj,.tela .task{transition:opacity .6s,transform .6s}
 .jogo .mira{position:absolute;left:50%;top:50%;width:1.6em;height:1.6em;transform:translate(-50%,-50%)}
 .jogo .mira::before,.jogo .mira::after{content:"";position:absolute;background:#7fff9a;left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%)}.jogo .mira::after{top:50%;left:0;right:0;bottom:auto;height:2px;width:auto;transform:translateY(-50%)}
-.jogo .hud{position:absolute;left:4%;bottom:6%;display:flex;gap:.4em;align-items:flex-end}.jogo .hud i{display:block;width:9em;height:.6em;border-radius:.3em;background:linear-gradient(90deg,#7fff9a 72%,#ffffff22 72%)}
-.jogo .hud b{color:#fff;font-size:1.4em;font-weight:700;line-height:1}
+.jogo .vida{position:absolute;left:4%;bottom:6%;display:flex;gap:.4em;align-items:flex-end}.jogo .vida i{display:block;width:9em;height:.6em;border-radius:.3em;background:linear-gradient(90deg,#7fff9a 72%,#ffffff22 72%)}
+.jogo .vida b{color:#fff;font-size:1.4em;font-weight:700;line-height:1}
 .jogo .tag{position:absolute;right:4%;top:6%;font-size:.7em;color:#fff9;border:1px solid #fff3;border-radius:.4em;padding:.2em .6em}
 .tela .wj .corpo pre{margin:.8em .9em;font:.62em/1.6 Consolas,monospace;color:#9fe6a0;white-space:pre-wrap}
-@media(max-width:1000px){#dia .dia{grid-template-columns:1fr}.palco-dia{top:8px;z-index:2;order:-1}.momento{min-height:48vh}}
+@media(max-width:1000px){#dia .dia{grid-template-columns:1fr}.palco-dia{top:62px;z-index:2;order:-1}.momento{min-height:48vh}}
 #valorant .vava{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:4vw;align-items:start}@media(max-width:1000px){#valorant .vava{grid-template-columns:1fr}}
 #valorant .foto{width:100%;height:auto;border-radius:18px;border:1px solid var(--linha);background:#0b0b0d}
 #valorant .selo{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#ff4655;border:1px solid #ff465566;border-radius:999px;padding:3px 10px;margin-bottom:14px}
@@ -176,7 +174,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 #valorant .fases i{width:10px;height:10px;border-radius:50%;display:inline-block}#valorant .fases b{color:var(--txt);font-weight:600}
 #valorant .fatos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}#valorant .fatos .card{padding:18px 20px}#valorant .fatos h3{font-size:16px;margin:0 0 4px}#valorant .fatos p{margin:0;font-size:14px}
 #valorant .aviso{border-left:3px solid #ff4655;padding:8px 14px;color:var(--sub);font-size:14px;margin-top:18px}
-#launcher .lan{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:4vw;align-items:center}
+#launcher .lan{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:4vw;align-items:center}
 @media(max-width:1000px){#launcher .lan{grid-template-columns:1fr}}
 .foto{border-radius:20px;border:1px solid #2a2f38;box-shadow:0 30px 80px #000a,0 0 0 1px #ffffff08;width:100%;height:auto;display:block;transform:perspective(1600px) rotateY(-7deg) rotateX(3deg);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 .foto:hover{transform:none}
@@ -184,17 +182,18 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 #cv-nucleo{cursor:grab}#cv-nucleo:active{cursor:grabbing}
 @media(prefers-reduced-motion:reduce){body::before,h1 .brilha{animation:none}.foto{transform:none}}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.etapa,.ilhad .spin,.ilhad .pens,.orb,.bars i,.notch{animation:none}}
-@media(max-width:640px){.passos{grid-template-columns:1fr}.passo{padding-left:64px}h1{font-size:38px}.lead{font-size:17px}nav a{margin-left:12px}}
+@media(max-width:640px){.passos{grid-template-columns:1fr}.passo{padding-left:64px}.lead{font-size:17px}}
 </style>
+<link rel="stylesheet" href="hud.css">
 </head>
 <body>
 <div class="wrap">
-<nav><b>Jarvis</b><div><a href="#dia">Um dia</a><a href="#nucleo">Núcleo</a><a href="#comandos">Comandos</a><a href="#valorant">Valorant</a><a href="#launcher">Launcher</a><a href="#desempenho">Desempenho</a><a href="#como">Como funciona</a><a href="#ajuda">Ajuda</a></div></nav>
+<nav class="barra" id="barra" aria-label="Seções da página"><a class="marca" href="#topo"><i class="orb"></i><b>Jarvis</b></a><button class="aqui" id="aqui" type="button" aria-expanded="false" aria-controls="barra-links"><span id="aqui-nome">Início</span><svg viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="links" id="barra-links"><i class="pilula"></i><a href="#dia">Um dia</a><a href="#nucleo">Núcleo</a><a href="#desempenho">Desempenho</a><a href="#comandos">Comandos</a><a href="#musica" data-cor="#1ed760">Spotify</a><a href="#discord" data-cor="#949cf7">Discord</a><a href="#valorant" data-cor="#ff5c69">Valorant</a><a href="#como">Como funciona</a><a href="#launcher">Launcher</a><a href="#ajuda">Ajuda</a></div><a class="baixar" href="https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe">Baixar</a><i class="fio"></i></nav>
 
 <header class="hero" id="topo">
   <div>
-    <h1 aria-label='Fala "Ei Jarvis", "Eaê Jarvis", "Olá Jarvis" ou "Fala Jarvis". O seu PC obedece.'><span aria-hidden="true">Fala "<span class="chama" id="chama">Ei Jarvis</span>".</span><br><span class="brilha" aria-hidden="true">O seu PC obedece.</span></h1>
-    <p class="lead">Assistente de voz em português que controla o seu PC inteiro: abre programas, organiza janelas, procura vídeos e sites, cuida do volume e da música, marca timer, alarme e cronômetro, anota, escreve por ditado, manda mensagem, mostra FPS e temperatura, diz o clima e responde perguntas. Roda no seu computador, leve e sem usar a placa de vídeo.</p>
+    <h1 aria-label='Fala "Ei Jarvis", "Eaê Jarvis", "Olá Jarvis" ou "Fala Jarvis". O seu PC obedece.'><span class="linha" aria-hidden="true">Fala “<span class="chama" id="chama">Ei Jarvis</span>”.</span><span class="linha brilha" aria-hidden="true">O seu PC obedece.</span></h1>
+    <p class="lead">Assistente de voz em português que controla o seu PC inteiro: abre programas, organiza janelas, procura vídeos e sites, cuida do volume e da música, marca timer, alarme e cronômetro, anota, escreve por ditado, entra na call do Discord, manda mensagem, mostra FPS e temperatura, diz o clima e responde perguntas. Roda no seu computador e, com jogo aberto, deixa a placa de vídeo livre.</p>
     <a class="btn" href="https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe">Baixar para Windows</a>
     <p class="mini">Windows 10 ou 11 · um arquivo só · instala sem precisar de administrador</p>
   </div>
@@ -216,7 +215,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
   <div class="num"><b data-alvo="15">15</b><span>tipos de tarefa, do clipe ao ar-condicionado</span></div>
   <div class="num"><b data-alvo="36733">36.733</b><span>jeitos de pedir testados, com enrolação, gíria e inglês misturado</span></div>
   <div class="num"><b>~0,4 s</b><span>do fim da sua fala até ele fazer um comando curto</span></div>
-  <div class="num"><b>0 MB</b><span>de placa de vídeo usada</span></div>
+  <div class="num"><b>0 MB</b><span>de placa de vídeo com um jogo aberto, no modo padrão</span></div>
 </div>
 
 <section id="dia">
@@ -225,14 +224,14 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
   <div class="dia">
     <div class="momentos">
       <div class="momento" data-m="0"><span class="h">08:00 · manhã</span><h3>“Bom dia Jarvis, como tá o tempo?”</h3><p>Clima da sua cidade na hora, sem abrir nada. A ilha mostra o ícone e a temperatura.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
-      <div class="momento" data-m="1"><span class="h">10:30 · foco</span><h3>“Toca Numb”</h3><p>Música exata no Spotify, com a capa na ilha. Se o nome não for música nem artista, ele procura a playlist.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
+      <div class="momento" data-m="1"><span class="h">10:30 · foco</span><h3>“Toca Numb”</h3><p>A música exata no Spotify. A ilha pega a cor da capa, as barras seguem o som e o progresso anda junto.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
       <div class="momento" data-m="2"><span class="h">15:00 · em jogo</span><h3>“Clipa isso”</h3><p>Em tela cheia, a ilha aparece por cima e ele aperta o atalho do Medal, NVIDIA, AMD ou Xbox. Sem tirar o foco do jogo.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
       <div class="momento" data-m="3"><span class="h">18:00 · tarefa</span><h3>“Pede pro Claude organizar os Downloads”</h3><p>Ele passa pra IA que executa com a sua conta, mostra o plano, só faz depois do seu “sim” e avisa quando termina.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
       <div class="momento" data-m="4"><span class="h">22:00 · noite</span><h3>“Deixa o ar em 23”</h3><p>Ar-condicionado LG pelo wi-fi: temperatura, modo, vento e timer. Depois, “aumenta mais” continua no ar.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
     </div>
     <div class="palco-dia"><div class="demo tela" id="tela" data-m="0" aria-label="Simulação da tela do PC ao longo do dia">
       <div class="fundos"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="jogo"><i class="mira"></i><span class="tag">tela cheia</span><span class="hud"><b>100</b><i></i></span></div>
+      <div class="jogo"><i class="mira"></i><span class="tag">tela cheia</span><span class="vida"><b>100</b><i></i></span></div>
       <div class="wj ativa" style="left:9%;top:12%;width:64%;height:66%"><div class="tit"><span class="ico" id="tela-ico" style="background:#fb542b"></span><span id="tela-tit">Brave</span><span class="ctl"><span>&#8212;</span><span><em class="max"></em></span><span>&#10005;</span></span></div><div class="corpo" id="tela-corpo"></div></div>
       <div class="task"><span class="ic"><span class="win4"><i></i><i></i><i></i><i></i></span></span><span class="busca">&#9906;&nbsp; Pesquisar</span><span class="ic on foco"><b id="tela-task" style="background:#fb542b"></b></span><span class="ic on"><b style="background:#5865f2"></b></span>
         <span class="bandeja"><span id="tela-hora">08:00</span></span></div>
@@ -257,7 +256,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
   <h2>Feito pra ficar quietinho</h2>
   <p class="sec-sub">Ele dorme até você chamar. Aí uma ilha aparece no topo da tela, mostra o que entendeu e some.</p>
   <div class="grid">
-    <div class="card"><h3>Não pesa no jogo</h3><p>Prioridade abaixo do normal, zero placa de vídeo e nada aparece por cima de jogo em tela cheia.</p></div>
+    <div class="card"><h3>Não pesa no jogo</h3><p>Prioridade abaixo do normal. Abriu um jogo? A IA e a voz saem da placa de vídeo na hora e a ilha vira uma linha só.</p></div>
     <div class="card"><h3>Local e privado</h3><p>A sua voz é entendida no próprio PC. Nada de gravação mandada pra internet.</p></div>
     <div class="card"><h3>Responde rápido</h3><p>Comandos comuns são entendidos na hora, sem esperar inteligência artificial.</p></div>
     <div class="card"><h3>Uma janela só</h3><p>Nada de tela preta. Instala, abre e atualiza pelo Jarvis-Launcher.</p></div>
@@ -269,7 +268,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
   <p class="sec-sub">O Jarvis esperando o "Ei Jarvis", lado a lado com apps que ficam abertos o dia todo. Todos medidos no mesmo PC, ao mesmo tempo, durante 30 segundos.</p>
   <div class="destaques">
     <div class="card"><b>56 MB</b>de memória em espera, menos que o WhatsApp.</div>
-    <div class="card"><b>0 MB</b>de placa de vídeo no modo padrão. O jogo fica com a GPU inteira.</div>
+    <div class="card"><b>0 MB</b>de placa de vídeo em espera. Com jogo aberto, o modo padrão deixa a placa inteira pra ele.</div>
     <div class="card"><b>0,1%</b>do processador, com prioridade abaixo do normal.</div>
   </div>
   <div class="perf" id="perf"></div>
@@ -299,8 +298,8 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
     <div class="card cat"><h3>Programas e pastas</h3><p>Abre qualquer programa instalado, mesmo falando o nome pela metade, e entende apelidos. Se um programa se atualizar e mudar de pasta, ele percebe sozinho.</p><div class="exemplos"><span class="fala">abre o Discord</span><span class="fala">abre o zap</span><span class="fala">abre o Valorant</span><span class="fala">fecha o Steam</span><span class="fala">força o fechamento do Chrome</span><span class="fala">abre a pasta Downloads</span></div></div>
     <div class="card cat"><h3>Janelas e tela</h3><p>Organiza a tela sem você tirar a mão do mouse ou do controle.</p><div class="exemplos"><span class="fala">minimiza tudo</span><span class="fala">mostra a área de trabalho</span><span class="fala">maximiza essa janela</span><span class="fala">fecha essa janela</span><span class="fala">tira um print</span></div></div>
     <div class="card cat"><h3>Teclado e ditado</h3><p>Digita textos e aperta atalhos por você. No modo ditado ele escreve tudo que você falar, frase por frase, onde estiver o cursor, até você dizer "pronto"; "apaga isso" desfaz a última frase. Com jogo em tela cheia, ele não mexe no teclado; só os atalhos de voz que você mesmo cadastrar.</p><div class="exemplos"><span class="fala">escreve</span><span class="fala">pronto</span><span class="fala">apaga isso</span><span class="fala">nova linha</span><span class="fala">digita bom dia, pessoal</span><span class="fala">aperta alt f4</span></div></div>
-    <div class="card cat"><h3>Call do Discord (em teste)</h3><p>Entra e sai de call, te muta, abaixa uma pessoa e diz quem está nela, sem abrir nada e até no meio do jogo. Usa o canal oficial do Discord; você conecta uma vez no launcher.</p><div class="exemplos"><span class="fala">entra na call casa</span><span class="fala">me muta</span><span class="fala">quem tá na call?</span><span class="fala">sai da call</span></div></div>
-    <div class="card cat"><h3>Mensagens no Discord e no WhatsApp</h3><p>Pelos apps do seu PC, com a sua conta. Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord ele confere se abriu a conversa certa antes de escrever. Fora de jogo apenas.</p><div class="exemplos"><span class="fala">manda no Discord pro João que tô chegando</span><span class="fala">manda no zap pra Maria: bom dia</span><span class="fala">manda um oi pro Pedro no zap</span><span class="fala">pergunta pro João no WhatsApp se ele vem hoje</span></div></div>
+    <div class="card cat"><h3>Call do Discord</h3><p>Entra e sai de call, te muta, abaixa uma pessoa e diz quem está nela, sem abrir nada e até no meio do jogo. Tem um canto só dele: <a href="#discord">ver o Jarvis no Discord</a>.</p><div class="exemplos"><span class="fala">entra na call casa</span><span class="fala">me muta</span><span class="fala">quem tá na call?</span><span class="fala">sai da call</span></div></div>
+    <div class="card cat"><h3>Mensagens no Discord e no WhatsApp</h3><p>Pelos apps do seu PC, com a sua conta. Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord ele confere se abriu a conversa certa antes de escrever. Não disse o app? Ele pergunta. Fora de jogo apenas.</p><div class="exemplos"><span class="fala">manda mensagem pro Léo dizendo que já vou</span><span class="fala">manda no Discord pro João que tô chegando</span><span class="fala">manda no zap pra Maria: bom dia</span><span class="fala">manda um oi pro Pedro no zap</span><span class="fala">pergunta pro João no WhatsApp se ele vem hoje</span></div></div>
     <div class="card cat"><h3>Anotações e área de transferência</h3><p>Anota na hora, lê e apaga, tudo guardado só no seu PC. Lê o que você copiou, lembra do que você tinha copiado antes e copia de novo. O histórico fica só na memória e senha copiada do gerenciador de senhas é ignorada.</p><div class="exemplos"><span class="fala">anota: comprar ração</span><span class="fala">o que eu anotei?</span><span class="fala">apaga a última anotação</span><span class="fala">lê o que eu copiei</span><span class="fala">o que eu copiei antes?</span><span class="fala">copia de novo o anterior</span><span class="fala">copia o que você falou</span></div></div>
     <div class="card cat"><h3>Pra quem joga</h3><p>FPS do jogo, ping e temperatura, lidos do RivaTuner e do MSI Afterburner, sem tocar no jogo. Se a placa de vídeo passar de 85 graus ou o processador de 90, ele avisa sozinho. Timer e cronômetro aparecem rodando na ilha, por cima do jogo.</p><div class="exemplos"><span class="fala">quantos FPS?</span><span class="fala">qual o ping?</span><span class="fala">tô com lag?</span><span class="fala">temperatura da placa de vídeo</span><span class="fala">a CPU tá esquentando?</span></div></div>
     <div class="card cat"><h3>Valorant</h3><p>Timer da spike na ilha, com a voz avisando a hora de desarmar ou fugir. Tem um canto só dele: <a href="#valorant">ver o Jarvis no Valorant</a>.</p><div class="exemplos"><span class="fala">modo valorant</span><span class="fala">desliga o modo spike</span></div></div>
@@ -318,6 +317,57 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
     <div class="card cat"><h3>Mandar a IA fazer</h3><p>Passa a tarefa pro Claude, Codex, Antigravity ou Copilot, com a sua conta. Ela mostra o plano, só faz depois do seu sim e te avisa quando termina.</p><div class="exemplos"><span class="fala">pede pro Claude organizar os Downloads por tipo</span><span class="fala">manda o Codex criar um script que renomeia as fotos</span><span class="fala">IA, descobre por que o PC tá lento</span><span class="fala">cancela</span></div></div>
     <div class="card cat"><h3>Dois pedidos de uma vez</h3><p>Junte pedidos numa frase só e ele faz tudo em sequência.</p><div class="exemplos"><span class="fala">abre o Valorant e aumenta o volume</span><span class="fala">abre o YouTube e pesquisa receita de bolo</span><span class="fala">toca minhas curtidas em ordem aleatória</span></div></div>
     <div class="card cat"><h3>O próprio Jarvis</h3><p>Fala como um parceiro, descontraído e sem sermão, com a voz do Jarvis, a mesma em qualquer PC: leve no processador, completa na placa de vídeo. A pronúncia foi conferida frase por frase com reconhecimento de voz: lh, números por extenso e nomes como Riot, launcher e Claude com a sílaba forte certa. Aparece só quando você fala com ele, numa ilha no topo da tela com ícone pra cada resposta, o ícone real do programa que ele abriu e a capa da música (4 tamanhos). Tem também o núcleo: uma esfera de rede neural que flutua na área de trabalho e reage ao vivo a 60 quadros/s, ondulando com a sua voz, ficando âmbar enquanto pensa e pulsando quando fala. Fica com um ícone na bandeja, perto do relógio: clique direito abre o launcher ou fecha o Jarvis. Ele se atualiza sozinho em segundo plano (nunca no meio do jogo) e tudo se configura pelo launcher.</p><div class="exemplos"><span class="fala">Ei Jarvis, dormir</span><span class="fala">mostra o núcleo</span><span class="fala">abre suas configurações</span><span class="fala">Eaê Jarvis</span><span class="fala">esquece</span><span class="fala">para de falar</span><span class="fala">tchau Jarvis</span></div></div>
+  </div>
+</section>
+
+<section id="musica" class="sec-app">
+  <h2>O Spotify mora na ilha</h2>
+  <p class="sec-sub">Você pede, a música toca e a ilha muda de cor com a capa. As barras seguem o som de verdade que está saindo. Nada de abrir o Spotify na frente do que você está fazendo.</p>
+  <div class="hudpalco" id="palco-spotify"><div class="ali" aria-live="polite"></div><div class="fale"></div></div>
+  <ul class="telas">
+    <li><div class="vitrine"><div data-hud="som" data-d='{"n":0}'></div></div><h3>Tocando agora</h3><p>Capa, música, artista e quanto falta. Embaixo, o que você pode falar em seguida. Some sozinha.</p></li>
+    <li><div class="vitrine"><div data-hud="som" data-d='{"n":1,"p":0,"curtiu":true,"curtidas":true}'></div></div><h3>Curtidas do zero</h3><p><b>“Toca minhas curtidas do zero”</b> começa da primeira, em ordem.</p></li>
+    <li><div class="vitrine"><div data-hud="som" data-d='{"n":2,"curtiu":true,"p":0.52}'></div></div><h3>Curtiu</h3><p><b>“Curte essa música”</b> pinta o coração e salva na sua conta. <b>“Descurte”</b> tira.</p></li>
+    <li><div class="vitrine"><div data-hud="som" data-d='{"n":0,"vol":35,"p":0.4}'></div></div><h3>Só o volume do Spotify</h3><p><b>“Abaixa o Spotify”</b> mexe só nele. O jogo e a call continuam na altura que estavam.</p></li>
+    <li><div class="vitrine"><div data-hud="som" data-d='{"n":2,"pausa":true,"p":0.7}'></div></div><h3>Pausada</h3><p><b>“Pausa”</b>, <b>“continua”</b>, <b>“próxima”</b>, <b>“volta”</b>. Vale pra qualquer player, não só o Spotify.</p></li>
+    <li><div class="vitrine"><div data-hud="som" data-d='{"n":1,"linha":true}'></div></div><h3>Com jogo aberto</h3><p>Vira uma linha só no topo, pra não tampar nada.</p></li>
+  </ul>
+  <div class="pedidos">
+    <div><h3>Pra tocar</h3><span class="fala">toca Cabelo de Sol</span><span class="fala">toca A Lot do 21 Savage com volume em 15</span><span class="fala">toca um rock</span><span class="fala">coloca Numb na fila</span><span class="fala">toca uma música aleatória</span></div>
+    <div><h3>Enquanto toca</h3><span class="fala">que música é essa?</span><span class="fala">curte essa música</span><span class="fala">modo aleatório</span><span class="fala">deixa o Spotify em 10%</span><span class="fala">pausa</span><span class="fala">próxima</span></div>
+    <div><h3>Pra conectar</h3><p style="margin:0;color:var(--sub)">Pausar, pular e volume já funcionam sem configurar. Pra pedir a música exata, conecte uma vez, até com conta grátis: <a href="#spotify">passo a passo com prints</a>.</p></div>
+  </div>
+</section>
+
+<section id="discord" class="sec-app sec-dc">
+  <h2>Entra na call sem tirar a mão do mouse</h2>
+  <p class="sec-sub">O Jarvis fala direto com o Discord que já está aberto no seu PC, pelo canal oficial dele. Não abre janela, não aperta tecla e funciona no meio do jogo.</p>
+  <div class="hudpalco" id="palco-discord"><div class="ali" aria-live="polite"></div><div class="fale"></div></div>
+  <ul class="telas">
+    <li><div class="vitrine"><div data-hud="call" data-d='{"frase":"Entrando na","onda":1}'></div></div><h3>Entrando</h3><p><b>“Entra na call casa”</b>. Ele procura em todos os seus servidores e entende nome com emoji ou letra enfeitada.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{}'></div></div><h3>Dentro da call</h3><p>Quem está nela, quem está mudo e em que servidor. <b>“Quem tá na call?”</b> ele também responde em voz alta.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"mudo":1}'></div></div><h3>Mudo</h3><p><b>“Me muta”</b> e <b>“me desmuta”</b> mexem no seu microfone do Discord, com a confirmação em vermelho.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"vol":40}'></div></div><h3>Volume de uma pessoa</h3><p><b>“Abaixa o Léo”</b> ou <b>“deixa a Ana em 50”</b>. Muda só pra você.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"linha":1}'></div></div><h3>Com jogo aberto</h3><p>A mesma informação numa linha, sem tampar a mira.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"frase":"Saí da"}'></div></div><h3>Saiu</h3><p><b>“Sai da call”</b>. Pra trocar, é só pedir a outra: <b>“vai pra call vip”</b>.</p></li>
+  </ul>
+  <div class="pedidos">
+    <div><h3>Na call</h3><span class="fala">entra na call casa</span><span class="fala">troca pra call vip</span><span class="fala">sai da call</span><span class="fala">me muta</span><span class="fala">fica surdo</span><span class="fala">quem tá na call?</span></div>
+    <div><h3>Com as pessoas</h3><span class="fala">abaixa o Léo</span><span class="fala">deixa a Ana em 50</span><span class="fala">muta o Léo</span><span class="fala">desmuta o Léo</span></div>
+    <div><h3>Mensagem</h3><span class="fala">manda no Discord pro Léo que tô chegando</span><span class="fala">manda mensagem pra Ana dizendo que já vou</span><p style="margin:10px 0 0;color:var(--sub)">Essa usa a janela do Discord: ele escreve, lê pra você e só manda depois do seu “sim”.</p></div>
+  </div>
+  <div class="tuto" id="discord-tutorial">
+    <h3>Como conectar o Discord</h3>
+    <p class="sec-sub" style="margin-bottom:0">Uma vez só, de graça, uns 3 minutos. Você cria um “app” no site do Discord, que é só um número de identificação: o Jarvis não pede a sua senha nem chave secreta. Os números dos passos são os das setas nos prints.</p>
+    <ol class="pap">
+    <li><div><span class="num">Passo 1</span><h4>Crie um app no site do Discord</h4><p>Abra <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a>, entre com a sua conta e clique em <i class="n">1</i> <b>Novo aplicativo</b> (em inglês, New Application).</p></div><a class="print" href="tuto/discord/1.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/discord/1.webp" width="1600" height="432" loading="lazy" alt="Página Aplicativos do Discord, com uma seta no botão Novo aplicativo"></a></li>
+    <li><div><span class="num">Passo 2</span><h4>Dê o nome Jarvis</h4><p><i class="n">1</i> Escreva <b>Jarvis</b> no nome. <i class="n">2</i> Leia e marque os termos. <i class="n">3</i> Clique em <b>Criar</b>. Se o Discord pedir pra provar que você é humano, resolva e ele continua.</p></div><a class="print" href="tuto/discord/2.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/discord/2.webp" width="1240" height="864" loading="lazy" alt="Janela Criar um novo app, com setas no nome, na caixinha dos termos e no botão Criar"></a></li>
+    <li><div><span class="num">Passo 3</span><h4>Ligue o Cliente público</h4><p>No menu do lado, abra <i class="n">1</i> <b>OAuth2</b> e ligue <i class="n">2</i> <b>Cliente público</b> (Public Client). É isso que deixa conectar sem chave secreta.</p></div><a class="print" href="tuto/discord/3.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/discord/3.webp" width="1600" height="404" loading="lazy" alt="Aba OAuth2, com setas no menu e na chave Cliente público ligada"></a></li>
+    <li><div><span class="num">Passo 4</span><h4>Cole o endereço de retorno e salve</h4><p>Na mesma página, desça até Redirecionamentos, clique em <b>Adicionar Redirect</b> e <i class="n">1</i> cole este endereço, igualzinho:</p><div class="copia"><code id="dc-uri">http://127.0.0.1/callback</code><button type="button" onclick="copiar('dc-uri', this)">Copiar</button></div><p style="margin-top:12px"><i class="n">2</i> Clique em <b>Salvar alterações</b>, na barra que aparece embaixo.</p></div><a class="print" href="tuto/discord/4.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/discord/4.webp" width="1600" height="1167" loading="lazy" alt="Campo de redirecionamento preenchido, com setas no campo e no botão Salvar alterações"></a></li>
+    <li><div><span class="num">Passo 5</span><h4>Copie o ID do aplicativo</h4><p>Volte em <i class="n">1</i> <b>Informações gerais</b> e clique em <i class="n">2</i> <b>Copiar</b>, embaixo de <b>ID do aplicativo</b> (Application ID). É só um número.</p></div><a class="print" href="tuto/discord/5.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/discord/5.webp" width="1600" height="669" loading="lazy" alt="Informações gerais do app, com setas no menu e no botão Copiar do ID do aplicativo"></a></li>
+    <li><div><span class="num">Passo 6</span><h4>Cole no Jarvis e autorize</h4><p>No <b>Jarvis-Launcher</b>, abra <b>Conexões</b>, depois <b>Discord</b>. <i class="n">1</i> Cole o número e <i class="n">2</i> clique em <b>Conectar</b>. Com o Discord aberto, aparece nele uma janela perguntando se o app Jarvis pode: clique em <b>Autorizar</b>. Depois é só falar “Ei Jarvis, entra na call” e o nome dela.</p></div><a class="print" href="tuto/discord/6.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/discord/6.webp" width="1600" height="1017" loading="lazy" alt="Página do Discord no launcher do Jarvis, com setas no campo do ID e no botão Conectar"></a></li>
+    </ol>
+    <div class="grid" style="margin-top:44px"><div class="card"><h3>A janela de Autorizar não apareceu</h3><p>Ela abre dentro do aplicativo do Discord no PC, não no navegador. Deixe ele aberto e clique em Conectar de novo.</p></div><div class="card"><h3>Ele diz que não reconheceu o ID</h3><p>Copie de novo o <b>ID do aplicativo</b>. A chave pública, que fica logo embaixo, é outra coisa.</p></div><div class="card"><h3>Quer desconectar?</h3><p>No Discord, em Configurações, Aplicativos autorizados, remova o Jarvis.</p></div></div>
   </div>
 </section>
 
@@ -352,7 +402,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 
 <section id="como">
   <h2>Como funciona</h2>
-  <p class="sec-sub">Quatro etapas, da mais leve pra mais esperta. Tudo no seu PC, só no processador; a nuvem só entra se você escolher.</p>
+  <p class="sec-sub">Quatro etapas, da mais leve pra mais esperta. Tudo no seu PC; a nuvem só entra se você escolher.</p>
   <div class="fluxo">
     <div class="etapa" style="--i:0"><span class="n">1</span><h3>Ouve o chamado</h3><p>Dorme ouvindo só o seu nome, com quase nada de processador.</p>
       <ul><li><b>"Ei Jarvis"</b>: detector de palavra de ativação</li><li><b>"Jarvis" em qualquer frase</b>: detector de 3,3 milhões de parâmetros, ~1% de um núcleo</li><li><b>Só a sua voz</b>: impressão de voz, 29 ms pra conferir</li><li><b>Interrompe</b>: chamar no meio corta a fala e escuta de novo</li><li><b>Não se mete na conversa</b>: falar "Jarvis" papeando com alguém não vira pedido</li></ul></div>
@@ -368,35 +418,36 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 </section>
 
 <section id="launcher">
+  <h2>Tudo num launcher só</h2>
+  <p class="sec-sub">Dois cliques e ele instala, atualiza e abre. Sem tela preta, sem administrador, sem instalar Python à mão.</p>
+  <div class="abas" aria-label="Telas do launcher"><button type="button" aria-pressed="true" data-tela="inicio">Início</button><button type="button" aria-pressed="false" data-tela="conexoes">Conexões</button><button type="button" aria-pressed="false" data-tela="discord">Discord</button><button type="button" aria-pressed="false" data-tela="config">Configurações</button></div>
   <div class="lan">
-    <img class="foto" src="launcher.png" width="1000" height="680" alt="Janela do launcher do Jarvis: menu lateral, cartão dizendo que está tudo pronto, lista do que está configurado e novidades da versão" loading="lazy">
-    <div>
-      <h2>Tudo num launcher só</h2>
-      <p class="sec-sub">Dois cliques e ele instala, atualiza e abre. Sem tela preta, sem administrador, sem instalar Python à mão.</p>
-      <ul class="lista-lan">
-        <li><b>Mostra o que falta</b>: voz, microfone, Spotify, IA local e ar, cada um com o botão pra resolver.</li>
-        <li><b>Calibrar voz e Só a minha voz</b>: obrigatório no primeiro uso (1 minuto); ajusta ao seu jeito de falar e ignora outras pessoas na call.</li>
-        <li><b>Voz do Jarvis</b>: uma voz só; escolha o microfone numa lista e ajuste o volume deslizando.</li>
-        <li><b>Atalhos de voz</b>: prontos pra Medal, NVIDIA, AMD, Xbox e Steam; ele pergunta antes de trocar os seus.</li>
-        <li><b>Ilha e núcleo</b>: tamanho pequeno, normal ou grande; o núcleo acompanha. A ilha tem tema escuro, claro ou automático, que segue o Windows.</li>
-        <li><b>Desempenho ao vivo</b>: quanto o Jarvis usa agora de processador, RAM, placa de vídeo e memória dela, disco e energia, quanto ocupa no disco cada parte, e a divisão entre o Jarvis, a voz na placa e a IA.</li>
-        <li><b>Atualiza sozinho</b>, e tem o botão “Procurar atualização” pra conferir na hora.</li>
-      </ul>
-    </div>
+    <img class="foto" id="foto-lan" src="launcher.webp" width="1160" height="800" alt="Tela Início do launcher do Jarvis" loading="lazy">
+    <ul class="lista-lan">
+      <li><b>Início</b>: mostra o que falta configurar, cada coisa com o botão pra resolver, e as novidades da versão.</li>
+      <li><b>Seu nome</b>: coloque ali e ele te chama por ele de vez em quando, sem forçar.</li>
+      <li><b>Conexões</b>: Spotify, Discord e ar LG, com <b>passo a passo com prints</b>. Também escolhe a IA que executa tarefas.</li>
+      <li><b>Calibrar voz e Só a minha voz</b>: 1 minuto no primeiro uso; ajusta ao seu jeito de falar e ignora outras pessoas na call.</li>
+      <li><b>Jogos</b>: acha os seus jogos e você liga quais deixam a placa de vídeo só pra eles.</li>
+      <li><b>Desempenho ao vivo</b>: quanto o Jarvis usa agora de processador, RAM, placa de vídeo e disco, separado por parte.</li>
+      <li><b>Ilha e núcleo</b>: três tamanhos, tema escuro, claro ou igual ao Windows.</li>
+      <li><b>Atualiza sozinho</b>, e tem o botão “Procurar atualização” pra conferir na hora.</li>
+    </ul>
   </div>
 </section>
 
 <section id="ajuda">
   <h2>Ajuda</h2>
-  <details class="opc" id="ar"><summary>Opcional: controlar o ar-condicionado LG pela voz</summary><div class="opc-corpo">
+  <p class="sec-sub">Os tutoriais têm print de cada tela. O do Discord fica junto da seção dele: <a href="#discord-tutorial">como conectar o Discord</a>.</p>
+  <details class="opc" id="ar"><summary>Passo a passo: ar-condicionado LG pela voz</summary><div class="opc-corpo">
     <p style="color:var(--sub)">Funciona com os ar-condicionados LG que você já controla pelo app <b>LG ThinQ</b> no celular. Usa a API oficial da LG, de graça. Leva uns 2 minutos, uma vez só.</p>
-    <div class="passos">
-      <div class="passo"><h3>Abra o site de tokens da LG</h3><p>Entre com a <b>mesma conta</b> do app ThinQ do celular.</p><p><a href="https://connect-pat.lgthinq.com" target="_blank" rel="noopener">connect-pat.lgthinq.com</a></p></div>
-      <div class="passo"><h3>Crie o token</h3><p>Clique em <b>ADD NEW TOKEN</b>, dê um nome (ex.: Jarvis), marque <b>todas as opções</b> e clique em <b>CREATE TOKEN</b>. Se pedir pra aceitar os termos, aceite.</p></div>
-      <div class="passo"><h3>Copie o token</h3><p>É um texto comprido. Copie ele inteiro.</p></div>
-      <div class="passo"><h3>Cole no Jarvis-Launcher</h3><p>Abra o launcher, clique em <b>Ar LG</b>, cole o token e clique em <b>Salvar e testar</b>. Quando der certo, ele mostra o nome do seu ar.</p></div>
-      <div class="passo"><h3>Fale com ele</h3><p>"Ei Jarvis, <b>liga o ar</b>", "<b>ar em 23</b>", "<b>modo frio</b>", "<b>ventilação alta</b>", "<b>aumenta o ar</b>", "<b>como tá o ar?</b>"</p></div>
-    </div>
+    <ol class="pap">
+    <li><div><span class="num">Passo 1</span><h4>Entre no site da LG</h4><p>Abra <a href="https://connect-pat.lgthinq.com" target="_blank" rel="noopener">connect-pat.lgthinq.com</a>. Ele pode abrir em coreano: <i class="n">1</i> troque o país no topo pra <b>Brazil</b> e <i class="n">2</i> entre com a <b>mesma conta</b> do app ThinQ do celular.</p></div><a class="print" href="tuto/lg/1.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/lg/1.webp" width="1100" height="840" loading="lazy" alt="Página de entrada da LG ThinQ, com setas no país e nos campos de login"></a></li>
+    <li><div><span class="num">Passo 2</span><h4>Peça um token novo</h4><p>Clique em <i class="n">1</i> <b>CREATE NEW TOKEN</b>.</p></div><a class="print" href="tuto/lg/2.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/lg/2.webp" width="1600" height="195" loading="lazy" alt="Lista de tokens da LG, com uma seta no botão CREATE NEW TOKEN"></a></li>
+    <li><div><span class="num">Passo 3</span><h4>Marque tudo e crie</h4><p><i class="n">1</i> Escreva <b>Jarvis</b> no nome, <i class="n">2</i> clique em <b>SELECT ALL</b> e <i class="n">3</i> em <b>CREATE TOKEN</b>. Se pedir pra aceitar os termos, leia e aceite.</p></div><a class="print" href="tuto/lg/3.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/lg/3.webp" width="1600" height="556" loading="lazy" alt="Formulário do token da LG, com setas no nome, em SELECT ALL e em CREATE TOKEN"></a></li>
+    <li><div><span class="num">Passo 4</span><h4>Copie o token</h4><p>Ele aparece na lista. Clique em <i class="n">1</i> <b>COPY</b>. É como uma senha do seu ar: não mande pra ninguém.</p></div><a class="print" href="tuto/lg/4.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/lg/4.webp" width="1600" height="153" loading="lazy" alt="Token criado na lista, com uma seta no botão COPY"></a></li>
+    <li><div><span class="num">Passo 5</span><h4>Cole no Jarvis</h4><p>No launcher, abra <b>Conexões</b>, depois <b>Ar-condicionado LG</b>. <i class="n">1</i> Cole o token e <i class="n">2</i> clique em <b>Salvar e testar</b>. Quando der certo, ele mostra o nome do seu ar. Aí é só falar: “Ei Jarvis, liga o ar”.</p></div><a class="print" href="tuto/lg/5.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/lg/5.webp" width="1600" height="881" loading="lazy" alt="Página do ar LG no launcher, com setas no campo do token e no botão Salvar e testar"></a></li>
+    </ol>
     <p style="color:var(--sub)">O token fica só no seu PC. Se o ar não estiver no wi-fi, o Jarvis avisa. Se um dia parar de funcionar, gere um token novo e cole de novo.</p>
   </div></details>
   <details class="opc" id="telemetria"><summary>O que o "Ajudar a melhorar o Jarvis" manda</summary><div class="opc-corpo">
@@ -406,24 +457,16 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
     <li><b>Como ele foi chamado</b>: só números (quantas vezes atendeu, recusou a voz ou ficou no quase), nunca o áudio.</li></ul>
     <p style="color:var(--sub)">Nunca manda gravação de voz, nem o que ele entendeu e fez, nem perguntas que a IA respondeu. Antes de sair do PC, ele apaga o seu nome de usuário, e-mails, links e números longos. A instalação é identificada por um código aleatório, só pra contar quantas pessoas tiveram o mesmo erro. No máximo 30 envios por dia. Dá pra ligar ou desligar quando quiser no launcher, em <b>Configurações → Ajudar a melhorar o Jarvis</b>.</p>
   </div></details>
-  <details class="opc" id="spotify"><summary>Opcional: fazer o Jarvis tocar a música exata no Spotify</summary><div class="opc-corpo"><p style="color:var(--sub)">Sem configurar nada, o Jarvis já pausa, pula, volta, mexe no volume e diz que música está tocando. Pra ele <b>tocar a música que você pedir</b>, faça isso uma vez só (uns 2 minutos).</p>
+  <details class="opc" id="spotify"><summary>Passo a passo: tocar a música exata no Spotify</summary><div class="opc-corpo"><p style="color:var(--sub)">Sem configurar nada, o Jarvis já pausa, pula, volta, mexe no volume e diz que música está tocando. Pra ele <b>tocar a música que você pedir</b>, faça isso uma vez só (uns 2 minutos).</p>
   <div class="aviso" style="margin-bottom:18px"><b>Funciona com conta grátis também.</b> Com Premium, ele toca direto e controla fila, aleatório e volume do Spotify. Sem Premium, ele toca a música abrindo no Spotify do PC: o Spotify aparece por um instante e a janela que você estava usando (até o jogo) volta pra frente sozinha.</div>
-  <div class="passos">
-    <div class="passo"><h3>Abra o painel de desenvolvedor do Spotify</h3>
-      <p>Entre com a mesma conta do seu Spotify e aceite os termos, se aparecerem.</p>
-      <p><a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a></p></div>
-    <div class="passo"><h3>Clique em "Create app"</h3>
-      <p>Em <b>App name</b> escreva <code>Jarvis</code>. Em <b>App description</b>, qualquer coisa, por exemplo <code>Assistente de voz</code>.</p></div>
-    <div class="passo"><h3>Cole o endereço de retorno</h3>
-      <p>No campo <b>Redirect URIs</b>, cole exatamente este endereço e clique em <b>Add</b>:</p>
-      <div class="copia"><code id="uri">http://127.0.0.1:8888/callback</code><button onclick="copiar('uri', this)">Copiar</button></div></div>
-    <div class="passo"><h3>Salve</h3>
-      <p>Marque a caixinha concordando com os termos do Spotify e clique em <b>Save</b>.</p></div>
-    <div class="passo"><h3>Copie o Client ID</h3>
-      <p>Na página do app que abriu, copie o código que aparece em <b>Client ID</b> (32 letras e números). Não precisa do "Client secret".</p></div>
-    <div class="passo"><h3>Cole no Jarvis</h3>
-      <p>Abra o <b>Jarvis-Launcher</b>, clique em <b>Spotify</b>, cole o Client ID e clique em <b>Conectar</b>. Vai abrir uma página do Spotify pedindo permissão: clique em <b>Concordo</b>. Pronto.</p></div>
-  </div>
+  <ol class="pap">
+    <li><div><span class="num">Passo 1</span><h4>Abra o painel do Spotify</h4><p>Entre em <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> com a mesma conta do seu Spotify e clique em <i class="n">1</i> <b>Create app</b>.</p></div><a class="print" href="tuto/spotify/1.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/spotify/1.webp" width="1600" height="298" loading="lazy" alt="Dashboard do Spotify for Developers, com uma seta no botão Create app"></a></li>
+    <li><div><span class="num">Passo 2</span><h4>Dê nome e descrição</h4><p><i class="n">1</i> Em <b>App name</b>, escreva <b>Jarvis</b>. <i class="n">2</i> Em <b>App description</b>, qualquer coisa, por exemplo “Assistente de voz”. O campo Website pode ficar vazio.</p></div><a class="print" href="tuto/spotify/2.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/spotify/2.webp" width="1600" height="864" loading="lazy" alt="Formulário Create app, com setas em App name e App description"></a></li>
+    <li><div><span class="num">Passo 3</span><h4>Cole o endereço de retorno</h4><p><i class="n">1</i> Em <b>Redirect URI</b>, cole este endereço, igualzinho:</p><div class="copia"><code id="uri">http://127.0.0.1:8888/callback</code><button type="button" onclick="copiar('uri', this)">Copiar</button></div><p style="margin-top:12px"><i class="n">2</i> Clique em <b>Add</b>. Ele tem que aparecer na lista, em cima do campo.</p></div><a class="print" href="tuto/spotify/3.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/spotify/3.webp" width="1600" height="335" loading="lazy" alt="Campo Redirect URI preenchido, com setas no campo e no botão Add"></a></li>
+    <li><div><span class="num">Passo 4</span><h4>Aceite os termos e salve</h4><p><i class="n">1</i> Leia e marque a caixinha dos termos do Spotify e <i class="n">2</i> clique em <b>Save</b>.</p></div><a class="print" href="tuto/spotify/4.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/spotify/4.webp" width="1600" height="758" loading="lazy" alt="Fim do formulário do Spotify, com setas na caixinha dos termos e no botão Save"></a></li>
+    <li><div><span class="num">Passo 5</span><h4>Copie o Client ID</h4><p>Na página do app que abriu, copie o <i class="n">1</i> <b>Client ID</b> (32 letras e números). Não precisa do Client secret.</p></div><a class="print" href="tuto/spotify/5.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/spotify/5.webp" width="1600" height="600" loading="lazy" alt="Página do app no Spotify, com uma seta no Client ID"></a></li>
+    <li><div><span class="num">Passo 6</span><h4>Cole no Jarvis</h4><p>No launcher, abra <b>Conexões</b>, depois <b>Spotify</b>. <i class="n">1</i> Cole o Client ID e <i class="n">2</i> clique em <b>Conectar</b>. Abre uma página do Spotify pedindo permissão: clique em <b>Concordo</b>. Pronto.</p></div><a class="print" href="tuto/spotify/6.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="tuto/spotify/6.webp" width="1600" height="847" loading="lazy" alt="Página do Spotify no launcher, com setas no campo do Client ID e no botão Conectar"></a></li>
+  </ol>
 </div></details>
   <div class="grid">
     <div class="card"><h3>O Windows disse que o arquivo não é reconhecido</h3><p>O Jarvis ainda não tem assinatura digital paga, então o SmartScreen avisa. Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. A página de download no GitHub mostra o código SHA-256 do arquivo, pra você conferir que é o original.</p></div>
@@ -436,6 +479,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 
 <footer><div class="cred">Criado por <a href="https://github.com/ferpgshy" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>ferpgshy</a> · <a href="https://github.com/ferpgshy/Jarvis/issues/new" target="_blank" rel="noopener">Reportar um problema ou sugerir</a> · <a href="https://github.com/ferpgshy/Jarvis" target="_blank" rel="noopener">código no GitHub</a></div>Jarvis · projeto independente, sem ligação com a Marvel, o Spotify ou a Microsoft.</footer>
 </div>
+<script src="hud.js"></script>
 <script>
 /* ===== ilha da demonstração: ícones, estados e simulador ===== */
 const SV=(p,c)=>`<svg class="ic" viewBox="0 0 24 24" width="1.45em" height="1.45em" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -453,6 +497,9 @@ const il=document.getElementById('ilhad'),lg=document.getElementById('legenda');
 const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function mostra(w,h,html,el=il){el.style.width=(w/15)+'em';el.style.height=(h/15)+'em';el.style.padding=w?'0 1.2em':'0';el.innerHTML=html}
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
+function mostraSom(x,el){ // o cartão do Spotify de verdade, com a cor puxada do nome (a capa aqui é só um desenho)
+ const pt=x.capa.match(/^(.+?) d[oa] (.+)$/)||[0,x.capa,'Spotify'],c=corDe(x.capa),v=(x.texto.match(/Spotify em (\d+)/)||[])[1],d={m:{t:cap(pt[1]),a:esc(cap(pt[2])),d:187,c,s:`<rect width="88" height="88" fill="${c}"/><circle cx="62" cy="22" r="30" fill="#ffffff2e"/><path d="M36 62V28l26-6v34" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><circle cx="29" cy="62" r="8" fill="#fff"/><circle cx="55" cy="56" r="8" fill="#fff"/>`},p:.02};if(v)d.vol=+v;
+ d.m.t=esc(d.m.t);mostra(424,v?202:174,HUD.som(d),el);el.style.padding='0'}
 const N=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\s%]/g,' ').replace(/\s+/g,' ').trim();
 const cap=t=>t.replace(/\b\w/g,c=>c.toUpperCase());
 const corDe=t=>['#5865f2','#1db954','#e4405f','#ff9500','#0a84ff','#bf5af2','#30b0c7','#ff453a'][[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%8];
@@ -507,7 +554,7 @@ function entender(original){
  if((m=t.match(/(?:timer|temporizador|me avisa|me chama).*?(\d+|um|uma|dois|cinco|dez|quinze|vinte|trinta) (minutos?|segundos?|horas?)(?: (?:pro|pra|do|da) (\w+))?/))){if(m[3])return r('relogio',`Timer d${/a$/.test(m[3])?'a':'o'} ${m[3]}: ${m[1]} ${m[2]}, valendo.`);return r('relogio',`Timer de ${m[1]} ${m[2]}, valendo.`)}
  if(/\bar\b|ar condicionado|\bac\b/.test(t)){if((m=t.match(/(\d{2})/)))return r('floco',`Ar em ${m[1]} graus.`,{grande:m[1]+'°'});if(/deslig/.test(t))return r('power','Desligando o ar.');return r('power','Ligando o ar.')}
  if(/chov|chuva|clima|previsao|tempo hoje|como ta o tempo|temperatura/.test(t))return r('chuva','Chuva fraca à tarde. Máxima de 31 e mínima de 22.',{grande:'24°'});
- if((m=t.match(/volume (?:em |pra |no )?(\d+)/)))return r('falante',`Volume em ${m[1]}.`,{grande:m[1]+'%'});
+ if(!/^(?:toca|toque|coloca|bota)\w* (?!(?:o |em )?(?:volume|som))/.test(t)&&(m=t.match(/volume (?:em |pra |no )?(\d+)/)))return r('falante',`Volume em ${m[1]}.`,{grande:m[1]+'%'});
  if(/^(aument|sobe)\w* (o |a )?(volume |som )?(do |da )?spotify/.test(t))return r('falante','Spotify em 35.',{grande:'35%'});
  if(/aument|sobe|mais alto/.test(t))return r('falante','Volume em 60.',{grande:'60%'});
  if(/^(abaix|diminu|mais baixo|baixa)/.test(t))return r('falante','Volume em 40.',{grande:'40%'});
@@ -516,7 +563,7 @@ function entender(original){
  if(/^desliga (o )?(pc|computador)/.test(t))return r('alerta','Desligar o PC em 15 segundos? Confirma?');
  if((m=t.match(/^(?:pesquisa|procura|search)(?: no (google|youtube))? (.+)/)))return r('globo',`Pesquisando ${m[2]}${m[1]==='youtube'?' no YouTube':''}.`);
  if((m=t.match(/^(?:abre|abrir|abra) (?:o |a )?site d[oa] (.+)/)))return r('globo',`Abrindo o site ${m[1]}.`);
- if((m=t.match(/^(?:toca|toque|tocar|coloca|bota|play|quero ouvir) (?:a musica |a playlist |o album )?(.*)/))){const v=m[1].match(/ (?:com|no|em|a) (?:o )?(?:volume |altura |som )?(?:em |no |de )?(\d{1,3}) ?(?:%|por cento)?(?: de (?:volume|altura|som))?$/);const q=(v?m[1].slice(0,v.index):m[1]).replace(/^(o|a) /,'');if(q&&v)return r('capa',`Tocando ${cap(q)}. Spotify em ${v[1]}.`,{capa:q});return q?r('capa',`Tocando ${cap(q)}.`,{capa:q}):r('nota','Tocando de onde parou.')}
+ if((m=t.match(/^(?:toca|toque|tocar|coloca|bota|play|quero ouvir) (?:a musica |a playlist |o album )?(.*)/))){const v=m[1].match(/ (?:com|no|em|a) (?:o )?(?:volume |altura |som )?(?:em |no |de )?(\d{1,3}) ?(?:%|por cento)?(?: de (?:volume|altura|som))?$/);const q=(v?m[1].slice(0,v.index):m[1]).replace(/^(o|a) /,'');const ci=v?m[1].slice(0,v.index):m[1];if(q&&v)return r('capa',`Tocando ${cap(q)}. Spotify em ${v[1]}.`,{capa:ci});return q?r('capa',`Tocando ${cap(q)}.`,{capa:ci}):r('nota','Tocando de onde parou.')}
  if((m=t.match(/^(?:abre|abrir|abra|inicia) (?:o |a )?(.+)/)))return r('app',`Abrindo ${cap(m[1])}.`,{app:m[1]});
  if((m=t.match(/^(?:fecha|fechar) (?:o |a )?(.+)/)))return r('x',`Fechando ${cap(m[1])}.`);
  {const c=t.match(/^(?:quanto (?:que )?(?:e|da)|calcula) (\d+(?:[.,]\d+)?) (mais|menos|vezes|x|dividido por) (\d+(?:[.,]\d+)?)$/);if(c){const a=+c[1].replace(',','.'),b=+c[3].replace(',','.'),op=c[2],v=op==='mais'?a+b:op==='menos'?a-b:op==='dividido por'?(b?a/b:NaN):a*b;if(!isNaN(v))return r('check',`${c[1]} ${op==='x'?'vezes':op} ${c[3]} dá ${v.toLocaleString('pt-BR',{maximumFractionDigits:2})}.`,{grande:v.toLocaleString('pt-BR',{maximumFractionDigits:2})})}}
@@ -525,6 +572,7 @@ function entender(original){
  if(/^pede pro (claude|codex|copilot)/.test(t))return r('check','Tudo pronto. Organizei 42 arquivos nos Downloads.',{pensa:1});
  return r('estrela','Pergunta livre: a IA local responde no seu PC.',{pensa:1})}
 function ilhaResposta(x,el=il){
+ if(x.icone==='capa'){mostraSom(x,el);return}
  const ic=x.icone==='app'?`<span class="app" style="background:${corDe(x.app)}">${esc(x.app[0].toUpperCase())}</span>`:x.icone==='capa'?`<span class="capa" style="width:2.1em;height:2.1em;border-radius:.45em;background:linear-gradient(135deg,${corDe(x.capa)},#111)">&#9835;</span>`:(ICO[x.icone]||ICO.check);
  const g=x.grande?`<b class="grande">${esc(x.grande)}</b>`:'';const w=Math.min(500,Math.max(220,x.texto.length*7.6+(x.grande?140:80)));
  mostra(w,x.grande||x.icone==='capa'?60:48,ic+g+`<span>${esc(x.texto)}</span>`,el)}
@@ -638,7 +686,7 @@ document.getElementById('botoes-nuc')?.addEventListener('click',async e=>{const 
  inp.addEventListener('input',atual);atual()})();
 
 /* ===== entrada ao rolar, brilho no mouse e números contando ===== */
-(function(){const alvos=document.querySelectorAll('section h2,section .sec-sub,.card,.etapa,.graf,.num,.palco,.busca-cmd,.destaques,.foto,.lista-lan li');alvos.forEach(a=>a.classList.add('reveal'));
+(function(){const alvos=document.querySelectorAll('section h2,section .sec-sub,.card,.etapa,.graf,.num,.palco,.busca-cmd,.destaques,.foto,.lista-lan li,.hudpalco,.telas li,.pedidos>div,.pap li');alvos.forEach(a=>a.classList.add('reveal'));
  const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('vis');io.unobserve(e.target);
   const b=e.target.querySelector?.('b[data-alvo]');if(b&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const fim=+b.dataset.alvo,t0=performance.now();(function anima(a){const p=Math.min(1,(a-t0)/1400),v=Math.round(fim*(1-Math.pow(1-p,3)));b.textContent=v.toLocaleString('pt-BR');if(p<1)requestAnimationFrame(anima)})(t0)}}),{threshold:.12});
  alvos.forEach(a=>io.observe(a));
@@ -668,6 +716,24 @@ const VEL={nomes:['Processador · 4b','Placa · 4b','Placa · 9b (mais esperta)'
   dica.innerHTML=`<b>${VEL.nomes[i]}</b><br>Primeira palavra: ${s(VEL.prim[i])}<br>Escrita: ${VEL.esc[i]} pedaços/s`;
   dica.style.left=(e.clientX+14)+'px';dica.style.top=(e.clientY+14)+'px';dica.style.opacity=1});
  el.addEventListener('mouseleave',()=>dica.style.opacity=0)})();
+/* ===== barra do topo: aberta no começo da página; rolando, encolhe e diz onde você está ===== */
+(function(){const b=document.getElementById('barra'),aqui=document.getElementById('aqui'),nome=document.getElementById('aqui-nome'),lk=b.querySelector('.links'),as=[...lk.querySelectorAll('a')],estreita=matchMedia('(max-width:1239px)');let fixa=false,mouse=false,foco=false,ativo=null,mira=null;
+ const alvos=as.map(a=>[a,document.querySelector(a.getAttribute('href'))]);
+ const pilula=()=>{const a=mira||ativo;b.style.setProperty('--po',a?1:0);if(!a)return;b.style.setProperty('--px',a.offsetLeft+'px');b.style.setProperty('--py',a.offsetTop+'px');b.style.setProperty('--pw',a.offsetWidth+'px');b.style.setProperty('--ph',a.offsetHeight+'px')};
+ const estado=()=>{const ab=estreita.matches?fixa:(scrollY<160||mouse||foco||fixa);b.classList.toggle('aberta',ab);aqui.setAttribute('aria-expanded',ab);b.style.setProperty('--lw',lk.scrollWidth+'px')};
+ const onde=()=>{let q=null;for(const[a,e]of alvos)if(e&&e.getBoundingClientRect().top<innerHeight*.4)q=a;
+  if(q!==ativo){ativo=q;as.forEach(a=>a===q?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));nome.textContent=q?q.textContent:'Início';b.style.setProperty('--ac',q&&q.dataset.cor||'#22d3ee');pilula()}
+  const m=document.documentElement.scrollHeight-innerHeight;b.style.setProperty('--pr',m>0?Math.min(1,scrollY/m):0);estado()};
+ let pede=0;addEventListener('scroll',()=>{if(!pede)pede=requestAnimationFrame(()=>{pede=0;onde()})},{passive:true});addEventListener('resize',()=>{onde();pilula()});
+ b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){mouse=true;estado()}});b.addEventListener('pointerleave',()=>{mouse=false;mira=null;pilula();estado()});
+ b.addEventListener('focusin',e=>{foco=e.target.matches(':focus-visible');estado()});b.addEventListener('focusout',e=>{if(!b.contains(e.relatedTarget)){foco=false;estado()}});
+ aqui.addEventListener('click',()=>{fixa=!fixa;estado();pilula()});document.addEventListener('pointerdown',e=>{if(fixa&&!b.contains(e.target)){fixa=false;estado()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fixa){fixa=false;estado();aqui.focus()}});
+ as.forEach(a=>{a.addEventListener('pointerenter',()=>{mira=a;pilula()});a.addEventListener('click',()=>{fixa=false;estado()})});onde();document.fonts?.ready.then(()=>{estado();pilula()});setTimeout(()=>b.classList.add('pronta'),120)})();
+/* link pra um tutorial da Ajuda (o launcher também usa): chega com ele já aberto */
+(function(){const abre=()=>{let e;try{e=location.hash&&document.querySelector(location.hash)}catch(_){}if(e&&e.tagName==='DETAILS'){e.open=true;e.scrollIntoView()}};addEventListener('hashchange',abre);abre();
+ document.querySelectorAll('a[href="#spotify"],a[href="#ar"]').forEach(a=>a.addEventListener('click',()=>{document.querySelector(a.getAttribute('href')).open=true}))})();
+/* telas do launcher */
+(function(){const f=document.getElementById('foto-lan'),bs=[...document.querySelectorAll('.abas button')];bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));const k=b.dataset.tela;f.src=k==='inicio'?'launcher.webp':`launcher-${k}.webp`;f.alt=`Tela ${b.textContent} do launcher do Jarvis`}))})();
 (function(){const r=document.getElementById('relogio');if(!r)return;const f=()=>{const d=new Date();r.innerHTML=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'<br>'+d.toLocaleDateString('pt-BR')};f();setInterval(f,30000)})();
 </script>
 </body>
