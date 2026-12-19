@@ -153,6 +153,7 @@ def um(t):
     r = relogio.silencio(tira_enrolacao(t))  # alarme tocando: "ok", "valeu", "já acordei" desligam (não é cumprimento)
     if r: return r
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
+    t = ouviu_errado(t)
     r = discord_local.regra(t)  # antes da reunião: "desliga a call" criava um Meet
     if r: return r
     if _pede_reuniao(t): return ("reuniao", {})  # Meet novo + link copiado (marcar com data e hora é outra coisa: vai pra IA)
@@ -411,6 +412,14 @@ def interpretar(texto, correcoes=None):
             if isinstance(args.get(k), str) and args[k]: args[k] = _com_acento(args[k], texto, manter=a in ("nota", "mensagem"))
         if a == "mensagem" and args.get("texto") and re.search(re.escape(args["texto"].rstrip("?")) + r"\W+agora\W*$", texto, re.I): args["texto"] += " agora"  # "vou sair agora": a limpeza da enrolação comia o "agora" do recado
     return r
+
+def ouviu_errado(t):
+    """Trocas que o reconhecimento faz de verdade nos comandos (medidas com frases faladas). Só em contexto que não deixa dúvida."""
+    t = re.sub(r"\b(?:cutilhas?|curtilhas?|cortidas|cutidas|curtias)\b", "curtidas", t)
+    if re.fullmatch(r"(?:\w+ ){1,3}zero (?:as |nas |minhas |as minhas )?(?:musicas )?curtidas", t) and not re.match(r"(?:toc|coloc|bot|poe)", t): return "inicia do zero minhas curtidas"  # "Em cedo zero as músicas curtidas"
+    t = re.sub(r"^(coloque|coloquem|coloca|toca|toque)(?: me)? (?:nas|nem as) (?=(?:musicas )?curtidas (?:d[oae]|desde) )", r"\1 minhas ", t)
+    t = re.sub(r"^esquisa (?=\w)", "pesquisa ", t)
+    return re.sub(r"\b(deslig\w*|reinici\w*) o p sem (?=\w+ (?:horas?|minutos?|segundos?)\b)", r"\1 o pc em ", t)
 
 def _interpretar(texto, correcoes=None):
     ag = agente(texto)

@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 2.2.1
+- Call do Discord por voz entende de verdade: o reconhecimento quase nunca escrevia "call" (saía "cor", "qual", "co", "cola") e o pedido se perdia. Agora o Jarvis conserta isso, só em frase com jeito de call e conferindo o nome nas suas calls. Em 396 frases geradas por voz sintética, foi de 5% pra uns 80% de acerto.
+- Nome de servidor em inglês ouvido errado não atrapalha mais, quando só um servidor seu tem aquela call.
+- Mensagem no Discord: aceita o nome de usuário da pessoa, não só o nome que aparece. Testada mandando uma mensagem de verdade.
+- "Inicia do zero as músicas curtidas", "pesquisa..." e "desliga o PC em uma hora" também entendem as trocas mais comuns do reconhecimento.
+
 ## 2.2.0
 - Discord testado numa call de verdade: entrar, ver quem está, mutar, desmutar e sair, sem abrir nada na tela. O passo a passo agora tem prints com setas, no site e no botão "Passo a passo com prints" do launcher.
 - Tutoriais do Spotify e do ar-condicionado LG refeitos, com print de cada tela.

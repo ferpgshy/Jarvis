@@ -110,4 +110,37 @@ class Frases(unittest.TestCase):
             if a: s.assertEqual(r[0][0], a, f)
 
 
+class OuviuErrado(unittest.TestCase):
+    """O reconhecimento quase nunca escreve "call": estas são transcrições de verdade, tiradas de 396 frases faladas."""
+    CALLS = ["casa", "call vip", "LIVE", "geral"]
+    SIM = {
+        "entrar": "Entra na co casa. | Entra na qual casa? | Me coloca na qual casa? | Me coloca qual casa. | Vai pra qual casa. | Foi pra qual casa. | Troca para qual casa. | Toca pra qual casa. | Entra na cocasa. | Me coloca na cocasa. | Entra na cocaça. | Vai pra qual calça. | "
+                  "Troca pra qual causa. | Vai pra qual caça. | Entra na com casa. | Me colocar com casa. | Entra na cola casa. | Vai para qual casa do servidor deixe. | Entra na qual casa que o servidor deixe.",
+        "sair": "Sai da cor. | Sai da qual. | Saia com. | Saiba cor. | Me tira da cor. | Me tira da cola. | Me tira da com. | Mentira da cor. | Me tira da con. | Desliga qual. | Desliga como. | Desvida com. | Desvira com. | Desida qual. | Sai da col. | Pode sair da cor.",
+        "quem": "Quem está na cor? | Quem está na cola? | Quem tá na col? | Quem tá na co? | Tem alguém na cor? | Tem alguém na qual? | Tem algum na cor? | Quem está na como? | Quantas pessoas tem na cor?",
+        "mudo": "Me muta na cor. | Minuta na cor. | Nem muta na cor. | Me muda na cor. | Me muda. | Minuta. | Nem muta. | Me desmuda. | Me desmuta na cor. | Sai do mundo. | Multa meu microfone.",
+        "surdo": "Muta cor. | Muta a cor. | Muta com. | Fica surto. | Sai do surto."}
+    NAO = ("qual a previsão do tempo | qual casa é mais cara | muda a cor | muda a cor da ilha | muda a cor da luz | sai da conta | entra na conta do Google | entra no YouTube | vai pra próxima | vai pra casa | toca qual é a boa | toca uma música com calma | toca Cola na Corda | "
+           "toca pra mim com volume em 20 | quem é o dono da casa | quem está na copa do mundo | sai do jogo | desliga o PC | desliga com calma o PC | desliga o ar | desenha com lápis | descreve como funciona | me mostra a cor | coloca com volume 30 | coloca qualquer música | "
+           "toca qualquer coisa | bota qualquer coisa aí | entra em qualquer site | vai para Curitiba | me leva pra copacabana | coloca na cozinha | multa de trânsito | me muda de aba | tem alguém na porta | tem alguma coisa na tela | quem tá na frente")
+    def setUp(s):
+        for n, v in (("tem_call", lambda n: bool(d.parecido(n, s.CALLS))), ("na_call", lambda n: False)):
+            p = mock.patch.object(d, n, v); p.start(); s.addCleanup(p.stop)
+    def test_entende_o_que_ouviu_errado(s):
+        for cmd, fs in s.SIM.items():
+            for f in fs.split(" | "):
+                with s.subTest(f):
+                    r = comandos.interpretar(f); s.assertTrue(r and r[0][0] == "discord" and r[0][1]["cmd"] == cmd, r)
+                    if cmd == "entrar": s.assertEqual(d.parecido(r[0][1]["nome"], s.CALLS), "casa", r)
+    def test_parecidas_que_nao_sao(s):
+        for f in s.NAO.split(" | "):
+            with s.subTest(f): r = comandos.interpretar(f); s.assertFalse(r and r[0][0] == "discord", r)
+
+
+class ServidorOuvidoErrado(Base):
+    def test_um_servidor_so_com_essa_call(s):
+        s.assertEqual(d.comando(CFG, "entrar", "call vip", "deixe"), "Entrei na call vip.")
+        s.assertIn("Não achei o servidor", d.comando(CFG, "entrar", "casa", "xuxuzinho"))  # duas calls "casa": não chuta
+
+
 if __name__ == "__main__": unittest.main()

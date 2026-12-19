@@ -104,4 +104,16 @@ class IaNaoDizQueMandou(unittest.TestCase):
             with s.subTest(f): s.assertFalse(cerebro.DISSE_QUE_MANDOU.search(f))
 
 
+class OuviuErrado(unittest.TestCase):
+    """Transcrições de verdade do reconhecimento que não viravam comando (frases faladas, 19/12/2026)."""
+    def test_conserta(s):
+        zero = ("tocar", {"busca": "", "tipo": "curtidas", "do_zero": True})
+        for f, e in (("Em cedo zero as músicas curtidas.", zero), ("Incido, zero as músicas curtidas.", zero), ("Incedo zero as músicas curtidas.", zero), ("Toque as minhas cutilhas do zero.", zero), ("Coloque nas curtidas do começo.", zero), ("Coloquem nas curtidas do começo.", zero),
+                     ("Toca nem as curtidas do zero.", zero)):
+            with s.subTest(f): s.assertEqual(comandos.interpretar(f), [e])
+        for f, a in (("Esquisa o que é fotossíntese.", "pesquisar"), ("Desliga o P sem uma hora.", comandos.interpretar("desliga o PC em uma hora")[0][0])):
+            with s.subTest(f): s.assertEqual(comandos.interpretar(f)[0][0], a)
+        s.assertEqual(comandos.interpretar("Desliga o P sem uma hora."), comandos.interpretar("desliga o PC em uma hora"))
+
+
 if __name__ == "__main__": unittest.main()

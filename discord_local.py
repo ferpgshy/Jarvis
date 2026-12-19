@@ -173,7 +173,7 @@ def conectar_pelo_launcher():
 # ---------- nomes falados ----------
 def limpa(nome):
     """"🎶・cmd-musica" e "𝕔𝕒𝕤𝕒" viram "cmd musica" e "casa": sem emoji, letra enfeitada nem acento."""
-    t = unicodedata.normalize("NFKD", nome or "").lower()
+    t = unicodedata.normalize("NFKD", re.sub("[çÇ]", "ss", nome or "")).lower()  # "caça" soa "cassa": sem isso virava "caca"
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", "".join(c for c in t if not unicodedata.combining(c)))).strip()
 
 def parecido(dito, itens, nome=lambda i: i, minimo=78):
@@ -216,8 +216,10 @@ def _faz(cid, cmd, nome, servidor, valor, delta):
         calls = D.calls(cid)
         if servidor:
             sv = parecido(servidor, sorted({c[2] for c in calls}))
-            if not sv: return f"Não achei o servidor {servidor}."
-            calls = [c for c in calls if c[2] == sv]
+            if sv: calls = [c for c in calls if c[2] == sv]
+            else:  # nome de servidor em inglês sai errado ("The Shy" vira "deixe"): se só um servidor tem essa call, é ele
+                x = nome and parecido(nome, calls, lambda c: c[1])
+                if not x or sum(limpa(c[1]) == limpa(x[1]) for c in calls) != 1: return f"Não achei o servidor {servidor}."
         if not nome:
             if len(calls) != 1: return "Qual call? Fala o nome dela."
             alvo = calls[0]
@@ -268,13 +270,52 @@ def na_call(nome):
     except Exception: return False
     return bool(parecido(nome, g, lambda x: x["nome"], 70) or parecido(nome, g, lambda x: x["usuario"], 70))
 
+def tem_call(nome):
+    """Existe uma call sua com esse nome? Só consulta o Discord se ele já está conectado."""
+    cid = _cid(__import__("caminhos").config())
+    if not cid or not ARQ.exists(): return False
+    try: return bool(parecido(nome, D.calls(cid), lambda c: c[1]))
+    except Exception: return False
+def _nome_de_call(*nomes):
+    """O primeiro jeito de ler o nome que bate com uma call sua. "caca" também é lido "cassa": aqui a cedilha já se perdeu."""
+    for n in nomes:
+        for v in (n, re.sub(r"(?<=[aeiou])c(?=a)", "ss", n)):
+            if len(v) >= 3 and tem_call(v): return v
+    return ""
+
+# O reconhecimento quase nunca escreve "call": em 396 frases faladas, saiu "cor", "qual", "co", "cola", "com"... Aqui volta pra "call", só em frase com jeito de call.
+_OUVIU = r"(?:co|col|coll|cola|cole|colo|cor|core|com|con|como|coma|coca|cal|qual|qua|quar|kol|cou|cow|gol)"
+_VERBO_ENTRA = r"(?:me )?(?:entr\w*|conect\w*|coloc\w*|coloqu\w*|bot\w*|poe|ponh\w*|volt\w*|troc\w*|troqu\w*|toca|toque|mud\w*|vai|foi|vamos|bora|lev\w*|mov\w*|jog\w*)"
+def conserta_call(t):
+    if re.search(r"\bcall\b", t): return t
+    f = lambda p: re.fullmatch(p, t); O = _OUVIU
+    if f(rf"(?:pode )?(?:sai|saia|sair|sais) (?:d[ao]|dess[ae]) {O}") or f(rf"(?:saiba|saia) {O}"): return "sai da call"
+    if f(rf"(?:me tir\w*|mentira|me tiro) (?:d[ao]|na) (?:{O}|conta)") or f(rf"me tirada {O}(?: a)?"): return "me tira da call"
+    if f(rf"(?:deslig\w*|encerr\w*|des(?!cr|enh|at|cu|liz)\w{{2,5}}|devi[dr]a|diziga) (?:d?a )?{O}"): return "desliga a call"
+    if (m := re.fullmatch(rf"((?:quem|quant[oa]s|(?:tem|tenha|vem) (?:alg\w+|gente))\b.*?) n[ao] (?:{O}|conta)( agora| comigo)?", t)): return f"{re.sub(r'^(?:tenha|vem) alg.*|^tem alg.*', 'tem alguem', m.group(1))} na call{m.group(2) or ''}"
+    if f(rf"quem dona {O}|quinta n[ao] {O}"): return "quem ta na call"
+    if f(rf"(?:(?:me|nem|minha) )?(?:mut\w*|muda|multa|luta|monta|minuta|nemuta) (?:n[ao]|ma|uma) (?:{O}|conta)") or f(r"me muda|me multa|nem muta|minuta|nemuta|me mata"): return "me muta"
+    if f(rf"me (?:desmut\w*|desmud\w*|desmult\w*)(?: n[ao] {O})?") or f(rf"(?:desmut\w*|desmud\w*) n[ao] {O}") or f(r"ninja smuta"): return "me desmuta"
+    if f(rf"(?:mut[ao]|multa) (?:a )?{O}") or f(r"mu ?ta ?co(?:l|r|u)?"): return "muta a call"
+    if f(rf"(?:desmut[ao]|desmuda) (?:a )?{O}"): return "desmuta a call"
+    if f(r"sai\w* do mundo"): return "sai do mudo"
+    if f(r"(?:fic\w*|me deix\w*|sai\w* do) surt[oa]"): return re.sub(r"surt[oa]$", "surdo", t)
+    if f(r"multa (?:o |meu )?(?:microfone|mic)"): return t.replace("multa", "muta", 1)
+    if (m := re.fullmatch(rf"({_VERBO_ENTRA}) (?:(n[ao]|pr[ao]|para(?: a| o)?|a) )?{O} (.+)", t)):  # "entra na qual casa", "vai pra co casa", "me coloca qual casa"
+        nome = re.split(r" (?:que |do |da |no |na |o )?(?:servidor|server)\b", m.group(3))[0]; forte = m.group(2) and re.search(r" (?:co|col|coll|cal|qual|kol|coca) ", t) and not re.match(r"toc|toq|mud|foi", m.group(1))
+        if not re.match(r"(?:que|e|foi|a|o)\b", nome) and (forte or _nome_de_call(nome)): return f"{re.sub(r'^foi', 'vai', re.sub(r'^to(?:ca|que)', 'troca', m.group(1)))} {'na' if not m.group(2) else m.group(2)} call {re.sub(r'^(.+?) (?:que )?o servidor', chr(92) + '1 do servidor', m.group(3))}"
+    if (m := re.fullmatch(rf"({_VERBO_ENTRA}) (n[ao]|pr[ao]|para(?: a)?) ((?:co|qual)\w{{2,}})( d[oa] servidor .+)?", t)):  # grudado: "entra na cocasa", "vai pra qualca"
+        g = m.group(3); n = _nome_de_call(*((g[4:], g[3:]) if g.startswith("qual") else (g[2:], g[3:], "c" + g[3:])))
+        if n: return f"{re.sub(r'^foi', 'vai', re.sub(r'^to(?:ca|que)', 'troca', m.group(1)))} {m.group(2)} call {n}{m.group(4) or ''}"
+    return t
+
 CALL = r"(?:call|chamada|canal de voz|sala de voz|ligacao)"
 _ENTRA = r"(?:entr\w*|conect\w*|coloc\w*|bot\w*|poe|ponh\w*|volt\w*|troc\w*|troqu\w*|mud\w*|vai|vamos|bora|lev\w*|mov\w*|jog\w*|joga|col\w*)"
 _SAI = r"(?:sai\w*|desconect\w*|tir\w*|deslig\w*|encerr\w*|cai\w*|larg\w*|fech\w*)"
 MIC = r"(?:microfone|mic|mike|micro)"
 def regra(t):
     """Texto já sem acento -> ("discord", {...}) ou None. Olha o sentido (verbo + call/microfone/pessoa), não a frase exata."""
-    t = re.sub(r"\s+", " ", re.sub(r"[^\w\s%]", " ", t)).strip(); disc = bool(re.search(r"\b(?:no|do|pelo|meu) discord\b", t))
+    t = conserta_call(re.sub(r"\s+", " ", re.sub(r"[^\w\s%]", " ", t)).strip()); disc = bool(re.search(r"\b(?:no|do|pelo|meu) discord\b", t))
     s = re.sub(r"\b(?:no|do|pelo|meu) discord\b|\b(?:por favor|pfv|mano|cara|parceiro|jarvis|rapidinho|agora|pra mim|para mim|entao)\b", " ", t)
     s = re.sub(r"\b(?:ai|la|aqui)\b(?! d[ao]\b)", " ", s); s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"^(?:(?:voce|vc|tu) )?(?:pode|consegue|poderia|eu quero|quero|queria|preciso) (?:que (?:voce|vc) )?(?=\w+(?:ar|er|ir)\b|me\b)", "", s)

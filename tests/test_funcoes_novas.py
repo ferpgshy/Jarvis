@@ -189,6 +189,9 @@ class Mensagem(unittest.TestCase):
     def test_conversa_errada_nao_digita(s):
         r, f = s.roda(titulo_depois="#geral | Servidor - Discord"); s.assertIn("Não achei a conversa", r)
         s.assertNotIn(("digita", "tô chegando"), f); s.assertEqual(f[-1], ("tecla", "esc"))
+    def test_mesma_conversa(s):
+        for n, tt, ok in (("nossogrupo22", "@Nosso Grupo - Discord", True), ("joão", "@joao - Discord", True), ("Ana Paula", "@Ana - Discord", True), ("léo", "#geral | Servidor - Discord", False), ("nossogrupo22", "@Nosso Time - Discord", False), ("bia", "Amigos - Discord", False), ("léo", "Discord", False), ("", "@x - Discord", False)):
+            with s.subTest(n + " / " + tt): s.assertEqual(mensagem.mesma_conversa(n, tt), ok)
     def test_jogo_e_foco(s):
         r, f = s.roda(jogo=True); s.assertIn("Tem jogo na tela", r); s.assertEqual(f, [])
         r, f = s.roda(foco_ok=False); s.assertIn("Não mandei nada", r); s.assertEqual(f, [])

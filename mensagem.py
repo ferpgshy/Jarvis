@@ -18,6 +18,14 @@ def janela(exes, janelas):
         r = wintypes.RECT(); u32.GetWindowRect(h, ctypes.byref(r)); return (r.right - r.left) * (r.bottom - r.top)
     return max(achadas, key=lambda x: area(x[0]))
 
+def mesma_conversa(nome, titulo):
+    """A conversa aberta é a da pessoa pedida? Aceita o usuário no lugar do nome que aparece ("nossogrupo22" e "@Nosso Grupo - Discord")."""
+    alvo, tit = _n(nome).split(), _n(re.sub(r"\s*[-|]\s*Discord\s*$", "", titulo))
+    if not alvo or not tit or tit == "discord": return False
+    if alvo[0] in tit.split() or (len(alvo[0]) >= 3 and alvo[0] in tit): return True
+    junto = lambda x: re.sub(r"\d+$", "", x.replace(" ", ""))
+    a, b = junto(" ".join(alvo)), junto(tit); return len(a) >= 5 and a == b
+
 def focar(h):
     if u32.IsIconic(h): u32.ShowWindow(h, 9)  # SW_RESTORE
     u32.keybd_event(0x12, 0, 0, 0); u32.keybd_event(0x12, 0, 2, 0)  # Alt solto: o Windows deixa trocar a janela da frente
@@ -62,8 +70,8 @@ def enviar(app, nome, texto, confirmar, em_jogo, janelas, digitar, tecla, espera
     if not focar(h): return f"Não consegui trazer o {NOME_APP[app]} pra frente. Não mandei nada."
     if app == "discord":
         tecla("ctrl+k"); time.sleep(0.5); digitar(nome); time.sleep(espera); tecla("enter"); time.sleep(1.0)
-        _, titulo = janela(exes, janelas); alvo = _n(nome).split()
-        if not alvo or not all(w in _n(titulo) for w in alvo[:1]):
+        _, titulo = janela(exes, janelas)
+        if not mesma_conversa(nome, titulo):
             tecla("esc"); return f"Não achei a conversa com {nome} no Discord. Não mandei nada."
         conversa = re.sub(r"\s*[-|]\s*Discord\s*$", "", titulo).strip(" @#") or nome
     else:
@@ -100,7 +108,7 @@ def sem_app(t):
         m = re.fullmatch(p, s)
         if m: break
     if not m: return None
-    g = m.groupdict(); c = re.sub(r"^(?:o|a|meu|minha) ", "", (g.get("c") or "").strip()); txt = re.sub(r"^que ", "", (g.get("t") or "").strip())
+    g = m.groupdict(); c = re.sub(r"^(?:o|a|meu|minha) | (?:ai|la|ali)$", "", (g.get("c") or "").strip()); txt = re.sub(r"^que ", "", (g.get("t") or "").strip())
     if c and (len(c.split()) > 3 or NAO_GENTE.search(c)): return None
     if not re.search(r"\b(?:mensagem|mensagi|msg|recado)\b", s) and NAO_RECADO.search(txt.split(" pra ")[0] if p.startswith("(?:mand|envi)\\w* (?:um") else ""): return None
     if txt and s.startswith("pergunt") and not txt.endswith("?"): txt += "?"
@@ -124,7 +132,7 @@ def regra(t):
     for p in pads:
         x = re.match(p, s)
         if x:
-            c = re.sub(r"^(?:o|a)\s+", "", x.group("c")).strip(); txt = re.sub(r"^que\s+", "", x.group("t").strip())
+            c = re.sub(r"^(?:o|a)\s+|\s+(?:ai|la|ali)$", "", x.group("c")).strip(); txt = re.sub(r"^que\s+", "", x.group("t").strip())
             if s.startswith("pergunt") and not txt.endswith("?"): txt += "?"
             if c and txt: return ("mensagem", {"app": app, "nome": c, "texto": txt})
     if re.match(r"^(?:mand|envi|respond|escrev)\w*", s): return ("mensagem", {"app": app, "nome": "", "texto": ""})
