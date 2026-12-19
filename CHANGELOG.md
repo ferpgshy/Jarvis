@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 2.1.8
+- Corrigido: o Jarvis travava na virada da meia-noite. Com ele aberto, o resumo do dia ficava esperando por si mesmo pra salvar o dia que acabou; daí em diante nenhum pedido era atendido e ele nem fechava sozinho. Era esta a causa do travamento que a 2.1.4 dizia ter corrigido.
+
 ## 2.1.7
 - Versões renumeradas: agora contam como número decimal, 1.0.9 vira 1.1.0 e 1.9.9 vira 2.0.0. Todas as versões antigas foram corrigidas (a antiga "1.0.115" é a 2.1.5). Funciona normal: o Jarvis instalado se atualiza sozinho pra esta.
 - Seu nome: o Jarvis te chama pelo nome de vez em quando, sem forçar. Escreva no campo Seu nome, no Início do launcher.

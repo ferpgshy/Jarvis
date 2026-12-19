@@ -4,7 +4,7 @@ Fica em dados/diario/AAAA-MM-DD.json, só no seu PC, e apaga sozinho depois de 3
 import ctypes, datetime, json, pathlib, re, threading, time
 from ctypes import wintypes
 
-PASTA = [None]; _T = threading.Lock(); DIA = {}  # {"data", "apps": {exe: seg}, "jogos": {exe: seg}, "musicas": {"titulo — artista": seg}, "pedidos": n}
+PASTA = [None]; _T = threading.RLock(); DIA = {}  # {"data", "apps": {exe: seg}, "jogos": {exe: seg}, "musicas": {"titulo — artista": seg}, "pedidos": n}
 u32 = ctypes.windll.user32
 NOMES = {"chrome": "Chrome", "brave": "Brave", "msedge": "Edge", "firefox": "Firefox", "discord": "Discord", "spotify": "Spotify", "code": "VS Code", "explorer": "Explorador de Arquivos",
          "whatsapp.root": "WhatsApp", "whatsapp": "WhatsApp", "steamwebhelper": "Steam", "steam": "Steam", "valorant-win64-shipping": "Valorant", "riotclientux": "Riot Client",
