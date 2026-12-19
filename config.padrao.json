@@ -24,6 +24,8 @@
   "outra_ia": "placa",
   "voz_na_placa": true,
   "spotify_client_id": "",
+  "discord_client_id": "",
+  "pesquisa_escondida": true,
   "confirmar_desligar": true,
   "minutos_para_descarregar_voz": 30,
   "segundos_silencio_fim_da_fala": 0.6,

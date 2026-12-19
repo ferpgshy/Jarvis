@@ -218,6 +218,21 @@ Use: + - * / // % ** sqrt cbrt sin cos tan asin acos atan (radianos) sind cosd t
 Equação: raizes(expr_em_x) com tudo de um lado ("2x+3=7" -> raizes(2*x+3-7)). Derivada no ponto: deriva(expr_em_x, ponto). Integral definida: integra(expr_em_x, de, ate). Somatório: soma(expr_em_n, de, ate). Limite: limite(expr_em_x, ponto).
 Porcentagem: 25% vira 0.25. Graus: sind/cosd/tand. Se não for conta, responda {"e": ""}."""
 PARECE_CONTA = re.compile(r"\b(?:quanto (?:e|da|fica|sai|seria|tempo)|calcul|conta|equac|raiz|raizes|derivad|integral|limite|log|logaritmo|seno|cosseno|tangente|fatorial|elevad|quadrado|cubo|porcent|juros|hipotenusa|area|perimetro|media|mmc|mdc|combina|permuta|probabilidade|somatorio|desconto|velocidade|resolv)\w*|%")
+def sem_acento(t):
+    import unicodedata
+    return re.sub(r"[^a-z0-9 ]", " ", "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if c.isascii()))
+
+def pergunta_curta(sistema, pergunta, cfg):
+    """Uma pergunta com as instruções dadas, resposta curta de uma vez. "" se a IA não respondeu."""
+    if not _subir_ollama(cfg): return ""
+    import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
+    try:
+        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+            "options": opcoes(cfg, temperature=0, num_predict=130), "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": pergunta}]}); r.raise_for_status()
+        return re.sub(r"[*_#`]+", "", (r.json().get("message") or {}).get("content", "")).strip()
+    except Exception as e: print("[cérebro] pesquisa:", type(e).__name__); return ""
+    finally: parar.set()
+
 def _so_conta(pedido, cfg):
     """Atalho de conta na IA local: instruções curtas (~200 pedaços em vez de ~700) e resposta só com a expressão. ~2 s em vez de ~8."""
     try:

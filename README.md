@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`D0967CB516657F86E07B8F36A2CF5EAC62E520CFC889DB2FFDAABF96CEF991C9` (versão 2.1.8)<!--/sha-->
+<!--sha-->`1E0B882334FC98479C4F02C8213398FB37863FA8DD44C9613F0C738946E18B13` (versão 2.1.9)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -23,6 +23,9 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Ver o núcleo**: mostra, dentro do launcher, a esfera de 640 neurônios com núcleo de energia, órbitas e anel que reage ao som; ela muda com o que o Jarvis está fazendo (ouvindo, pensando, falando, erro). Dá pra soltar na área de trabalho, ou pedir por voz: "mostra o núcleo".
 - **Procurar atualização**: confere na hora, além da verificação automática.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([como pegar](https://ei-jarvis.vercel.app/#spotify)).
+- **Curtidas do zero**: "inicia do zero as músicas curtidas", "toca minhas curtidas do começo", "recomeça as curtidas": toca da primeira, em ordem, com o aleatório desligado. Vale também pra playlist e álbum ("toca a playlist treino do começo").
+- **Discord por voz (opcional, em teste)**: "entra na call casa", "sai da call", "me muta", "quem tá na call?", "abaixa o Fulano", sem abrir nada e até com jogo aberto. Usa o canal local oficial do Discord: em Conexões → Discord, crie um app grátis, cole o Application ID e autorize (sem senha nem chave secreta; `discord_client_id`).
+- **Ilha com a cara de cada app**: no Spotify a ilha pega a cor da capa, com barras que seguem o som de verdade, progresso, coração e volume; na call do Discord mostra quem está nela e quem está mudo; na pesquisa, as páginas lidas e a resposta. Com jogo aberto, tudo vira uma linha só.
 - **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
 - **Cérebro e placa de vídeo**: em Configurações → Cérebro você escolhe a IA (**Rápida, 4b**, o padrão, 3,3 GB; ou **Inteligente, 9b**, 6,6 GB) e onde ela roda: **Misto** (padrão: usa a placa NVIDIA quando ela está livre e volta pra CPU com jogo ou placa ocupada), Só placa ou Só CPU (zero VRAM). Sem placa NVIDIA, fica tudo na CPU. Na placa, a primeira palavra sai em 0,2 s (1,7 s na CPU). O launcher mantém só o que está em uso: trocou de 4b pra 9b, ele apaga a 4b (e vice-versa); saiu da placa, apaga o que era só dela (`modelo_local`, `processamento`: cpu, misto ou gpu).
@@ -58,6 +61,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Contas:** "quanto é 32 vezes 1500", "15% de 200", "seno de 30" respondem na hora. Conta mais difícil (equação, derivada, integral, limite, juros) vai pra IA, que monta a expressão; quem calcula é o Jarvis, sem chute.
 - **Cotação de verdade:** "quanto tá o dólar?", "100 dólares em reais", "50 reais em euro", "quanto tá o bitcoin?": vem na hora da AwesomeAPI (e, se ela cair, da referência do dia do open.er-api), grátis e sem chave. Dólar, euro, libra, peso argentino, iene, franco, yuan, dólar canadense e australiano, bitcoin e ethereum. Sem internet ele diz que não conseguiu ver: nunca chuta.
 - **Não inventa:** valor que muda (preço, placar, notícia) não vai pra IA: ele diz que não tem o número certo e pergunta se pode pesquisar no Google; o "sim" abre a pesquisa de verdade. Pergunta de fato ("quem ganhou a Copa de 2002?", "o que é Ouroboros?") é respondida só com o resumo da Wikipédia; sem texto que sirva, ele diz que não sabe. Curiosidade sai de um artigo destacado da Wikipédia, e nome de filme, música ou livro indicado é conferido lá antes de ele falar. Ele nunca diz que pesquisou ou que vai avisar depois.
+- **Pesquisa escondida:** "pesquisa quem foi Santos Dumont" lê a Wikipédia por trás e responde falando, sem abrir o navegador; "abre aí" abre a página depois. Se a Wikipédia não responde, ou se você pede Google, imagem, preço ou notícia, ele abre o navegador (`pesquisa_escondida`).
 - **Relógio:** "timer de 5 minutos pro miojo", "quanto falta?", "pausa o timer", "adiciona 2 minutos no timer". "Me acorda às 7", "alarme de segunda a sexta às 6", "alarme todo dia às 7"; quando tocar, "soneca" ou "mais 5 minutos" adiam e "ok" ou "desliga o alarme" param. "Me lembra às 3 de ligar pro João", "me lembra de tirar a pizza em 15 minutos". Cronômetro: "inicia o cronômetro", "marca uma volta", "quanto tempo passou?", "para o cronômetro", "zera". "Quais alarmes eu tenho?" lista tudo. Timers e alarmes continuam marcados se o Jarvis fechar ou atualizar.
 - **Contagem na ilha:** com timer ou cronômetro rodando, a ilha mostra o tempo no topo da tela, até por cima do jogo (dá pra desligar: `contagem_na_ilha` na config).
 - **Anotações:** "anota: comprar ração", "o que eu anotei?", "apaga a última anotação", "apaga a anotação do boleto". Ficam em `dados/notas.json`.

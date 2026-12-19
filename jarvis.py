@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, cerebro, nome_usuario, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
+import acoes, agente, cerebro, nome_usuario, pesquisa, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -41,6 +41,55 @@ class _Telas:
                     try: f(*a, **k)
                     except Exception as e: print(f"[tela] {nome}: {e!r}")
         return chama
+
+# ---------- cartões dos apps na ilha (ilha_apps) ----------
+def _som_agora():
+    """O que o Windows diz que o Spotify está tocando. None se não for o Spotify."""
+    try: i = acoes.musica_info()
+    except Exception: return None
+    return i if i and "spotify" in i.get("fonte", "") and not i.get("sem_nome") else None
+def _com_capa(dados):
+    """{"capa", "cor"} prontos pra ilha a partir dos bytes da capa."""
+    import icones, ilha_apps
+    img = icones.de_bytes(dados, 160) if dados else None
+    return {"capa": icones.arredonda(img, 160 * 0.12), "cor": ilha_apps.cor_da_capa(img)} if img is not None else {"capa": None, "cor": None}
+def _campos_do_som(i): return {"titulo": i["titulo"], "artista": i.get("artista") or "", "pos": i.get("pos") or 0, "fim": i.get("fim") or 0, "tocando": bool(i.get("tocando")), "quando": time.time(), **_com_capa(i.get("capa"))}
+def info_som(d):
+    """Com o cartão aberto, 1x por segundo: só devolve o que mudou (trocou de música, pausou, a pessoa pulou um pedaço)."""
+    i = _som_agora()
+    if not i or d.get("fase"): return None
+    if i["titulo"] != d.get("titulo"):
+        if i["titulo"] == d.get("antes") and time.time() - d.get("aberto", 0) < 4: return None  # o Windows ainda não viu a troca
+        return {**_campos_do_som(i), "curtiu": d.get("curtiu") if d.get("rotulo") else None, "vol": d.get("vol")}
+    agora = (d.get("pos") or 0) + (time.time() - d.get("quando", 0) if d.get("tocando") else 0); m = {}
+    if bool(i.get("tocando")) != bool(d.get("tocando")) and time.time() - d.get("aberto", 0) > 1.5: m["tocando"] = bool(i.get("tocando"))
+    if i.get("fim") and (m or abs((i.get("pos") or 0) - agora) > 6 or not d.get("fim")): m.update(pos=i.get("pos") or 0, fim=i["fim"], quando=time.time())
+    if d.get("capa") is None and i.get("capa"): m.update(_com_capa(i["capa"]))
+    return m or None
+
+def _cartao(acao, args, r, antes):
+    """("som"|"call", dados) se a resposta desse comando merece o cartão do app; None = resposta comum. antes: a música que tocava."""
+    if str(r or "").startswith(ERRO + ("Abri ", "Falta", "Não ")): return None
+    if acao == "discord": import discord_local; return ("call", dict(discord_local.CARTAO)) if discord_local.CARTAO else None
+    if acao == "tocar" and CFG.get("spotify_client_id"):
+        import spotify
+        capa = spotify.capa(1.2); it = spotify.CAPA["item"] or {}; cur = args.get("tipo") == "curtidas"; base = {"aberto": time.time(), "antes": antes, "curtiu": True if cur else None, "rotulo": "Das suas curtidas" if cur else None}
+        if it.get("type") == "track" or (it and cur): return "som", {**base, "titulo": it["name"], "artista": ", ".join(a["name"] for a in it.get("artists", [])[:2]), "pos": 0, "fim": (it.get("duration_ms") or 0) / 1000, "tocando": True, "quando": time.time(), **_com_capa(capa)}
+        if it: return "som", {**base, "titulo": it.get("name") or "", "artista": {"playlist": "Playlist", "album": "Álbum", "artist": "Mais tocadas"}.get(it.get("type"), ""), "tocando": True, "quando": time.time(), **_com_capa(capa)}
+    spot = acao == "volume" and "spotify" in norm(str(args.get("app") or "")); v = re.search(r"\bem (\d+)", str(r or ""))
+    if not (spot and v) and not (acao == "spotify" and args.get("cmd") in ("curtir", "descurtir", "inicio", "pular_segundos", "aleatorio", "sem_aleatorio")) and acao not in ("midia", "tocando_agora") and acao != "tocar": return None
+    troca = acao == "midia" and args.get("cmd") in ("proxima", "anterior"); i = _som_agora()
+    if troca:  # espera o Windows ver a música nova (senão mostrava a velha)
+        for _ in range(12):
+            if i and i["titulo"] != antes: break
+            time.sleep(0.12); i = _som_agora()
+    if not i: return None
+    d = {**_campos_do_som(i), "aberto": time.time(), "antes": antes if troca else None}
+    if acao == "midia" and args.get("cmd") in ("pausar", "tocar"): d["tocando"] = args["cmd"] == "tocar"
+    if spot: d["vol"] = int(v.group(1))
+    if acao == "spotify" and args.get("cmd") in ("curtir", "descurtir"): d["curtiu"] = args["cmd"] == "curtir"
+    if acao == "spotify" and args.get("cmd") == "inicio": d["pos"] = 0
+    return "som", d
 
 def _detalhes(texto):
     """Ícone, imagem (ícone real do app) e número em destaque pra resposta na ilha."""
@@ -108,12 +157,18 @@ def texto_da_ilha(t, grande):
     if len(s.rstrip(".").split()) == 1: s = s.rstrip(".")  # sobrou só "Volume": vira rótulo do número
     return s or t
 
+def _mostra_cartao(cartao, t=""):
+    ilha.cartao(cartao[0], **cartao[1]); CONTEXTO["tempo"] = 7
+    if nucleo and t: nucleo.resposta(t)
+
 def falar(t):
     if not t or not _valido(): return  # pedido interrompido: a resposta dele não é falada
     print("Jarvis:", t)
     if not t.startswith(("O que está copiado é:", "Antes você copiou:")): transferencia.ULTIMA_FALA[0] = t  # "copia o que você falou"
     if ilha:
-        if t.startswith(ERRO): ilha.erro(t)
+        cartao = CONTEXTO.pop("cartao", None)
+        if cartao: _mostra_cartao(cartao, t)
+        elif t.startswith(ERRO): ilha.erro(t)
         else:
             try: d = _detalhes(t)
             except Exception as e: print("[ilha] detalhes:", repr(e)); d = {}
@@ -310,6 +365,12 @@ def executar(acao, args, quieto=False):
     if acao == "responder":
         if not quieto: falar(args.get("texto", ""))
         return args.get("texto", "")
+    if acao == "pesquisar" and args.get("onde", "google") == "google" and not quieto and CFG.get("pesquisa_escondida", True) and pesquisa.escondida(norm(PEDIDO_TEXTO[0])):
+        CONTEXTO.update(acao=acao, args=args); q = args.get("texto") or ""
+        r = pesquisa.responde(q, CFG, lambda **d: ilha and _valido() and ilha.cartao("busca", **d)) if q else ""
+        if not _valido(): return "interrompido"
+        if r: CONTEXTO["cartao"] = ("busca", dict(pesquisa.CARTAO)); falar(r); return r
+        if acoes.em_jogo(): cerebro.OFERTA.update(busca=q, quando=time.time()); falar("Não achei isso por trás. Quer que eu abra no navegador?"); return ""
     if acao == "gasto": g = cerebro.gasto(); r = f"Hoje foram {g['chamadas']} chamadas e {g['tokens']} tokens."
     elif acao not in acoes.FUNCOES: r = f"ação desconhecida: {acao}"
     else:
@@ -318,10 +379,20 @@ def executar(acao, args, quieto=False):
         if p:
             if acao == "powershell": print("\n>>> COMANDO:", args.get("comando"), "\n")
             if not confirmar(p): falar("Beleza, não fiz nada."); return "o usuário recusou"
+        antes = None
+        if ilha and acao in ("tocar", "midia"):
+            antes = (_som_agora() or {}).get("titulo")
+            if acao == "tocar" and not quieto and CFG.get("spotify_client_id"): ilha.cartao("som", fase="achando")
         try: r = _qual_musica() if acao == "tocando_agora" else acoes.FUNCOES[acao](**args)
         except Exception as e: print(f"[erro] {acao}: {e!r}"); telemetria.erro(e, f"ação {acao}"); r = f"Deu erro em {acao}."
+    c = None
+    if ilha and not quieto and acao in ("tocar", "spotify", "midia", "tocando_agora", "volume", "discord"):
+        try: c = _cartao(acao, args, r, locals().get("antes"))
+        except Exception as e: print("[ilha] cartão:", repr(e))
+        if c and r: CONTEXTO["cartao"] = c
     if not quieto or (r and r.startswith(("Não", "Deu erro", "Tem jogo"))): falar(r)
-    if not r and not quieto and ilha: ilha.resposta(FEITO.get(args.get("cmd") or args.get("tipo") or acao, "Feito"))  # comando silencioso: só mostra
+    if c and not r: _mostra_cartao(c)
+    elif not r and not quieto and ilha: ilha.resposta(FEITO.get(args.get("cmd") or args.get("tipo") or acao, "Feito"))  # comando silencioso: só mostra
     return r
 
 def _qual_musica():
@@ -397,12 +468,13 @@ def _papo():
 
 def atender(frase, papo=False):
     PEDIDO_TEXTO[0] = frase; diario.pedido()
-    CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
+    CONTEXTO.pop("cartao", None); CONTEXTO.pop("tempo", None); CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
     if at: executar(*at); return
     busca = cerebro.resposta_da_oferta(frase)  # "Quer que eu pesquise no Google?" -> "sim, quero": pesquisa de verdade
     if busca: executar("pesquisar", {"texto": busca, "onde": "google"}); return
     if busca is False: falar("Beleza."); return
+    if pesquisa.abre_a_ultima(frase): falar("Abri a página."); return  # "abre aí" depois de uma pesquisa escondida
     cmds = interpretar(frase, CFG["correcoes_de_fala"])
     if cmds is None:  # "Música. Parar música.": palavra solta atrapalha a regra; tenta cada frase antes de chamar a IA (bem mais lenta)
         for parte in reversed([p for p in re.split(r"[.!?;]+", frase) if p.strip()]):
@@ -512,7 +584,7 @@ def _roda_pedido(f, gen):
     except SystemExit as e: SAIDA[0] = e.code if e.code is not None else 0  # "dormir": o laço principal fecha
     except Exception as e: print("[erro]", repr(e)); telemetria.erro(e, "pedido"); falar("Deu ruim aqui, olha o jarvis.log." if SEM_JANELA else "Deu ruim aqui, olha a tela.")
     finally:
-        if _valido() and ilha: ilha.ocioso(3)
+        if _valido() and ilha: ilha.ocioso(CONTEXTO.pop("tempo", 3))
 
 def ouve_pedido_do_nucleo():
     """O botão "Ver o núcleo" do launcher abre/fecha a esfera por um evento com nome (o Jarvis já está rodando)."""
@@ -689,7 +761,7 @@ def main():
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
         musica = CFG.get("ilha_musica", False)
         ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"), tema=CFG.get("tema_ilha", "escuro"),
-                    contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None))
+                    logos=acoes.logo, medidor=acoes.medidor_do_spotify, info_som=info_som, contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None))
         spike.COBERTA[0] = lambda i=ilha: i.visivel  # a ilha aberta no topo tapa o ícone da spike: aí ele lê a janela do jogo
         ILHA_VIVA[0] = ilha
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos

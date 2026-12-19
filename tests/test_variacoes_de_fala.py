@@ -1,0 +1,69 @@
+"""Regra do projeto: cada comando entende dezenas de jeitos de falar. Aqui cada lista é um comando e todas as frases têm que cair nele."""
+import os, pathlib, sys, unittest
+from unittest import mock
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import comandos, discord_local
+
+E = lambda n="", sv="": ("discord", {"cmd": "entrar", "nome": n, "servidor": sv})
+D = lambda c, **k: ("discord", {"cmd": c, **k})
+CASOS = {
+    "curtidas do zero": (("tocar", {"busca": "", "tipo": "curtidas", "do_zero": True}), """
+        inicie minhas músicas curtidas do início | toque minhas músicas curtidas do início | toca minhas curtidas do zero | toca do zero minhas curtidas | inicia do zero as músicas curtidas
+        começa minhas músicas curtidas do começo | começa do começo minhas músicas curtidas | coloca minhas músicas curtidas do começo | bota minhas curtidas do zero | põe as curtidas do início
+        reinicia minhas curtidas | reinicie as minhas músicas curtidas | recomeça as músicas curtidas | recomece minhas curtidas | recomeçar as curtidas do zero | toca as curtidas de novo do começo
+        toca minhas músicas curtidas desde o início | toca minhas curtidas desde o começo | toca minhas curtidas a partir do começo | toca as curtidas tudo de novo | toca minhas curtidas da primeira
+        toca minhas curtidas a partir da primeira música | coloca minhas curtidas começando da primeira | toca minhas curtidas começando do zero | toca minhas músicas curtidas pela primeira
+        mano, toca minhas curtidas do zero | toca minhas curtidas do zero aí | toca minhas curtidas do zero por favor | toca pra mim minhas curtidas do zero | Jarvis, inicia minhas curtidas do zero
+        você pode tocar minhas curtidas do começo | quero ouvir minhas curtidas do zero | quero minhas músicas curtidas do início | volta minhas curtidas pro começo | volta pro começo das minhas curtidas
+        volta pro início das músicas curtidas | vai pro começo das minhas curtidas | reproduz minhas curtidas do início | roda minhas curtidas do zero | solta minhas curtidas do começo
+        tocar músicas curtidas do zero | iniciar músicas curtidas do zero | começar minhas curtidas do zero | dá play nas minhas curtidas do zero | dá play nas curtidas do começo
+        toca minhas favoritas do zero | toca minhas músicas favoritas do começo | toca minha playlist de curtidas do zero | minhas curtidas do zero | músicas curtidas do início
+        reseta minhas curtidas | reseta as músicas curtidas e toca | toca as curtidas na ordem do começo | toca minhas curtidas em ordem desde o início | toca minhas curtidas do inicio ao fim"""),
+    "curtidas normal": (("tocar", {"busca": "", "tipo": "curtidas"}), """
+        toca minhas curtidas | toque minhas músicas curtidas | coloca minhas músicas curtidas | bota minhas curtidas | inicia minhas músicas curtidas | começa minhas curtidas | tocar minhas músicas curtidas
+        põe minhas curtidas aí | toca as músicas que eu curti | quero ouvir minhas curtidas | coloque umas músicas curtidas para tocar | toca minha playlist de curtidas | dá play nas minhas curtidas | solta minhas curtidas"""),
+    "entrar na call casa": (E("casa"), """
+        entra na call casa | entre na call casa | entrar na call casa | entra na minha call casa | me coloca na call casa | me bota na call casa | me põe na call casa | coloca eu na call casa
+        me conecta na call casa | conecta na call casa | conecte na call casa | entra na chamada casa | entra na call da casa | entra na call chamada casa | entra no canal de voz casa | entra na sala de voz casa
+        vai pra call casa | vai na call casa | muda pra call casa | troca pra call casa | troque para a call casa | me muda pra call casa | me leva pra call casa | me move pra call casa | me joga na call casa
+        mano, entra na call casa | entra na call casa aí | entra na call casa por favor | entra na call casa pra mim | você pode entrar na call casa | quero entrar na call casa | entra lá na call casa
+        bora pra call casa | volta pra call casa | entra na call casa do discord | entra na call casa no discord | no discord entra na call casa | entra aí na call casa | cola na call casa"""),
+    "entrar na call casa do servidor": (E("casa", "the shy"), """
+        entra na call casa do The shy | entra na call casa no The shy | entra na call casa do servidor The shy | entra na call casa no servidor The shy | entra na casa do The shy no discord
+        me coloca na call casa do The shy | vai pra call casa lá do The shy | conecta na call casa do The shy"""),
+    "sair da call": (D("sair"), """
+        sai da call | saia da call | sair da call | sai da chamada | me tira da call | me tire da call | tira eu da call | desconecta da call | me desconecta da call | desliga a call | desligar a call
+        desliga a chamada | encerra a call | encerra a chamada | cai da call | larga a call | sai da call aí | mano sai da call | sai da call por favor | quero sair da call | sai dessa call | sai do canal de voz
+        pode sair da call | sai da call pra mim | sai da call do discord | me desliga da call | sai da minha call"""),
+    "quem está na call": (D("quem"), """
+        quem tá na call | quem está na call | quem que tá na call | quem tá aí na call | quem tá na call agora | quem tá na call comigo | quem tem na call | quem são as pessoas na call | quantas pessoas tem na call
+        quantos tão na call | quem entrou na call | tem alguém na call | quem tá na chamada | quem mais tá na call | me fala quem tá na call | me diz quem tá na call | quem tá comigo na call | quem é que tá na call"""),
+    "me muta": (D("mudo", valor=True), """
+        me muta | me mute | me mutar | me silencia | me deixa mudo | me deixa mutado | me coloca no mudo | me põe no mudo | fica mudo | muta meu microfone | muta meu mic | muta o microfone | fecha meu microfone
+        fecha o microfone | desliga meu microfone | desliga o microfone | desativa meu microfone | corta meu microfone | me muta na call | me muta no discord | muta meu microfone no discord | me muta aí | mano me muta"""),
+    "me desmuta": (D("mudo", valor=False), """
+        me desmuta | me desmute | me tira do mudo | me tira do mute | sai do mudo | desmuta meu microfone | desmuta o microfone | abre meu microfone | abre o microfone | liga meu microfone | liga o microfone
+        ativa meu microfone | reativa meu microfone | me desmuta na call | me desmuta no discord | me desmuta aí"""),
+    "surdo": (D("surdo", valor=True), """
+        fica surdo | me deixa surdo | me ensurdece | muta a call | muta o som da call | silencia a call | muta todo mundo na call | não quero ouvir a call | desliga o som da call | muta a chamada"""),
+    "ouvir de novo": (D("surdo", valor=False), """
+        sai do surdo | me tira do surdo | desmuta a call | volta o som da call | liga o som da call | desmuta todo mundo na call | desmuta a chamada | quero ouvir a call"""),
+}
+NAO_E_DISCORD = """muta | muta o som | desmuta | silencia | aumenta o volume do discord | abaixa o discord pra 30 | abre o discord | fecha o discord | cria uma call | cria uma reunião | entra no youtube | entra no google
+    sai do jogo | desliga o pc | desliga o monitor | liga o ar | muta o spotify | vai pra próxima | volta a música | troca de música | coloca numb | quem canta essa | quem foi tesla | abre o chrome | me lembra da call às 5
+    toca call me maybe | pesquisa call of duty | abre o call of duty | volta pro começo da música | abre a sala de jogos"""
+NAO_E_DO_ZERO = """reinicia a música | toca do começo | volta pro começo da música | reinicia o pc | começa a gravar | inicia o discord | toca do zero ao topo | toca a música começo do fim | inicia um timer de 5 minutos | recomeça o cronômetro"""
+frases = lambda t: [f.strip() for l in t.splitlines() for f in l.split("|") if f.strip()]
+
+
+class Variacoes(unittest.TestCase):
+    def setUp(s): p = mock.patch.object(discord_local, "ARQ", pathlib.Path("nao-existe.json")); p.start(); s.addCleanup(p.stop)
+    def test_todas(s):
+        erros = [(nome, f, comandos.interpretar(f)) for nome, (certo, t) in CASOS.items() for f in frases(t) if comandos.interpretar(f) != [certo]]
+        s.assertEqual(erros, [], "\n" + "\n".join(f"{n}: {f!r} -> {r}" for n, f, r in erros))
+    def test_nao_rouba(s):
+        for f in frases(NAO_E_DISCORD): r = comandos.interpretar(f); s.assertNotEqual(r and r[0][0], "discord", f)
+        for f in frases(NAO_E_DO_ZERO): r = comandos.interpretar(f); s.assertFalse(r and r[0][1].get("do_zero"), f)
+
+
+if __name__ == "__main__": unittest.main()

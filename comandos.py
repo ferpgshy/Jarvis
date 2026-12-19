@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import musica, relogio, sensores, notas, transferencia, arquivos, diario, mensagem, spike
+import musica, relogio, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -153,6 +153,8 @@ def um(t):
     r = relogio.silencio(tira_enrolacao(t))  # alarme tocando: "ok", "valeu", "já acordei" desligam (não é cumprimento)
     if r: return r
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
+    r = discord_local.regra(t)  # antes da reunião: "desliga a call" criava um Meet
+    if r: return r
     if _pede_reuniao(t): return ("reuniao", {})  # Meet novo + link copiado (marcar com data e hora é outra coisa: vai pra IA)
     if re.fullmatch(r"(?:desliga|apaga|desligar|apagar)\w* (?:o |a )?(?:monitor|tela|telas|monitores)(?: ai| pra mim)?", t):
         return ("responder", {"texto": "Desligar o monitor eu ainda não sei fazer."})  # a IA local trocava por "desligar o ar"
@@ -167,6 +169,8 @@ def um(t):
     t = re.sub(r"^coloque(?:m)?\b", "coloca", t)
     t = re.sub(r"^(fech\w*|minimiz\w*|maximiz\w*) (?:tod[ao]s )?(?:as |os )?(?:janelas?|abas?) d[oa] ", r"\1 o ", t)  # "fecha todas as janelas do chrome" -> "fecha o chrome"  # "coloque" se escreve com q; só a 1ª palavra (não mexe no "coloquei" de um título)
     t = re.sub(r"\btime (?=de \w+ (?:segundos?|minutos?|horas?)\b)", "timer ", t)  # "coloque um time de 5 minutos"
+    r = musica.do_zero(t)  # "inicia do zero as músicas curtidas": antes do "abrir" e da busca, que entendiam errado
+    if r: return r
     r = relogio.regra(t)  # timer, alarme, lembrete, soneca, cronômetro
     if r: return r
     for mod in (spike, mensagem, sensores, notas, transferencia, arquivos, diario):  # mensagem, FPS/ping/temperatura, anotações, área de transferência, arquivos, resumo do dia
@@ -432,6 +436,7 @@ def _interpretar(texto, correcoes=None):
     partes = re.split(rf"\s+(?:e|depois|e depois|e ai)\s+(?={VERBO}(?:\s|$))", t)
     if len(partes) == 2:  # "abre o youtube e pesquisa X" vira uma busca só
         a, b = um(partes[0]), um(partes[1])
+        if a and b and a[0] == "tocar" and b == ("tocar", {"busca": "", "tipo": "retomar"}): return [a]  # "reseta as curtidas e toca": é um pedido só
         if a and b and a[0] == "pesquisar" and b[0] in ("abrir", "site") and norm(b[1].get("nome", "")) in ("site", "o site", "", "ele", "o primeiro", "primeiro", "primeiro resultado", "o link", "link", "primeiro link"):
             return [("site", {"nome": a[1]["texto"]})]
         if a and b and a[0] == "abrir":

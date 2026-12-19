@@ -441,7 +441,7 @@ partial class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1160), S(800)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -484,9 +484,9 @@ partial class Janela : Form
 
     void Mostra(Panel p)
     {
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pJogos, pDes }) if (x != null) x.Visible = x == p;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pJogos, pDes }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
-        navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pSpotify || p == pAr;
+        navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
         navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
         foreach (var n in new[] { navInicio, navIA, navCon, navJogos, navDes, navCfg }) n.Invalidate();
     }
@@ -743,6 +743,7 @@ partial class Janela : Form
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if (args.Contains("/jogos") && N.Instalado()) AbreJogos();
         else if (args.Contains("/desempenho") && N.Instalado()) AbreDesempenho();
+        else if (args.Contains("/discord") && N.Instalado()) AbreDiscord();
         else if (args.Contains("/conexoes") && N.Instalado()) AbreConexoes();
         else if (args.Contains("/nucleo") && N.Instalado()) Mostra(pNucleo);
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
@@ -923,6 +924,48 @@ partial class Janela : Form
 
     void AbreSpotify() { var c = N.ConfigEfetiva("spotify_client_id"); tCid.Text = c != null ? c.ToString() : ""; lSpot.Text = File.Exists(Path.Combine(N.Dados, "spotify_token.json")) ? "Já conectado." : ""; lSpot.ForeColor = Cor.Verde; Mostra(pSpotify); }
 
+    // ---------- Discord (canal local oficial: a pessoa cria um app grátis e autoriza dentro do próprio Discord) ----------
+    Panel pDiscord; TextBox tDcId; Label lDc; Botao bDcLiga;
+    static bool DiscordConectado() { return File.Exists(Path.Combine(N.Dados, "discord_token.json")); }
+    void MontaDiscord()
+    {
+        pDiscord = Pagina(); var W = pDiscord.Width;
+        Rotulo(pDiscord, "Discord (opcional)", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pDiscord, "Entra e sai de call, te muta, abaixa uma pessoa e diz quem está na call, sem abrir nada e até no meio do jogo.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
+        string[,] passos = {
+            { "Crie um app no site do Discord", "Clique em New Application, escreva Jarvis e confirme. É grátis e só você usa." },
+            { "Na aba OAuth2, ligue Public Client", "Na mesma aba, em Redirects, adicione http://127.0.0.1/callback e clique em Save Changes." },
+            { "Copie o Application ID", "Fica na aba General Information. É só um número: não precisa de senha nem de chave secreta." },
+            { "Cole aqui e conecte", "O Discord mostra uma janela perguntando se o Jarvis pode. Clique em Autorizar." } };
+        for (int i = 0; i < 4; i++)
+        {
+            var c = new Cartao { Location = new Point(0, S(84) + i * S(76)), Size = new Size(W, S(66)) }; pDiscord.Controls.Add(c); int bw = i < 2 ? S(160) : 0;
+            Rotulo(c, (i + 1).ToString(), 15, true, Cor.Ciano, S(18), S(17), S(30), S(32));
+            Rotulo(c, passos[i, 0], 10.5f, true, Cor.Texto, S(56), S(11), W - S(80) - bw, S(22)); Rotulo(c, passos[i, 1], 9, false, Cor.Sub, S(56), S(34), W - S(80) - bw, S(20));
+            if (i == 0) { var b = NovoBotao(c, "Abrir o site", Botao.Estilo.Normal, W - S(158), S(16), S(142), S(34), 9); b.Click += (s, e) => Process.Start(new ProcessStartInfo("https://discord.com/developers/applications") { UseShellExecute = true }); }
+            if (i == 1) { var b = NovoBotao(c, "Copiar endereço", Botao.Estilo.Normal, W - S(158), S(16), S(142), S(34), 9); b.Click += (s, e) => { try { Clipboard.SetText("http://127.0.0.1/callback"); b.Text = "Copiado"; } catch { } }; }
+        }
+        Rotulo(pDiscord, "Application ID", 9.5f, true, Cor.Texto, S(2), S(400), W, S(20));
+        tDcId = new TextBox { Location = new Point(0, S(424)), Size = new Size(W - S(172), S(34)), Font = Desenho.Fonte(13, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, MaxLength = 24, AccessibleName = "Application ID do Discord" }; pDiscord.Controls.Add(tDcId);
+        bDcLiga = NovoBotao(pDiscord, "Conectar", Botao.Estilo.Principal, W - S(160), S(420), S(160), S(40), 10.5f);
+        lDc = Rotulo(pDiscord, "", 10, false, Cor.Sub, S(2), S(474), W, S(46));
+        var voltar = NovoBotao(pDiscord, "Voltar", Botao.Estilo.Normal, 0, S(532), S(160), S(36), 9.5f); voltar.Click += (s, e) => AbreConexoes();
+        tDcId.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; bDcLiga.Clicar(); } };
+        bDcLiga.Click += (s, e) =>
+        {
+            var id = tDcId.Text.Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[0-9]{17,20}$")) { lDc.ForeColor = Cor.Amarelo; lDc.Text = "O Application ID é um número de 17 a 20 algarismos. Copie de novo da aba General Information."; return; }
+            N.SalvarConfig("discord_client_id", id); bDcLiga.Enabled = false; lDc.ForeColor = Cor.Sub; lDc.Text = "Olhe o Discord: ele está perguntando se o Jarvis pode. Clique em Autorizar.";
+            Task.Factory.StartNew(() =>
+            {
+                string fim = "";
+                var cod = N.Rodar(Path.Combine(N.Py, "python.exe"), "-c \"import discord_local; discord_local.conectar_pelo_launcher()\"", N.App, l => { if (l.StartsWith("DISCORD ")) fim = l.Substring(8).Trim(); });
+                BeginInvoke((Action)(() => { bDcLiga.Enabled = true; lDc.ForeColor = cod == 0 ? Cor.Verde : Cor.Vermelho; lDc.Text = cod == 0 ? "Conectado na conta " + fim + ". Pode pedir: \"Ei Jarvis, entra na call...\"" : fim.Length > 0 ? fim : "Não deu pra conectar. Confira se o Discord está aberto e tente de novo."; }));
+            });
+        };
+    }
+    void AbreDiscord() { tDcId.Text = Convert.ToString(N.ConfigEfetiva("discord_client_id") ?? ""); lDc.ForeColor = Cor.Sub; lDc.Text = DiscordConectado() ? "Já conectado." : ""; Mostra(pDiscord); }
+
     // ---------- IA local ----------
     Label lIA, lAgente; Botao bIAacao, bLogin; Barra barraIA; readonly Dictionary<string, Botao> bAgente = new Dictionary<string, Botao>();
     readonly Label[] lEtapa = new Label[4]; int etapaIA = -1; bool erroIA;
@@ -989,16 +1032,18 @@ partial class Janela : Form
     void AbreIA() { AtualizaIA(); Mostra(pIA); }
 
     // ---------- conexões: Spotify, ar LG e as IAs que executam tarefas ----------
-    Panel pConexoes; Label lSpotStatus, lArStatus; Botao bSpotCfg, bArCfg;
+    Panel pConexoes; Label lSpotStatus, lArStatus, lDcStatus; Botao bSpotCfg, bArCfg, bDcCfg;
     void MontaConexoes()
     {
-        pConexoes = Pagina(); var W = pConexoes.Width; int cw = (W - S(12)) / 2;
+        pConexoes = Pagina(); var W = pConexoes.Width; int cw = (W - S(24)) / 3;
         Rotulo(pConexoes, "Conexões", 20, true, Cor.Texto, 0, 0, W, S(40));
         Rotulo(pConexoes, "Tudo é instalado pelo launcher. Só quando o serviço pede uma chave sua aparece o passo a passo.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
         Func<int, string, Cartao> cartao = (x, titulo) => { var c = new Cartao { Location = new Point(x, S(84)), Size = new Size(cw, S(118)) }; pConexoes.Controls.Add(c); Rotulo(c, titulo, 12, true, Cor.Texto, S(18), S(14), cw - S(36), S(26)); return c; };
         var cs = cartao(0, "Spotify"); lSpotStatus = Rotulo(cs, "", 9.5f, false, Cor.Sub, S(18), S(42), cw - S(36), S(20));
         bSpotCfg = NovoBotao(cs, "", Botao.Estilo.Normal, S(16), S(72), S(150), S(32), 9.5f); bSpotCfg.Click += (s, e) => AbreSpotify();
-        var ca = cartao(cw + S(12), "Ar-condicionado LG"); lArStatus = Rotulo(ca, "", 9.5f, false, Cor.Sub, S(18), S(42), cw - S(36), S(20));
+        var cd = cartao(cw + S(12), "Discord"); lDcStatus = Rotulo(cd, "", 9.5f, false, Cor.Sub, S(18), S(42), cw - S(36), S(20));
+        bDcCfg = NovoBotao(cd, "", Botao.Estilo.Normal, S(16), S(72), S(150), S(32), 9.5f); bDcCfg.Click += (s, e) => AbreDiscord();
+        var ca = cartao(2 * (cw + S(12)), "Ar-condicionado LG"); lArStatus = Rotulo(ca, "", 9.5f, false, Cor.Sub, S(18), S(42), cw - S(36), S(20));
         bArCfg = NovoBotao(ca, "", Botao.Estilo.Normal, S(16), S(72), S(150), S(32), 9.5f); bArCfg.Click += (s, e) => AbreAr();
         Rotulo(pConexoes, "IA que executa tarefas", 13, true, Cor.Texto, 0, S(222), W, S(28));
         Rotulo(pConexoes, "\"Ei Jarvis, pede pro Claude organizar os Downloads\". Ela mostra o plano e só age depois do seu sim. Usa a sua conta, sem API paga.", 9.5f, false, Cor.Sub, S(2), S(252), W, S(40));
@@ -1045,9 +1090,10 @@ partial class Janela : Form
 
     void AbreConexoes()
     {
+        bool dc = DiscordConectado(); lDcStatus.Text = dc ? "Conectado · call por voz" : "Opcional · entra em call por voz"; lDcStatus.ForeColor = dc ? Cor.Verde : Cor.Sub; bDcCfg.Text = dc ? "Ver conexão" : "Conectar";
         bool spot = File.Exists(Path.Combine(N.Dados, "spotify_token.json")), lg = N.LGConfigurado();
-        lSpotStatus.Text = spot ? "Conectado · toca a música exata" : "Opcional · pra tocar a música exata que você pedir"; lSpotStatus.ForeColor = spot ? Cor.Verde : Cor.Sub; bSpotCfg.Text = spot ? "Ver conexão" : "Conectar";
-        lArStatus.Text = lg ? "Conectado" : "Opcional · precisa de uma chave da sua conta LG"; lArStatus.ForeColor = lg ? Cor.Verde : Cor.Sub; bArCfg.Text = lg ? "Ver conexão" : "Conectar";
+        lSpotStatus.Text = spot ? "Conectado · toca a música exata" : "Opcional · toca a música exata"; lSpotStatus.ForeColor = spot ? Cor.Verde : Cor.Sub; bSpotCfg.Text = spot ? "Ver conexão" : "Conectar";
+        lArStatus.Text = lg ? "Conectado" : "Opcional · pede uma chave da LG"; lArStatus.ForeColor = lg ? Cor.Verde : Cor.Sub; bArCfg.Text = lg ? "Ver conexão" : "Conectar";
         Mostra(pConexoes); N.EsquecerAgentes();  // a página abre na hora; as IAs instaladas são procuradas em segundo plano
         Task.Factory.StartNew(() => { foreach (var ia in N.Agentes) N.AgenteExe(ia); })
             .ContinueWith(t => { if (!IsDisposed) AtualizaAgentes(); }, TaskScheduler.FromCurrentSynchronizationContext());

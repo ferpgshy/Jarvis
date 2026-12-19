@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 2.1.9
+- Ilha nova pro Spotify: a cor sai da capa, as barras seguem o som de verdade, com progresso, coração e volume. "Toca minhas curtidas" agora mostra a capa.
+- "Inicia do zero as músicas curtidas" e dezenas de outros jeitos de pedir tocam as curtidas da primeira, em ordem. Antes abria um site ou tocava a playlist de outra pessoa.
+- Pesquisa escondida: "pesquisa quem foi Santos Dumont" responde por trás, sem abrir o navegador. "Abre aí" mostra a página.
+- Em teste: call do Discord por voz ("entra na call casa", "me muta", "quem tá na call?"). Conecte em Conexões, Discord.
+- Corrigido: "desliga a call" criava uma reunião. Ler a música que está tocando não pode mais travar o Jarvis.
+
 ## 2.1.8
 - Corrigido: o Jarvis travava na virada da meia-noite. Com ele aberto, o resumo do dia ficava esperando por si mesmo pra salvar o dia que acabou; daí em diante nenhum pedido era atendido e ele nem fechava sozinho. Era esta a causa do travamento que a 2.1.4 dizia ter corrigido.
 

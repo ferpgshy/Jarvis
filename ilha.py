@@ -68,10 +68,12 @@ def _dib(hdc, w, h):
 class Ilha:
     TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
 
-    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None, tema="escuro"):
+    def __init__(s, em_jogo=lambda: False, mostrar_em_jogo=False, info_musica=None, musica_sempre=True, tamanho="normal", contagem=None, tema="escuro", logos=None, medidor=None, info_som=None):
         s.tema = tema; s._tema_visto = time.time(); aplica_tema(tema)
         s.tamanho = s.TAMANHOS.get(str(tamanho).lower(), 1.0); s.contagem = contagem  # contagem(): timer/cronômetro rodando ({"texto": "4:59", ...}) ou None
         s.q = queue.Queue(); s.em_jogo = em_jogo; s.mostrar_em_jogo = mostrar_em_jogo; s.info_musica = info_musica; s.musica_sempre = musica_sempre
+        s.logos = logos; s.medidor = medidor; s.info_som = info_som  # cartões dos apps (ilha_apps): ícone do app, volume real da música, o que o Windows diz que toca
+        s.historico = []; s.capa_cor_viva = None; s.fundo_cor = None; s.estatico = (None, None); s._medindo = False
         s.nivel_mic = 0.0; s.musica = None; s.capa = None; s.capa_cor = None; s.mudo_on = False; s.extra = {}; s._escalas = {}; s.pronta = threading.Event(); s.fontes = {}; s._medidas = {}; s._acorda = threading.Event()
         threading.Thread(target=s._rodar, daemon=True, name="ilha").start(); s.pronta.wait(5)
         if info_musica: threading.Thread(target=s._vigia_musica, daemon=True, name="ilha-musica").start()
@@ -90,6 +92,31 @@ class Ilha:
     def erro(s, texto, *_a, **_k): s._poe("erro", (texto, {"icone": "alerta"}))
     def mudo(s, ligado): s.mudo_on = bool(ligado)  # call mutada: aparece um aviso enquanto ele ouve
     def ocioso(s, depois=2.5): s._poe("ocioso", depois)
+    def cartao(s, tipo, **dado):
+        """Cartão de um app (ilha_apps): tipo "som", "call", "msg" ou "busca"."""
+        s._poe(tipo, ("", dado))
+        if tipo == "som": s._mede_som()
+    def atualiza(s, tipo, **dado):
+        """Muda só estes campos do cartão que está aberto (sem piscar nem recomeçar a animação)."""
+        s._poe("atualiza", (tipo, dado))
+    def _mede_som(s):
+        """Enquanto a música aparece na ilha: lê o volume real dela ~30x/s (70 microssegundos cada) e, a cada 1 s, o que está tocando."""
+        if s._medindo or not s.medidor: return
+        s._medindo = True
+        def roda():
+            try:
+                with s.medidor() as ler:
+                    topo, prox, calado = 0.15, 0.0, time.time()
+                    while time.time() - calado < 3:
+                        if s.estado in ("som", "musica", "musica_expandida"): calado = time.time()
+                        v = ler(); topo = max(v, topo * 0.998, 0.05); s.historico.append(min(1.0, v / topo) ** 1.6); del s.historico[:-16]
+                        if s.estado == "som" and s.info_som and time.time() > prox:
+                            prox = time.time() + 1.0; n = s.info_som(s.extra or {})
+                            if n: s.atualiza("som", **n)
+                        time.sleep(0.033)
+            except Exception as e: print("[ilha] som:", repr(e))
+            finally: s._medindo = False; s.historico = []
+        threading.Thread(target=roda, daemon=True, name="ilha-som").start()
     def musica_fixa(s, ligado, info=None):
         """Liga/desliga a música fixa no topo na hora (config "ilha_musica"), sem reiniciar o Jarvis."""
         s.musica_sempre = bool(ligado)
@@ -109,9 +136,11 @@ class Ilha:
                     import icones
                     img = icones.de_bytes(m.get("capa"), 160)
                     s.capa = icones.arredonda(img, 160 * 0.2) if img is not None else None
+                    import ilha_apps; s.capa_cor_viva = ilha_apps.cor_da_capa(img) if img is not None else None
                     s.capa_cor = tuple(int(v) for v in (img[..., :3].reshape(-1, 3).mean(0) * 255 * 1.4).clip(60, 255)) if img is not None else None
                 except Exception: s.capa = s.capa_cor = None
             if s.musica and chave != ultimo: s.q.put(("musica_nova", "")); ultimo = chave
+            if s.musica: s._mede_som()
             time.sleep(2)
 
     # ---------- janela nativa ----------
@@ -121,7 +150,7 @@ class Ilha:
         try: s.k = u32.GetDpiForSystem() / 96
         except AttributeError: s.k = 1.0
         s.k *= s.tamanho  # tudo na ilha é desenhado em px x k: o tamanho escolhido escala janela, texto e espaços juntos
-        s.W, s.H = int(470 * s.k), int(170 * s.k); larg = u32.GetSystemMetrics(0); s.pos = W.POINT((larg - s.W) // 2, 0)
+        s.W, s.H = int(480 * s.k), int(270 * s.k); larg = u32.GetSystemMetrics(0); s.pos = W.POINT((larg - s.W) // 2, 0)
         s._proc = WNDPROC(s._wndproc); inst = k32.GetModuleHandleW(None)
         wc = WNDCLASSEXW(ctypes.sizeof(WNDCLASSEXW), 0, s._proc, 0, 0, inst, None, None, None, None, "JarvisIlha", None); u32.RegisterClassExW(ctypes.byref(wc))
         # LAYERED | TRANSPARENT (clique atravessa) | TOPMOST | TOOLWINDOW (fora da barra) | NOACTIVATE (nunca pega foco)
@@ -211,6 +240,7 @@ class Ilha:
     def _alvo(s):
         k, e = s.k, s.estado
         if e in ("online", "resposta", "erro", "entendi", "pensando", "contagem"): return s._layout()[:2]
+        if e in ("som", "call", "msg", "busca"): import ilha_apps; return ilha_apps.tamanho(s)
         if e == "ouvindo": return 240 * k, 36 * k
         if e == "musica_expandida": return 380 * k, 112 * k
         if e == "musica": return 260 * k, 32 * k
@@ -227,7 +257,10 @@ class Ilha:
             if ev == "musica_nova":
                 if s.estado in ("oculto", "musica"): s.estado, s.ate, s.t0 = "musica_expandida", agora + 4, agora
                 continue
-            s.extra = {}
+            if ev == "atualiza":
+                if s.estado == dado[0]: s.extra = {**(s.extra or {}), **dado[1]}; s.estatico = (None, None)
+                continue
+            s.extra = {}; s.estatico = (None, None)
             if isinstance(dado, tuple): dado, s.extra = dado
             s.estado, s.dado, s.t0 = ev, dado, agora
             s.ate = (agora + (6 if dado else 2.5)) if ev == "online" else 0.0  # só a abertura some sozinha; o resto espera o "ocioso"
@@ -252,11 +285,12 @@ class Ilha:
             s.w = s.h = s.vw = s.vh = 0.0; s._mostra(False); s._timer(100); return
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
         ex_ = s.extra or {}
-        anima = s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
+        cartao = s.estado in ("som", "call", "msg", "busca")
+        anima = cartao or s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
-        s._timer(1000 / 60 if (not parado or anima) else 100)  # 60 quadros/s enquanto mexe; parado (texto): não redesenha
+        s._timer(1000 / 30 if cartao and parado else 1000 / 60 if (not parado or anima) else 100)  # 60 quadros/s enquanto mexe; parado (texto): não redesenha
 
     # ---------- desenho (bordas lisas) ----------
     def _fonte(s, tam, negrito=False):
@@ -277,9 +311,18 @@ class Ilha:
             ccx = borda + lado * e; dentro = ((X - borda) * lado >= 0) & ((X - ccx) * lado <= 0) & (Y <= e)
             A = np.maximum(A, np.where(dentro, np.clip(np.hypot(X - ccx, Y - e) - e + 0.5, 0, 1), 0))
         if time.time() - s._tema_visto > 5: s._tema_visto = time.time(); aplica_tema(s.tema)  # "auto": acompanha o Windows
-        C = A[..., None] * (np.array(FUNDO, np.float32) / 255)  # cor pré-multiplicada; o notch tem a cor do fundo do tema
+        import ilha_apps
+        alvo = np.array(ilha_apps.fundo(s), np.float32); s.fundo_cor = alvo if s.fundo_cor is None or s.w < 8 * k else s.fundo_cor + (alvo - s.fundo_cor) * 0.14  # a cor da capa entra aos poucos
+        if np.abs(alvo - s.fundo_cor).max() < 1.2: s.fundo_cor = alvo
+        C = A[..., None] * (s.fundo_cor / 255)  # cor pré-multiplicada; o notch tem a cor do fundo do tema
         s.camada = (X, Y, C, A, bx0, by1)
-        if w >= tw * 0.9 and h >= th * 0.82: s._conteudo(x0, x1, h)  # conteúdo só quando já abriu quase tudo
+        if s.estado in ilha_apps.ESTADOS:
+            if w >= tw * 0.9 and h >= th * 0.82:  # a parte parada do cartão é desenhada uma vez e guardada: por quadro, só as barras e o progresso
+                chave = (s.estado, bx0, bx1, by1, round(x0, 1), round(h, 1), tuple(int(v) for v in s.fundo_cor), ilha_apps.compacto(s))
+                if s.estatico[0] != chave: ilha_apps.parado(s, x0, x1, h); s.estatico = (chave, (C.copy(), A.copy()))
+                else: C[:], A[:] = s.estatico[1]
+                ilha_apps.vivo(s, x0, x1, h)
+        elif w >= tw * 0.9 and h >= th * 0.82: s._conteudo(x0, x1, h)  # conteúdo só quando já abriu quase tudo
         X, Y, C, A, bx0, by1 = s.camada
         out = px[:by1, bx0:bx1]; out[..., 0] = np.clip(C[..., 2] * 255, 0, 255); out[..., 1] = np.clip(C[..., 1] * 255, 0, 255); out[..., 2] = np.clip(C[..., 0] * 255, 0, 255); out[..., 3] = np.clip(A * 255, 0, 255)
         s._envia()
@@ -529,7 +572,7 @@ class Ilha:
             m = s.musica; nome = m.get("titulo") or ""; art = m.get("artista") or ""
             if nome:  # o nome no meio da pílula (antes ficava só capa e onda, e sem capa sobrava uma pílula preta)
                 s._texto([(f"{nome} · {art}" if art else nome, x0 + 12 * k + lado + 10 * k, 0, x1 - 44 * k, h, 9, False, CINZA if m.get("sem_nome") else BRANCO, UMA | MEIO_V)])
-            s._onda(x1 - 34 * k, meio, cor, t)
+            import ilha_apps; ilha_apps.barras(s, x1 - 38 * k, meio, cor, True, 15)
         elif e == "musica_expandida" and s.musica:
             m = s.musica; lado = 52 * k
             if s.capa is not None: s._imagem(x0 + 18 * k, 12 * k, s.capa, lado); cor = s.capa_cor or CIANO; nota = []

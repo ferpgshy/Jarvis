@@ -1,5 +1,5 @@
 """O que o Jarvis sabe fazer no Windows. Cada função devolve a frase que ele fala."""
-import asyncio, ctypes, datetime, json, os, re, subprocess, threading, time, urllib.parse, webbrowser
+import contextlib, asyncio, ctypes, datetime, json, os, re, subprocess, threading, time, urllib.parse, webbrowser
 from ctypes import wintypes
 import psutil
 from rapidfuzz import fuzz, process
@@ -305,6 +305,18 @@ def mudo(ligar=True):
     from pycaw.pycaw import AudioUtilities
     _com(lambda: AudioUtilities.GetSpeakers().EndpointVolume.SetMute(1 if ligar else 0, None)); return "" if ligar else "Som ligado."
 
+def midia_do_windows(go, limite=5.0):
+    """Roda uma consulta ao controle de mídia do Windows numa linha só dela e com limite. Numa linha que já abriu o mixer ou um ícone
+    (COM de apartamento único), a resposta do Windows nunca chegava e quem chamou travava pra sempre."""
+    res = {}
+    def roda():
+        try: res["r"] = asyncio.run(go())
+        except Exception as e: res["e"] = e
+    t = threading.Thread(target=roda, daemon=True, name="midia-windows"); t.start(); t.join(limite)
+    if t.is_alive(): raise TimeoutError("o Windows não respondeu o que está tocando")
+    if "e" in res: raise res["e"]
+    return res.get("r")
+
 async def _sessao():
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
     m = await M.request_async(); todas = list(m.get_sessions())
@@ -314,7 +326,7 @@ def midia(cmd):
         s = await _sessao()
         if not s: return "Não tem nada tocando."
         await {"pausar": s.try_pause_async, "tocar": s.try_play_async, "proxima": s.try_skip_next_async, "anterior": s.try_skip_previous_async}[cmd](); return ""
-    return asyncio.run(go())
+    return midia_do_windows(go)
 def tocando_agora():
     async def go():
         s = await _sessao()
@@ -322,7 +334,7 @@ def tocando_agora():
         p = await s.try_get_media_properties_async()
         if not (p.title or "").strip(): return f"Está tocando um som no {nome_da_fonte(s.source_app_user_model_id)}, mas sem nome."
         return f"{p.title}, de {p.artist}." if p.artist else f"{p.title}."
-    return asyncio.run(go())
+    return midia_do_windows(go)
 def musica_info():
     """Pra ilha: o que está tocando pelo controle de mídia do Windows (sem API, sem internet). None se nada."""
     async def go():
@@ -341,8 +353,33 @@ def musica_info():
             _CAPA[:] = [chave, dados]
         titulo = (p.title or "").strip(); sem_nome = not titulo
         if sem_nome: titulo = f"Som no {nome_da_fonte(s.source_app_user_model_id)}"  # vídeo do Instagram etc.: o navegador avisa que toca, mas sem título
-        return {"titulo": titulo, "sem_nome": sem_nome, "artista": "" if sem_nome else p.artist, "tocando": int(st) == 4, "pos": tl.position.total_seconds() if tl else 0, "fim": tl.end_time.total_seconds() if tl else 0, "capa": _CAPA[1]}
-    return asyncio.run(go())
+        return {"fonte": (s.source_app_user_model_id or "").lower(), "titulo": titulo, "sem_nome": sem_nome, "artista": "" if sem_nome else p.artist, "tocando": int(st) == 4, "pos": tl.position.total_seconds() if tl else 0, "fim": tl.end_time.total_seconds() if tl else 0, "capa": _CAPA[1]}
+    return midia_do_windows(go)
+_LOGOS = {}
+def logo(app):
+    """Ícone de verdade do app instalado (Spotify, Discord, WhatsApp), pros cartões da ilha. None: a ilha desenha um no lugar."""
+    if app not in _LOGOS:
+        import icones
+        try: alvo = next((i for n, i in APPS.values() if norm(n) == app), None); _LOGOS[app] = icones.do_app(alvo, 64) if alvo else None
+        except Exception as e: print("[ilha] logo:", repr(e)); _LOGOS[app] = None
+    return _LOGOS[app]
+
+@contextlib.contextmanager
+def medidor_do_spotify():
+    """Entrega uma função que lê o volume do som do Spotify AGORA (0 a 1), como as barrinhas do mixer. Só lê."""
+    import comtypes
+    from pycaw.pycaw import AudioUtilities, IAudioMeterInformation
+    comtypes.CoInitialize(); ms, visto = [], [0.0]
+    def ler():
+        if not ms and time.time() - visto[0] > 2:
+            visto[0] = time.time()
+            for x in AudioUtilities.GetAllSessions():
+                if x.Process and x.Process.name().lower() == "spotify.exe": ms.append(x._ctl.QueryInterface(IAudioMeterInformation))
+        try: return max((m.GetPeakValue() for m in ms), default=0.0)
+        except Exception: ms.clear(); return 0.0
+    try: yield ler
+    finally: ms.clear(); comtypes.CoUninitialize()
+
 _CAPA = [None, None]  # (título, artista) -> bytes da capa (PNG/JPEG) da música atual
 _FONTES = {"brave": "Brave", "chrome": "Chrome", "msedge": "Edge", "edge": "Edge", "firefox": "Firefox", "opera": "Opera", "vivaldi": "Vivaldi",
            "spotify": "Spotify", "vlc": "VLC", "discord": "Discord", "deezer": "Deezer", "tidal": "Tidal", "itunes": "iTunes", "music.ui": "Media Player", "zunemusic": "Media Player"}
@@ -356,7 +393,7 @@ def nome_da_fonte(aumid):
     base = re.sub(r"\.exe$", "", re.split(r"[\\/!]", aumid or "")[-1], flags=re.I)
     return (base[:1].upper() + base[1:]) if base else "navegador"
 
-def tocar(busca, tipo="track", dito=None): return spotify.tocar(busca, tipo, CFG["spotify_client_id"], dito)
+def tocar(busca, tipo="track", dito=None, do_zero=False): return spotify.tocar(busca, tipo, CFG["spotify_client_id"], dito, do_zero)
 def spotify_cmd(cmd, busca=""): return spotify.controle(cmd, busca, CFG["spotify_client_id"])
 
 # ---------- sistema ----------
@@ -588,8 +625,8 @@ def reuniao(espera=25.0):
     if viu_meet: return "Abri a reunião no navegador, mas não consegui pegar o link. Copia da barra de endereço."
     return "Abri o Meet, mas não peguei o link. Se ele pediu login, entra na sua conta Google e me pede de novo."
 
-import cambio
-FUNCOES = {"cotacao": cambio.cotacao, "reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
+import cambio, discord_local
+FUNCOES = {"discord": lambda **a: discord_local.comando(CFG, **a), "cotacao": cambio.cotacao, "reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
            "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "sensor": sensores.comando, "nota": notas.comando, "area": area, "arquivo": arquivos.comando, "diario": diario.comando, "spike": spike.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 

@@ -100,6 +100,27 @@ def _volume(t):
     if n is not None: return ("volume", {"valor": min(n, 100), "app": "spotify"})
     return None
 
+ZERO = (r"(?:(?:comecando |tudo |na ordem |em ordem |de novo |outra vez )*(?:d[oe]|desde o|desde|la do|a partir do|pelo|no|pro) (?:zero|comeco|inicio)(?: ao fim| ate o fim| de novo| outra vez)?"
+        r"|(?:a partir |comecando )?(?:d|pel)a primeira(?: musica| faixa)?|tudo de novo|de cabo a rabo)")
+INICIA = r"(?:inici|comec|recomec|reinici|reset|reproduz|rod)\w*"
+def do_zero(t):
+    """"inicia do zero as músicas curtidas", "toca a playlist treino do começo", "recomeça as curtidas": a lista desde a 1ª música.
+    Só vale pra lista (curtidas, playlist, álbum): "toca do zero" pode ser o nome de uma música."""
+    s = _limpa(re.sub(r"^(?:mano|cara|jarvis|por favor) ", "", t)); s = re.sub(r"^(?:da|de|aperta|solta)(?: o| um)? play (?:n[ao]s?|em) ", "toca ", s)
+    s = re.sub(r" e (?:toca|da play|coloca pra tocar)$", "", s) if re.match(r"reset|reinici|recomec", s) else s
+    m = f(r"(?:volt\w*|vai|ir|vamos|retorn\w*) (?:(?:la )?(?:pr|para |a)o|ao) (?:zero|comeco|inicio) d[aeo]s? (.+)", s) or f(r"(?:volt\w*|reset\w*) (.+?) (?:pro|para o|ao|do) (?:zero|comeco|inicio)", s)
+    if m: x, zero = "toca " + m.group(1), True
+    else:
+        x = re.sub(rf"\s+{ZERO}$", "", s)
+        if x == s: x = re.sub(rf"^(\w+) {ZERO} (?=.)", r"\1 ", s)
+        zero = x != s; m = f(rf"({INICIA}) (?:a tocar |tocando |tocar |com )?(.+)", x)
+        if m: zero = zero or bool(re.match(r"recomec|reinici|reset", m.group(1))); x = "toca " + m.group(2)
+        elif f(rf"(?:eu )?(?:quero|queria) (.+)", x): x = re.sub(r"^(?:eu )?(?:quero|queria) (?:ouvir |escutar |tocar )?", "toca ", x)
+        elif not zero and x == t: return None
+    r = entender(x) if not f(ZERO, x) else None
+    if r and r[0] == "tocar" and (r[1]["tipo"] == "curtidas" or (zero and r[1]["tipo"] in ("playlist", "album"))): return ("tocar", {**r[1], "do_zero": True} if zero else r[1])
+    return None
+
 def entender(t):
     pediu_spotify = bool(re.search(r"\bspotify\b", t))
     t = _limpa(_verbo(re.sub(r"(?<=[a-z])-(?=[a-z])", " ", t)))  # "toca-me", "deixa-no", "lo-fi"

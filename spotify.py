@@ -226,7 +226,7 @@ def _no_app(uri):
     ok = False
     for _ in range(16):
         time.sleep(0.5)
-        try: ok = asyncio.run(tocando())
+        try: ok = acoes.midia_do_windows(tocando)
         except Exception: ok = False
         if ok: break
     import psutil
@@ -249,13 +249,13 @@ def _retomar_sem_premium():
         sess = await acoes._sessao()
         if not sess: os.startfile("spotify:"); return False
         await sess.try_play_async(); return True
-    return asyncio.run(go())
+    return acoes.midia_do_windows(go)
 
-CAPA = {"pronta": threading.Event(), "dados": None}  # capa da última música/álbum pedido (a ilha mostra na resposta)
+CAPA = {"pronta": threading.Event(), "dados": None, "item": None}  # capa da última música/álbum pedido (a ilha mostra na resposta)
 
 def _baixa_capa(it):
     """Baixa a capa (o Spotify manda o link junto com a busca) em segundo plano, enquanto a música começa."""
-    CAPA["dados"] = None; CAPA["pronta"].clear()
+    CAPA["dados"] = None; CAPA["item"] = it; CAPA["pronta"].clear()
     imgs = (it.get("album") or {}).get("images") or it.get("images") or []
     url = next((i["url"] for i in sorted(imgs, key=lambda i: i.get("width") or 0) if (i.get("width") or 0) >= 128), imgs[0]["url"] if imgs else None)
     def baixa():
@@ -316,15 +316,39 @@ def capa(espera=1.0):
     """Bytes da capa do último pedido (ou None), esperando no máximo `espera` segundos."""
     return CAPA["dados"] if CAPA["pronta"].wait(espera) else None
 
-def tocar(busca, tipo, cid, dito=None):
+def _curtidas(cid, do_zero):
+    """Toca as curtidas. do_zero: da 1ª (a curtida mais recente), em ordem, com o aleatório desligado. Mostra a capa do que começou."""
+    uri = f"spotify:user:{_api(cid, 'GET', '/me').json()['id']}:collection"; d = _dispositivo(cid)
+    if not d: return "O Spotify demorou pra abrir. Pede de novo."
+    corpo = {"context_uri": uri}; it = None
+    if do_zero:
+        r = _api(cid, "GET", "/me/tracks", params={"limit": 1})
+        it = ((r.json().get("items") or [{}])[0] or {}).get("track") if r.ok else None
+        _api(cid, "PUT", "/me/player/shuffle", params={"state": "false", "device_id": d})
+        corpo.update({"offset": {"uri": it["uri"]}, "position_ms": 0} if it else {"position_ms": 0})
+    r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json=corpo)
+    if r.status_code == 403: return None  # sem Premium: segue pelo caminho de sempre
+    if not r.ok and do_zero and it: r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"context_uri": uri})
+    if not r.ok: return _erro(r)
+    if not it:  # qual começou? (pra capa e o nome na ilha)
+        for _ in range(3):
+            time.sleep(0.35); it = _tocando(cid)
+            if it: break
+    if it: _baixa_capa(it)
+    return "Suas curtidas, do começo." if do_zero else "Tocando suas músicas curtidas."
+
+def tocar(busca, tipo, cid, dito=None, do_zero=False):
     global SEM_PREMIUM
-    CAPA["dados"] = None; CAPA["pronta"].set()  # pedido novo: nada da música anterior
+    CAPA["dados"] = CAPA["item"] = None; CAPA["pronta"].set()  # pedido novo: nada da música anterior
     if not cid:
         if tipo == "curtidas": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Pra eu dar o play sozinho falta configurar o client id."
         if tipo == "retomar": os.startfile("spotify:"); return "Abri o Spotify. Pra eu dar o play sozinho falta configurar o client id."
         if tipo == "aleatoria": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Liga o aleatório e dá o play; pra eu sortear sozinho falta configurar o client id."
         os.startfile("spotify:search:" + urllib.parse.quote(busca)); return "Abri a busca no Spotify. Pra eu dar o play sozinho falta configurar o client id."
     if tipo == "aleatoria": return _aleatoria(cid)
+    if tipo == "curtidas" and not SEM_PREMIUM:
+        r = _curtidas(cid, do_zero)
+        if r: return r
     if tipo == "retomar":  # "toca spotify", "bota um som": continua de onde parou; sem nada pra continuar, toca as curtidas
         d = _dispositivo(cid)
         if not d: return "O Spotify demorou pra abrir. Pede de novo."
@@ -363,7 +387,8 @@ def tocar(busca, tipo, cid, dito=None):
     curto = it["name"].split(" - ")[0] if len(it["name"]) > 40 else it["name"]  # nunca ler a letra que vem no título
     nome = curto + (f", de {it['artists'][0]['name']}" if tipo == "track" else "") if tipo != "artist" else f"as mais tocadas de {it['name']}"
     if not SEM_PREMIUM:
-        r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]} if tipo == "track" else {"context_uri": it["uri"]})
+        if do_zero and tipo in ("playlist", "album"): _api(cid, "PUT", "/me/player/shuffle", params={"state": "false", "device_id": d})
+        r = _api(cid, "PUT", "/me/player/play", params={"device_id": d}, json={"uris": [it["uri"]]} if tipo == "track" else {"context_uri": it["uri"], **({"offset": {"position": 0}, "position_ms": 0} if do_zero else {})})
         if r.status_code != 403: return _erro(r) or f"Tocando {nome}."
         SEM_PREMIUM = True; print("[spotify] conta sem Premium: tocando pelo app do PC")
     uri = it["uri"]
