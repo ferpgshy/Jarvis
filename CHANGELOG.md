@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.2.9
+- O cartão "Abrindo" ficava preso na tela quando o programa já estava aberto ou abria rápido demais. Agora ele sempre fecha.
+- Pedir um jogo da Riot que já está rodando responde "já está aberto" e traz a janela pra frente, em vez de mandar clicar em Jogar.
+
 ## 2.2.8
 - "Desconecte da call" agora funciona, mesmo quando o reconhecimento escreve "cal".
 - Todo comando entende o verbo de qualquer jeito: "desconecta", "desconecte", "desconectar", "pode desconectar", "quero que você desconecte". Conferido em mais de 3 mil variações.

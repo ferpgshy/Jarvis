@@ -103,7 +103,7 @@ def _porta(acao, args, r, antes):
     import icones, ilha_abrir
     if acao == "abrir":
         app, acoes.ULTIMO_APP, nome = acoes.ULTIMO_APP, None, acoes.ULTIMO_NOME
-        if not app or not antes or not str(r).startswith("Abrindo"): return
+        if not app or not antes or not re.match(r"Abrindo|O .+ já está aberto", str(r)): return
     else:
         m = re.fullmatch(r"(?:Fechando|Finalizei) (.+)\.", str(r)); a = acoes.acha_app(norm(m.group(1))) if m else None
         if not a: return
@@ -112,8 +112,9 @@ def _porta(acao, args, r, antes):
     except Exception: img = None
     c = {"nome": nome, "img": img, "cor": ilha_abrir.cor_do_icone(img), "quando": time.time()}
     if acao == "fechar": CONTEXTO["cartao"] = ("abrir", {**c, "fase": "fechado", "e": nome, "d": "Fechado"}); PORTA[0].vez += 1; threading.Timer(2.6, lambda: ilha and ilha.fecha_clipe(0)).start(); return
+    if "já está aberto" in str(r): PORTA[0].vez += 1; CONTEXTO["cartao"] = ("abrir", {**c, "fase": "ja", "e": nome, "d": "Já aberto", "ss": "Já estava aberto"}); return
     CONTEXTO["cartao"] = ("abrir", {**c, "fase": "abrindo", "e": "Abrindo", "d": nome})
-    PORTA[0].comeca(c, *antes, riot=acoes._jogo_riot(nome), jogo="://" in app)
+    PORTA[0].comeca(c, *antes, riot=acoes._jogo_riot(nome), jogo="://" in app, espera=True)
 
 def _detalhes(texto):
     """Ícone, imagem (ícone real do app) e número em destaque pra resposta na ilha."""
@@ -182,6 +183,8 @@ def texto_da_ilha(t, grande):
 
 def _mostra_cartao(cartao, t=""):
     ilha.cartao(cartao[0], **cartao[1]); CONTEXTO["tempo"] = 7
+    if cartao[0] == "abrir" and PORTA[0]: PORTA[0].visto.set()  # agora sim dá pra mudar ou fechar esse cartão
+    if cartao[1].get("fase") == "ja": ilha.atualiza("abrir", fase="aberto", quando=time.time()); ilha.fecha_clipe(2.6)
     if nucleo and t: nucleo.resposta(t)
 
 PERGUNTOU = [""]  # a última fala foi uma pergunta que ninguém respondeu ainda: o microfone tem que abrir

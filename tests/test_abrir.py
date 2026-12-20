@@ -37,6 +37,9 @@ class OPortao(unittest.TestCase):
     def test_riot_nao_fica_preso_na_tela(s):  # 20/12/2026: "n saiu da tela" (esperava 30 s)
         s.assertLessEqual(s.o.CALMA_RIOT, 10); s.o.CALMA_RIOT = 2.5; v, t = s.o.antes(); s.o.comeca({"nome": "VALORANT"}, v, t - 2.3, riot=("VALORANT.exe",)); l = s.ate(2); s.assertEqual([x[:2] for x in l], [("atualiza", "falta"), ("fecha", 0)]); time.sleep(0.15); s.assertEqual(len(s.i.l), 2)
         s.p = {"valorant.exe"}; s.assertEqual(s.ate(3)[2], ("cartao", "aberto", "Bom jogo"))
+    def test_abriu_antes_de_o_cartao_aparecer(s):  # 20/12/2026: o VALORANT já estava aberto e "Abrindo VALORANT" ficou preso na tela
+        s.p = {"valorant.exe"}; s.o.comeca({"nome": "VALORANT"}, *s.o.antes(), riot=("VALORANT.exe",), espera=True); time.sleep(0.3); s.assertEqual(s.i.l, [])
+        s.o.visto.set(); l = s.ate(2); s.assertEqual((l[0][:2], l[1][0]), (("atualiza", "aberto"), "fecha"))
     def test_nada_cancela(s): s.o.comeca({"nome": "Discord"}, *s.o.antes()); s.o.cancela(); s.w.append((2, "Discord", "Discord.exe")); time.sleep(0.25); s.assertEqual(s.i.l, [("fecha", 0, None)])
     def test_demorou_sai_da_frente_e_volta(s): s.o.CALMA = 0.1; s.o.comeca({"nome": "Discord"}, *s.o.antes()); s.assertEqual(s.ate(1)[0][:2], ("fecha", 0)); s.w.append((2, "Discord", "Discord.exe")); s.assertEqual(s.ate(2)[1][:2], ("cartao", "aberto"))
     def test_nunca_abriu_nao_mente(s): s.o.CALMA, s.o.DESISTE = 0.05, 0.2; s.o.comeca({"nome": "Discord"}, *s.o.antes()); time.sleep(0.5); s.assertNotIn("aberto", [x[1] for x in s.i.l])
@@ -56,6 +59,36 @@ class NoJarvis(unittest.TestCase):
     def test_fechar(s):
         i, p = s.roda("fechar", {"nome": "discord"}, "Fechando discord."); s.assertEqual(i.cartao.call_args.kwargs["fase"], "fechado"); s.assertFalse(p.comeca.called)
         i, p = s.roda("fechar", {"nome": "xyz"}, "Não achei xyz aberto."); s.assertFalse(i.cartao.called)
+
+class PontaAPonta(unittest.TestCase):
+    """A ilha de verdade (sem desenhar) com o pedido inteiro: em qualquer caso, o cartão sai sozinho."""
+    def cena(s, resposta, processos, janela=None, app=("riot://x", "VALORANT"), demora=0.0):
+        import abertura, ilha
+        class F(ilha.Ilha):
+            def _mostra(x, sim): x.visivel = sim
+            def _envia(x): pass
+        i = F(); w = []; p = abertura.Porta(i, lambda: list(w), lambda: processos, norm, lambda: 1, lambda h: (1200, 800)); p.CALMA = p.CALMA_RIOT = 1.5; vistos = []
+        def faz(**k): J.acoes.ULTIMO_APP, J.acoes.ULTIMO_NOME = app; w.extend([janela] if janela else []); return resposta
+        def fala(t): time.sleep(demora); c = J.CONTEXTO.pop("cartao", None); J._mostra_cartao(c) if c else None
+        J.CONTEXTO.pop("cartao", None)
+        with mock.patch.object(J, "ilha", i, create=True), mock.patch.object(J, "nucleo", None, create=True), mock.patch.object(J, "PORTA", [p]), mock.patch.object(J, "falar", fala), mock.patch.dict(J.acoes.FUNCOES, {"abrir": faz}):
+            J.executar("abrir", {"nome": "valorant"}); fim = time.time() + 6
+            while time.time() < fim and not (vistos and i.estado == "oculto"):
+                f = (i.extra or {}).get("fase") if i.estado == "abrir" else None
+                if f and (not vistos or vistos[-1] != f): vistos.append(f)
+                time.sleep(0.02)
+        s.assertEqual(i.estado, "oculto", vistos); return vistos
+    ABRINDO = "Abrindo o VALORANT no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho."
+    def test_jogo_ja_aberto(s): s.assertEqual(s.cena("O VALORANT já está aberto.", {"valorant.exe"})[-1], "aberto")
+    def test_ja_rodando_mas_a_fala_demora(s): s.assertEqual(s.cena(s.ABRINDO, {"valorant.exe"}, demora=0.8)[-1], "aberto")
+    def test_ninguem_clicou_em_jogar(s): s.assertNotIn("aberto", s.cena(s.ABRINDO, set()))
+    def test_programa_abre_num_piscar(s): s.assertEqual(s.cena("Abrindo Discord.", set(), (1, "Discord", "Discord.exe"), ("x", "Discord"), demora=0.6)[-1], "aberto")
+    def test_programa_que_nunca_abre(s): s.assertNotIn("aberto", s.cena("Abrindo Discord.", set(), None, ("x", "Discord")))
+
+class JaAberto(unittest.TestCase):
+    def test_nao_abre_de_novo(s):
+        with mock.patch.object(J.acoes, "processos", lambda: {"valorant.exe", "valorant-win64-shipping.exe"}), mock.patch.object(J.acoes, "janelas", lambda: []), mock.patch.object(J.acoes, "acha_app", lambda n, **k: ("VALORANT", "riot://x")), mock.patch.object(J.acoes, "CFG", {"apelidos_apps": {}, "sites": {}}), mock.patch.object(J.acoes.subprocess, "Popen") as p:
+            s.assertEqual(J.acoes.abrir("valorant"), "O VALORANT já está aberto."); s.assertFalse(p.called)
 
 class Parar(unittest.TestCase):
     def test_nada_tira_o_portao(s):

@@ -180,6 +180,7 @@ def abrir_launcher():
     subprocess.Popen([lanc], cwd=os.path.dirname(lanc), creationflags=0x00000008 | 0x00000200); return "Abrindo o launcher do Jarvis."
 
 def abrir(nome):
+    global ULTIMO_APP, ULTIMO_NOME
     n = norm(nome)
     n = re.sub(r"^(?:o|a|os|as|de|do|da|dos|das)\s+", "", n)
     n = norm({norm(k): v for k, v in CFG["apelidos_apps"].items()}.get(n, n))
@@ -197,7 +198,16 @@ def abrir(nome):
     if not app: return site(n)  # não é programa: abre o site oficial (1º resultado), nunca a página de pesquisa
     if ":\\" in app[1] and not os.path.exists(app[1].split("|")[0]):  # programa atualizou e mudou de pasta (ex.: Roblox): refaz a lista e tenta de novo
         indexar(); app = acha_app(n) or app
-    subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]]); global ULTIMO_APP, ULTIMO_NOME; ULTIMO_APP, ULTIMO_NOME = app[1], app[0]  # pra ilha mostrar o ícone dele
+    riot = _jogo_riot(app[0])
+    if riot and processos() & {x.lower() for x in riot}:  # já está rodando: só traz pra frente (sem teclado), nada de "clica em Jogar"
+        ULTIMO_APP, ULTIMO_NOME = app[1], app[0]
+        try: h = next((h for h, _, x in janelas() if x.lower() in {y.lower() for y in riot}), None)
+        except Exception: h = None
+        if h and h != u32.GetForegroundWindow():
+            if u32.IsIconic(h): u32.ShowWindow(h, 9)
+            u32.SetForegroundWindow(h)
+        return f"O {app[0]} já está aberto."
+    subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]]); ULTIMO_APP, ULTIMO_NOME = app[1], app[0]  # pra ilha mostrar o ícone dele
     if _jogo_riot(app[0]):  # a Riot desligou a abertura automática ("autoLaunch.disabled"): o atalho só abre o cliente na página do jogo
         return f"Abrindo o {app[0]} no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho."
     return f"Abrindo {app[0]}."
