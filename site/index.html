@@ -485,6 +485,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 <script>
 /* ===== o topo que obedece: a ilha de verdade (ilha.js), o mundo (mundo.js) e o simulador ===== */
 const esc=ILHA.esc,espera=ms=>new Promise(r=>setTimeout(r,ms)),IT=ILHA.em(document.getElementById('ilha-topo')),BARRA=document.getElementById('barra');
+IT.el.addEventListener('largura',e=>{const w=e.detail;if(!w){BARRA.classList.remove('junta');BARRA.style.removeProperty('--junto');IT.el.classList.remove('sem-orelha');return}if(!BARRA.classList.contains('junta'))BARRA.dataset.larg=BARRA.offsetWidth;const j=+BARRA.dataset.larg<w+70;BARRA.classList.toggle('junta',j);IT.el.classList.toggle('sem-orelha',j);j?BARRA.style.setProperty('--junto',w+'px'):BARRA.style.removeProperty('--junto')});
 const MUS=[{t:'Luz da Avenida',a:'Norte Livre',d:214,c:'#d9480f',s:HUD.M[0].s,rgb:[.95,.30,.06]},{t:'Numb',a:'Linkin Park',d:185,c:'#1c5fd6',rgb:[.10,.45,.95]},{t:'Madrugada',a:'Caio Rey',d:241,c:'#7048e8',s:HUD.M[2].s,rgb:[.45,.24,.98]}];
 const desenhaCapa=c=>`<rect width="88" height="88" fill="${c}"/><circle cx="62" cy="22" r="30" fill="#ffffff2e"/><path d="M36 62V28l26-6v34" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><circle cx="29" cy="62" r="8" fill="#fff"/><circle cx="55" cy="56" r="8" fill="#fff"/>`;
 const hexRgb=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255);
@@ -585,12 +586,12 @@ async function passos(lista,ctl,vale,fala){for(const p of lista){if(!vale())retu
   if(p.feito)document.dispatchEvent(new Event('claude-feito'));const ms=naIlha(p,ctl);if(fala&&p.texto)tocaVoz(p.fala||p.texto);await espera(ms)}}
 async function simular(frase,auto=false){
  const v=++vezSim,vale=()=>v===vezSim,x=entender(frase);
- BARRA.classList.add('cede');IT.el.style.removeProperty('--fundo');nucleoEstado('ouvindo');IT.ouvindo();if(x.clipe)ILHA.adianta(x.clipe);await espera(750);if(!vale())return;
+ IT.el.style.setProperty('--menu',BARRA.offsetHeight-1+'px');IT.el.style.removeProperty('--fundo');nucleoEstado('ouvindo');IT.ouvindo();if(x.clipe)ILHA.adianta(x.clipe);await espera(750);if(!vale())return;
  IT.disse(frase);await espera(1050);if(!vale())return;
  if(x.pensa){nucleoEstado('pensando');IT.pensando();await espera(1300);if(!vale())return}
  nucleoEstado('falando');const spike=/^Modo spike ligado/.test(x.texto||''),mudou=x.p||x.grande||spike;MUNDO.vai({p:x.p||x.grande,mundo:x.mundo,fica:!!x.passos&&!!x.mundo,cor:x.som&&x.cor,flash:x.flash,clipe:x.volta,spike});
  if(x.passos)await passos(x.passos,IT,vale,!auto);else{const ms=naIlha(x,IT);if(!auto&&!x.mudo&&x.texto)tocaVoz(x.texto);if(x.nucleo&&!auto)document.getElementById('nucleo').scrollIntoView({behavior:'smooth'});await espera(Math.max(ms,spike?7000:x.mundo?6000:mudou?4600:0))}
- if(!vale())return;nucleoEstado('parado');IT.el.style.removeProperty('--fundo');IT.fecha();BARRA.classList.remove('cede');await espera(350);if(vale())MUNDO.casa(mudou)}
+ if(!vale())return;nucleoEstado('parado');IT.el.style.removeProperty('--fundo');IT.fecha();await espera(350);if(vale())MUNDO.casa(mudou)}
 const DEMO=['vai chover amanhã?','toca Numb','clipa isso','deixa o ar em 18'];  // sozinho, mostra cada um uma vez e descansa
 setTimeout(async function ciclo(){if(MUNDO.calmo)return;await espera(5000);for(const f of DEMO){while(document.hidden||scrollY>innerHeight*.5||document.activeElement===document.getElementById('pedido'))await espera(1500);if(usuario)return;await simular(f,true);await espera(5500)}},300);  // começa depois que a página (e a esfera) terminou de montar
 function pedir(frase){frase=(frase||'').trim();if(!frase)return;usuario=Date.now();simular(frase)}

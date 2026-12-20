@@ -84,7 +84,8 @@ const FT={n:'Outfit,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif'
 function letreiro(i,texto){texto=texto.toUpperCase();const c=document.createElement('canvas'),x=c.getContext('2d'),H=300,ls=texto.split('\n'),LH=H*.76,ft=`${FT.p} ${H*FT.t}px ${FT.n}`,arr=y=>{y.font=ft;if('letterSpacing' in y)y.letterSpacing=FT.e+'px'};arr(x);const w=Math.ceil(Math.max(...ls.map(l=>x.measureText(l).width))+40);c.width=Math.min(2048,w);c.height=H+LH*(ls.length-1);arr(x);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='alphabetic';ls.forEach((l,k)=>x.fillText(l,(c.width+FT.e)/2,H*.80+k*LH,c.width-10));
  const t=texs[i];g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,t.t);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);t.q=c.width/c.height;t.b=H*.222/c.height;t.n=ls.length}
 let lado=0,tam=0;const TITULO='O seu PC\nobedece';
-function ergue(p){if(!g)return;const n=1-lado;letreiro(n,p);E[n?'subB':'subA']=0;A[n?'subB':'subA']=1;A[lado?'subB':'subA']=-.12;lado=n}
+let naAgua=TITULO;
+function ergue(p){if(!g)return;naAgua=p;const n=1-lado;letreiro(n,p);E[n?'subB':'subA']=0;A[n?'subB':'subA']=1;A[lado?'subB':'subA']=-.12;lado=n}
 function mede(){const r=topo.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.5),m=Math.min(1,Math.sqrt(1.15e6/(r.width*r.height*d*d)))*FR;cv.width=Math.max(2,r.width*d*m|0);cv.height=Math.max(2,r.height*d*m|0);if(g)g.viewport(0,0,cv.width,cv.height)}
 let ant=0,lento=0,bt=0,mexe=0;
 function quadro(t){requestAnimationFrame(quadro);if(!ativo||document.hidden||!g){ant=t;return}if(t-ant<(t<mexe?14:31))return;const dt=Math.min(.25,(t-ant)/1000||.016);const real=(t-ant)/1000;ant=t;if(real>.045&&real<.2)lento++;else lento=Math.max(0,lento-.5);if(lento>40&&FR>.45){FR*=.8;lento=0;mede()}
@@ -96,7 +97,7 @@ try{liga();mede();Promise.race([document.fonts.load('300 80px Outfit','O seu PC 
 const normal=()=>{Object.assign(A,{chuva:0,gelo:0,mus:0,spike:0,onda:1,rew:0});vel=1};let tic,volta;
 return{tem:()=>!!g,calmo,
  /* e: {p: palavra que sobe do mar, mundo: {...}, fica, cor, flash, clipe, spike} */
- vai(e={}){clearInterval(tic);clearTimeout(volta);normal();mexe=performance.now()+9000;if(e.mundo)Object.assign(A,e.mundo);if(e.fica)Object.assign(CASA,e.mundo);if(e.cor){cor=e.cor;A.mus=1}if(e.flash&&!calmo)flash=e.flash;if(e.p)ergue(e.p);
+ vai(e={}){clearInterval(tic);clearTimeout(volta);normal();mexe=performance.now()+9000;if(e.mundo)Object.assign(A,e.mundo);if(e.fica)Object.assign(CASA,e.mundo);if(e.cor){cor=e.cor;A.mus=1}if(e.flash&&!calmo)flash=e.flash;if(e.p)ergue(e.p);else if(!e.spike&&naAgua!==TITULO)ergue(TITULO);
   if(e.clipe&&!calmo){flash=.45;A.rew=1;vel=-7;volta=setTimeout(()=>{vel=1;A.rew=0},1250)}
   if(e.spike){A.spike=1;ergue('45,0');const t0=performance.now();tic=setInterval(()=>{if(g)letreiro(lado,Math.max(0,45-(performance.now()-t0)/1000*5).toFixed(1).replace('.',','))},90)}},
- casa(mudou){clearInterval(tic);clearTimeout(volta);normal();Object.assign(A,CASA);if(mudou)ergue(TITULO)}}})();
+ casa(){clearInterval(tic);clearTimeout(volta);normal();Object.assign(A,CASA);if(naAgua!==TITULO)ergue(TITULO)}}})();
