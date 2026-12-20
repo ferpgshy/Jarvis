@@ -476,7 +476,7 @@ def _papo():
 def atender(frase, papo=False):
     PEDIDO_TEXTO[0] = frase; diario.pedido()
     CONTEXTO.pop("cartao", None); CONTEXTO.pop("tempo", None); CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
-    at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"))  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
+    at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"), acoes.em_jogo())  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
     if at: executar(*at); return
     busca = cerebro.resposta_da_oferta(frase)  # "Quer que eu pesquise no Google?" -> "sim, quero": pesquisa de verdade
     if busca: executar("pesquisar", {"texto": busca, "onde": "google"}); return

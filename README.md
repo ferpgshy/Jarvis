@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`73EDA8B7698C369F94C8C0252C7C85C75850F1D8DEFCF13C5E2AB0CF51BD48FB` (versão 2.2.1)<!--/sha-->
+<!--sha-->`43FD8BC7DF626E3DC18408C82DC1906407754EBA4B967A0E4468A35B6D7FFF41` (versão 2.2.2)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -38,7 +38,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.
-- **Atalhos de voz**: "clipa" aperta Alt+F8 do Medal (ou o que você cadastrar), até em jogo. Prontos pra Medal, NVIDIA, AMD, Xbox Game Bar e Steam (ele pergunta antes de trocar os seus); a tecla você marca apertando.
+- **Atalhos de voz**: "clipa" aperta Alt+F8 do Medal (ou o que você cadastrar), até em jogo. Prontos pra Medal, NVIDIA, AMD, Xbox Game Bar e Steam (ele pergunta antes de trocar os seus); a tecla você marca apertando. Entende pelo sentido: "salva essa jogada", "faz um clipe dos últimos 30 segundos", "marca esse momento", "encerra a gravação" e mais de 200 outros jeitos.
 - **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "modo frio" ([passo a passo com prints](https://ei-jarvis.vercel.app/#ar)).
 - **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.

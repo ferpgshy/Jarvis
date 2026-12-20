@@ -359,7 +359,7 @@ def agente(texto):
             return ("agente", {"tarefa": tarefa, "ia": ia})
     return None
 
-def atalho_de_voz(texto, atalhos):
+def atalho_de_voz(texto, atalhos, jogo=False):
     """("atalho", {...}) se a frase é um atalho cadastrado no launcher. Frase pode ter variações separadas por | ("clipa|clipe|salva o clipe")."""
     from rapidfuzz import fuzz
     t = re.sub(r"^(?:(?:ei|hey|ok)\s+)?jarvis\s+", "", norm(texto)).strip(" .,!?")
@@ -372,8 +372,14 @@ def atalho_de_voz(texto, atalhos):
     for a in atalhos or []:
         for f in str(a.get("frase", "")).split("|"):
             f = norm(f).strip()
-            if f and any(v == f or (len(f) >= 4 and fuzz.ratio(v, f) >= 88) for v in variantes): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
-    return None
+            if f and any(v == f or (len(f) >= 4 and "felipe" not in v and fuzz.ratio(v, f) >= 88) for v in variantes): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
+    if not atalhos: return None
+    import clipe  # as dezenas de outros jeitos de pedir: "salva essa jogada", "faz um clipe dos últimos 30 segundos", "encerra a gravação"
+    acao = clipe.acao(t, jogo)
+    if not acao: return None
+    alvo = "gravar" if acao == "parar" else acao  # nos apps de captura, a mesma tecla começa e para
+    a = next((a for a in atalhos if a.get("teclas") and clipe.classe_do_atalho(norm(str(a.get("frase", "")))) == alvo), None)
+    return ("atalho", {"teclas": a["teclas"], "nome": clipe.NOME[acao]}) if a else None
 
 _CONVERSA = r"(?:mas|e|ele|ela|eles|elas|a gente|nos|tipo|entao|ai|pois|porque|pq|sei la|nossa|caramba|caraca|cara|mano|kkk+|ha(?:ha)+|rs+|ne|ta|tá|vai|vamo|bora|aquele|aquela|isso|esse|essa|eu (?!quero|queria|preciso|gostaria))\b"
 def fragmento(texto):
@@ -404,8 +410,18 @@ def _com_acento(trecho, original, manter=False):
         if normed[i:i + len(alvo)] == alvo: j = " ".join(pals[i:i + len(alvo)]); return j if manter else j.lower()
     return trecho
 
+def _recomecou(texto, correcoes):
+    """"Toca uma música pra mim. Toca minhas músicas curtidas.": a pessoa completou o próprio pedido, vale o último. Antes as duas frases viravam
+    uma busca só e tocava uma música chamada "Minhas músicas curtidas"."""
+    ps = [p.strip() for p in re.split(r"[.!?;]+\s+", texto) if p.strip(" .!?;,")]
+    if not 2 <= len(ps) <= 4: return None
+    rs = [_interpretar(p, correcoes) for p in ps]
+    if all(r and len(r) == 1 and r[0][0] == "tocar" for r in (rs[0], rs[-1])) and all(not r or r[0][0] == "tocar" for r in rs[1:-1]): return rs[-1]
+    if all(rs) and rs[0] == [("tocar", {"busca": "", "tipo": "retomar"})]: return [x for r in rs for x in r]  # "Toca uma música. Abre o Discord.": são dois pedidos
+    return None
+
 def interpretar(texto, correcoes=None):
-    r = _interpretar(texto, correcoes)
+    r = _recomecou(texto, correcoes) or _interpretar(texto, correcoes)
     if not r: return r
     for a, args in r:
         for k in CAMPOS_FALADOS:  # anotação e mensagem guardam do jeito que você falou (João, Jarvis); o resto vai em minúsculas

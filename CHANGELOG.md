@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.2.2
+- Clipe, gravação e marcador entendem pelo sentido, não mais por uma lista curta: "salva essa jogada", "faz um clipe dos últimos 30 segundos", "essa merece clipe", "encerra a gravação", "coloca um marcador aqui". São 229 jeitos testados. A tecla continua sendo a que você cadastrou.
+- "Novo clipe" e parecidos iam pra IA, que respondia que ia tocar um clipe. Agora clipam.
+- "Toca uma música pra mim. Toca minhas músicas curtidas": as duas frases viravam uma busca só e tocava outra coisa. Agora vale o pedido que completou o primeiro.
+
 ## 2.2.1
 - Call do Discord por voz entende de verdade: o reconhecimento quase nunca escrevia "call" (saía "cor", "qual", "co", "cola") e o pedido se perdia. Agora o Jarvis conserta isso, só em frase com jeito de call e conferindo o nome nas suas calls. Em 396 frases geradas por voz sintética, foi de 5% pra uns 80% de acerto.
 - Nome de servidor em inglês ouvido errado não atrapalha mais, quando só um servidor seu tem aquela call.
