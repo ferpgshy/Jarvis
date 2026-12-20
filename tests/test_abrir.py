@@ -34,6 +34,10 @@ class OPortao(unittest.TestCase):
     def test_jogo_da_loja_com_titulo_diferente(s): s.o.comeca({"nome": "Jogo Tal"}, *s.o.antes(), jogo=True); s.w.append((4, "Steam", "steamwebhelper.exe")); time.sleep(0.15); s.assertEqual(s.i.l, []); s.w.append((5, "JT_Final", "jt64.exe")); s.fr = 5; s.assertEqual(s.ate(1)[0][1:], ("aberto", "Bom jogo"))
     def test_riot_espera_o_clique(s):
         v, t = s.o.antes(); s.o.comeca({"nome": "VALORANT"}, v, t - 2.3, riot=("VALORANT-Win64-Shipping.exe",)); s.w.append((6, "VALORANT", "Riot Client.exe")); l = s.ate(1); s.assertEqual(l[0][:2], ("atualiza", "falta")); time.sleep(0.1); s.assertEqual(len(s.i.l), 1); s.p = {"valorant-win64-shipping.exe"}; s.assertEqual(s.ate(2)[1], ("atualiza", "aberto", "Bom jogo"))
+    def test_riot_nao_fica_preso_na_tela(s):  # 20/12/2026: "n saiu da tela" (esperava 30 s)
+        s.assertLessEqual(s.o.CALMA_RIOT, 10); s.o.CALMA_RIOT = 2.5; v, t = s.o.antes(); s.o.comeca({"nome": "VALORANT"}, v, t - 2.3, riot=("VALORANT.exe",)); l = s.ate(2); s.assertEqual([x[:2] for x in l], [("atualiza", "falta"), ("fecha", 0)]); time.sleep(0.15); s.assertEqual(len(s.i.l), 2)
+        s.p = {"valorant.exe"}; s.assertEqual(s.ate(3)[2], ("cartao", "aberto", "Bom jogo"))
+    def test_nada_cancela(s): s.o.comeca({"nome": "Discord"}, *s.o.antes()); s.o.cancela(); s.w.append((2, "Discord", "Discord.exe")); time.sleep(0.25); s.assertEqual(s.i.l, [("fecha", 0, None)])
     def test_demorou_sai_da_frente_e_volta(s): s.o.CALMA = 0.1; s.o.comeca({"nome": "Discord"}, *s.o.antes()); s.assertEqual(s.ate(1)[0][:2], ("fecha", 0)); s.w.append((2, "Discord", "Discord.exe")); s.assertEqual(s.ate(2)[1][:2], ("cartao", "aberto"))
     def test_nunca_abriu_nao_mente(s): s.o.CALMA, s.o.DESISTE = 0.05, 0.2; s.o.comeca({"nome": "Discord"}, *s.o.antes()); time.sleep(0.5); s.assertNotIn("aberto", [x[1] for x in s.i.l])
     def test_pedido_novo_cancela_o_velho(s): v = s.o.antes(); s.o.comeca({"nome": "Discord"}, *v); s.o.comeca({"nome": "Spotify"}, *v); s.w.append((2, "Discord", "Discord.exe")); time.sleep(0.3); s.assertEqual(s.i.l, [])
@@ -52,6 +56,12 @@ class NoJarvis(unittest.TestCase):
     def test_fechar(s):
         i, p = s.roda("fechar", {"nome": "discord"}, "Fechando discord."); s.assertEqual(i.cartao.call_args.kwargs["fase"], "fechado"); s.assertFalse(p.comeca.called)
         i, p = s.roda("fechar", {"nome": "xyz"}, "Não achei xyz aberto."); s.assertFalse(i.cartao.called)
+
+class Parar(unittest.TestCase):
+    def test_nada_tira_o_portao(s):
+        p = mock.Mock()
+        with mock.patch.object(J, "ilha", mock.Mock(), create=True), mock.patch.object(J, "PORTA", [p]): J.executar("parar", {})
+        s.assertTrue(p.cancela.called)
 
 class ODesenho(unittest.TestCase):
     def test_cor_do_icone(s):

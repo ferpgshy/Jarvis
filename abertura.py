@@ -16,7 +16,7 @@ def e_dele(nome, titulo, exe, norm):
     return bool(ps) and all(p in t or p in x for p in ps)
 
 class Porta:
-    CALMA, DESISTE = 20, 120  # s: depois disso a ilha sai da frente, mas ele continua de olho e avisa quando abrir
+    CALMA, CALMA_RIOT, DESISTE = 12, 9, 120  # s: depois disso a ilha sai da frente, mas ele continua de olho e avisa quando abrir
     def __init__(s, ilha, janelas, processos, norm, frente=lambda: 0, tam=tamanho_janela, dorme=time.sleep):
         s.ilha, s.janelas, s.processos, s.norm, s.frente, s.tam, s.dorme, s.vez = ilha, janelas, processos, norm, frente, tam, dorme, 0
     def antes(s):
@@ -32,6 +32,9 @@ class Porta:
             w, a = s.tam(h)
             if (w >= 480 and a >= 300) or (time.time() - desde > 4 and w > 150 and a > 100): return True  # janelinha de "carregando" não conta logo de cara
         return False
+    def cancela(s):
+        """"Nada", "esquece": some da tela e não volta quando o programa abrir."""
+        s.vez += 1; s.ilha.fecha_clipe(0)
     def comeca(s, cartao, velhas, t0, riot=None, jogo=False):
         s.vez += 1; threading.Thread(target=s._roda, args=(dict(cartao), velhas, t0, riot, jogo, s.vez), daemon=True, name="abertura").start()
     def _roda(s, c, velhas, t0, riot, jogo, vez):
@@ -45,7 +48,7 @@ class Porta:
                     s.ilha.cartao("abrir", **fim) if sumiu else s.ilha.atualiza("abrir", **fim)
                     s.ilha.fecha_clipe(2.3); print(f"[abrir] {c['nome']}: na tela em {seg:.1f} s"); return
                 if riot and not avisou and time.time() - t0 > 2.2: avisou = True; s.ilha.atualiza("abrir", fase="falta", e=c["nome"], es="no Riot Client", d="Clica em Jogar", ds="a Riot só abre com o clique", quando=time.time())
-                if not sumiu and time.time() - t0 > (30 if riot else s.CALMA): sumiu = True; s.ilha.fecha_clipe(0)
+                if not sumiu and time.time() - t0 > (s.CALMA_RIOT if riot else s.CALMA): sumiu = True; s.ilha.fecha_clipe(0)
                 s.dorme(0.5 if riot else 0.15 if time.time() - t0 < 10 else 0.5)
             print(f"[abrir] {c['nome']}: não vi a janela")
             if not sumiu: s.ilha.fecha_clipe(0)

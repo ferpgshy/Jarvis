@@ -390,6 +390,7 @@ def executar(acao, args, quieto=False):
     if not _valido(): return "interrompido"  # chamou de novo no meio: o pedido velho não faz mais nada
     if acao == "parar":  # "esquece", "para de falar", "deixa pra lá": o "Ei Jarvis" já cortou a fala; aqui para a IA que está executando
         r = "Alarme desligado." if relogio.silenciar() else ""
+        if PORTA[0]: PORTA[0].cancela()
         if agente.ocupado(): agente.cancelar(); r = "Parei a IA."
         if r: falar(r)
         elif ilha: ilha.resposta("Beleza, parei.", "x")

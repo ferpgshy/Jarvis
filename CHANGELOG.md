@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.2.7
+- O aviso "Clica em Jogar" dos jogos da Riot não fica mais parado na tela: sai em uns 9 segundos e só volta quando o jogo abre de verdade. Nos outros programas, sai em 12 se estiver demorando.
+- "Nada" ou "esquece" também tira esse aviso e cancela a espera.
+
 ## 2.2.6
 - Quando ele pergunta, agora ele escuta: depois de "Não entendi. Fala de novo?" (ou "Abrir o quê?") o microfone abre na hora, com um bip, sem precisar de "Ei Jarvis". Se não entender duas vezes seguidas, ele para de insistir.
 - Ar-condicionado: "aumente o ar", "deixa mais gelado", "sobe dois graus", "abaixa o vento" e dezenas de outros jeitos. Logo depois de mexer nele, "mais frio" ou "tá muito calor" já bastam.
