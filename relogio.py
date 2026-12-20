@@ -634,7 +634,7 @@ def regra(t):
             txt, con = _texto_lembrete(resto)
             if txt: return ("relogio", {"cmd": "lembrete", "segundos": d[0], "texto": txt, "con": con})
         if acordar: return ("relogio", {"cmd": "timer", "segundos": d[0], "acordar": True})
-        resto = re.sub(rf"^(?:(?:coloca|coloque|bota|poe|ponha|cria|crie|faz|faca|inicia|inicie|comeca|liga|ligue|ativa|marca|marque|conta|conte|programa|seta|define|dispara|aciona|cronometra|quero|preciso de|me da|um|uma|o|a|novo|nova|outro|outra|ai)\s+)*(?:{TIMER}|{ALARME}|{CRONO_RE})?(?:\s+(?:de|com))?\s*", "", resto)
+        resto = re.sub(rf"^(?:(?:voce|vc|pode|quero que|coloca|coloque|colocar|bota|bote|botar|poe|ponha|por|cria|crie|criar|faz|faca|inicia|inicie|comeca|liga|ligue|ativa|marca|marque|conta|conte|programa|seta|define|dispara|aciona|cronometra|quero|preciso de|me da|um|uma|o|a|novo|nova|outro|outra|ai)\s+)*(?:{TIMER}|{ALARME}|{CRONO_RE})?(?:\s+(?:de|com))?\s*", "", resto)
         resto = re.sub(rf"\b(?:{TIMER}|{ALARME}|{CRONO_RE})\b", " ", resto); resto = re.sub(r"\s+", " ", resto).strip()
         nome, art = _nome(resto)
         return ("relogio", {"cmd": "timer", "segundos": d[0], "nome": nome, "art": art})
@@ -648,7 +648,7 @@ def _regra_crono(t):
     lap = re.search(r"\b(?:marca|nova|registra|anota|salva|outra|mais uma) (?:uma |a )?volta\b|^parcial$", t) and (CRONO["inicio"] or tem)
     if not (tem or verbo or conta or pergunta or lap): return None
     if duracao(t) and not re.search(r"\bvolta\b", t): return None  # "cronometra 5 minutos", "cronômetro de 10 minutos": é timer
-    if re.search(r"\b(?:volta|voltas|parcial|lap)\b", t) and re.search(r"\b(?:marca|nova|registra|anota|salva|outra|mais uma)\b|^(?:volta|parcial)$", t): a = "volta"
+    if re.search(r"\b(?:volta|voltas|parcial|lap)\b", t) and re.search(r"\b(?:mar(?:ca|car|que)|nova|registr(?:a|ar|e)|anot(?:a|ar|e)|salv(?:a|ar|e)|outra|mais uma)\b|^(?:volta|parcial)$", t): a = "volta"
     elif re.search(r"\b(?:reinici\w*|recomec\w*|do zero)\b|\bcomec\w* de novo\b|\bzer\w* e (?:comec|inici|lig)", t): a = "reiniciar"
     elif re.search(r"\b(?:zer\w*|reset\w*|limp\w*)\b", t): a = "zerar"
     elif re.search(r"\b(?:paus\w*|segur\w*|congel\w*)\b", t): a = "pausar"

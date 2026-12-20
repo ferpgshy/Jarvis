@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 2.2.8
+- "Desconecte da call" agora funciona, mesmo quando o reconhecimento escreve "cal".
+- Todo comando entende o verbo de qualquer jeito: "desconecta", "desconecte", "desconectar", "pode desconectar", "quero que você desconecte". Conferido em mais de 3 mil variações.
+- Nenhum aviso fica preso no topo da tela: se um pedido morrer no meio, o cartão some sozinho.
+- "Trave a aleta" fazia o contrário e "marque uma volta" reiniciava o cronômetro: corrigidos.
+
 ## 2.2.7
 - O aviso "Clica em Jogar" dos jogos da Riot não fica mais parado na tela: sai em uns 9 segundos e só volta quando o jogo abre de verdade. Nos outros programas, sai em 12 se estiver demorando.
 - "Nada" ou "esquece" também tira esse aviso e cancela a espera.

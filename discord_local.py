@@ -288,9 +288,11 @@ _OUVIU = r"(?:co|col|coll|cola|cole|colo|cor|core|com|con|como|coma|coca|cal|qua
 _VERBO_ENTRA = r"(?:me )?(?:entr\w*|conect\w*|coloc\w*|coloqu\w*|bot\w*|poe|ponh\w*|volt\w*|troc\w*|troqu\w*|toca|toque|mud\w*|vai|foi|vamos|bora|lev\w*|mov\w*|jog\w*)"
 def conserta_call(t):
     if re.search(r"\bcall\b", t): return t
+    t = re.sub(r"^(?:(?:por favor|pfv|mano|cara|ai|jarvis|(?:(?:voce|vc) )?(?:pode|poderia|consegue)|(?:eu )?(?:quero|queria) que (?:voce|vc)) )+|(?: (?:por favor|pfv|agora|ai|mano|cara|jarvis|pra mim|rapidinho|entao))+$", "", t)
     f = lambda p: re.fullmatch(p, t); O = _OUVIU
     if f(rf"(?:pode )?(?:sai|saia|sair|sais) (?:d[ao]|dess[ae]) {O}") or f(rf"(?:saiba|saia) {O}"): return "sai da call"
     if f(rf"(?:me tir\w*|mentira|me tiro) (?:d[ao]|na) (?:{O}|conta)") or f(rf"me tirada {O}(?: a)?"): return "me tira da call"
+    if f(rf"(?:me )?(?:des[ck]?on[ei]?[ck]?t\w*|desconect\w*|tir\w*|larg\w*|ca(?:i|ia|ir)|fech\w*) (?:me )?(?:d?[ao]|dess[ae]) {O}") or f(r"me desconect\w*|desconect\w* me"): return "sai da call"  # 20/12/2026: "Desconecte da cal."
     if f(rf"(?:deslig\w*|encerr\w*|des(?!cr|enh|at|cu|liz)\w{{2,5}}|devi[dr]a|diziga) (?:d?a )?{O}"): return "desliga a call"
     if (m := re.fullmatch(rf"((?:quem|quant[oa]s|(?:tem|tenha|vem) (?:alg\w+|gente))\b.*?) n[ao] (?:{O}|conta)( agora| comigo)?", t)): return f"{re.sub(r'^(?:tenha|vem) alg.*|^tem alg.*', 'tem alguem', m.group(1))} na call{m.group(2) or ''}"
     if f(rf"quem dona {O}|quinta n[ao] {O}"): return "quem ta na call"

@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local
+import musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local, verbos
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -87,7 +87,7 @@ def _ar(t, seg):
     if seg and (desl or lig): return ("ar", {"cmd": "desligar_em" if desl else "ligar_em", "valor": seg})
     # aleta (swing) e luz do painel
     if re.search(r"\b(?:swing|aleta|palheta)", t):
-        parar = re.search(r"\b(?:deslig|para|parar|pare|trava|travar|fixa|fixar|tira)\w*", t)
+        parar = re.search(r"\b(?:deslig|para|parar|pare|trav[ae]|travar|fix[ae]|fixar|tir[ae])\w*", t)
         return ("ar", {"cmd": "swing", "valor": not parar})
     if re.search(r"\b(?:luz|display|visor|painel|tela)\b", t) and fala_ar:
         return ("ar", {"cmd": "luz", "valor": "OFF" if re.search(r"\b(?:deslig|apag|tira)", t) else "ON"})
@@ -471,8 +471,14 @@ def _recomecou(texto, correcoes):
     if all(rs) and rs[0] == [("tocar", {"busca": "", "tipo": "retomar"})]: return [x for r in rs for x in r]  # "Toca uma música. Abre o Discord.": são dois pedidos
     return None
 
+def _outro_verbo(p):
+    """"desconecte", "pode desconectar", "quero que você desconecte": tenta de novo com "desconecta"."""
+    b = verbos.base(p); return um(b) if b else None
+
 def interpretar(texto, correcoes=None):
     r = _recomecou(texto, correcoes) or _interpretar(texto, correcoes)
+    if r is None:
+        b = verbos.base(norm(texto)); r = _interpretar(b, correcoes) if b else None  # "pode desligar o computador às 23h"
     if not r: return r
     for a, args in r:
         for k in CAMPOS_FALADOS:  # anotação e mensagem guardam do jeito que você falou (João, Jarvis); o resto vai em minúsculas
@@ -506,7 +512,7 @@ def _interpretar(texto, correcoes=None):
     vol = None  # "toca X com 15% de altura / no volume 30": o número é volume, não parte do nome da música
     m = re.search(r"(?:,?\s+(?:com|no|em|e|a|de)\s+(?:o |a )?(?:volume|som|altura)?\s*(?:em|no|de|a|pra)?\s*(\d{1,3})\s*(?:%|por cento)(?:\s+de\s+(?:volume|altura|som))?"
                   r"|,?\s+(?:com|no|em|e)\s+(?:o |a )?(?:volume|som|altura)\s+(?:em |no |de |a |pra )?(\d{1,3})(?:\s*%|\s+por cento)?)\s*$", t)
-    if m and re.match(r"(?:toc|toqu|coloc|bot|poe|ponha|quero ouvir|play|reproduz)", t):
+    if m and re.match(r"(?:(?:voce |vc )?(?:pode|poderia|consegue|quero que voce|queria que voce) )?(?:toc|toqu|coloc|bot|poe|ponha|quero ouvir|play|reproduz)", t):
         vol = min(int(m.group(1) or m.group(2)), 100); t = t[:m.start()].strip()
     musica.PROTEGIDOS = {norm(b) for b in (correcoes or {}).values()}
     if not t or sum(c.isascii() and c.isalnum() for c in t) < 2: return []
@@ -520,7 +526,7 @@ def _interpretar(texto, correcoes=None):
             if b[0] == "pesquisar" and a[1]["nome"] in ("youtube", "google", "steam", "github", "spotify"): b[1]["onde"] = a[1]["nome"]; return [b]
             if b[0] == "tocar" and a[1]["nome"] == "spotify": return [b]
             if b[0] == "tocar" and a[1]["nome"] == "youtube": return [("youtube", {"busca": b[1]["busca"]})]
-    r = [um(p) or parecido(p) for p in partes]
+    r = [um(p) or _outro_verbo(p) or parecido(p) for p in partes]
     cru = re.search(r"(?i)\b(?:digit|escrev)\w+\s+(.+)", texto)
     if len(r) == 1 and r[0] and r[0][0] == "digitar" and cru: r[0][1]["texto"] = cru.group(1).strip()
     if not all(r): return None

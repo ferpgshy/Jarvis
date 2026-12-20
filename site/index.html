@@ -132,8 +132,8 @@ html{scrollbar-width:thin;scrollbar-color:#2a3640 var(--bg)}
 .etapa .n{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:#0b2530;color:var(--ciano);font-weight:700;margin-bottom:10px}
 .etapa h3{margin:0 0 6px;font-size:18px}.etapa p{margin:0 0 10px;color:var(--sub);font-size:15px}
 .etapa ul{margin:0;padding:0;list-style:none;font-size:13.5px;color:#c9d6e2}.etapa li{padding:5px 0;border-top:1px solid #1f242b}.etapa li b{color:var(--txt)}
-body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(38% 30% at 18% 8%,#22d3ee12,transparent 62%),radial-gradient(34% 30% at 86% 18%,#3b82f612,transparent 62%),radial-gradient(30% 26% at 60% 90%,#8b5cf60d,transparent 62%);animation:aurora 26s ease-in-out infinite alternate}
-@keyframes aurora{to{transform:translate3d(4%,-3%,0) rotate(6deg) scale(1.08)}}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(38% 30% at 18% 8%,#22d3ee12,transparent 62%),radial-gradient(34% 30% at 86% 18%,#3b82f612,transparent 62%),radial-gradient(30% 26% at 60% 90%,#8b5cf60d,transparent 62%)}
+
 h1 .chama{display:inline-block;transition:opacity .32s ease,transform .32s ease}h1 .chama.sai{opacity:0;transform:translateY(-.22em)}h1 .chama.entra{opacity:0;transform:translateY(.22em);transition:none}
 h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,#f5f5f7 65%,#f5f5f7 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brilho 7s ease-in-out infinite}
 .teste .som{background:none;color:var(--sub);border:1px solid var(--linha);display:flex;align-items:center;gap:6px;font-weight:500;padding:9px 12px}
@@ -677,8 +677,8 @@ const NUC=(function(){
  const cv=document.getElementById('cv-nucleo');if(!cv)return null;const ctx=cv.getContext('2d');
  const E={parado:[63,215,255,.15,.02,.55,.86,0,0],ouvindo:[63,215,255,.35,.05,.75,.86,.25,0],pensando:[255,181,71,1.6,.05,.9,.8,1,0],falando:[120,230,255,.45,.03,.8,.9,.35,0],erro:[255,90,95,.25,.02,.6,.84,0,1]};
  const Np=520,g=Math.PI*(3-Math.sqrt(5)),P=[];for(let i=0;i<Np;i++){const y=1-i/(Np-1)*2,r=Math.sqrt(1-y*y),a=g*i;P.push([Math.cos(a)*r,y,Math.sin(a)*r])}
- const V=P.map((p,i)=>P.map((q,j)=>[j,(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2]).filter(([j])=>j>i).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([j])=>j));
- let giro=0,incl=.35,est='parado',cur=E.parado.slice(),ang=0,t0=performance.now(),mic=0,micAlvo=0,fala=0,visivel=true;
+ let V=null;const liga=()=>P.map((p,i)=>P.map((q,j)=>[j,(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2]).filter(([j])=>j>i).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([j])=>j));
+ let giro=0,incl=.35,est='parado',cur=E.parado.slice(),ang=0,t0=performance.now(),mic=0,micAlvo=0,fala=0,visivel=false;
  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
  {const el=document.getElementById('chama'),jeitos=['Ei Jarvis','Eaê Jarvis','Olá Jarvis','Fala Jarvis','Oi Jarvis','E aí, Jarvis'];let i=0;  // as formas de chamar: ele atende "Jarvis" em qualquer frase
   if(el)setInterval(()=>{i=(i+1)%jeitos.length;if(rm){el.textContent=jeitos[i];return}
@@ -689,7 +689,7 @@ const NUC=(function(){
  const barras=new Array(72).fill(0),fase=P.map(()=>Math.random()*6.283);let raios=[],ondas=[],ultS=0;
  const voz=t=>{const v=Math.max(0,Math.sin(t*9.3)*.6+Math.sin(t*3.1)*.5+Math.sin(t*17)*.2);return Math.min(1,v*(.6+.4*Math.sin(t*.7)**2))};
  const GIRO={parado:.12,ouvindo:.22,pensando:.9,falando:.3,erro:.05};
- function quadro(agora){requestAnimationFrame(quadro);if(!visivel)return;const dt=Math.min(.05,(agora-t0)/1000);t0=agora;const t=agora/1000,q=dt*60;
+ function quadro(agora){requestAnimationFrame(quadro);if(!visivel||agora-t0<(est==='parado'?31:15))return;V=V||liga();const dt=Math.min(.05,(agora-t0)/1000);t0=agora;const t=agora/1000,q=dt*60;
   const A=E[est];for(let i=0;i<3;i++)cur[i]+=(A[i]-cur[i])*(1-Math.pow(.0005,dt));const[cr,cg,cb]=cur;mic+=(micAlvo-mic)*.3;
   const rgb=(a,m=1)=>`rgba(${Math.min(255,cr*m)|0},${Math.min(255,cg*m)|0},${Math.min(255,cb*m)|0},${a})`;
   const nv=est==='ouvindo'?(micAlvo>0?Math.min(1,mic*1.6):voz(t)):est==='falando'?voz(t):est==='pensando'?.35:.08+.06*Math.sin(t*1.3);  // ouvindo: o seu microfone de verdade, se ligado

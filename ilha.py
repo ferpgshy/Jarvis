@@ -254,10 +254,12 @@ class Ilha:
         if e == "musica": return 260 * k, 32 * k
         return 0.0, 0.0
 
+    # Segurança: quem mostra um cartão manda ele sumir depois. Se o pedido morrer no meio, ele não fica preso na tela pra sempre.
+    LIMITE = {"clipe": 20, "abrir": 25, "ouvindo": 180, "pensando": 150}; LIMITE_GERAL = 120  # s sem nenhuma novidade
     def _tique(s):
         agora = time.time()
         while not s.q.empty():
-            ev, dado = s.q.get_nowait()
+            ev, dado = s.q.get_nowait(); s.novidade = agora
             if ev == "ocioso":
                 if s.estado not in ("oculto", "musica", "clipe", "abrir"): s.ate = agora + dado
                 continue
@@ -277,6 +279,7 @@ class Ilha:
             s.ate = (agora + (6 if dado else 2.5)) if ev == "online" else 0.0  # só a abertura some sozinha; o resto espera o "ocioso"
         if s.estado == "entendi" and agora - s.t0 > 1.1: s.estado, s.t0 = "pensando", agora  # demorou: é a IA pensando
         if s.ate and agora >= s.ate: s.estado, s.ate = ("musica" if s.musica and s.musica_sempre else "oculto"), 0.0
+        if not s.ate and s.estado not in ("oculto", "musica", "contagem") and agora - max(s.t0, getattr(s, "novidade", 0)) > s.LIMITE.get(s.estado, s.LIMITE_GERAL): print(f"[ilha] {s.estado} ficou preso: tirei da tela"); s.estado = "musica" if s.musica and s.musica_sempre else "oculto"
         if s.estado == "musica" and not s.musica: s.estado = "oculto"
         if s.estado == "oculto" and s.musica and s.musica_sempre and not s.em_jogo(): s.estado = "musica"
         if s.contagem and s.estado in ("oculto", "musica", "contagem"):  # timer/cronômetro rodando: fica no topo, até por cima do jogo
