@@ -3,7 +3,7 @@ Antes: suba VERSAO em versao.py e escreva o topo do CHANGELOG.md com a mesma ver
 Uso: python ferramentas/publicar.py
 Passos: confere versão -> compila o launcher -> atualiza o SHA-256 no README -> roda os testes -> procura segredos
 -> commit e push -> gh release create (só o Jarvis-Launcher.exe) -> baixa o zip da tag e confere que é igual ao testado."""
-import hashlib, io, pathlib, re, subprocess, sys, tempfile, urllib.request, zipfile
+import hashlib, io, pathlib, re, subprocess, sys, tempfile, time, urllib.request, zipfile
 RAIZ = pathlib.Path(__file__).resolve().parent.parent; REPO = "ferpgshy/Jarvis"
 def roda(*cmd, **kw):
     print("$", " ".join(map(str, cmd))); r = subprocess.run(cmd, cwd=RAIZ, **kw)
@@ -27,7 +27,7 @@ achados = [f for f in arquivos if f != "ferramentas/publicar.py" and (RAIZ / f).
 if achados: sai("possível segredo em: " + ", ".join(achados))
 if any(f in arquivos for f in ("config.json", "spotify_token.json", "gasto.json", "jarvis.log")): sai("dado pessoal ia pro GitHub (config.json, token, log)")
 
-roda("git", "add", "-A"); subprocess.run(["git", "commit", "-m", f"Jarvis {v}"], cwd=RAIZ)
+roda("git", "add", "-A"); subprocess.run(["git", "commit", "-m", f"Jarvis {v}", "-m", "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"], cwd=RAIZ)
 roda("git", "tag", tag); roda("git", "push", "origin", "HEAD", tag)
 notas = re.search(rf"^##\s*\[?v?{re.escape(v)}\]?[^\n]*\n(.*?)(?=^##\s|\Z)", (RAIZ / "CHANGELOG.md").read_text(encoding="utf-8"), re.M | re.S).group(1).strip()
 with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f: f.write(notas + f"\n\nSHA-256 do Jarvis-Launcher.exe: `{sha}`\n"); notas_arq = f.name
@@ -40,5 +40,10 @@ with zipfile.ZipFile(io.BytesIO(dado)) as z:
 diferentes = [n for n, b in nomes.items() if (RAIZ / n).is_file() and (RAIZ / n).read_bytes() != b]
 if diferentes: sai("o zip da tag ficou diferente do testado: " + ", ".join(diferentes[:10]))
 print(f"\nPublicado {tag}. {len(nomes)} arquivos no zip conferidos. Download: https://github.com/{REPO}/releases/latest/download/Jarvis-Launcher.exe")
+# os prints do launcher no site: só agora, porque o quadro de novidades dele vem desta versão no GitHub
+print("esperando o GitHub espalhar a versão pra refazer os prints do launcher..."); time.sleep(75)
+if subprocess.run([sys.executable, "ferramentas/prints_launcher.py"], cwd=RAIZ).returncode == 0:
+    roda("git", "add", "site"); subprocess.run(["git", "commit", "-m", f"Site: prints do launcher na {v}", "-m", "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"], cwd=RAIZ); roda("git", "push", "origin", "HEAD")
+else: print("ATENÇÃO: os prints do launcher no site ficaram da versão anterior")
 vis = subprocess.run(["gh", "repo", "view", REPO, "--json", "visibility", "-q", ".visibility"], capture_output=True, text=True).stdout.strip()
 if vis != "PUBLIC": print("ATENÇÃO: o repositório é", vis, "- o launcher dos usuários só consegue baixar com ele público.")

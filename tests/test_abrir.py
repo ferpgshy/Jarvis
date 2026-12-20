@@ -1,43 +1,74 @@
-"""O "abrir X" não pode casar com o programa errado (ex.: "banco do brasil" abrindo Configuração do Sistema)."""
-import os, sys, unittest, webbrowser, subprocess
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import acoes, caminhos
+"""A ilha vira um portão ao abrir programa: só escancara quando a janela aparece. Nada é aberto nem fechado aqui."""
+import os, sys, time, unittest
+from unittest import mock
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); sys.argv = ["jarvis.py", "--texto"]
+import abertura, ilha_abrir, jarvis as J
 from comandos import norm
 
-NOMES = ["Configuração do Sistema", "Paint", "NVIDIA App", "EMEET STUDIO na Web", "ASUS DriverHub", "Mapa de Caracteres", "Monitor de Recursos",
-         "Windows PowerShell", "Windows PowerShell ISE", "Cliente Riot", "Epic Games Launcher", "Battle.net", "Outlook (classic)", "Microsoft Edge",
-         "Gerenciador de Tarefas", "MSI Afterburner", "7-Zip File Manager", "WhatsApp", "Steam", "Minecraft Launcher"]
+class IlhaFalsa:
+    def __init__(s): s.l = []
+    def cartao(s, tipo, **d): s.l.append(("cartao", d.get("fase"), d.get("ss")))
+    def atualiza(s, tipo, **d): s.l.append(("atualiza", d.get("fase"), d.get("ss")))
+    def fecha_clipe(s, t): s.l.append(("fecha", t, None))
 
-class Abrir(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        acoes.CFG = caminhos.config(); acoes.APPS.clear()
-        for n in NOMES: acoes.APPS[norm(n)] = (n, "id:" + n)
-        cls.aberto = []
-        webbrowser.open = lambda u, *a, **k: cls.aberto.append(u)
-        subprocess.Popen = lambda c, *a, **k: cls.aberto.append(c[1])
-        os.startfile = lambda p, *a: cls.aberto.append(p)
+class DonoDaJanela(unittest.TestCase):
+    def test_reconhece(s):
+        for n, t, x in (("Discord", "#geral | Servidor - Discord", "Discord.exe"), ("Spotify", "Banda - Música", "Spotify.exe"), ("Visual Studio Code", "main.py - projeto - Visual Studio Code", "Code.exe"), ("Visual Studio Code", "Bem-vindo", "Code.exe"), ("Brave", "Nova guia - Brave", "brave.exe"), ("Steam", "Steam", "steamwebhelper.exe"),
+                        ("Bloco de notas", "Sem título - Bloco de notas", "Notepad.exe"), ("Rocket League", "Rocket League (64-bit, DX11, Cooked)", "RocketLeague.exe"), ("Roblox Player", "Roblox", "RobloxPlayerBeta.exe"), ("Calculadora", "Calculadora", "ApplicationFrameHost.exe"), ("Microsoft Word", "Documento1 - Word", "WINWORD.EXE")):
+            with s.subTest(n): s.assertTrue(abertura.e_dele(n, t, x, norm))
+    def test_nao_confunde(s):
+        for n, t, x in (("Discord", "Nova guia - Brave", "brave.exe"), ("Steam", "Configurações", "SystemSettings.exe"), ("Rocket League", "Steam", "steamwebhelper.exe"), ("Spotify", "WhatsApp", "WhatsApp.exe"), ("", "x", "x.exe"), ("OBS Studio", "Roblox Studio", "RobloxStudioBeta.exe")):
+            with s.subTest(n + t): s.assertFalse(abertura.e_dele(n, t, x, norm))
 
-    def abre(self, nome):
-        self.aberto.clear(); acoes.abrir(nome); return self.aberto[0] if self.aberto else None
+class OPortao(unittest.TestCase):
+    def setUp(s): s.i = IlhaFalsa(); s.w = [(1, "Nova guia - Brave", "brave.exe")]; s.p = {"brave.exe"}; s.fr = 1; s.px = (1200, 800); s.o = abertura.Porta(s.i, lambda: list(s.w), lambda: s.p, norm, lambda: s.fr, lambda h: s.px, lambda t: time.sleep(0.01))
+    def ate(s, n, lim=4):
+        f = time.time() + lim
+        while len(s.i.l) < n and time.time() < f: time.sleep(0.01)
+        return s.i.l
+    def test_so_abre_com_a_janela(s):
+        s.o.comeca({"nome": "Discord"}, *s.o.antes()); time.sleep(0.2); s.assertEqual(s.i.l, []); s.w.append((2, "Discord", "Discord.exe")); l = s.ate(2); s.assertEqual(l[0][:2], ("atualiza", "aberto")); s.assertRegex(l[0][2], r"Aberto em 0,\d s"); s.assertEqual(l[1][:2], ("fecha", 2.3))
+    def test_janelinha_de_carregar_nao_vale(s): s.px = (300, 300); s.o.comeca({"nome": "Discord"}, *s.o.antes()); s.w.append((2, "Discord Updater", "Discord.exe")); time.sleep(0.25); s.assertEqual(s.i.l, []); s.px = (1200, 800); s.assertEqual(s.ate(1)[0][1], "aberto")
+    def test_ja_estava_aberto_e_veio_pra_frente(s): s.w.append((3, "Spotify Premium", "Spotify.exe")); s.o.comeca({"nome": "Spotify"}, *s.o.antes()); time.sleep(0.15); s.assertEqual(s.i.l, []); s.fr = 3; s.assertEqual(s.ate(1)[0][1], "aberto")
+    def test_jogo_da_loja_com_titulo_diferente(s): s.o.comeca({"nome": "Jogo Tal"}, *s.o.antes(), jogo=True); s.w.append((4, "Steam", "steamwebhelper.exe")); time.sleep(0.15); s.assertEqual(s.i.l, []); s.w.append((5, "JT_Final", "jt64.exe")); s.fr = 5; s.assertEqual(s.ate(1)[0][1:], ("aberto", "Bom jogo"))
+    def test_riot_espera_o_clique(s):
+        v, t = s.o.antes(); s.o.comeca({"nome": "VALORANT"}, v, t - 2.3, riot=("VALORANT-Win64-Shipping.exe",)); s.w.append((6, "VALORANT", "Riot Client.exe")); l = s.ate(1); s.assertEqual(l[0][:2], ("atualiza", "falta")); time.sleep(0.1); s.assertEqual(len(s.i.l), 1); s.p = {"valorant-win64-shipping.exe"}; s.assertEqual(s.ate(2)[1], ("atualiza", "aberto", "Bom jogo"))
+    def test_demorou_sai_da_frente_e_volta(s): s.o.CALMA = 0.1; s.o.comeca({"nome": "Discord"}, *s.o.antes()); s.assertEqual(s.ate(1)[0][:2], ("fecha", 0)); s.w.append((2, "Discord", "Discord.exe")); s.assertEqual(s.ate(2)[1][:2], ("cartao", "aberto"))
+    def test_nunca_abriu_nao_mente(s): s.o.CALMA, s.o.DESISTE = 0.05, 0.2; s.o.comeca({"nome": "Discord"}, *s.o.antes()); time.sleep(0.5); s.assertNotIn("aberto", [x[1] for x in s.i.l])
+    def test_pedido_novo_cancela_o_velho(s): v = s.o.antes(); s.o.comeca({"nome": "Discord"}, *v); s.o.comeca({"nome": "Spotify"}, *v); s.w.append((2, "Discord", "Discord.exe")); time.sleep(0.3); s.assertEqual(s.i.l, [])
 
-    def test_programa_certo(self):
-        for pedido, app in [("riot client", "Cliente Riot"), ("epic", "Epic Games Launcher"), ("battle net", "Battle.net"), ("powershell", "Windows PowerShell"),
-                            ("power shell", "Windows PowerShell"), ("edge", "Microsoft Edge"), ("outlook", "Outlook (classic)"), ("gerenciador de tarefas", "Gerenciador de Tarefas"),
-                            ("afterburner", "MSI Afterburner"), ("7zip", "7-Zip File Manager"), ("zap", "WhatsApp"), ("a steam", "Steam"), ("minecraft", "Minecraft Launcher")]:
-            self.assertEqual(self.abre(pedido), "shell:AppsFolder\\id:" + app, pedido)
+class NoJarvis(unittest.TestCase):
+    def roda(s, acao, args, r, app=None):
+        ilha, porta = mock.Mock(), mock.Mock(); porta.antes.return_value = (set(), 1.0); J.CONTEXTO.pop("cartao", None)
+        def faz(**k): J.acoes.ULTIMO_APP, J.acoes.ULTIMO_NOME = app or (None, ""); return r
+        with mock.patch.object(J, "ilha", ilha, create=True), mock.patch.object(J, "PORTA", [porta]), mock.patch.dict(J.acoes.FUNCOES, {acao: faz}), mock.patch.object(J.acoes, "acha_app", lambda n, **k: ("Discord", "x") if n == "discord" else None): J.executar(acao, args)
+        return ilha, porta
+    def test_abrir(s):
+        i, p = s.roda("abrir", {"nome": "discord"}, "Abrindo Discord.", ("x", "Discord")); s.assertEqual(i.cartao.call_args.args, ("abrir",)); s.assertEqual((i.cartao.call_args.kwargs["e"], i.cartao.call_args.kwargs["d"]), ("Abrindo", "Discord")); s.assertTrue(p.comeca.called); s.assertFalse(i.resposta.called)
+        i, p = s.roda("abrir", {"nome": "valorant"}, "Abrindo o VALORANT no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho.", ("y", "VALORANT")); s.assertIn("VALORANT.exe", p.comeca.call_args.kwargs["riot"])
+        i, p = s.roda("abrir", {"nome": "jogo"}, "Abrindo Jogo.", ("steam://rungameid/1", "Jogo")); s.assertTrue(p.comeca.call_args.kwargs["jogo"])
+    def test_site_e_pasta_continuam_normais(s): i, p = s.roda("abrir", {"nome": "downloads"}, "Abrindo downloads."); s.assertFalse(p.comeca.called); s.assertTrue(i.resposta.called)
+    def test_fechar(s):
+        i, p = s.roda("fechar", {"nome": "discord"}, "Fechando discord."); s.assertEqual(i.cartao.call_args.kwargs["fase"], "fechado"); s.assertFalse(p.comeca.called)
+        i, p = s.roda("fechar", {"nome": "xyz"}, "Não achei xyz aberto."); s.assertFalse(i.cartao.called)
 
-    def test_nao_casa_errado(self):
-        for pedido in ["banco do brasil", "pinterest", "ea app", "obs studio", "drive", "mapa", "hwmonitor", "tiktok"]:
-            r = self.abre(pedido); self.assertTrue(r and r.startswith("http"), f"{pedido} -> {r}")
-
-    def test_telas_do_windows(self):
-        for pedido, uri in [("bluetooth", "ms-settings:bluetooth"), ("configurações de som", "ms-settings:sound"), ("wifi", "ms-settings:network-wifi"),
-                            ("lixeira", "shell:RecycleBinFolder"), ("meu computador", "shell:MyComputerFolder"), ("configurações", "ms-settings:"),
-                            ("pasta de imagens", "shell:My Pictures"), ("meus documentos", "shell:Personal")]:
-            self.assertEqual(self.abre(pedido), uri, pedido)
-
-    def test_pede_o_nome(self):
-        for pedido in ["programa", "site", "isso"]: self.assertIsNone(self.abre(pedido), pedido)
+class ODesenho(unittest.TestCase):
+    def test_cor_do_icone(s):
+        a = np.zeros((64, 64, 4), np.float32); a[..., 3] = 1; a[10:50, 10:50, 0] = 1; s.assertEqual(ilha_abrir.cor_do_icone(a), (255, 0, 0)); s.assertEqual(ilha_abrir.cor_do_icone(np.zeros((64, 64, 4), np.float32)), (123, 135, 148)); s.assertEqual(ilha_abrir.cor_do_icone(None), (123, 135, 148))
+    def test_todas_as_fases_desenham(s):
+        import ilha
+        erros = []
+        class F(ilha.Ilha):
+            def _mostra(x, sim): x.visivel = sim
+            def _envia(x): pass
+            def _desenha(x, *a):
+                try: super()._desenha(*a)
+                except Exception as e: erros.append(repr(e))
+        for tam in ("enorme",):  # uma ilha por processo (a classe da janela é uma só)
+            i = F(tamanho=tam); b = dict(nome="Um Programa de Nome Muito Comprido Mesmo Pra Testar", cor=(200, 40, 60), img=None, quando=time.time())
+            i.cartao("abrir", **b, fase="abrindo", e="Abrindo", d=b["nome"]); time.sleep(0.4); s.assertLessEqual(i._alvo()[0], 480 * i.k); i.atualiza("abrir", fase="falta", e=b["nome"], es="no Riot Client", d="Clica em Jogar", ds="a Riot só abre com o clique"); time.sleep(0.3); i.atualiza("abrir", fase="aberto", ss="Aberto"); time.sleep(0.4)
+            i.ocioso(0); time.sleep(0.15); s.assertEqual(i.estado, "abrir"); i.fecha_clipe(0); time.sleep(0.2); s.assertEqual(i.estado, "oculto"); i.cartao("abrir", **b, fase="fechado", e="X", d="Fechado"); time.sleep(0.5); i.fecha_clipe(0)
+        s.assertEqual(erros, [])
 
 if __name__ == "__main__": unittest.main()

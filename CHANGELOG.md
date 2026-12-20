@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 2.2.5
+- "Bom dia, Jarvis" (ou boa tarde, boa noite, "papai chegou", "me atualiza"): ele responde com o resumo do dia. Hora, data e feriado, o clima da sua cidade, seus alarmes e lembretes, o dólar e como está o PC. Só dado de verdade: o que não responder a tempo fica de fora.
+- "Boa noite" não desliga mais o Jarvis: ele conta como vai ser amanhã. Pra fechar ele, "vai dormir" ou "tchau".
+- Abrir programa e jogo com outra cara: a ilha vira um portão. A luz da cor do programa vaza pela fresta enquanto carrega, e só escancara quando a janela aparece de verdade, com o tempo que levou. Nos jogos da Riot ela espera você clicar em Jogar. Fechar é o contrário.
+- Corrigido: em dia de sol, "sem chuva prevista" mostrava o ícone de chuva. E o clima de amanhã agora destaca a máxima, não a mínima.
+- Site novo: o topo inteiro obedece ao que você pede, a ilha das demonstrações é igual à do programa, os clipes viraram uma seção pra mexer, e a voz é a do Jarvis de hoje.
+
 ## 2.2.4
 - Cidade do clima automática: ele acha pela internet na primeira vez que abre, e troca sozinho se você mudar de lugar. No launcher ela só aparece, não precisa digitar.
 - Clipe no Medal na hora: a ilha vai direto pro "Clipe salvo", sem ficar no "Voltando". Se não tiver jogo aberto, ela avisa na hora que o Medal não clipou ou não gravou.

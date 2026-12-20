@@ -1,5 +1,5 @@
 """Jarvis: fala "Ei Jarvis" e o comando. Modo texto, sem microfone: python jarvis.py --texto"""
-import ctypes, json, pathlib, queue, re, subprocess, sys, threading, time
+import ctypes, datetime, json, pathlib, queue, re, subprocess, sys, threading, time
 import psutil
 import caminhos
 from versao import VERSAO
@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
+import abertura, acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, resumo_dia, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -91,13 +91,36 @@ def _cartao(acao, args, r, antes):
     if acao == "spotify" and args.get("cmd") == "inicio": d["pos"] = 0
     return "som", d
 
+def _icone_clima(texto):
+    """Ícone e número do clima. "Sem chuva prevista" e chance baixa não são chuva; amanhã mostra a máxima."""
+    t = re.sub(r"sem chuva\w*|\bcom ([1-4]?\d) por cento de chance de chuva", " ", norm(texto)); m = re.search(r"maxima de (\d+)", t) if t.startswith("amanha") else re.search(r"(\d+) graus", t)
+    ic = "tempestade" if re.search(r"trovo|tempestade", t) else "chuva" if re.search(r"chuv|garoa|chuvisco", t) else "sol_nuvem" if "parcial" in t else "nuvem" if re.search(r"nublad|encoberto|nuvens|nevoa|neblina", t) else "sol"
+    return {"icone": ic, "grande": f"{m.group(1)}°" if m else None}
+
+PORTA = [None]  # abertura.Porta: a ilha vira um portão enquanto o programa abre
+def _porta(acao, args, r, antes):
+    """O cartão de abrir (luz da cor do ícone, só escancara quando a janela aparece) e o de fechar."""
+    import icones, ilha_abrir
+    if acao == "abrir":
+        app, acoes.ULTIMO_APP, nome = acoes.ULTIMO_APP, None, acoes.ULTIMO_NOME
+        if not app or not antes or not str(r).startswith("Abrindo"): return
+    else:
+        m = re.fullmatch(r"(?:Fechando|Finalizei) (.+)\.", str(r)); a = acoes.acha_app(norm(m.group(1))) if m else None
+        if not a: return
+        nome, app = a[0], a[1]
+    try: img = icones.do_app(app, 128)
+    except Exception: img = None
+    c = {"nome": nome, "img": img, "cor": ilha_abrir.cor_do_icone(img), "quando": time.time()}
+    if acao == "fechar": CONTEXTO["cartao"] = ("abrir", {**c, "fase": "fechado", "e": nome, "d": "Fechado"}); PORTA[0].vez += 1; threading.Timer(2.6, lambda: ilha and ilha.fecha_clipe(0)).start(); return
+    CONTEXTO["cartao"] = ("abrir", {**c, "fase": "abrindo", "e": "Abrindo", "d": nome})
+    PORTA[0].comeca(c, *antes, riot=acoes._jogo_riot(nome), jogo="://" in app)
+
 def _detalhes(texto):
     """Ícone, imagem (ícone real do app) e número em destaque pra resposta na ilha."""
     acao, args = CONTEXTO["acao"], CONTEXTO["args"] or {}; t = norm(texto); grande = None
     m = re.search(r"(\d+(?:[.,]5)?) graus", texto)
     if acao == "clima":
-        ic = "tempestade" if "trovo" in t or "tempestade" in t else "chuva" if re.search(r"chuv|garoa|chuvisco", t) else "nuvem" if re.search(r"nublad|encoberto|nuvens", t) else "sol_nuvem" if "parcial" in t else "sol"
-        return {"icone": ic, "grande": f"{m.group(1)}°" if m else None}
+        return _icone_clima(texto)
     if acao == "ar":
         cmd, val = args.get("cmd"), args.get("valor")
         ic = {"HEAT": "sol", "FAN": "vento", "AIR_DRY": "gota"}.get(val, "power" if cmd in ("ligar", "desligar") else "relogio" if cmd and ("_em" in cmd or "_as" in cmd or "timer" in cmd) else "vento" if cmd and cmd.startswith("vento") else "floco")
@@ -192,6 +215,43 @@ def falar(t):
           if _valido(): sd.wait()
         finally: FALANDO.clear()
         esvaziar()
+
+def falar_partes(partes):
+    """Uma fala de vários assuntos (o "bom dia"): a ilha muda junto com cada um, e o próximo é preparado enquanto o atual toca."""
+    dito = []
+    def linhas():
+        for texto, tela in partes:
+            if not _valido(): return
+            dito.append(texto); print("Jarvis:", texto)
+            for i, f in enumerate([f for f in re.split(r"(?<=[.!?…])\s+", texto.strip()) if f]): yield f, (texto, tela) if i == 0 else None
+    def mostra(x):
+        if ilha and x: ilha.resposta(texto_da_ilha(x[0], x[1].get("grande")), x[1].get("icone"), None, x[1].get("grande"))
+    if TEXTO:
+        for _, x in linhas(): mostra(x)
+    else:
+        import sounddevice as sd, numpy as np
+        with trava:
+            it = linhas(); FALANDO.set()
+            try:
+                f = next(it, None); a = voz.audio(f[0]) if f else None
+                while f and _valido():
+                    mostra(f[1])
+                    if a:
+                        if nucleo: nucleo.fala(a[0], a[1])
+                        sd.play(np.concatenate([a[0], np.zeros(int(a[1] * 0.2), np.float32)]), a[1])
+                    f = next(it, None); a = voz.audio(f[0]) if f and _valido() else None
+                    if _valido(): sd.wait()
+            finally: FALANDO.clear()
+            esvaziar()
+    r = " ".join(dito); transferencia.ULTIMA_FALA[0] = r or transferencia.ULTIMA_FALA[0]; return r
+
+def _bom_dia(tudo=False):
+    def descreve(a): return relogio._descreve(a, True)
+    def avisos():
+        with relogio._T: return [dict(a) for a in relogio.AVISOS]
+    def hora(): a = datetime.datetime.now(); return ("É " if a.hour in (0, 1, 12, 13) else "São ") + relogio.fala_hora(a.hour, a.minute) + "."
+    return falar_partes(resumo_dia.partes(CFG, {"hora": hora, "data": acoes.data, "nome": lambda: nome_usuario.nome(CFG), "clima": acoes.clima, "icone_clima": _icone_clima, "avisos": avisos, "descreve": descreve,
+                                                "dolar": lambda: acoes.FUNCOES["cotacao"]("USD"), "temps": sensores.temperaturas, "diario": lambda: diario.resumo("hoje", "pc")}, tudo))
 
 def toque():
     """Três notas subindo, antes de falar o aviso do timer/alarme."""
@@ -369,6 +429,9 @@ def executar(acao, args, quieto=False):
         r = conta.resolve(args.get("expressao", ""), PEDIDO_TEXTO[0])
         falar(r if not r[:1].isdigit() and not r.startswith("-") else f"Dá {r}.")
         return r
+    if acao == "bom_dia":
+        if quieto: return "o resumo do dia só vale por pedido de voz"
+        CONTEXTO.update(acao=acao, args=args); return _bom_dia(bool(args.get("tudo")))
     if acao == "responder":
         if not quieto: falar(args.get("texto", ""))
         return args.get("texto", "")
@@ -397,6 +460,7 @@ def executar(acao, args, quieto=False):
         if ilha and acao in ("tocar", "midia"):
             antes = (_som_agora() or {}).get("titulo")
             if acao == "tocar" and not quieto and CFG.get("spotify_client_id"): ilha.cartao("som", fase="achando")
+        porta = PORTA[0].antes() if PORTA[0] and acao == "abrir" and not quieto else None
         try: r = _qual_musica() if acao == "tocando_agora" else acoes.FUNCOES[acao](**args)
         except Exception as e: print(f"[erro] {acao}: {e!r}"); telemetria.erro(e, f"ação {acao}"); r = f"Deu erro em {acao}."
     c = None
@@ -404,6 +468,9 @@ def executar(acao, args, quieto=False):
         try: c = _cartao(acao, args, r, locals().get("antes"))
         except Exception as e: print("[ilha] cartão:", repr(e))
         if c and r: CONTEXTO["cartao"] = c
+    if PORTA[0] and not quieto and acao in ("abrir", "fechar"):
+        try: _porta(acao, args, r, locals().get("porta"))
+        except Exception as e: print("[abrir] cartão:", repr(e))
     if not quieto or (r and r.startswith(("Não", "Deu erro", "Tem jogo"))): falar(r)
     if c and not r: _mostra_cartao(c)
     elif not r and not quieto and ilha: ilha.resposta(FEITO.get(args.get("cmd") or args.get("tipo") or acao, "Feito"))  # comando silencioso: só mostra
@@ -781,6 +848,7 @@ def main():
                     logos=acoes.logo, medidor=acoes.medidor_do_spotify, info_som=info_som, contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None) or (VIGIA_CLIPE[0].contagem() if VIGIA_CLIPE[0] else None))
         spike.COBERTA[0] = lambda i=ilha: i.visivel  # a ilha aberta no topo tapa o ícone da spike: aí ele lê a janela do jogo
         ILHA_VIVA[0] = ilha
+        if not TEXTO: PORTA[0] = abertura.Porta(ilha, acoes.janelas, acoes.processos, norm, acoes.u32.GetForegroundWindow)
         if not TEXTO: VIGIA_CLIPE[0] = captura.Vigia(CFG, ilha, acoes.vks, lambda: diario.nome_app(acoes.exe_da_frente()) if acoes.em_jogo() else "", acoes.logo_do_clipe).comeca()
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
     if CFG.get("icone_bandeja", True) and not CALIBRAR and not TEXTO:  # o ícone do Jarvis perto do relógio

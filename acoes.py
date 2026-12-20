@@ -101,6 +101,9 @@ def tela_cheia_exclusiva():
         return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(q)) == 0 and q.value == 3
     except Exception: return False
 
+def processos():
+    """Nomes (minúsculos) dos programas rodando."""
+    return {(p.info["name"] or "").lower() for p in psutil.process_iter(["name"])}
 def em_jogo():
     """Janela da frente cobrindo o monitor inteiro e que não é navegador/Explorer."""
     h = u32.GetForegroundWindow()
@@ -146,6 +149,7 @@ _GENERICAS = {"classic", "classico", "launcher", "app", "desktop", "beta", "clie
 _PALAVRAS_VAZIAS = {"o", "a", "os", "as", "de", "do", "da", "dos", "das", "e", "meu", "minha", "meus", "minhas", "app", "aplicativo", "programa", "jogo"}
 def _palavras(t): return [w for w in re.findall(r"[a-z0-9]+", t) if w not in _PALAVRAS_VAZIAS]
 
+ULTIMO_NOME = ""  # e o nome dele
 ULTIMO_APP = None  # id do último programa aberto (a ilha mostra o ícone real dele)
 
 def acha_app(n, inteiro=False):
@@ -193,7 +197,7 @@ def abrir(nome):
     if not app: return site(n)  # não é programa: abre o site oficial (1º resultado), nunca a página de pesquisa
     if ":\\" in app[1] and not os.path.exists(app[1].split("|")[0]):  # programa atualizou e mudou de pasta (ex.: Roblox): refaz a lista e tenta de novo
         indexar(); app = acha_app(n) or app
-    subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]]); global ULTIMO_APP; ULTIMO_APP = app[1]  # pra ilha mostrar o ícone dele
+    subprocess.Popen(["explorer.exe", app[1] if "://" in app[1] else "shell:AppsFolder\\" + app[1]]); global ULTIMO_APP, ULTIMO_NOME; ULTIMO_APP, ULTIMO_NOME = app[1], app[0]  # pra ilha mostrar o ícone dele
     if _jogo_riot(app[0]):  # a Riot desligou a abertura automática ("autoLaunch.disabled"): o atalho só abre o cliente na página do jogo
         return f"Abrindo o {app[0]} no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho."
     return f"Abrindo {app[0]}."

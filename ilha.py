@@ -155,9 +155,11 @@ class Ilha:
         s.k *= s.tamanho  # tudo na ilha é desenhado em px x k: o tamanho escolhido escala janela, texto e espaços juntos
         s.W, s.H = int(480 * s.k), int(270 * s.k); larg = u32.GetSystemMetrics(0); s.pos = W.POINT((larg - s.W) // 2, 0)
         s._proc = WNDPROC(s._wndproc); inst = k32.GetModuleHandleW(None)
-        wc = WNDCLASSEXW(ctypes.sizeof(WNDCLASSEXW), 0, s._proc, 0, 0, inst, None, None, None, None, "JarvisIlha", None); u32.RegisterClassExW(ctypes.byref(wc))
+        cria = lambda nome: u32.RegisterClassExW(ctypes.byref(WNDCLASSEXW(ctypes.sizeof(WNDCLASSEXW), 0, s._proc, 0, 0, inst, None, None, None, None, nome, None)))
+        classe = "JarvisIlha"
+        if not cria(classe): classe = f"JarvisIlha{id(s)}"; cria(classe)  # já tem uma ilha neste processo (testes): cada uma com a sua
         # LAYERED | TRANSPARENT (clique atravessa) | TOPMOST | TOOLWINDOW (fora da barra) | NOACTIVATE (nunca pega foco)
-        s.hwnd = u32.CreateWindowExW(0x00080000 | 0x00000020 | 0x00000008 | 0x00000080 | 0x08000000, "JarvisIlha", "Jarvis", 0x80000000, s.pos.x, 0, s.W, s.H, None, None, inst, None)
+        s.hwnd = u32.CreateWindowExW(0x00080000 | 0x00000020 | 0x00000008 | 0x00000080 | 0x08000000, classe, "Jarvis", 0x80000000, s.pos.x, 0, s.W, s.H, None, None, inst, None)
         s.tela = u32.GetDC(None); s.dc = g32.CreateCompatibleDC(s.tela); s.dct = g32.CreateCompatibleDC(s.tela)
         s.bmp, s.px = _dib(s.tela, s.W, s.H); g32.SelectObject(s.dc, s.bmp)
         s.bmpt, s.pxt = _dib(s.tela, s.W, s.H); g32.SelectObject(s.dct, s.bmpt); g32.SetBkMode(s.dct, 1)
@@ -246,6 +248,7 @@ class Ilha:
         if e in ("online", "resposta", "erro", "entendi", "pensando", "contagem"): return s._layout()[:2]
         if e in ("som", "call", "msg", "busca"): import ilha_apps; return ilha_apps.tamanho(s)
         if e == "clipe": import ilha_clipes; return ilha_clipes.tamanho(s)
+        if e == "abrir": import ilha_abrir; return ilha_abrir.tamanho(s)
         if e == "ouvindo": return 240 * k, 36 * k
         if e == "musica_expandida": return 380 * k, 112 * k
         if e == "musica": return 260 * k, 32 * k
@@ -256,12 +259,12 @@ class Ilha:
         while not s.q.empty():
             ev, dado = s.q.get_nowait()
             if ev == "ocioso":
-                if s.estado not in ("oculto", "musica", "clipe"): s.ate = agora + dado
+                if s.estado not in ("oculto", "musica", "clipe", "abrir"): s.ate = agora + dado
                 continue
             if ev == "fecha_clipe":
-                if s.estado == "clipe": s.ate = agora + dado
+                if s.estado in ("clipe", "abrir"): s.ate = agora + dado
                 continue
-            if ev != "clipe" and s.em_jogo() and not s.mostrar_em_jogo: continue  # jogo em tela cheia: fica quieta
+            if ev not in ("clipe", "abrir") and not (ev == "atualiza" and dado[0] == "abrir") and s.em_jogo() and not s.mostrar_em_jogo: continue  # jogo em tela cheia: fica quieta
             if ev == "musica_nova":
                 if s.estado in ("oculto", "musica"): s.estado, s.ate, s.t0 = "musica_expandida", agora + 4, agora
                 continue
@@ -294,7 +297,7 @@ class Ilha:
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
         ex_ = s.extra or {}
         cartao = s.estado in ("som", "call", "msg", "busca") or (s.estado == "clipe" and agora - s.t0 > 1.3) or (s.estado == "contagem" and bool(ex_.get("gravando")))
-        anima = cartao or s.estado in ("clipe", "ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
+        anima = cartao or s.estado in ("clipe", "abrir", "ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
@@ -329,6 +332,10 @@ class Ilha:
             ilha_clipes.fundo(s, X, Y, C, A, x0, x1, h); vazio = A <= 0
             if w >= tw * 0.86 and h >= th * 0.7: ilha_clipes.desenha(s, x0, x1, h)
             C[vazio] = 0; A[vazio] = 0  # nada do cartão passa da borda enquanto a ilha ainda está crescendo
+        elif s.estado == "abrir":
+            vazio = A <= 0
+            if w >= tw * 0.6 and h >= th * 0.6: import ilha_abrir; ilha_abrir.desenha(s, x0, x1, h, tw)
+            C[vazio] = 0; A[vazio] = 0
         elif s.estado in ilha_apps.ESTADOS:
             if w >= tw * 0.9 and h >= th * 0.82:  # a parte parada do cartão é desenhada uma vez e guardada: por quadro, só as barras e o progresso
                 chave = (s.estado, bx0, bx1, by1, round(x0, 1), round(h, 1), tuple(int(v) for v in s.fundo_cor), ilha_apps.compacto(s))

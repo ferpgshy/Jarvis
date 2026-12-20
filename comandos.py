@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import musica, relogio, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local
+import musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -152,6 +152,8 @@ CUMPRIMENTO = r"(?:ei|hey|rei|e ai|eai|eae|e ae|iai|ok|oi|ola|fala|opa|salve|bom
 def um(t):
     r = relogio.silencio(tira_enrolacao(t))  # alarme tocando: "ok", "valeu", "já acordei" desligam (não é cumprimento)
     if r: return r
+    r = resumo_dia.regra(t)  # "bom dia, Jarvis": o resumo do dia
+    if r: return r
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
     t = ouviu_errado(t)
     r = discord_local.regra(t)  # antes da reunião: "desliga a call" criava um Meet
@@ -222,7 +224,7 @@ def um(t):
     # o próprio Jarvis vai dormir (encerra só ele, não o PC). "coloca o pc pra dormir" já foi pego acima como suspender.
     if f(r"(?:(?:vai|pode|hora de|ja pode|agora pode) )?(?:dormir|dorme|durma|descans\w*)(?: (?:jarvis|agora))?|"
          r"(?:se |pode se |vai se )(?:deslig\w*|encerr\w*|fech\w*|desativ\w*)|(?:deslig\w*|encerr\w*|fech\w*|desativ\w*|finaliz\w*) (?:voce|o jarvis|jarvis|o assistente)|"
-         r"tchau(?: jarvis)?|boa noite(?: jarvis)?|(?:pode )?ir embora|sai do jarvis|modo dormir", t): return ("dormir", {})
+         r"tchau(?: jarvis)?|(?:pode )?ir embora|sai do jarvis|modo dormir", t): return ("dormir", {})
     # perguntas rápidas
     if re.search(r"^(?:que|quantas) horas? (?:sao|e|eh)|^(?:me )?(?:fala|diz) as horas", t): return ("hora", {})
     if re.search(r"^que dia (?:e|eh) hoje|^qual (?:a|e a) data", t): return ("data", {})
