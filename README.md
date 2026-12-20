@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`3EFA8154A6260D95F142BC05E95094FA97D3E651DCA59A134BC0CEACE3758A3C` (versão 2.2.3)<!--/sha-->
+<!--sha-->`E197B525F24A941DA97E94577807BB1B34CAB3A26085CF36B467E6543C4650EE` (versão 2.2.4)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -41,7 +41,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Clipes**: escolha o programa favorito (Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam) na aba Clipes. "Clipa isso", "salva essa jogada", "marca esse momento", "começa a gravar", "encerra a gravação" e mais de 200 outros jeitos apertam a tecla dele, até em jogo, e a ilha mostra o que aconteceu com a cara do programa (pela tecla do teclado também). "Clipe salvo" só aparece com o vídeo na pasta. A tecla você marca apertando; dá pra abrir os atalhos do programa e desligar os dos outros (ele guarda como estava e devolve).
 - **Atalhos de voz**: cadastre uma frase e uma tecla suas, e ele aperta pra você, até em jogo.
 - **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "modo frio" ([passo a passo com prints](https://ei-jarvis.vercel.app/#ar)).
-- **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone, cidade do clima e limite de chamadas de IA. Muda na hora.
+- **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone e limite de chamadas de IA. Muda na hora. A cidade do clima ele acha sozinho pela internet (aproximada, sem GPS) e troca se você mudar de lugar.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 
 Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), um atalho "Jarvis" na Área de Trabalho e no Menu Iniciar (dormindo, acorda; acordado, abre o launcher) e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.

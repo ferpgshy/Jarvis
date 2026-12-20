@@ -1239,12 +1239,12 @@ partial class Janela : Form
             };
             atualizaConfig.Add(mostraProc);
         }
-        var tCidade = campo("Cidade do clima", "Vazio = onde você está", S(150));
+        Label lCidade;  // só mostra: quem acha e atualiza a cidade é o Jarvis (lugar.py)
+        { int lw = S(190); rotulos("Cidade do clima", "Automática, pela sua internet", cw - S(44) - lw); lCidade = Rotulo(card, "", 10, true, Cor.Texto, cw - S(18) - lw, y + dy + S(9), lw, S(20)); lCidade.TextAlign = ContentAlignment.TopRight; lCidade.AutoEllipsis = true; y += h; }
         var tLimite = campo("Limite da IA por dia", "Chamadas no máximo", S(70));
-        tCidade.Leave += (s, e) => N.SalvarConfig("cidade", tCidade.Text.Trim());
         tLimite.Leave += (s, e) => { int n; if (int.TryParse(tLimite.Text.Trim(), out n) && n >= 0 && n <= 10000) N.SalvarConfig("limite_chamadas_dia", n); else tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia")); };
-        foreach (var t in new[] { tCidade, tLimite }) t.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
-        atualizaConfig.Add(() => { tCidade.Text = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
+        tLimite.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
+        atualizaConfig.Add(() => { var cid = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); bool tem = cid != "" && Convert.ToString(N.ConfigEfetiva("cidade_ponto") ?? "") != ""; lCidade.Text = tem ? cid : "Procurando…"; lCidade.ForeColor = tem ? Cor.Texto : Cor.Sub; tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
 
         grupo("Atalhos", x2, S(56) + alto1 + S(16), col, 4);
         chave("No Menu Iniciar", "Pra abrir o launcher pelo Iniciar", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));

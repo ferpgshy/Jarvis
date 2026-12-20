@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, captura, cerebro, clipe, nome_usuario, pesquisa, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
+import acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -667,7 +667,7 @@ def _aplica_ilha(attr, valor):
 # o Jarvis lê estas da CFG a cada uso; as que têm função ainda avisam quem guardou o valor na abertura.
 AO_VIVO = {
     "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None,
-    "outra_ia": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None,
+    "outra_ia": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None, "cidade": None, "cidade_ponto": None,
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
     "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),
@@ -766,6 +766,7 @@ def main():
         global _versao, _visto
         caminhos.salvar_config(**novo); CFG.update(novo); _versao, _visto = None, 0; codigo_mudou()  # a config mudou por nós: não reiniciar por isso
         print(f"[clipe] favorito: {captura.APPS[novo['clipe_app']]['nome']} | " + ", ".join(f"{a} = {t or 'falta'}" for a, t in captura.teclas(CFG).items()))
+    if not CALIBRAR and not TEXTO: lugar.comeca(CFG, caminhos.salvar_config)
     global nucleo
     if not CALIBRAR:
         from nucleo import Nucleo

@@ -419,10 +419,11 @@ CLIMA_PT = {"haze": "névoa seca", "mist": "névoa", "fog": "neblina", "smoke": 
             "light drizzle": "garoa", "drizzle": "garoa", "patchy rain nearby": "chuva isolada por perto", "patchy rain possible": "possibilidade de chuva isolada",
             "thundery outbreaks possible": "possibilidade de trovoadas", "thunderstorm": "tempestade", "light rain shower": "pancada de chuva fraca"}
 def clima(quando="hoje", cidade=""):
-    """Previsão pelo wttr.in (grátis, sem chave). Sem cidade, ele usa a localização aproximada da internet."""
+    """Previsão pelo wttr.in (grátis, sem chave). Sem cidade na frase, usa a que o lugar.py achou."""
     import requests
     c = cidade or CFG.get("cidade", "")
-    d = requests.get("https://wttr.in/" + urllib.parse.quote(c) + "?format=j1&lang=pt", timeout=8).json()
+    busca = c if cidade else CFG.get("cidade_ponto") or c  # o ponto no mapa não confunde cidades de mesmo nome
+    d = requests.get("https://wttr.in/" + urllib.parse.quote(busca, safe=",") + "?format=j1&lang=pt", timeout=8).json()
     dia = d["weather"][1 if quando == "amanha" else 0]; chuva = max(int(h["chanceofrain"]) for h in dia["hourly"])
     onde = f" em {c}" if c else ""
     chuva_txt = f", com {chuva} por cento de chance de chuva" if chuva >= 20 else ", sem chuva prevista"

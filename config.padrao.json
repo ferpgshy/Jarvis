@@ -46,6 +46,7 @@
   "papo_segundos": 7,
   "voz": "pt_BR-faber-medium.onnx",
   "cidade": "",
+  "cidade_ponto": "",
   "apelidos_apps": {
     "vs code": "Visual Studio Code",
     "zap": "WhatsApp",

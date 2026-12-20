@@ -85,6 +85,14 @@ def medal(pasta=None):
     except Exception as e: print("[clipe] não li o Medal:", repr(e))
     if pasta is None: _MEDAL.update(quando=time.time(), dado=out)
     return out
+def capturando(app, log=None):
+    """O app está pegando um jogo agora? O Medal anota isso no log dele. None = não sei (outro app, log sem a resposta)."""
+    if app != "medal": return None
+    try:
+        with open(log or os.path.expandvars(r"%APPDATA%\Medal\.logs\recorder-management.log"), "rb") as f:
+            f.seek(0, 2); f.seek(max(0, f.tell() - 65536)); e = re.findall(rb"recorder state: \w+ -> (\w+)", f.read())
+        return {b"capturing": True, b"active": True, b"ready": False, b"inactive": False, b"running": False, b"updating": False}.get(e[-1]) if e else None
+    except OSError: return None
 def _combo(txt):
     """"ALT + F8" -> "alt+f8"."""
     return "+".join({"control": "ctrl", "lctrl": "ctrl", "lalt": "alt", "lshift": "shift", "meta": "win"}.get(p, p) for p in re.split(r"\s*\+\s*", str(txt or "").strip().lower()) if p)
@@ -189,7 +197,9 @@ def foto(w=256, h=144):
 # ---------- vigia: a tecla (por voz ou no teclado) e o vídeo que nasce ----------
 class Vigia:
     """Mostra na ilha o que o app de clipe está fazendo. A tecla do teclado é só observada: nada é apertado nem bloqueado aqui."""
-    LIMITE = 45  # s esperando o arquivo: clipe longo demora pra ser montado
+    LIMITE = 45  # s esperando o arquivo: gravação longa demora pra ser montada
+    LIMITE_CLIPE = {"medal": 5}  # o Medal grava o clipe em 0,1 a 0,2 s; nos outros, até 20 s
+    NA_HORA = 0.6  # s: até aqui o Medal já salvou, e a ilha vai direto pro "Clipe salvo"
     def __init__(s, cfg, ilha, vks, jogo=lambda: "", logo=lambda a: None, tira_foto=foto, dorme=time.sleep):
         s.cfg, s.ilha, s.vks, s.jogo, s.logo, s.tira_foto, s.dorme = cfg, ilha, vks, jogo, logo, tira_foto, dorme
         s.gravando = None; s.ignora = 0.0; s.vez = 0; s.trava = threading.Lock(); s.baixas = {}; s._vk = {}
@@ -220,25 +230,31 @@ class Vigia:
                 s.gravando = None; return s._mostra("erro", f"{O} {d['nome']} está fechad{d['art']}", {"clipar": "não clipou", "marcar": "não marcou"}.get(acao, "não gravou"), 3.5)
             if acao == "marcar" and app == "medal" and not s.gravando: return s._mostra("marc", "Mandei marcar", "o Medal só marca durante a gravação", 3.4, foto=s.tira_foto())  # o marcador dele é da gravação longa
             if acao == "marcar": return s._mostra("marc", "Momento marcado", "na linha do tempo" if app == "steam" else "às " + time.strftime("%H:%M"), 2.6, foto=s.tira_foto())
+            if acao == "gravar" and capturando(app) is False: s.gravando = None; return s._mostra("erro", "O Medal não gravou", "ele só grava com um jogo aberto", 4)
             if acao == "gravar": s.gravando = t0; return s._mostra("grav", "Gravando", s.jogo(), 2.8, desde=t0, foto=s.tira_foto())
             durou = t0 - s.gravando if acao == "parar" and s.gravando else None; s.gravando = None if acao == "parar" else s.gravando; f = s.tira_foto()
             if acao == "parar" and not pastas(app): return s._mostra("ok", "Gravação encerrada", " · ".join(x for x in (s.jogo(), relogio(durou) if durou else "") if x), 3.2, foto=f)
-            seg = segundos_do_clipe(app) if acao == "clipar" else None
-            s._mostra("volta", ("Voltando " + falado(seg) if seg else "Salvando o momento") if acao == "clipar" else "Salvando a gravação", "segurando o momento" if acao == "clipar" else relogio(durou) if durou else "", foto=f, acao=acao)
-            arq = s._espera(pastas(app), t0, vez)
+            seg = segundos_do_clipe(app) if acao == "clipar" else None; arq = None
+            if app == "medal" and acao == "clipar":
+                arq = s._espera(pastas(app), t0, vez, s.NA_HORA)
+                if vez != s.vez: return
+                if not arq and capturando(app) is False: return s._mostra("erro", "O Medal não clipou", "ele só grava com um jogo aberto", 4)
+            if not arq:
+                s._mostra("volta", ("Voltando " + falado(seg) if seg else "Salvando o momento") if acao == "clipar" else "Salvando a gravação", "segurando o momento" if acao == "clipar" else relogio(durou) if durou else "", foto=f, acao=acao)
+                if app != "medal": s.dorme(max(0.0, 1.15 - (time.time() - t0)))  # nos que demoram, o movimento aparece inteiro
+                arq = s._espera(pastas(app), t0, vez, s.LIMITE if acao == "parar" else min(s.LIMITE, s.LIMITE_CLIPE.get(app, 20)))
             if vez != s.vez: return  # veio outro pedido no meio: ele que manda na ilha
             if not arq: return s._mostra("erro", "Não vi o clipe na pasta" if acao == "clipar" else "Não vi a gravação na pasta", f"confere se {d['art']} {d['nome']} está gravando", 5)
-            dur = next((x for x in (duracao(arq) for _ in range(12) if not s.dorme(0.25)) if x), None) or durou
+            dur = next((x for x in (duracao(arq) for i in range(40) if not s.dorme(0.05 if i else 0)) if x), None) or durou
             s._mostra("ok", "Clipe salvo" if acao == "clipar" else "Gravação salva", " · ".join(x for x in (jogo_do_video(arq, app) or s.jogo(), falado(dur) if dur else "") if x), 3.4, foto=f)
             print(f"[clipe] {d['nome']}: {acao} -> vídeo novo em {time.time() - t0:.1f} s")
         except Exception as e: print("[clipe]", repr(e))
-    def _espera(s, raizes, t0, vez):
-        s.dorme(max(0.0, 1.15 - (time.time() - t0)))  # o "voltar" aparece inteiro, mesmo com o app rápido
-        fim = time.time() + s.LIMITE
+    def _espera(s, raizes, t0, vez, limite):
+        fim = time.time() + limite
         while time.time() < fim and vez == s.vez:
             a = novo_video(raizes, t0 - 0.5)
             if a: return a
-            s.dorme(0.25)
+            s.dorme(0.04 if time.time() - t0 < 3 else 0.25)
         return None
 
     def _teclado(s):

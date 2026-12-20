@@ -51,20 +51,33 @@ class Video(unittest.TestCase):
     def test_tempo_falado(s): s.assertEqual([c.falado(x) for x in (30, 180, 90, 20.02)], ["30 s", "3 min", "1 min 30 s", "20 s"]); s.assertEqual(c.relogio(3725), "1:02:05")
 
 
+CAPTURANDO = c.capturando
 class IlhaFalsa:
     def __init__(s): s.l = []; s.fecha = []
     def cartao(s, tipo, **d): s.l.append((d["fase"], d["tt"], d["ss"]))
     def fecha_clipe(s, t): s.fecha.append(t)
 class OVigia(unittest.TestCase):
     def setUp(s):
-        s.d = pathlib.Path(tempfile.mkdtemp()); s.i = IlhaFalsa(); s.cfg = {"clipe_app": "medal"}; s.v = c.Vigia(s.cfg, s.i, lambda x: {"f8": [119], "alt+f8": [18, 119], "alt+f7": [18, 118]}[x], lambda: "Arena", tira_foto=lambda: None, dorme=lambda t: time.sleep(min(t, 0.01))); s.v.LIMITE = 0.4
-        for n, f in (("pastas", lambda a: [s.d] if a != "steam" else []), ("aberto", lambda a: True), ("segundos_do_clipe", lambda a, t="": 180)): p = mock.patch.object(c, n, f); p.start(); s.addCleanup(p.stop)
+        s.d = pathlib.Path(tempfile.mkdtemp()); s.i = IlhaFalsa(); s.cfg = {"clipe_app": "medal"}; s.v = c.Vigia(s.cfg, s.i, lambda x: {"f8": [119], "alt+f8": [18, 119], "alt+f7": [18, 118]}[x], lambda: "Arena", tira_foto=lambda: None, dorme=lambda t: time.sleep(min(t, 0.01))); s.v.LIMITE = 0.4; s.v.NA_HORA = 0.05; s.grava = None
+        for n, f in (("pastas", lambda a: [s.d] if a != "steam" else []), ("aberto", lambda a: True), ("capturando", lambda a, l=None: s.grava), ("segundos_do_clipe", lambda a, t="": 180)): p = mock.patch.object(c, n, f); p.start(); s.addCleanup(p.stop)
     def espera(s, n):
         f = time.time() + 5
         while len(s.i.l) < n and time.time() < f: time.sleep(0.01)
         return s.i.l
     def test_clipe_salvo_so_com_o_arquivo(s):
         s.v.LIMITE = 4; s.v.fez("clipar", True); s.assertEqual(s.espera(1)[0][:2], ("volta", "Voltando 3 min")); s.assertEqual(len(s.i.l), 1); mp4(s.d / "Arena" / "x.mp4", 180); s.assertEqual(s.espera(2)[1], ("ok", "Clipe salvo", "Arena · 3 min"))
+    def test_medal_na_hora(s):  # 20/12/2026: "o medal clipa instantâneo po" (a ilha ficava presa no Voltando)
+        s.v.NA_HORA = 2; s.v.fez("clipar", True); t = time.time(); mp4(s.d / "Arena" / "x.mp4", 180); s.assertEqual(s.espera(1), [("ok", "Clipe salvo", "Arena · 3 min")]); s.assertLess(time.time() - t, 0.5)
+    def test_medal_sem_jogo_avisa_na_hora(s):
+        s.grava = False; s.v.LIMITE = 30; t = time.time(); s.v.fez("clipar", True); s.assertEqual(s.espera(1), [("erro", "O Medal não clipou", "ele só grava com um jogo aberto")]); s.assertLess(time.time() - t, 1)
+    def test_medal_sem_jogo_nao_finge_gravar(s): s.grava = False; s.v.fez("gravar", True); s.assertEqual(s.espera(1)[0][:2], ("erro", "O Medal não gravou")); s.assertIsNone(s.v.contagem())
+    def test_log_errado_nao_esconde_o_clipe(s): s.grava = False; s.v.NA_HORA = 2; s.v.fez("clipar"); mp4(s.d / "Arena" / "x.mp4", 30); s.assertEqual(s.espera(1)[0][:2], ("ok", "Clipe salvo"))
+    def test_outro_app_mostra_voltando(s): s.cfg["clipe_app"] = "nvidia"; s.v.LIMITE = 4; s.v.fez("clipar", True); s.assertEqual(s.espera(1)[0][0], "volta"); mp4(s.d / "Arena" / "x.mp4", 30); s.assertEqual(s.espera(2)[1][0], "ok")
+    def test_le_o_estado_no_log(s):
+        a = s.d / "r.log"
+        for txt, e in (("recorder state: ready -> capturing\n", True), ("recorder state: ready -> capturing\nx\nrecorder state: capturing -> ready\noutra linha\n", False), ("nada", None), ("recorder state: a -> estado_novo", None)):
+            a.write_text(txt, "utf-8"); s.assertIs(CAPTURANDO("medal", a), e)
+        s.assertIsNone(CAPTURANDO("medal", s.d / "nao tem")); s.assertIsNone(CAPTURANDO("nvidia", a))
     def test_sem_arquivo_nao_mente(s): s.v.fez("clipar"); l = s.espera(2); s.assertEqual((l[1][0], l[1][1]), ("erro", "Não vi o clipe na pasta")); s.assertNotIn("ok", [x[0] for x in l])
     def test_app_fechado(s):
         with mock.patch.object(c, "aberto", lambda a: False): s.v.fez("clipar"); s.assertEqual(s.espera(1)[0], ("erro", "O Medal está fechado", "não clipou"))

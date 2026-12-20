@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.2.4
+- Cidade do clima automática: ele acha pela internet na primeira vez que abre, e troca sozinho se você mudar de lugar. No launcher ela só aparece, não precisa digitar.
+- Clipe no Medal na hora: a ilha vai direto pro "Clipe salvo", sem ficar no "Voltando". Se não tiver jogo aberto, ela avisa na hora que o Medal não clipou ou não gravou.
+
 ## 2.2.3
 - Clipes: aba nova no launcher pra escolher o seu programa favorito (Medal, NVIDIA, AMD, Xbox ou Steam). As teclas que você já usava foram pra lá sozinhas.
 - A ilha ganha a cara do favorito quando você clipa, marca ou grava, por voz ou pela tecla, até no meio do jogo. "Clipe salvo" só aparece quando o vídeo existe na pasta; se não salvar, ela avisa. Gravando, fica só um pontinho com o tempo.
