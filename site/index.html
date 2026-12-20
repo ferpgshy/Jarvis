@@ -176,6 +176,7 @@ h1 .brilha{background:linear-gradient(100deg,#f5f5f7 0%,#f5f5f7 35%,#7fe3ff 50%,
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.etapa,.orb,.bars i,.notch{animation:none}}
 @media(max-width:640px){.passos{grid-template-columns:1fr}.passo{padding-left:64px}.lead{font-size:17px}}
 </style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300&display=swap">
 <link rel="stylesheet" href="hud.css">
 </head>
 <body>
@@ -588,7 +589,7 @@ async function simular(frase,auto=false){
  IT.disse(frase);await espera(1050);if(!vale())return;
  if(x.pensa){nucleoEstado('pensando');IT.pensando();await espera(1300);if(!vale())return}
  nucleoEstado('falando');const spike=/^Modo spike ligado/.test(x.texto||''),mudou=x.p||x.grande||spike;MUNDO.vai({p:x.p||x.grande,mundo:x.mundo,fica:!!x.passos&&!!x.mundo,cor:x.som&&x.cor,flash:x.flash,clipe:x.volta,spike});
- if(x.passos)await passos(x.passos,IT,vale,!auto);else{const ms=naIlha(x,IT);if(!auto&&!x.mudo&&x.texto)tocaVoz(x.texto);if(x.nucleo&&!auto)document.getElementById('nucleo').scrollIntoView({behavior:'smooth'});await espera(spike?Math.max(ms,7000):ms)}
+ if(x.passos)await passos(x.passos,IT,vale,!auto);else{const ms=naIlha(x,IT);if(!auto&&!x.mudo&&x.texto)tocaVoz(x.texto);if(x.nucleo&&!auto)document.getElementById('nucleo').scrollIntoView({behavior:'smooth'});await espera(Math.max(ms,spike?7000:x.mundo?6000:mudou?4600:0))}
  if(!vale())return;nucleoEstado('parado');IT.el.style.removeProperty('--fundo');IT.fecha();BARRA.classList.remove('cede');await espera(350);if(vale())MUNDO.casa(mudou)}
 const DEMO=['vai chover amanhã?','toca Numb','clipa isso','deixa o ar em 18'];  // sozinho, mostra cada um uma vez e descansa
 setTimeout(async function ciclo(){if(MUNDO.calmo)return;await espera(5000);for(const f of DEMO){while(document.hidden||scrollY>innerHeight*.5||document.activeElement===document.getElementById('pedido'))await espera(1500);if(usuario)return;await simular(f,true);await espera(5500)}},300);  // começa depois que a página (e a esfera) terminou de montar
