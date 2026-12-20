@@ -1,1 +1,1 @@
-VERSAO = "2.3.0"  # tem que bater com o topo do CHANGELOG.md, a tag do GitHub (vX.Y.Z) e o launcher
+VERSAO = "2.3.1"  # tem que bater com o topo do CHANGELOG.md, a tag do GitHub (vX.Y.Z) e o launcher

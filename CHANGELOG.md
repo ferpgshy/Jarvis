@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.3.1
+- Ligar o modo spike ficou bonito: o triângulo se monta na ilha, trava, acende, e a barra do timer aparece já com os seus tempos de "meia" e "inteiro". Se plantarem no meio do aviso, ele vira o timer na hora.
+- Desligar também tem o seu: os lados se soltam e apagam.
+
 ## 2.3.0
 - Mensagem no WhatsApp e no Discord agora tem cartão na ilha: o recado aparece escrito, com "Mando?" embaixo, e termina em enviada ou cancelada.
 - Mais jeitos de mandar recado: "avisa a Ana no WhatsApp que já cheguei", "pergunta pro Pedro no zap: bora jogar hoje?", "responde a Maria dizendo que..." e dezenas de outros.

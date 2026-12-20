@@ -481,6 +481,7 @@ def executar(acao, args, quieto=False):
         try: c = _cartao(acao, args, r, locals().get("antes"))
         except Exception as e: print("[ilha] cartão:", repr(e))
         if c and r: CONTEXTO["cartao"] = c
+    if ilha and not quieto and acao == "spike" and str(r).startswith("Modo spike"): d, f = spike.CFG["spike_defuse"], spike.CFG["spike_folga"]; CONTEXTO["cartao"] = ("armar", {"fase": "ligou" if "desligado" not in r else "desligou", "inteiro": d + f, "meia": d / 2 + f})
     if PORTA[0] and not quieto and acao in ("abrir", "fechar"):
         try: _porta(acao, args, r, locals().get("porta"))
         except Exception as e: print("[abrir] cartão:", repr(e))

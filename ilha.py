@@ -249,6 +249,7 @@ class Ilha:
         if e in ("som", "call", "msg", "busca"): import ilha_apps; return ilha_apps.tamanho(s)
         if e == "clipe": import ilha_clipes; return ilha_clipes.tamanho(s)
         if e == "abrir": import ilha_abrir; return ilha_abrir.tamanho(s)
+        if e == "armar": import ilha_spike; return ilha_spike.tamanho(s)
         if e == "ouvindo": return 240 * k, 36 * k
         if e == "musica_expandida": return 380 * k, 112 * k
         if e == "musica": return 260 * k, 32 * k
@@ -261,7 +262,7 @@ class Ilha:
         while not s.q.empty():
             ev, dado = s.q.get_nowait(); s.novidade = agora
             if ev == "ocioso":
-                if s.estado not in ("oculto", "musica", "clipe", "abrir"): s.ate = agora + dado
+                if s.estado not in ("oculto", "musica", "clipe", "abrir", "armar"): s.ate = agora + dado
                 continue
             if ev == "fecha_clipe":
                 if s.estado in ("clipe", "abrir"): s.ate = agora + dado
@@ -282,10 +283,13 @@ class Ilha:
         if not s.ate and s.estado not in ("oculto", "musica", "contagem") and agora - max(s.t0, getattr(s, "novidade", 0)) > s.LIMITE.get(s.estado, s.LIMITE_GERAL): print(f"[ilha] {s.estado} ficou preso: tirei da tela"); s.estado = "musica" if s.musica and s.musica_sempre else "oculto"
         if s.estado == "musica" and not s.musica: s.estado = "oculto"
         if s.estado == "oculto" and s.musica and s.musica_sempre and not s.em_jogo(): s.estado = "musica"
-        if s.contagem and s.estado in ("oculto", "musica", "contagem"):  # timer/cronômetro rodando: fica no topo, até por cima do jogo
+        if s.estado == "armar":  # o aviso do modo spike tem o próprio tempo
+            import ilha_spike
+            if ilha_spike.acabou(s): s.estado = "musica" if s.musica and s.musica_sempre and not s.em_jogo() else "oculto"
+        if s.contagem and s.estado in ("oculto", "musica", "contagem", "armar"):  # timer/cronômetro rodando: fica no topo, até por cima do jogo
             try: c = s.contagem()
             except Exception: c = None
-            if c: s.estado, s.dado, s.extra = "contagem", c["texto"], c
+            if c and (s.estado != "armar" or c.get("spike")): s.estado, s.dado, s.extra = "contagem", c["texto"], c  # plantaram no meio do aviso: ele vira o timer
             elif s.estado == "contagem": s.estado = "musica" if s.musica and s.musica_sempre and not s.em_jogo() else "oculto"
         tw, th = s._alvo()
         # mola com leve passar do ponto, em passos fixos de 1/60 s: o movimento não depende de quantas batidas chegaram
@@ -300,7 +304,7 @@ class Ilha:
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
         ex_ = s.extra or {}
         cartao = s.estado in ("som", "call", "msg", "busca") or (s.estado == "clipe" and agora - s.t0 > 1.3) or (s.estado == "contagem" and bool(ex_.get("gravando")))
-        anima = cartao or s.estado in ("clipe", "abrir", "ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
+        anima = cartao or s.estado in ("clipe", "abrir", "armar", "ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
@@ -338,6 +342,10 @@ class Ilha:
         elif s.estado == "abrir":
             vazio = A <= 0
             if w >= tw * 0.6 and h >= th * 0.6: import ilha_abrir; ilha_abrir.desenha(s, x0, x1, h, tw)
+            C[vazio] = 0; A[vazio] = 0
+        elif s.estado == "armar":
+            vazio = A <= 0
+            if w >= min(tw, 300 * k) * 0.55 and h >= th * 0.55: import ilha_spike; ilha_spike.desenha(s, x0, x1, h)
             C[vazio] = 0; A[vazio] = 0
         elif s.estado in ilha_apps.ESTADOS:
             if w >= tw * 0.9 and h >= th * 0.82:  # a parte parada do cartão é desenhada uma vez e guardada: por quadro, só as barras e o progresso
