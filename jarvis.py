@@ -181,6 +181,13 @@ def texto_da_ilha(t, grande):
     if len(s.rstrip(".").split()) == 1: s = s.rstrip(".")  # sobrou só "Volume": vira rótulo do número
     return s or t
 
+def _cartao_msg(**d):
+    """O cartão da mensagem: aparece enquanto escreve, fica na tela esperando o "sim" e termina em enviada ou cancelada."""
+    if not ilha or not _valido(): return
+    d["autor"] = nome_usuario.nome(CFG) or "Você"
+    if d["fase"] == "escrevendo": ilha.cartao("msg", **d)
+    else: CONTEXTO["cartao"] = ("msg", d)  # vai junto com a fala ("Mando?", "Mandei.")
+
 def _mostra_cartao(cartao, t=""):
     ilha.cartao(cartao[0], **cartao[1]); CONTEXTO["tempo"] = 7
     if cartao[0] == "abrir" and PORTA[0]: PORTA[0].visto.set()  # agora sim dá pra mudar ou fechar esse cartão
@@ -427,7 +434,7 @@ def executar(acao, args, quieto=False):
         CONTEXTO.update(acao=acao, args=args); quem = (args.get("app", "discord"), args.get("nome", ""), args.get("texto", ""))
         if not all(quem) and not acoes.em_jogo(): quem = mensagem.completa(*quem, perguntar)
         if not quem: falar("Beleza, não mandei nada."); return "desistiu"
-        r = mensagem.enviar(*(quem[0] or "discord", *quem[1:]), confirmar, acoes.em_jogo, acoes.janelas, acoes.digitar, acoes.tecla)
+        r = mensagem.enviar(*(quem[0] or "discord", *quem[1:]), confirmar, acoes.em_jogo, acoes.janelas, acoes.digitar, acoes.tecla, mostra=_cartao_msg)
         falar(r); return r
     if acao == "reuniao" and not quieto: CONTEXTO.update(acao=acao, args=args); falar("Criando a reunião.")  # leva uns segundos: avisa já, em vez de ficar calado
     if acao == "calcular":  # a IA monta a conta, aqui calcula com precisão e fala (mesmo vindo da IA: é a resposta)

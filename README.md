@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`D91A0DDFF624E183360ADA78C08DDD1DDEBF1A5F04F40598C563C5C5447F52E6` (versão 2.2.9)<!--/sha-->
+<!--sha-->`F3226E7C7A0F13851E4F9C1B7286BB8D34D8A1F2BC853E1D497F8A527DAD7B74` (versão 2.3.0)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -72,7 +72,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 - **Jogo e PC:** "quantos FPS?" (lê o RivaTuner/MSI Afterburner, sem tocar no jogo), "qual o ping?", "temperatura da placa de vídeo". Avisa sozinho se a placa passar de 85 graus ou o processador de 90 (`limite_temp_gpu`, `limite_temp_cpu`, `avisar_temperatura`).
 - **Arquivos:** "abre o último download" (programa baixado só abre depois do seu sim), "qual foi o último download?", "mostra onde salvou", "procura o arquivo relatório final".
 - **Ditado:** "Ei Jarvis, escreve" e ele digita tudo que você falar onde estiver o cursor, até você dizer "pronto". "Apaga isso" desfaz a última frase, "nova linha" pula linha. Com jogo em tela cheia, não digita.
-- **Mensagens:** "manda no Discord pro João que tô chegando", "manda no zap pra Maria: bom dia". Sem dizer o app ("manda mensagem pro Léo dizendo que já vou", "avisa a Maria que cheguei"), ele pergunta se é no Discord ou no WhatsApp, e pergunta também a pessoa ou o recado que faltar. Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord confere se abriu a conversa certa; fora de jogo apenas.
+- **Mensagens:** "manda no Discord pro João que tô chegando", "manda no zap pra Maria: bom dia", "avisa a Ana no WhatsApp que já cheguei". O recado aparece escrito na ilha antes de ir. Sem dizer o app ("manda mensagem pro Léo dizendo que já vou", "avisa a Maria que cheguei"), ele pergunta se é no Discord ou no WhatsApp, e pergunta também a pessoa ou o recado que faltar. Ele abre a conversa, escreve, lê pra você e só manda depois do seu "sim". No Discord confere se abriu a conversa certa; fora de jogo apenas.
 - **Bom dia, Jarvis:** "bom dia", "boa tarde", "boa noite", "papai chegou" ou "me atualiza": ele responde com hora, data e feriado, o clima da sua cidade, seus alarmes e lembretes, o dólar (de manhã), quanto tempo de PC você já fez e como a máquina está. De noite, fala de amanhã. Só dado de verdade; o que não responder em 6 segundos fica de fora.
 - **Resumo do dia:** "o que eu fiz hoje?", "quanto tempo eu joguei hoje?", "o que eu mais ouvi hoje?", "e ontem?". Ele anota o programa da frente a cada 15 s (parado não conta) e a música tocando, em `dados/diario`, só no seu PC, por 30 dias.
 - **Modo spike (Valorant):** "modo spike" liga, "desliga o modo spike" desliga. Com o Valorant na frente, ele lê só o topo da tela (20 vezes por segundo, ~0,5 ms de processador cada) e, quando aparece o ícone da spike plantada (ele confere o formato do ícone, não só a cor), mostra os 45 s na ilha, com uma barra dos últimos 12 s marcando até quando dá pra desarmar inteiro e com meia, e uma frase com o tempo que sobra pra cada um: "DEFUSA AGORA" (último momento de começar o defuse inteiro), "só com meia" e "FOGE", com a voz avisando cada um. Tempos em `spike_defuse` (7) e `spike_folga` (1); o tempo até explodir (45 s) se ajusta sozinho: é a média das últimas 5 explosões medidas, do plant detectado até a explosão (`spike_medidas`). Medido em partida: erra uns 0,05 s, sempre mostrando um pouco menos de tempo do que sobra. Enquanto a ilha está aberta por cima do ícone, ele lê a janela do jogo (que vem sem a ilha) em vez da tela. Quando o round acaba e o relógio da rodada volta, a ilha some na hora. Funciona em qualquer resolução e proporção (16:9, 16:10, 4:3 esticado ou com faixas, 21:9, 32:9), em janela e em qualquer monitor. Use o Valorant em janela sem bordas ou tela cheia comum. **A Riot não permite timer de spike em partida: pode dar punição na conta. Vem desligado e é por sua conta.**
@@ -91,4 +91,4 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 
 ## Créditos
 
-Criado por [ferpgshy](https://github.com/ferpgshy). Projeto independente, sem ligação com a Marvel, o Spotify ou a Microsoft.
+Criado por [ferpgshy](https://github.com/ferpgshy). Projeto independente, sem ligação com Microsoft, Spotify, Discord, WhatsApp, Riot Games, LG, Marvel ou os outros programas citados aqui. As marcas são dos seus donos.

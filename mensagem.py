@@ -56,7 +56,8 @@ def completa(app, nome, texto, perguntar):
             if not app: return None
     return app, nome, texto
 
-def enviar(app, nome, texto, confirmar, em_jogo, janelas, digitar, tecla, espera=0.9):
+def enviar(app, nome, texto, confirmar, em_jogo, janelas, digitar, tecla, espera=0.9, mostra=lambda **d: None):
+    """mostra(fase, ...): o cartão da ilha (escrevendo, pronta, enviada, cancelada)."""
     if em_jogo(): return "Tem jogo na tela. Mensagem só fora do jogo, porque eu teria que mexer no teclado."
     if not nome or not texto: return "Fala pra quem e o quê. Por exemplo: manda no Discord pro João, tô chegando."
     exes, url = APPS[app]; h, titulo = janela(exes, janelas)
@@ -84,11 +85,14 @@ def enviar(app, nome, texto, confirmar, em_jogo, janelas, digitar, tecla, espera
         if re.search(r"(?i)pesquis|search|busca", campo):  # o cursor continuou na busca: não abriu conversa nenhuma
             tecla("esc"); return f"Não achei {nome} no WhatsApp. Não mandei nada."
         conversa = nome
-    digitar(texto)
+    cartao = dict(app=app, quem=conversa, onde=f"no {NOME_APP[app]}", hora=time.strftime("%H:%M"))
+    mostra(fase="escrevendo", **cartao, texto=texto); digitar(texto)
     fim = "" if texto.rstrip().endswith(("?", "!", ".")) else "."
+    mostra(fase="pronta", **cartao, texto=texto)
     if confirmar(f"Escrevi pra {conversa} no {NOME_APP[app]}: {texto}{fim} Mando?"):
         if u32.GetForegroundWindow() != h: return "A janela mudou antes de mandar. Deixei a mensagem escrita lá, sem mandar."
-        tecla("enter"); return "Mandei."
+        tecla("enter"); mostra(fase="enviada", **cartao, texto=texto); return "Mandei."
+    mostra(fase="cancelada", **cartao, texto="")
     return "Beleza, não mandei. A mensagem ficou escrita lá, é só apagar ou mandar você mesmo."
 
 APP_RE = r"\b(?:n[oa]|pelo|pela|via|no meu|lá no)\s+(discord|whatsapp|whats app|whats|zap zap|zapzap|zap|wpp|uats|uatsap)\b"
@@ -122,8 +126,10 @@ def regra(t):
     s = re.sub(r"^(?:jarvis\s+)?", "", s)
     pads = [
         rf"^(?:mand|envi|mand)\w*\s+(?:uma?\s+)?(?:mensagem|msg|mensagi|recado|zap)\s+{PARA}\s+(?P<c>.+?)\s+(?:dizendo|falando|escrevendo|com o texto|que)\s+(?P<t>.+)$",
-        rf"^(?:mand|envi)\w*\s+{PARA}\s+(?P<c>.+?)\s+(?:dizendo|falando|escrevendo|a mensagem|uma mensagem|que)\s+(?P<t>.+)$",
+        rf"^(?:mand|envi|escrev)\w*\s+{PARA}\s+(?P<c>.+?)\s+(?:dizendo|falando|escrevendo|a mensagem|uma mensagem|que)\s+(?P<t>.+)$",
         rf"^(?:fal|diz|dig|avis|cont|pergunt)\w*\s+{PARA}\s+(?P<c>.+?)\s+(?:que|se)\s+(?P<t>.+)$",
+        r"^(?:avis|respond|cham)\w*\s+(?:o |a |meu |minha |pro |pra |ao )?(?P<c>\S+(?: (?!dizendo|falando|que|pra)\S+)?)\s+(?:dizendo que|dizendo|falando que|falando|que|pra)\s+(?P<t>.+)$",  # "avisa a Ana no WhatsApp que já cheguei"
+        rf"^pergunt\w*\s+{PARA}\s+(?P<c>\S+)\s+(?P<t>.+)$",  # "pergunta pro Pedro no WhatsApp: bora jogar hoje?"
         rf"^{PARA}\s+(?P<c>.+?)\s+(?:que|se)\s+(?P<t>.+)$",  # "fala" some na limpeza da enrolação ("fala pro Pedro no Discord que...")
         rf"^(?:respond\w*|responda)\s+(?:o |a |pro |pra |ao )?(?P<c>.+?)\s+(?:dizendo|falando|com|que|escrevendo)\s+(?P<t>.+)$",
         rf"^(?:mand|envi)\w*\s+(?:um|uma)\s+(?P<t>.+?)\s+{PARA}\s+(?P<c>\S+(?:\s+\S+)?)$",
@@ -132,7 +138,7 @@ def regra(t):
     for p in pads:
         x = re.match(p, s)
         if x:
-            c = re.sub(r"^(?:o|a)\s+|\s+(?:ai|la|ali)$", "", x.group("c")).strip(); txt = re.sub(r"^que\s+", "", x.group("t").strip())
+            c = re.sub(r"^(?:o|a|meu|minha|o meu|a minha)\s+|\s+(?:ai|la|ali)$", "", x.group("c")).strip(); txt = re.sub(r"^que\s+", "", x.group("t").strip())
             if s.startswith("pergunt") and not txt.endswith("?"): txt += "?"
             if c and txt: return ("mensagem", {"app": app, "nome": c, "texto": txt})
     if re.match(r"^(?:mand|envi|respond|escrev)\w*", s): return ("mensagem", {"app": app, "nome": "", "texto": ""})

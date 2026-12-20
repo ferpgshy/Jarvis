@@ -3,7 +3,7 @@
 .hud::before,.hud::after{content:"";position:absolute;top:0;width:1em;height:1em;transition:background .6s}
 .hud::before{right:calc(100% - .5px);background:radial-gradient(circle at 0 100%,transparent .97em,var(--f) 1em)}
 .hud::after{left:calc(100% - .5px);background:radial-gradient(circle at 100% 100%,transparent .97em,var(--f) 1em)}
-.hud.sp{--cor:#1ed760;--forte:#1ed760;--c:#c6c6cc;--f:color-mix(in srgb,var(--capa,#000) 34%,#000)}.hud.dc{--cor:#949cf7;--forte:#5865f2}
+.hud.sp{--cor:#1ed760;--forte:#1ed760;--c:#c6c6cc;--f:color-mix(in srgb,var(--capa,#000) 34%,#000)}.hud.dc{--cor:#949cf7;--forte:#5865f2}.hud.wa{--cor:#25d366;--forte:#25d366}.hud.wa .pe span.d.ouvi{color:#04210f}
 .hud .dentro{padding:.95em 1.3em 1em;width:31.4em;max-width:100%}.hud .uma{display:flex;align-items:center;gap:.7em;white-space:nowrap;padding:.75em 1.3em}
 .hud .logo{width:1.7em;height:1.7em;flex:none;display:block}.hud .sub2{color:var(--c);overflow:hidden;text-overflow:ellipsis}.hud b{font-weight:600}
 .hud .cab{display:flex;align-items:center;gap:.7em;white-space:nowrap}.hud .cab em{margin-left:auto;font-style:normal;font-size:.9em}
@@ -18,10 +18,13 @@
 .hud.pausada .arte{opacity:.5}.hud .gente{display:flex;gap:1em;margin-top:.9em;flex-wrap:wrap}.hud .gente div{display:grid;justify-items:center;gap:.3em;width:3.5em;font-size:.86em;color:var(--c);position:relative}
 .hud .bola{width:2.9em;height:2.9em;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600}
 .hud .mudinho{position:absolute;right:.15em;top:1.9em;width:1.3em;height:1.3em;border-radius:50%;background:var(--f);display:grid;place-items:center}.hud .mudinho svg{width:.95em;height:.95em}
+.hud .papo{background:#0b141a;border-radius:.8em;margin-top:.7em;padding:.75em 1em;display:flex;justify-content:flex-end}.hud .balao{position:relative;background:#005c4b;color:#e9edef;border-radius:.65em 0 .65em .65em;padding:.35em .6em .3em .7em;min-width:7em;max-width:84%;min-height:1.35em;overflow-wrap:anywhere}.hud .balao time{display:block;text-align:right;font-size:.74em;color:#a9c7c0;line-height:1.2;margin-top:.15em}.hud .balao::after{content:"";position:absolute;left:calc(100% - .5px);top:0;width:.6em;height:.6em;background:#005c4b;clip-path:polygon(0 0,100% 0,0 100%)}
+.hud .barradc{margin-top:.7em;background:#17171a;border:1px solid #2f2f35;border-radius:.7em;padding:.6em 1em;display:flex;gap:.9em;align-items:center}.hud .barradc i{font-style:normal;color:#a9abb2;font-size:1.3em;line-height:1}
+.hud .riscos{width:1.7em;height:1.1em;fill:none;stroke:var(--cor);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hud .ok{color:#3fc47c}.hud .ruim{color:#ff6a60}
 .hud.entra .dentro,.hud.entra .uma{animation:hud-entra .35s both}@keyframes hud-entra{from{opacity:0;transform:translateY(-.5em)}}
 /* o palco da seção: a ilha ao vivo em cima, o que você fala embaixo */
-.sec-app{--ac:#1ed760;--pl:#2b1209}.sec-app h2{max-width:18ch}.sec-dc{--ac:#949cf7;--pl:#1b1f4b}
+.sec-app{--ac:#1ed760;--pl:#2b1209}.sec-app h2{max-width:18ch}.sec-dc{--ac:#949cf7;--pl:#1b1f4b}.sec-wa{--ac:#25d366;--pl:#0a2e27}
 .hudpalco{position:relative;border-radius:24px;border:1px solid #ffffff14;background:var(--pl);min-height:430px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:0 18px 26px;overflow:hidden;transition:background .8s}
 .hudpalco .hud{font-size:clamp(10px,min(2.9vw,9px + .55vw),19px)}.hudpalco .fale{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;color:#e9ecf1}.hudpalco .fale div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .hudpalco .fale button{font:600 15px "Segoe UI Variable Text","Segoe UI",system-ui;color:#0b0b0d;background:#f5f5f7;border:0;border-radius:11px;padding:10px 16px;cursor:pointer}.hudpalco .fale button:hover{background:#fff}.hudpalco .fale button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
@@ -79,7 +82,7 @@ h2{line-height:1.14}.sec-sub{margin-top:12px}
 /* topo: a página inteira obedece */
 .topo{position:relative;height:100vh;height:100svh;min-height:620px;overflow:hidden;container-type:size;background:linear-gradient(180deg,#0b0a1e,#1c1a3c 50%,#0c1220 54%,#0b0b0d)}
 .topo{background:#010103 url(mar.webp) center/cover}.topo canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .9s}.topo.viva canvas{opacity:1}.topo h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.topo.semgl canvas{display:none}.topo.semgl h1{animation:sobe 1.1s cubic-bezier(.2,.9,.3,1) both;text-shadow:0 0 34px #9cc4ff55}@keyframes sobe{from{opacity:0;transform:translateY(24px)}}.topo.semgl h1{left:0;right:0;top:30%;width:auto;height:auto;clip-path:none;white-space:normal;text-align:center;font-size:8.5cqw;line-height:1.05;margin:0 4cqw;color:#e8edf6;font-family:Outfit,"Segoe UI",system-ui,sans-serif;font-weight:300;letter-spacing:.06em;text-transform:uppercase}
-.topo .ilhad{top:var(--menu,55px);font-size:clamp(7.4px,.68cqw,13px);z-index:8}/* a resposta nasce colada embaixo do menu; se ela for mais larga, o menu alarga junto e vira uma peça só */
+.ilhad .il .hud b{font-size:1em}#ilha-topo{position:fixed;top:var(--menu,55px);font-size:clamp(7.4px,.68vw,13px);z-index:59}/* a resposta nasce colada embaixo do menu; se ela for mais larga, o menu alarga junto e vira uma peça só */
 .barra{min-width:var(--junto,0px);transition:min-width .46s cubic-bezier(.2,1.1,.4,1),border-radius .2s}.barra.junta{border-radius:0;justify-content:space-between}.ilhad.sem-orelha::before,.ilhad.sem-orelha::after{display:none}
 .topo .baixo{position:absolute;left:0;right:0;bottom:0;padding:0 max(20px,5cqw) max(26px,4.5cqh);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:5cqw;align-items:end}.topo .baixo>*{min-width:0}
 .topo .lead{margin:0;text-align:left}.topo .lead p{margin:0 0 18px;font-size:clamp(16px,1.15cqw,22px);line-height:1.5;max-width:34em;color:#eef0f4;text-shadow:0 1px 14px #000b,0 0 3px #0008}.topo .lead small{display:block;margin-top:10px;color:#c0c5ce;font-size:14px}

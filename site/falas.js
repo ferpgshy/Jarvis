@@ -1,0 +1,97 @@
+/* O que o Jarvis responde pra cada frase clicável do site. Os textos são os do programa; nomes, números e arquivos são exemplo.
+   tests/test_site_falas.py confere que nenhuma frase fica sem resposta nem sem voz. */
+const FALAS=(()=>{
+const r=(icone,texto,e={})=>({icone,texto,...e}),M=(t,a,c)=>({t,a,d:198,c}),toca=(m,texto,d={})=>som(m,d,texto);
+const CAB=M('Cabelo de Sol','Banda Maré','#e8590c'),LOT=M('A Lot','21 Savage','#495057'),ROCK=M('Rock Clássico','Playlist','#c92a2a');
+/* recado: escreve, pergunta, a pessoa confirma e vai */
+const recado=(quem,app,texto,antes=[])=>({passos:[...antes,{msg:{app,quem,texto,fase:'pronta'},texto:`Escrevi pra ${quem} no ${app==='discord'?'Discord':'WhatsApp'}: ${texto}${/[?!.]$/.test(texto)?'':'.'} Mando?`,ms:4600},{ouve:'Manda',ms:1500},{msg:{app,quem,texto,fase:'enviada'},texto:'Mandei.',ms:2800}]});
+const qualApp=[{icone:'teclado',texto:'No Discord ou no WhatsApp?',ms:2400},{ouve:'No zap',ms:1500}];
+const confirma=(p,depois,icone='power',e={})=>({...e,passos:[{icone,texto:p,ms:3200},{ouve:'Sim',ms:1400},{icone,texto:depois,ms:3400}]});
+const ia=(n,quer,fim)=>({passos:[{icone:'estrela',texto:`Pedindo pro ${n}.`,ms:1700},{pensa:1,ms:1200},{icone:'estrela',texto:`O ${n} quer ${quer}. Posso?`,ms:4200},{ouve:'Sim',ms:1500},{icone:'estrela',texto:`Beleza. O ${n} está fazendo, te aviso quando terminar.`,ms:3300},{icone:'estrela',texto:fim,ms:3600}]});
+const ar=(g,t)=>r('floco',t||`Ar em ${g} graus.`,{grande:String(g).replace('.',',')+'°',mundo:{gelo:1}});
+const call=(d,texto,p)=>({call:d,texto,p});
+const clip=(q,e={})=>({clipe:q,...e});
+const L={
+'toca cabelo de sol':()=>toca(CAB,'Tocando Cabelo de Sol.'),
+'toca a lot do 21 savage com volume em 15':()=>toca(LOT,'Tocando A Lot, de 21 Savage.',{vol:15}),
+'toca um rock':()=>toca(ROCK,'Tocando a playlist Rock Clássico.'),
+'coloca numb na fila':()=>toca(MUS[1],'Numb entrou na fila.'),
+'toca uma musica aleatoria':()=>toca(MUS[0],'Tocando Luz da Avenida, de Norte Livre.'),
+'toca minhas curtidas em ordem aleatoria':()=>toca(MUS[2],'Tocando suas músicas curtidas em ordem aleatória.',{curtidas:1,curtiu:true}),
+'que musica e essa':()=>toca(MUS[1],'Numb, de Linkin Park.',{p:.3}),
+'curte essa musica':()=>toca(MUS[0],'Curti Luz da Avenida.',{curtiu:true,p:.3}),
+'modo aleatorio':()=>r('nota','Modo aleatório ligado.'),
+'deixa o spotify em 10%':()=>toca(MUS[0],'Spotify em 10.',{vol:10,p:.4}),
+'pausa':()=>({...som(MUS[0],{pausa:true,p:.7},''),p:'Pausado'}),
+'proxima':()=>som(MUS[2],{p:0},''),
+'entra na call casa':()=>call({},'Entrei na casa.','Na call'),
+'troca pra call vip':()=>call({canal:'call vip'},'Entrei na call vip.','Call VIP'),
+'sai da call':()=>call({frase:'Saí da'},'Saí da casa.','Fora da call'),
+'me muta':()=>call({mudo:1},'Você tá mudo na call.','Mudo'),
+'fica surdo':()=>call({surdo:1},'Você não ouve mais a call.','Surdo'),
+'quem ta na call':()=>call({},'Na casa: Ana, Léo e Bia.','Ana, Léo, Bia'),
+'abaixa o leo':()=>call({vol:70},'Léo em 70 por cento.','Léo em 70%'),
+'deixa a ana em 50':()=>call({vol:50,de:'Ana'},'Ana em 50 por cento.','Ana em 50%'),
+'muta o leo':()=>call({calado:'Léo'},'Léo mutado só pra você.'),
+'desmuta o leo':()=>call({},'Léo com som de novo.'),
+'manda no discord pro leo que to chegando':()=>recado('Léo','discord','Tô chegando'),
+'manda no discord pro joao que to chegando':()=>recado('João','discord','Tô chegando'),
+'manda mensagem pra ana dizendo que ja vou':()=>recado('Ana','whatsapp','Já vou',qualApp),
+'manda mensagem pro leo dizendo que ja vou':()=>recado('Léo','whatsapp','Já vou',qualApp),
+'manda no zap pra maria que to chegando':()=>recado('Maria','whatsapp','Tô chegando'),
+'manda no zap pra maria bom dia':()=>recado('Maria','whatsapp','Bom dia'),
+'manda um oi pro pedro no zap':()=>recado('Pedro','whatsapp','Oi'),
+'avisa a ana no whatsapp que ja cheguei':()=>recado('Ana','whatsapp','Já cheguei'),
+'pergunta pro joao no whatsapp se ele vem hoje':()=>recado('João','whatsapp','Ele vem hoje?'),
+'modo valorant':()=>r('alerta','Modo spike ligado. Quando plantarem, o tempo aparece na ilha.'),
+'modo spike':()=>r('alerta','Modo spike ligado. Quando plantarem, o tempo aparece na ilha.'),
+'desliga o modo spike':()=>r('alerta','Modo spike desligado.'),
+'para o modo valorant':()=>r('alerta','Modo spike desligado.'),
+'abre o zap':()=>r('janela','Abrindo WhatsApp.',{p:'WhatsApp'}),
+'fecha o steam':()=>r('x','Fechando Steam.'),
+'forca o fechamento do chrome':()=>confirma('Forçar o fechamento de Chrome? O que não foi salvo se perde.','Finalizei Chrome.','x'),
+'abre a pasta downloads':()=>r('janela','Abrindo Downloads.',{p:'Downloads'}),
+'que horas sao':()=>{const d=new Date(),h=d.getHours(),m=d.getMinutes();return r('relogio',m?`${h} e ${String(m).padStart(2,'0')}.`:`${h} em ponto.`,{p:`${h}:${String(m).padStart(2,'0')}`,vozes:['hora-'+h,m?'minuto-'+m:'em-ponto']})},
+'quanto e 15% de 340':()=>r('check','15 por cento de 340 dá 51.',{p:'51'}),
+'raizes de x menos 5x mais 6':()=>r('check','As raízes são 2 e 3.',{p:'2 e 3'}),
+'integral de 0 a 3 de x':()=>r('check','A integral dá 9.',{p:'9'}),
+'como voce criaria um agente do valorant':()=>r('estrela','Uma sentinela que grava o som do bomb e repete os passos pra confundir quem entra. A ultimate mostra por onde eles passaram.',{pensa:1,ms:8200}),
+'me explica o que e memoria ram':()=>r('estrela','É a mesa de trabalho do PC: guarda o que está aberto agora. Quanto maior, mais programa aberto sem engasgar.',{pensa:1,ms:7400}),
+'minimiza tudo':()=>r('janela','Feito.'),'mostra a area de trabalho':()=>r('janela','Feito.'),'maximiza essa janela':()=>r('janela','Feito.'),'fecha essa janela':()=>r('janela','Feito.'),
+'muta o som':()=>r('falante','Mudo',{mudo:1,p:'Mudo'}),
+'abaixa o discord':()=>r('falante','Discord em 40.',{grande:'40%'}),
+'manda o codex criar um script que renomeia as fotos':()=>ia('Codex','criar um script que renomeia as fotos pela data','Tudo pronto. O script está na pasta Fotos.'),
+'ia descobre por que o pc ta lento':()=>ia('Claude','olhar o que mais usa o processador, sem mudar nada','Achei. O navegador está com 40 abas e usa metade da memória.'),
+'cancela':()=>r('x','Cancelado.'),
+'coloca um video do casimiro':()=>r('play','Abrindo o vídeo mais novo do Casimiro.'),
+'pesquisa um video pra mim sobre carros':()=>r('play','Pesquisando carros no YouTube.'),
+'abre o youtube e pesquisa receita de bolo':()=>r('play','Pesquisando receita de bolo no YouTube.'),
+'abre o site do tiktok':()=>r('globo','Abrindo o site TikTok.'),
+'pesquisa preco da rtx 5070':()=>r('globo','Pesquisando preço da RTX 5070.'),
+'procura elden ring na steam':()=>r('globo','Pesquisando Elden Ring.'),
+'pesquisa no mercado livre teclado mecanico':()=>r('globo','Pesquisando teclado mecânico.'),
+'desliga o pc em 1 hora':()=>confirma('Desligar o PC, confirma?','Desligando em 1 hora. Se mudar de ideia, fala cancela.','power',{mundo:{noite:1}}),
+'cancela o desligamento':()=>r('x','Cancelado.'),
+'bloqueia o pc':()=>r('check','Bloqueado',{mudo:1}),
+'coloca o pc pra dormir':()=>r('lua','Feito',{mudo:1}),
+'esvazia a lixeira':()=>confirma('Esvaziar a lixeira apaga de vez. Confirma?','Lixeira vazia.','check'),
+'como ta o pc':()=>r('estrela','Processador em 12 por cento e 52 graus, memória em 48 por cento, placa de vídeo em 5 por cento e 41 graus.',{ms:7600}),
+'digita bom dia pessoal':()=>r('teclado','Digitado',{mudo:1}),'aperta alt f4':()=>r('teclado','Feito',{mudo:1}),
+'apaga a luz do ar':()=>r('floco','Luz do ar apagada.'),
+'muda a temperatura do ar pra 20':()=>ar(20),'ar em 23':()=>ar(23),'deixa o ar mais gelado':()=>ar(22),'ar em 22 e meio':()=>ar(22.5,'Ar em 22 graus e meio.'),
+'coloca o ar no modo frio':()=>r('floco','Ar no modo frio.',{mundo:{gelo:1}}),
+'ventilacao alta':()=>r('vento','Ventilação alta.'),'vento natural':()=>r('vento','Ventilação natural.'),'liga o swing':()=>r('vento','Aleta se movimentando.'),
+'desliga o ar daqui a 2 horas':()=>r('relogio','Desligo o ar daqui a 2 horas.'),'liga o ar as 7 da manha':()=>r('relogio','Ligo o ar às 7 horas.'),
+'como ta o ar':()=>r('floco','O ar está ligado no modo frio, em 22 graus, e o ambiente está em 24.',{ms:4800}),
+'abre o valorant':()=>({clipe:'abrir-valorant',p:'Valorant',texto:'Abrindo o VALORANT no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho.',dura:7000}),
+'abre o valorant e aumenta o volume':()=>({clipe:'abrir-valorant',p:'Valorant',texto:'Abrindo o VALORANT no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho.',dura:7000}),
+'ei jarvis dormir':()=>r('lua','Indo dormir. Até mais.'),'tchau jarvis':()=>r('lua','Indo dormir. Até mais.'),
+'abre suas configuracoes':()=>r('check','Abrindo o launcher do Jarvis.'),
+'eae jarvis':()=>r('check','Tô aqui. Pode pedir.'),
+'acha o pdf do contrato':()=>r('janela','Achei Contrato em Documentos. Mostrei na pasta.'),
+'o que eu fiz ontem':()=>r('relogio','Ontem você usou o PC por 4 horas. Mais usados: Discord, duas horas; Spotify, uma hora.',{ms:6200}),
+'clipa isso':()=>clip('medal-clipar',{volta:1,texto:'Clipe salvo.'}),'salva essa jogada':()=>clip('medal-clipar',{volta:1,texto:'Clipe salvo.'}),'faz um clipe dos ultimos 30 segundos':()=>clip('medal-clipar',{volta:1,texto:'Clipe salvo.'}),
+'marca esse momento':()=>clip('medal-marcar'),'comeca a gravar':()=>clip('medal-gravar'),'para de gravar':()=>clip('medal-parar'),'encerra a gravacao':()=>clip('medal-parar')};
+/* "e", "o", "x²" e a pontuação somem do mesmo jeito que no Jarvis */
+const chave=t=>N(t.replace(/²/g,''));
+return{de:t=>{const f=L[chave(t)];return f?f():null},tabela:L,chave}})();

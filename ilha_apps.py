@@ -168,7 +168,7 @@ def _msg(s, x0, x1, h):
         for i, n in enumerate(("apps", "rosto", "figurinha", "gif", "presente")): _botao_dc(s, n, x - i * 21 * k, cy, c, bg)
         s._texto([(t or d.get("dica") or "", a + 36 * k, y0 + 11 * k, b - 118 * k, y1 - 8 * k, 10.5, False, (I.BRANCO if t else I.CINZA), QUEBRA | RET)])
     if f == "pronta":
-        s._texto([("Mando?", x0 + P + 34 * k, h - 32 * k, x0 + P + 110 * k, h - 10 * k, 10.5, True, I.BRANCO, UMA | MEIO_V)]); _chips(s, x1, h - 21 * k, ["manda", "muda", "cancela"])
+        s._texto([("Mando?", x0 + P + 34 * k, h - 32 * k, x0 + P + 110 * k, h - 10 * k, 10.5, True, I.BRANCO, UMA | MEIO_V)]); _chips(s, x1, h - 21 * k, ["manda", "cancela"])
 
 def _botao_dc(s, nome, cx, cy, c, bg):
     k = s.k; R = lambda a, b, e, f, r, cor=c: s._ret(cx + a * k, cy + b * k, cx + e * k, cy + f * k, r * k, cor)

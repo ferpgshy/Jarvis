@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.3.0
+- Mensagem no WhatsApp e no Discord agora tem cartão na ilha: o recado aparece escrito, com "Mando?" embaixo, e termina em enviada ou cancelada.
+- Mais jeitos de mandar recado: "avisa a Ana no WhatsApp que já cheguei", "pergunta pro Pedro no zap: bora jogar hoje?", "responde a Maria dizendo que..." e dezenas de outros.
+
 ## 2.2.9
 - O cartão "Abrindo" ficava preso na tela quando o programa já estava aberto ou abria rápido demais. Agora ele sempre fecha.
 - Pedir um jogo da Riot que já está rodando responde "já está aberto" e traz a janela pra frente, em vez de mandar clicar em Jogar.
