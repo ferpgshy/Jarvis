@@ -197,6 +197,7 @@ def _carrega():
             if a.get("pausa") is None and a["fim"] < t - ATRASO_MAX:
                 if a.get("dias"): a["fim"] = _proximo(a, t)
                 else: print(f"[relogio] passou com o Jarvis fechado: {a['tipo']} {a.get('nome') or a.get('texto') or ''}".rstrip()); continue
+            if a.get("tipo") == "lembrete" and a.get("texto"): a["texto"], a["con"] = _recado(a["texto"], a.get("con") or "de")  # lembrete guardado com o pedido colado no recado
             AVISOS.append(a); _ID[0] = max(_ID[0], a.get("id", 0))
         c = d.get("crono") or {}
         CRONO.update(inicio=c.get("inicio"), acumulado=c.get("acumulado", 0.0), voltas=c.get("voltas", []))
@@ -514,6 +515,29 @@ def _apos_tirar_tempo(t, d):
     return " ".join(tk[:i0] + tk[i1:])
 
 _LEMBRA = r"\b(?:(?:me |nos |a gente )?(?:lembr\w*|avis\w*|cham\w*|alert\w*)(?: (?:me|eu|a gente|nos))?|(?:um |o )?lembrete)\b"
+# quem recomeça a frase ("me lembra de... faz um lembrete aí pra mim, eu quero pegar o casaco") só quer o recado: "pegar o casaco"
+_PEDIDO = (r"(?:(?:voce |vc )?(?:pode |consegue |da pra )?(?:me )?(?:faz|faca|cria|crie|bota|bote|poe|ponha|coloca|coloque|marca|marque|deixa|deixe|adiciona|anota|da|programa|agenda|quero|queria|preciso de)(?: ai| pra mim| pra eu)* (?:um |uma |o |outro |esse |mais um )?(?:lembrete|aviso)"
+           r"|(?:pra |e pra )?(?:voce |vc )?(?:pode |consegue )?(?:me lembr\w*|me avis\w*|lembra eu|lembrar eu))")
+_SOBRA = r"(?:(?:ai|la|aqui|entao|tipo|assim|mano|cara|vei|por favor|pfv|pra mim|para mim|pra gente|pra eu|jarvis|olha|ta|ok|beleza|ah|hm|eh|e|que|de|pra|para|sobre|dizendo|falando|com|do tipo|isso)\b ?)"
+_QUERO = r"(?:(?:que )?(?:eu )?(?:quero|queria|preciso|precisava|tenho que|tenho de|tinha que|vou ter que|vou|tem que|gostaria de)(?: de| ir)? (?=\w+(?:ar|er|ir|or)\b))"
+def _recado(txt, con="de"):
+    """(recado, "de" ou "que") sem o pedido repetido no meio. Conta palavras: o texto com acento volta igual."""
+    import unicodedata
+    n = "".join(c for c in unicodedata.normalize("NFD", txt.lower()) if not unicodedata.combining(c)); n = re.sub(r"[^\w\s]", " ", n); pal = txt.split()
+    if len(n.split()) != len(pal): return txt, con
+    n = r = " ".join(n.split()); mexeu = False
+    c = re.match(r"(?:(?:me (?:faz|da|cria|bota|marca|poe)|(?:me )?lembr\w*(?= (?:de|que|pra)\b)|mim|ai|aqui|pra mim|pra eu|pra gente)\b ?)+", r)  # resto do "faz um lembrete AÍ PRA MIM"
+    if c and r[c.end():].strip(): r, mexeu = r[c.end():].strip(), True
+    ms = list(re.finditer(rf"\b{_PEDIDO}\b", r))
+    if ms:
+        depois, antes = r[ms[-1].end():].strip(), r[:ms[0].start()].strip(); d2 = re.sub(rf"^{_SOBRA}+", "", depois).strip()
+        if d2: r, mexeu = depois, True
+        elif antes: return " ".join(pal[:len(antes.split())]), con  # "pegar o casaco, me lembra"
+    if mexeu: r = re.sub(rf"^{_SOBRA}+", "", r).strip()
+    if mexeu or con != "que": r = re.sub(rf"^{_QUERO}", "", r).strip()
+    if not r or r == n or not n.endswith(r): return txt, con
+    return " ".join(pal[-len(r.split()):]), "de" if re.match(r"\w+(?:ar|er|ir|or)\b", r) else con
+
 def _texto_lembrete(resto):
     """O que sobrou depois de tirar tempo, dia e o "me lembra": "de tirar a pizza" -> ("tirar a pizza", "de")."""
     resto = re.sub(r"^(?:(?:cria|crie|coloca|bota|poe|faz|faca|marca|programa|agenda|seta|define|adiciona|adicione|registra|anota|quero|preciso de|um|uma|novo|nova)\s+)+", "", resto)
@@ -522,7 +546,7 @@ def _texto_lembrete(resto):
     con = {"que": "que", None: "de"}.get(m.group(1), "de"); txt = m.group(2).strip()
     txt = re.sub(r"^(?:(?:de|pra|para|que|daqui|a)\s+)+", "", txt).strip()
     if re.fullmatch(r"(?:me|mim|eu|ai|isso|agora|ja|nada)?", txt): return "", "de"
-    return txt, con
+    return _recado(txt, con)
 
 def silencio(t):
     """Enquanto o alarme toca (ou logo depois), "ok", "valeu", "já acordei" desligam o toque em vez de virar cumprimento."""

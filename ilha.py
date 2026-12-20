@@ -99,6 +99,9 @@ class Ilha:
     def atualiza(s, tipo, **dado):
         """Muda só estes campos do cartão que está aberto (sem piscar nem recomeçar a animação)."""
         s._poe("atualiza", (tipo, dado))
+    def fecha_clipe(s, depois):
+        """O cartão de clipe cuida do próprio tempo (o "ocioso" das falas não fecha ele no meio do "salvando")."""
+        s._poe("fecha_clipe", depois)
     def _mede_som(s):
         """Enquanto a música aparece na ilha: lê o volume real dela ~30x/s (70 microssegundos cada) e, a cada 1 s, o que está tocando."""
         if s._medindo or not s.medidor: return
@@ -229,6 +232,7 @@ class Ilha:
             return MAXW, th2 + 38 * k, lv, 0
         if e == "pensando":
             tw = s._mede("Pensando", 10.5, True)[0]; return 2 * P + 16 * k + V + tw, 36 * k, tw, 16 * k + V
+        if e == "contagem" and (s.extra or {}).get("gravando"): import ilha_clipes; return (*ilha_clipes.tamanho(s), 0, 0)
         if e == "contagem" and (s.extra or {}).get("spike"): return 300 * k, 66 * k, 0, 0  # spike: tempo + frase em cima, barra dos últimos 12 s embaixo
         if e == "contagem":
             ex = s.extra or {}; G = 16 * k; rot = ex.get("rotulo") or ""
@@ -241,6 +245,7 @@ class Ilha:
         k, e = s.k, s.estado
         if e in ("online", "resposta", "erro", "entendi", "pensando", "contagem"): return s._layout()[:2]
         if e in ("som", "call", "msg", "busca"): import ilha_apps; return ilha_apps.tamanho(s)
+        if e == "clipe": import ilha_clipes; return ilha_clipes.tamanho(s)
         if e == "ouvindo": return 240 * k, 36 * k
         if e == "musica_expandida": return 380 * k, 112 * k
         if e == "musica": return 260 * k, 32 * k
@@ -251,9 +256,12 @@ class Ilha:
         while not s.q.empty():
             ev, dado = s.q.get_nowait()
             if ev == "ocioso":
-                if s.estado not in ("oculto", "musica"): s.ate = agora + dado
+                if s.estado not in ("oculto", "musica", "clipe"): s.ate = agora + dado
                 continue
-            if s.em_jogo() and not s.mostrar_em_jogo: continue  # jogo em tela cheia: fica quieta
+            if ev == "fecha_clipe":
+                if s.estado == "clipe": s.ate = agora + dado
+                continue
+            if ev != "clipe" and s.em_jogo() and not s.mostrar_em_jogo: continue  # jogo em tela cheia: fica quieta
             if ev == "musica_nova":
                 if s.estado in ("oculto", "musica"): s.estado, s.ate, s.t0 = "musica_expandida", agora + 4, agora
                 continue
@@ -285,8 +293,8 @@ class Ilha:
             s.w = s.h = s.vw = s.vh = 0.0; s._mostra(False); s._timer(100); return
         parado = abs(s.vw) < 0.05 and abs(s.vh) < 0.05 and abs(tw - s.w) < 0.5 and abs(th - s.h) < 0.5
         ex_ = s.extra or {}
-        cartao = s.estado in ("som", "call", "msg", "busca")
-        anima = cartao or s.estado in ("ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
+        cartao = s.estado in ("som", "call", "msg", "busca") or (s.estado == "clipe" and agora - s.t0 > 1.3) or (s.estado == "contagem" and bool(ex_.get("gravando")))
+        anima = cartao or s.estado in ("clipe", "ouvindo", "musica", "musica_expandida", "pensando", "entendi") or (s.estado == "contagem" and (ex_.get("fim") or ex_.get("fase") in ("nao", "boom", "agora")))
         if not parado or anima or s.estado != getattr(s, "_ultimo", None) or s.dado != getattr(s, "_ultimo_dado", None):
             s._desenha(tw, th); s._ultimo, s._ultimo_dado = s.estado, s.dado
         s._mostra(True)
@@ -305,18 +313,23 @@ class Ilha:
         bx0, bx1, by1 = max(0, int(x0 - e - 2)), min(s.W, int(x1 + e + 3)), min(s.H, int(h + 3))
         if bx1 <= bx0 or by1 <= 1: s._envia(); return
         X, Y = s.X[:by1, bx0:bx1], s.Y[:by1, bx0:bx1]
-        r = min(h / 2, 18 * k)
+        import ilha_clipes; clipe = ilha_clipes.vale(s); r = min(h / 2, 18 * k); orelha = True
+        if clipe: raio, orelha = ilha_clipes.forma(s); r = min(h / 2, raio * k)
         A = s._rret(X, Y, x0, -40 * k, x1, h, r)  # corpo: topo fora da tela, só os cantos de baixo arredondados
-        for borda, lado in ((x0, -1), (x1, 1)):  # orelhinhas: canto côncavo ligando o notch à borda de cima
+        for borda, lado in ((x0, -1), (x1, 1)) if orelha else ():  # orelhinhas: canto côncavo ligando o notch à borda de cima
             ccx = borda + lado * e; dentro = ((X - borda) * lado >= 0) & ((X - ccx) * lado <= 0) & (Y <= e)
             A = np.maximum(A, np.where(dentro, np.clip(np.hypot(X - ccx, Y - e) - e + 0.5, 0, 1), 0))
         if time.time() - s._tema_visto > 5: s._tema_visto = time.time(); aplica_tema(s.tema)  # "auto": acompanha o Windows
         import ilha_apps
-        alvo = np.array(ilha_apps.fundo(s), np.float32); s.fundo_cor = alvo if s.fundo_cor is None or s.w < 8 * k else s.fundo_cor + (alvo - s.fundo_cor) * 0.14  # a cor da capa entra aos poucos
+        alvo = np.array(ilha_clipes.est(s)["f"] if clipe else ilha_apps.fundo(s), np.float32); s.fundo_cor = alvo if s.fundo_cor is None or s.w < 8 * k else s.fundo_cor + (alvo - s.fundo_cor) * 0.14  # a cor da capa entra aos poucos
         if np.abs(alvo - s.fundo_cor).max() < 1.2: s.fundo_cor = alvo
         C = A[..., None] * (s.fundo_cor / 255)  # cor pré-multiplicada; o notch tem a cor do fundo do tema
         s.camada = (X, Y, C, A, bx0, by1)
-        if s.estado in ilha_apps.ESTADOS:
+        if clipe:
+            ilha_clipes.fundo(s, X, Y, C, A, x0, x1, h); vazio = A <= 0
+            if w >= tw * 0.86 and h >= th * 0.7: ilha_clipes.desenha(s, x0, x1, h)
+            C[vazio] = 0; A[vazio] = 0  # nada do cartão passa da borda enquanto a ilha ainda está crescendo
+        elif s.estado in ilha_apps.ESTADOS:
             if w >= tw * 0.9 and h >= th * 0.82:  # a parte parada do cartão é desenhada uma vez e guardada: por quadro, só as barras e o progresso
                 chave = (s.estado, bx0, bx1, by1, round(x0, 1), round(h, 1), tuple(int(v) for v in s.fundo_cor), ilha_apps.compacto(s))
                 if s.estatico[0] != chave: ilha_apps.parado(s, x0, x1, h); s.estatico = (chave, (C.copy(), A.copy()))

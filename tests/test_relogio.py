@@ -189,4 +189,22 @@ class Funciona(unittest.TestCase):
         s.assertEqual(relogio.fala_hora(13, 5), "uma e 5 da tarde"); s.assertEqual(relogio.fala_hora(0, 30), "meia-noite e meia")
         s.assertEqual(relogio.as_hora(1, 0), "à uma da madrugada"); s.assertEqual(relogio.pras_hora(14, 0), "pras duas da tarde")
 
+class RecadoLimpo(unittest.TestCase):
+    """20/12/2026: "Me lembra de. Faz um lembrete aí pra mim. Eu quero pegar as meias daqui a uma hora." virou "te lembro de faz um lembrete aí pra mim eu quero pegar as meias"."""
+    MEIAS = """Me lembra de. Faz um lembrete aí pra mim. Eu quero pegar as meias daqui a uma hora. | Faz um lembrete aí pra mim, eu quero pegar as meias daqui a uma hora. | Me lembra daqui a uma hora que eu quero... me lembra de pegar as meias. | Cria um lembrete pra mim de pegar as meias daqui a uma hora
+        Me lembra de pegar as meias daqui a uma hora | Me faz um lembrete pra daqui a uma hora pra pegar as meias | Daqui a uma hora me lembra que eu tenho que pegar as meias, me lembra de pegar as meias | Bota um lembrete aí, eu preciso pegar as meias daqui a uma hora | Daqui a uma hora me lembra de pegar as meias
+        Coloca um lembrete aí pra mim daqui a uma hora pra eu pegar as meias | Me avisa daqui a uma hora pra pegar as meias | Quero um lembrete de pegar as meias daqui a uma hora | Jarvis, me lembra. Me lembra de pegar as meias daqui a uma hora | Faz um lembrete. Pegar as meias daqui a uma hora
+        Me lembra de pegar as meias daqui a uma hora, por favor | Marca um lembrete pra daqui a uma hora, quero pegar as meias | Mano, faz um lembrete pra mim aí, pegar as meias daqui a uma hora | Cria um lembrete, me lembra de pegar as meias daqui a uma hora | Me lembra de, é, faz um lembrete pra eu pegar as meias daqui a uma hora
+        Eu quero que você me lembre de pegar as meias daqui a uma hora | Você pode me lembrar de pegar as meias daqui a uma hora? | Me dá um lembrete de pegar as meias daqui a uma hora | Programa um lembrete de pegar as meias daqui a uma hora | Agenda um lembrete pra pegar as meias daqui a uma hora"""
+    def test_sobra_so_o_recado(s):
+        fs = [f.strip() for f in s.MEIAS.replace("\n", "|").split("|") if f.strip()]; s.assertGreaterEqual(len(fs), 24)
+        for f in fs:
+            with s.subTest(f): r = interpretar(f); s.assertEqual((r[0][1]["cmd"], r[0][1]["segundos"], r[0][1]["texto"]), ("lembrete", 3600, "pegar as meias"))
+    def test_nao_estraga_recado_normal(s):
+        for f, e in (("me lembra de avisar o Pedro daqui a uma hora", "avisar o pedro"), ("me lembra de chamar a Ana em 10 minutos", "chamar a ana"), ("me lembra que eu tenho reunião daqui a 30 minutos", "eu tenho reunião"), ("me lembra de criar um lembrete pro João em 5 minutos", "criar um lembrete pro joão"),
+                     ("me lembra de ver se quero pizza em 20 minutos", "ver se quero pizza"), ("me lembra de colocar o aviso na porta em 1 hora", "colocar o aviso na porta"), ("me lembra da reunião em 10 minutos", "reunião")):
+            with s.subTest(f): s.assertEqual(interpretar(f)[0][1]["texto"], e)
+    def test_lembrete_ja_marcado_se_arruma(s): s.assertEqual(relogio._recado("faz um lembrete aí pra mim eu quero pegar as meias"), ("pegar as meias", "de"))
+
+
 if __name__ == "__main__": unittest.main()

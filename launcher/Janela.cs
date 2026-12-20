@@ -324,6 +324,7 @@ class Barra : Control
 /// Caixa que grava a combinação apertada ("Alt + F8") em vez de texto. Pega até Alt+F4 sem fechar a janela.
 class CapturaTecla : TextBox
 {
+    [DllImport("user32")] static extern short GetKeyState(int vk);
     public event Action Mudou; string combo = "";
     public CapturaTecla() { ReadOnly = true; ShortcutsEnabled = false; Cursor = Cursors.Hand; TextAlign = HorizontalAlignment.Center; }
     public string Combo { get { return combo; } set { combo = value ?? ""; Text = Bonito(combo); } }
@@ -350,7 +351,7 @@ class CapturaTecla : TextBox
         if (k == Keys.Back && (dados & Keys.Modifiers) == 0) { Combo = ""; if (Mudou != null) Mudou(); return true; }
         var n = Nome(k); if (n == null) return true;
         var partes = new List<string>();
-        if ((dados & Keys.Control) != 0) partes.Add("ctrl"); if ((dados & Keys.Alt) != 0) partes.Add("alt"); if ((dados & Keys.Shift) != 0) partes.Add("shift");
+        if (GetKeyState(0x5B) < 0 || GetKeyState(0x5C) < 0) partes.Add("win"); if ((dados & Keys.Control) != 0) partes.Add("ctrl"); if ((dados & Keys.Alt) != 0) partes.Add("alt"); if ((dados & Keys.Shift) != 0) partes.Add("shift");
         partes.Add(n); Combo = string.Join("+", partes); if (Mudou != null) Mudou(); return true;
     }
 }
@@ -441,7 +442,7 @@ partial class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1160), S(800)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -484,11 +485,11 @@ partial class Janela : Form
 
     void Mostra(Panel p)
     {
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pJogos, pDes }) if (x != null) x.Visible = x == p;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
-        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
-        foreach (var n in new[] { navInicio, navIA, navCon, navJogos, navDes, navCfg }) n.Invalidate();
+        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
+        foreach (var n in new[] { navInicio, navIA, navCon, navClipes, navJogos, navDes, navCfg }) n.Invalidate();
     }
 
     void MontaPrincipal()
@@ -505,9 +506,10 @@ partial class Janela : Form
         navInicio = nav("Início", "", 0, () => Mostra(pPrincipal));
         navIA = nav("IA local", "", 1, () => AbreIA());
         navCon = nav("Conexões", "", 2, () => AbreConexoes());
-        navJogos = nav("Jogos", "\uE7FC", 3, () => AbreJogos());
-        navDes = nav("Desempenho", "\uE9D9", 4, () => AbreDesempenho());
-        navCfg = nav("Configurações", "", 5, () => AbreConfig());
+        navClipes = nav("Clipes", "\uE714", 3, () => AbreClipes());
+        navJogos = nav("Jogos", "\uE7FC", 4, () => AbreJogos());
+        navDes = nav("Desempenho", "\uE9D9", 5, () => AbreDesempenho());
+        navCfg = nav("Configurações", "", 6, () => AbreConfig());
         var ver = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(ver);
         lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
         lVersoes = Rotulo(ver, "Conferindo…", 10, true, Cor.Sub, S(14), S(28), S(168), S(20));
@@ -742,6 +744,7 @@ partial class Janela : Form
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if (args.Contains("/jogos") && N.Instalado()) AbreJogos();
+        else if (args.Contains("/clipes") && N.Instalado()) AbreClipes();
         else if (args.Contains("/desempenho") && N.Instalado()) AbreDesempenho();
         else if (args.Contains("/discord") && N.Instalado()) AbreDiscord();
         else if (args.Contains("/conexoes") && N.Instalado()) AbreConexoes();
@@ -1339,41 +1342,14 @@ partial class Janela : Form
     string ModoMudo() { var v = Convert.ToString(N.ConfigEfetiva("mutar_chamada_modo") ?? ""); return v == "segurar" ? "segurar" : "alternar"; }
     void MostraModo() { bModo.Text = ModoMudo() == "segurar" ? "Modo: Segurar" : "Modo: Alternar"; bModo.Invalidate(); }
     Panel pAtalhos; readonly List<TextBox> aFrase = new List<TextBox>(); readonly List<CapturaTecla> aTecla = new List<CapturaTecla>(); Botao bEmJogo;
-    static readonly Dictionary<string, string[][]> PRONTOS = new Dictionary<string, string[][]> {
-        // teclas de FÁBRICA de cada app (pesquisado em dez/2026); a pessoa ajusta se mudou no app dela
-        { "Medal", new[] { new[] { "clipa|clipe|salva o clipe|clipa isso", "f8" }, new[] { "grava|começa a gravar|para de gravar", "alt+f7" } } },
-        { "NVIDIA", new[] { new[] { "clipa|clipe|clipa isso|salva o clipe|salva o replay", "alt+f10" }, new[] { "grava|começa a gravar|para de gravar", "alt+f9" } } },
-        { "AMD", new[] { new[] { "clipa|clipe|clipa isso|salva o clipe|salva o replay", "ctrl+shift+s" } } },
-        { "Xbox", new[] { new[] { "clipa|clipe|clipa isso|salva o clipe|grava isso", "win+alt+g" }, new[] { "grava|começa a gravar|para de gravar", "win+alt+r" } } },
-        { "Steam", new[] { new[] { "grava|começa a gravar|para de gravar", "ctrl+f11" }, new[] { "marca|marca isso|marcador", "ctrl+f12" } } } };
 
     void MontaAtalhos()
     {
         pAtalhos = Pagina(); var W = pAtalhos.Width;
         Rotulo(pAtalhos, "Atalhos de voz", 22, true, Cor.Texto, 0, S(2), W, S(46));
-        Rotulo(pAtalhos, "Fale a frase depois do \"Ei Jarvis\" e ele aperta as teclas. Use | pra variações.\nPra marcar a tecla: clique no campo e aperte a combinação. Iguais às do seu app de clipe.", 9, false, Cor.Sub, S(2), S(48), W, S(38));
-        Rotulo(pAtalhos, "Prontos:", 9.5f, false, Cor.Texto, S(2), S(98), S(70), S(24));
-        int px = S(76);
-        int pw = (W - S(76) - 4 * S(6)) / 5;
-        foreach (var nome in new[] { "Medal", "NVIDIA", "AMD", "Xbox", "Steam" })
-        {
-            var n = nome; var b = NovoBotao(pAtalhos, n, Botao.Estilo.Normal, px, S(92), pw, S(30), 9); px += pw + S(6);
-            b.Click += (s, e) =>
-            {
-                var p = PRONTOS[n];
-                var atuais = Enumerable.Range(0, aFrase.Count).Where(i => aFrase[i].Text.Trim().Length > 0 && aTecla[i].Combo.Length > 0)
-                    .Select(i => "  " + aFrase[i].Text.Trim().Split('|')[0] + " = " + aTecla[i].Combo.ToUpper()).ToList();
-                if (atuais.Count > 0)  // nunca apaga os atalhos da pessoa sem perguntar (já trocou Alt+F8 do usuário por F8 de fábrica)
-                {
-                    var novos = string.Join("\n", p.Select(x => "  " + x[0].Split('|')[0] + " = " + x[1].ToUpper()));
-                    var msg = "Trocar os seus atalhos pelos de FÁBRICA do " + n + "?\n\nSaem:\n" + string.Join("\n", atuais) + "\n\nEntram:\n" + novos +
-                              "\n\nSe você mudou as teclas no " + n + ", as de fábrica não vão funcionar.";
-                    if (MessageBox.Show(this, msg, "Atalhos prontos", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                }
-                for (int i = 0; i < aFrase.Count; i++) { aFrase[i].Text = i < p.Length ? p[i][0] : ""; aTecla[i].Combo = i < p.Length ? p[i][1] : ""; }
-                SalvaAtalhos();
-            };
-        }
+        Rotulo(pAtalhos, "Fale a frase depois do \"Ei Jarvis\" e ele aperta as teclas. Use | pra variações.\nPra marcar a tecla: clique no campo e aperte a combinação.", 9, false, Cor.Sub, S(2), S(48), W, S(38));
+        Rotulo(pAtalhos, "Clipar, gravar e marcar já vêm prontos, na aba Clipes.", 9.5f, false, Cor.Texto, S(2), S(98), W - S(170), S(24));
+        var bClipes = NovoBotao(pAtalhos, "Abrir Clipes", Botao.Estilo.Normal, W - S(150), S(92), S(150), S(30), 9); bClipes.Click += (s, e) => { SalvaAtalhos(); AbreClipes(); };
         Rotulo(pAtalhos, "Frase", 8.5f, false, Cor.Sub, S(2), S(130), S(200), S(18)); Rotulo(pAtalhos, "Teclas", 8.5f, false, Cor.Sub, W - S(232), S(130), S(150), S(18));
         for (int i = 0; i < 5; i++)
         {

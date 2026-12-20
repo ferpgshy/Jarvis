@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import acoes, agente, cerebro, nome_usuario, pesquisa, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
+import acoes, agente, captura, cerebro, clipe, nome_usuario, pesquisa, relogio, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -299,7 +299,7 @@ def escutar(pre=None, confirmacao=False, espera=None, grava=None):
         if grava is not None: grava.append(b)
         if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
         return b
-    regras = {"correcoes": CFG.get("correcoes_de_fala"), "atalhos": CFG.get("atalhos_voz"), "sim_nao": confirmacao, "cedo": CFG.get("terminar_cedo", True), "espera": espera}
+    regras = {"correcoes": CFG.get("correcoes_de_fala"), "atalhos": captura.como_atalhos(CFG), "sim_nao": confirmacao, "cedo": CFG.get("terminar_cedo", True), "espera": espera}
     r = voz.ouvir(ler, CFG.get("segundos_silencio_fim_da_fala", 0.6), pre, regras)
     if not isinstance(r, list): return r
     sem, com = r[0], tira_wake(r[1])  # fica com a versão que a regra entende; empate: a sem áudio de antes
@@ -378,6 +378,13 @@ def executar(acao, args, quieto=False):
         if not _valido(): return "interrompido"
         if r: CONTEXTO["cartao"] = ("busca", dict(pesquisa.CARTAO)); falar(r); return r
         if acoes.em_jogo(): cerebro.OFERTA.update(busca=q, quando=time.time()); falar("Não achei isso por trás. Quer que eu abra no navegador?"); return ""
+    if acao == "atalho" and args.get("clipe") and not quieto:  # clipe, marcador e gravação: a ilha do app mostra o que está acontecendo
+        CONTEXTO.update(acao=acao, args=args)
+        if VIGIA_CLIPE[0]: VIGIA_CLIPE[0].fez(args["clipe"], da_voz=True)
+        r = acoes.atalho(args.get("teclas", ""), args.get("nome", ""))
+        if r: falar(r)
+        elif not VIGIA_CLIPE[0] and ilha: ilha.resposta({"clipar": "Clipado", "marcar": "Marquei", "gravar": "Gravando", "parar": "Parei de gravar"}[args["clipe"]], "gravar")
+        return r
     if acao == "gasto": g = cerebro.gasto(); r = f"Hoje foram {g['chamadas']} chamadas e {g['tokens']} tokens."
     elif acao not in acoes.FUNCOES: r = f"ação desconhecida: {acao}"
     else:
@@ -476,8 +483,10 @@ def _papo():
 def atender(frase, papo=False):
     PEDIDO_TEXTO[0] = frase; diario.pedido()
     CONTEXTO.pop("cartao", None); CONTEXTO.pop("tempo", None); CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
-    at = comandos.atalho_de_voz(frase, CFG.get("atalhos_voz"), acoes.em_jogo())  # atalho cadastrado vem antes de tudo: tem que ser instantâneo (clipe)
+    at = comandos.atalho_de_voz(frase, captura.como_atalhos(CFG), acoes.em_jogo())  # atalho cadastrado e clipe vêm antes de tudo: têm que ser instantâneos
     if at: executar(*at); return
+    falta = captura.falta_tecla(CFG, clipe.acao(norm(frase), acoes.em_jogo()))  # "clipa isso" com um app que não tem (ou não cadastrou) essa tecla
+    if falta: falar(falta); return
     busca = cerebro.resposta_da_oferta(frase)  # "Quer que eu pesquise no Google?" -> "sim, quero": pesquisa de verdade
     if busca: executar("pesquisar", {"texto": busca, "onde": "google"}); return
     if busca is False: falar("Beleza."); return
@@ -647,6 +656,7 @@ def reiniciar_jarvis():
     sys.exit(0)
 
 _versao, _visto = None, 0.0
+VIGIA_CLIPE = [None]  # captura.Vigia: mostra na ilha o que o app de clipe favorito está fazendo
 ILHA_VIVA = [None]  # a ilha de verdade (sem o _Telas): opções dela mudam na hora
 
 def _aplica_ilha(attr, valor):
@@ -657,7 +667,7 @@ def _aplica_ilha(attr, valor):
 # o Jarvis lê estas da CFG a cada uso; as que têm função ainda avisam quem guardou o valor na abertura.
 AO_VIVO = {
     "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None,
-    "outra_ia": None, "leituras_temp": None, "nome_usuario": None,
+    "outra_ia": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None,
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
     "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),
@@ -752,11 +762,10 @@ def main():
     codigo_mudou()  # marca a versão do código que está rodando
     if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start(); threading.Thread(target=vigia_placa, daemon=True, name="vigia-placa").start()
     n_apps = acoes.iniciar(CFG, falar) if not CALIBRAR else 0  # calibrar não precisa da lista de programas
-    if n_apps and not CFG.get("atalhos_voz") and not CFG.get("atalhos_preset"):  # 1ª vez: "clipa" e "grava" já prontos pro app de clipe instalado
+    if n_apps and (novo := captura.migra(CFG, list(acoes.APPS))):  # 1ª vez: o app de clipe favorito e as teclas (as que a pessoa já usava, ou as do próprio app)
         global _versao, _visto
-        nome, lista = acoes.atalhos_de_clipe(); caminhos.salvar_config(atalhos_voz=lista, atalhos_preset=nome); CFG["atalhos_voz"], CFG["atalhos_preset"] = lista, nome
-        _versao, _visto = None, 0; codigo_mudou()  # a config mudou por nós: não reiniciar por isso
-        print(f"[atalhos] deixei prontos os atalhos do {nome}: " + ", ".join(f"{a['frase'].split('|')[0]} = {a['teclas']}" for a in lista))
+        caminhos.salvar_config(**novo); CFG.update(novo); _versao, _visto = None, 0; codigo_mudou()  # a config mudou por nós: não reiniciar por isso
+        print(f"[clipe] favorito: {captura.APPS[novo['clipe_app']]['nome']} | " + ", ".join(f"{a} = {t or 'falta'}" for a, t in captura.teclas(CFG).items()))
     global nucleo
     if not CALIBRAR:
         from nucleo import Nucleo
@@ -768,9 +777,10 @@ def main():
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
         musica = CFG.get("ilha_musica", False)
         ilha = Ilha(em_jogo=acoes.em_jogo, mostrar_em_jogo=CFG.get("ilha_em_jogo", False), info_musica=acoes.musica_info if musica else None, musica_sempre=musica, tamanho=CFG.get("tamanho_ilha", "normal"), tema=CFG.get("tema_ilha", "escuro"),
-                    logos=acoes.logo, medidor=acoes.medidor_do_spotify, info_som=info_som, contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None))
+                    logos=acoes.logo, medidor=acoes.medidor_do_spotify, info_som=info_som, contagem=lambda: spike.estado() or (relogio.contagem() if CFG.get("contagem_na_ilha", True) else None) or (VIGIA_CLIPE[0].contagem() if VIGIA_CLIPE[0] else None))
         spike.COBERTA[0] = lambda i=ilha: i.visivel  # a ilha aberta no topo tapa o ícone da spike: aí ele lê a janela do jogo
         ILHA_VIVA[0] = ilha
+        if not TEXTO: VIGIA_CLIPE[0] = captura.Vigia(CFG, ilha, acoes.vks, lambda: diario.nome_app(acoes.exe_da_frente()) if acoes.em_jogo() else "", acoes.logo_do_clipe).comeca()
     if nucleo: ilha = _Telas(ilha, nucleo)  # a ilha (se ligada) e o núcleo recebem os mesmos avisos
     if CFG.get("icone_bandeja", True) and not CALIBRAR and not TEXTO:  # o ícone do Jarvis perto do relógio
         try:

@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 2.2.3
+- Clipes: aba nova no launcher pra escolher o seu programa favorito (Medal, NVIDIA, AMD, Xbox ou Steam). As teclas que você já usava foram pra lá sozinhas.
+- A ilha ganha a cara do favorito quando você clipa, marca ou grava, por voz ou pela tecla, até no meio do jogo. "Clipe salvo" só aparece quando o vídeo existe na pasta; se não salvar, ela avisa. Gravando, fica só um pontinho com o tempo.
+- As falas de clipe são fixas e o launcher mostra todas: 213 jeitos. Só a tecla é sua pra mudar, e no Medal ele confere se bate com a de lá.
+- Botão que abre os atalhos dentro do programa, e uma chave pra desligar os atalhos dos outros (NVIDIA, AMD e Xbox), guardando como estava pra devolver.
+- Corrigido: "me lembra de... faz um lembrete aí pra mim, eu quero pegar as meias" guardava a frase toda como recado. Agora fica só "pegar as meias", e os lembretes já marcados se arrumam sozinhos.
+
 ## 2.2.2
 - Clipe, gravação e marcador entendem pelo sentido, não mais por uma lista curta: "salva essa jogada", "faz um clipe dos últimos 30 segundos", "essa merece clipe", "encerra a gravação", "coloca um marcador aqui". São 229 jeitos testados. A tecla continua sendo a que você cadastrou.
 - "Novo clipe" e parecidos iam pra IA, que respondia que ia tocar um clipe. Agora clipam.

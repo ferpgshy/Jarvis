@@ -62,3 +62,4 @@
 h2{line-height:1.14}.sec-sub{margin-top:12px}
 .vitrine.emjogo{background:radial-gradient(40% 45% at 50% 62%,#ff9d4d4d,transparent 70%),linear-gradient(180deg,#2b1a14 0%,#5a2d1c 50%,#1a0f0b 50.5%,#3a2418 100%)}
 .vitrine.emjogo::before,.vitrine.emjogo::after{content:"";position:absolute;left:50%;top:62%;background:#7fff9a}.vitrine.emjogo::before{width:2px;height:20px;margin:-10px 0 0 -1px}.vitrine.emjogo::after{width:20px;height:2px;margin:-1px 0 0 -10px}
+.clipes-img{display:block;border-radius:22px;overflow:hidden;border:1px solid #ffffff14;background:#2b343b;cursor:zoom-in}.clipes-img img{display:block;width:100%;height:auto}

@@ -65,20 +65,21 @@ def jogos_da_loja():
                 if m: r.append((nome, f"steam://rungameid/{m.group(1)}"))
     return r
 
-# ---------- atalhos de clipe prontos ----------
-# Teclas de FÁBRICA de cada app (pesquisado em dez/2026): Medal F8 / Alt+F7 (suporte do Medal); NVIDIA Alt+F10 / Alt+F9;
-# AMD Ctrl+Shift+S (gravar não tem consenso, fica de fora); Xbox Game Bar Win+Alt+G / Win+Alt+R (suporte da Microsoft).
-# Print fica de fora de propósito: o "tira print" do próprio Jarvis já funciona em qualquer PC.
-CLIPE = [("medal", "Medal", [("clipa|clipe|salva o clipe|clipa isso", "f8"), ("grava|começa a gravar|para de gravar", "alt+f7")]),
-         ("nvidia app|geforce experience", "NVIDIA", [("clipa|clipe|clipa isso|salva o clipe|salva o replay", "alt+f10"), ("grava|começa a gravar|para de gravar", "alt+f9")]),
-         ("amd software|radeon software", "AMD", [("clipa|clipe|clipa isso|salva o clipe|salva o replay", "ctrl+shift+s")]),
-         ("", "Xbox Game Bar", [("clipa|clipe|clipa isso|salva o clipe|grava isso", "win+alt+g"), ("grava|começa a gravar|para de gravar", "win+alt+r")])]
-
-def atalhos_de_clipe():
-    """(nome do app, atalhos) do app de clipe instalado, na ordem: Medal, NVIDIA, AMD; sem nenhum, o Xbox Game Bar (vem no Windows)."""
-    for chave, nome, lista in CLIPE:
-        if not chave or any(k in n for k in chave.split("|") for n in APPS): return nome, [{"frase": f, "teclas": t} for f, t in lista]
-
+# ---------- app de clipe ----------
+# Print fica de fora de propósito: o "tira print" do próprio Jarvis já funciona em qualquer PC. Apps, teclas e falas: captura.py e clipe.py.
+def logo_do_clipe(app):
+    """Ícone de verdade do app de clipe, pro cartão da ilha."""
+    import captura, icones
+    if ("clipe", app) not in _LOGOS:
+        nomes = captura.APPS[app]["menu"] or ("game bar", "xbox game bar")
+        try: alvo = next((i for n, i in APPS.values() if norm(n).startswith(nomes)), None); _LOGOS["clipe", app] = icones.do_app(alvo, 64) if alvo else None
+        except Exception as e: print("[ilha] logo:", repr(e)); _LOGOS["clipe", app] = None
+    return _LOGOS["clipe", app]
+def exe_da_frente():
+    """O .exe da janela da frente ("" se não der pra ver)."""
+    pid = wintypes.DWORD(); u32.GetWindowThreadProcessId(u32.GetForegroundWindow(), ctypes.byref(pid))
+    try: return psutil.Process(pid.value).name()
+    except psutil.Error: return ""
 # ---------- janelas ----------
 def janelas():
     out = []
@@ -499,14 +500,18 @@ def _manda_tecla(v, solta):
     f = (2 if solta else 0) | (1 if v in {91, 92, 37, 38, 39, 40, 45, 46, 36, 35, 33, 34} else 0) | (8 if sc else 0)  # 8 = KEYEVENTF_SCANCODE
     e = IN(1, KI(0 if sc else v, sc, f, 0, 0)); u32.SendInput(1, ctypes.byref(e), ctypes.sizeof(IN))
 
+def vks(teclas):
+    """Códigos do Windows de "alt+f8". [] se tiver tecla que não conheço."""
+    v = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()]; return [] if None in v else v
+
 def atalho(teclas, nome=""):
     """Atalho de voz que a PRÓPRIA pessoa cadastrou no launcher (ex.: "clipa" = Alt+F8 do Medal).
     Funciona em jogo (é pra isso que serve: clipe). Quem não quiser desliga "Funcionar durante jogos" no launcher.
     O que a IA pedir pra apertar continua bloqueado em jogo (função tecla), porque não foi a pessoa quem cadastrou."""
     if em_jogo() and not CFG.get("atalhos_em_jogo", True):
         return "Tem jogo na tela e os atalhos em jogo estão desligados no launcher."
-    vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()]
-    if not vk or None in vk: return f"Não conheço a tecla do atalho {nome or teclas}."
+    vk = vks(teclas)
+    if not vk: return f"Não conheço a tecla do atalho {nome or teclas}."
     for v in vk: _manda_tecla(v, False); time.sleep(0.03)
     time.sleep(0.15)  # segura 150 ms: app de clipe que confere o teclado de tempos em tempos perde toque rápido (o Medal só grava longo com 1 s)
     for v in reversed(vk): _manda_tecla(v, True); time.sleep(0.03)

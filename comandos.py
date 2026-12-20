@@ -372,14 +372,16 @@ def atalho_de_voz(texto, atalhos, jogo=False):
     for a in atalhos or []:
         for f in str(a.get("frase", "")).split("|"):
             f = norm(f).strip()
-            if f and any(v == f or (len(f) >= 4 and "felipe" not in v and fuzz.ratio(v, f) >= 88) for v in variantes): return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
+            if f and any(v == f or (len(f) >= 4 and "felipe" not in v and fuzz.ratio(v, f) >= 88) for v in variantes):
+                if a.get("clipe"): return ("atalho", {"teclas": a["teclas"], "nome": f, "clipe": "parar" if re.match(r"(?:par|encerr|termin)", f) else a["clipe"]})
+                return ("atalho", {"teclas": a.get("teclas", ""), "nome": f})
     if not atalhos: return None
     import clipe  # as dezenas de outros jeitos de pedir: "salva essa jogada", "faz um clipe dos últimos 30 segundos", "encerra a gravação"
     acao = clipe.acao(t, jogo)
     if not acao: return None
     alvo = "gravar" if acao == "parar" else acao  # nos apps de captura, a mesma tecla começa e para
     a = next((a for a in atalhos if a.get("teclas") and clipe.classe_do_atalho(norm(str(a.get("frase", "")))) == alvo), None)
-    return ("atalho", {"teclas": a["teclas"], "nome": clipe.NOME[acao]}) if a else None
+    return ("atalho", {"teclas": a["teclas"], "nome": clipe.NOME[acao], **({"clipe": acao} if a.get("clipe") else {})}) if a else None
 
 _CONVERSA = r"(?:mas|e|ele|ela|eles|elas|a gente|nos|tipo|entao|ai|pois|porque|pq|sei la|nossa|caramba|caraca|cara|mano|kkk+|ha(?:ha)+|rs+|ne|ta|tá|vai|vamo|bora|aquele|aquela|isso|esse|essa|eu (?!quero|queria|preciso|gostaria))\b"
 def fragmento(texto):
