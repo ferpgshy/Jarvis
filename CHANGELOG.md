@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.2.6
+- Quando ele pergunta, agora ele escuta: depois de "Não entendi. Fala de novo?" (ou "Abrir o quê?") o microfone abre na hora, com um bip, sem precisar de "Ei Jarvis". Se não entender duas vezes seguidas, ele para de insistir.
+- Ar-condicionado: "aumente o ar", "deixa mais gelado", "sobe dois graus", "abaixa o vento" e dezenas de outros jeitos. Logo depois de mexer nele, "mais frio" ou "tá muito calor" já bastam.
+- Corrigido: "suba o volume" abaixava o volume.
+
 ## 2.2.5
 - "Bom dia, Jarvis" (ou boa tarde, boa noite, "papai chegou", "me atualiza"): ele responde com o resumo do dia. Hora, data e feriado, o clima da sua cidade, seus alarmes e lembretes, o dólar e como está o PC. Só dado de verdade: o que não responder a tempo fica de fora.
 - "Boa noite" não desliga mais o Jarvis: ele conta como vai ser amanhã. Pra fechar ele, "vai dormir" ou "tchau".

@@ -29,6 +29,51 @@ def _hora_do_dia(t):
     if m.group(3) in ("tarde", "noite") and h < 12: h += 12
     return h * 60 + mi
 
+_SOBE, _DESCE = r"aument\w*|sob[ea]\w*|sub(?:a|ir|indo)|elev\w*|levant\w*|esquent\w*|aquec\w*", r"abaix\w*|baix(?:a|e|ar|ando)|diminu\w*|reduz\w*|desc[ea]\w*|esfri\w*|resfri\w*|gel[ae]r?|refresc\w*|refresqu\w*"
+_QUENTE, _FRIO = r"quent\w*|morn\w*|calor", r"fri[oa]\w*|gelad\w*|fresc[oa]\w*|fresqu\w*"
+_NEUTRO = r"deix\w*|coloc\w*|coloqu\w*|bot[ae]\w*|poe|por|ponh\w*|mud[ae]\w*|faz|faca|fazer|ajust\w*|regul\w*|troc\w*|troqu\w*"
+_ENCHE_AR = (r"o|a|do|da|no|na|de|em|um|uma|pouco|pouquinho|tantinho|tiquinho|bocado|ainda|bem|bastante|so|favor|pra|pro|para|mim|gente|ai|agora|ja|quero|queria|quer|pode|poderia|consegue|da pra|voce|vc|esse|este|meu|nosso|jarvis|que|"
+             r"fique|ficar|fica|temperatura|ar|condicionado|arcondicionado|graus?|ele|aqui|daqui|entao|ne|ta|e")
+_VENTO = r"vento|ventilacao|velocidade|forca|ventilador|ventinho"
+def ar_sobe_desce(t):
+    """"aumente o ar-condicionado", "deixa o ar mais frio", "sobe dois graus", "aumenta o vento do ar" -> ("ar", {...}) ou None.
+    Confere palavra por palavra: com qualquer uma que não seja disso ("aumenta o som do ar livre"), não é com o ar."""
+    ps = re.sub(r"\s*-\s*", " ", t).split(); v = q = adj = 0; num = None; vento = neutro = forca = False
+    if not ps or len(ps) > 14 or re.search(r"\b(?:no|pro|pra|para|em) (?:gel|resfri|esfri|esquent|aquec)\w*(?: |$)(?!.*\bar\b)", t): return None  # "o ar no gelar" é o modo
+    for p in ps:
+        if re.fullmatch(_SOBE, p): v = v or 1
+        elif re.fullmatch(_DESCE, p): v = v or -1
+        elif p == "mais": q = 1
+        elif p == "menos": q = -1
+        elif re.fullmatch(_QUENTE, p): adj = 1
+        elif re.fullmatch(_FRIO, p): adj = -1
+        elif re.fullmatch(r"fort\w*", p): forca, adj = True, 1
+        elif re.fullmatch(r"frac[oa]\w*|fraqu\w*", p): forca, adj = True, -1
+        elif re.fullmatch(_VENTO, p): vento = True
+        elif re.fullmatch(_NEUTRO, p): neutro = True
+        elif p not in ("um", "uma") and numero(p) is not None and num is None: num = numero(p)
+        elif not re.fullmatch(_ENCHE_AR, p): return None
+    grau = re.search(r"\bgraus?\b", t); no_ar = re.search(r"\b(?:ar|arcondicionado)\b", t)
+    if not (no_ar or grau or (v and "temperatura" in ps)): return None
+    if vento or forca:
+        if re.search(r"^(?!baix)\S+ .*\bbaix\w*", t): return None  # "vento do ar baixo" é o nível, não "mais baixo"
+        if not no_ar or not (v or (adj and (q or neutro or forca))) or num is not None: return None
+        d = v or adj * (q or 1); return ("ar", {"cmd": "vento_mais" if d > 0 else "vento_menos"})
+    if adj: d = v * adj if v and not re.search(r"\b(?:esquent|esfri|resfri|gel[ae]|aquec)", t) else adj * q if q else 0  # "aumenta o frio", "mais quente", "menos gelado"
+    elif v: d = -v if q < 0 and re.search(r"\b(?:esquent|esfri|resfri|gel[ae]|aquec)", t) else v  # "esfria menos"
+    else: d = q if grau else 0  # "mais dois graus no ar"
+    if not d: return None
+    if num is not None and num >= 10: return ("ar", {"cmd": "temp", "valor": num}) if num <= 35 and re.search(r"\b(?:em|pra|para|ate|a|no)\s+\S+(?:\s*graus?)?$", t) else None  # "aumenta o ar pra 25"
+    if num is not None and (num < 1 or num != int(num)): return None
+    return ("ar", {"cmd": "mais" if d > 0 else "menos", **({"valor": int(num)} if num and num > 1 else {})})
+
+def verbo_base(t):
+    """Primeira palavra no jeito que as regras usam: "aumente", "pode aumentar" -> "aumenta"; "suba" -> "sobe" ("suba o volume" abaixava)."""
+    t = re.sub(r"^(?:(?:voce |vc )?(?:pode|poderia|consegue|da pra|tem como|quero|queria)(?: (?:voce|vc|que voce))? )(?=(?:aument|abaix|baix|diminu|sub|reduz|esquent|esfri|gel)\w*\b)", "", t)
+    for rx, b in ((r"aument(?:e|em|ar|ando)", "aumenta"), (r"abaix(?:e|em|ar|ando)", "abaixa"), (r"diminu(?:a|am|ir|indo|e)", "diminui"), (r"sub(?:a|am|ir|indo)", "sobe"), (r"reduz(?:a|am|ir|indo)?", "diminui"), (r"esquent(?:e|ar)", "esquenta"), (r"esfri(?:e|ar)", "esfria"), (r"gel(?:e|ar)", "gela")):
+        t = re.sub(rf"^{rx}\b", b, t)
+    return t
+
 def _ar(t, seg):
     """Comandos do ar que valem com qualquer verbo e ordem: basta a frase falar do ar (ou de algo que só o ar tem, como a aleta)."""
     fala_ar = re.search(r"\bar\s*-?\s*condicionado\b|\b(?:d|n|pr|pel)[oa] ar\b|\bo ar\b|^ar\b", t)
@@ -155,7 +200,9 @@ def um(t):
     r = resumo_dia.regra(t)  # "bom dia, Jarvis": o resumo do dia
     if r: return r
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
-    t = ouviu_errado(t)
+    t = verbo_base(ouviu_errado(t))
+    r = ar_sobe_desce(t)
+    if r: return r
     r = discord_local.regra(t)  # antes da reunião: "desliga a call" criava um Meet
     if r: return r
     if _pede_reuniao(t): return ("reuniao", {})  # Meet novo + link copiado (marcar com data e hora é outra coisa: vai pra IA)

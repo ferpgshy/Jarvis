@@ -184,8 +184,10 @@ def _mostra_cartao(cartao, t=""):
     ilha.cartao(cartao[0], **cartao[1]); CONTEXTO["tempo"] = 7
     if nucleo and t: nucleo.resposta(t)
 
+PERGUNTOU = [""]  # a última fala foi uma pergunta que ninguém respondeu ainda: o microfone tem que abrir
 def falar(t):
     if not t or not _valido(): return  # pedido interrompido: a resposta dele não é falada
+    PERGUNTOU[0] = t if re.search(r"\?\s*$|Fala o nome\.$", t) else ""
     print("Jarvis:", t)
     if not t.startswith(("O que está copiado é:", "Antes você copiou:")): transferencia.ULTIMA_FALA[0] = t  # "copia o que você falou"
     if ilha:
@@ -198,7 +200,7 @@ def falar(t):
             ilha.resposta(texto_da_ilha(t, d.get("grande")), d.get("icone"), d.get("img"), d.get("grande"), d.get("capa", False))
     if TEXTO: return
     import sounddevice as sd
-    import re, numpy as np
+    import numpy as np
     with trava:  # gera a frase seguinte enquanto a atual toca: a fala começa logo, sem esperar o texto todo
         frases = [f for f in re.split(r"(?<=[.!?…])\s+", t.strip()) if f] or [t]
         prox = voz.audio(frases[0]); FALANDO.set()
@@ -376,7 +378,7 @@ def perguntar(pergunta):
         if not TEXTO: esvaziar(); muta_call(True); bip()
         try: r = escutar(confirmacao=True) or ""
         finally: muta_call(False)  # a call não ouve o "sim"/"não"
-    finally: CONFIRMANDO.clear()
+    finally: CONFIRMANDO.clear(); PERGUNTOU[0] = ""
     print("Você:", r); return r
 
 def confirmar(pergunta):
@@ -545,9 +547,38 @@ def _papo():
         if encerra_papo(f): cerebro.esquece(); falar(nome_usuario.na_frase("Falou! Qualquer coisa, me chama.", nome_usuario.vez(CFG))); break  # encerrou: a próxima conversa começa do zero
         if interpretar(f, CFG["correcoes_de_fala"]): atender(f, papo=True); break  # pediu um comando: faz e sai do papo
         atender(f, papo=True)
+    PERGUNTOU[0] = ""  # o papo já ficou ouvindo
     if ilha: ilha.ocioso(2)
 
+def _ouve_resposta():
+    """Ele acabou de perguntar: abre o microfone na hora, sem "Ei Jarvis". "" se ficou quieto ou se a voz não é do dono."""
+    import numpy as np
+    while FALANDO.is_set(): time.sleep(0.05)
+    CONFIRMANDO.set(); audio = []
+    try:
+        esvaziar(); muta_call(True); bip()
+        if ilha: ilha.ouvindo()
+        try: f = escutar(espera=CFG.get("papo_segundos", 7), grava=audio)
+        finally: muta_call(False)
+    finally: CONFIRMANDO.clear()
+    if not f: print("[resposta] fiquei ouvindo e não veio nada"); return ""
+    loc = LOCUTOR[0]
+    if loc is not None and audio and (p := loc.parecido(np.concatenate(audio[-40:]).astype(np.float32) / 32768)) < loc.limite: print(f"[resposta] não era a sua voz (parece {p:.2f}): ignorei"); return ""
+    print("Você:", f); return f
+
+TENTATIVA = [0]  # quantas vezes seguidas ele já pediu pra repetir
 def atender(frase, papo=False):
+    """Atende e, se ele terminou com uma pergunta ("Fala de novo?", "Abrir o quê?"), já fica ouvindo a resposta."""
+    TENTATIVA[0] = 0; PERGUNTOU[0] = ""
+    _atende(frase, papo)
+    while not papo and not TEXTO and PERGUNTOU[0] and TENTATIVA[0] < 3 and _valido() and not SAIR.is_set():
+        q, PERGUNTOU[0] = PERGUNTOU[0], ""; TENTATIVA[0] += 1; f = _ouve_resposta()
+        if not f or not _valido(): return
+        if encerra_papo(f) and cerebro.OFERTA.get("busca") is None: falar("Beleza."); return
+        if q.startswith("Abrir o quê") and not interpretar(f, CFG["correcoes_de_fala"]): f = "abre " + f
+        _atende(f, papo)
+
+def _atende(frase, papo=False):
     PEDIDO_TEXTO[0] = frase; diario.pedido()
     CONTEXTO.pop("cartao", None); CONTEXTO.pop("tempo", None); CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, captura.como_atalhos(CFG), acoes.em_jogo())  # atalho cadastrado e clipe vêm antes de tudo: têm que ser instantâneos
@@ -567,7 +598,7 @@ def atender(frase, papo=False):
         m = re.search(r"(?i)\bjarvis\b[\s,.!]*(?!.*\bjarvis\b)(.+)$", frase)
         if m and m.group(1).strip(): cmds = interpretar(m.group(1), CFG["correcoes_de_fala"])
     cmds = _continua(frase, cmds)  # "aumenta mais" logo depois de "aumenta o Spotify": continua no Spotify
-    if cmds == []: telemetria.nao_entendi(frase); falar("Não entendi."); return
+    if cmds == []: telemetria.nao_entendi(frase); falar("Não entendi. Fala de novo?" if TENTATIVA[0] < 2 else "Não peguei. Me chama de novo quando quiser."); return
     if cmds:
         for a, g in cmds:
             executar(a, g)
@@ -575,7 +606,7 @@ def atender(frase, papo=False):
         return
     if not papo and encerra_papo(frase): falar(nome_usuario.na_frase("Falou!", nome_usuario.vez(CFG))); return  # "valeu", "nada", "beleza" fora do papo: não é pergunta pra IA
     if not papo and comandos.fragmento(frase):  # "meu Deus.", "seis vezes.", "Fiz. Cal": pedaço solto, a IA inventava assunto
-        print("[ignorei] pedaço de frase sem pedido"); falar("Não entendi. Fala de novo?"); return
+        print("[ignorei] pedaço de frase sem pedido"); falar("Não entendi. Fala de novo?" if TENTATIVA[0] < 2 else "Não peguei. Me chama de novo quando quiser."); return
     if not comandos.parece_pedido(frase):  # conversa com outra pessoa que acordou ele: fica quieto em vez de a IA inventar resposta
         print("[ignorei] não parece um pedido pra mim"); ilha and ilha.resposta("Não era comigo?", "x"); return
     if CFG.get("cerebro") not in ("local", "claude") or cerebro.VERBO_ACAO.match(comandos.norm(frase)): telemetria.nao_entendi(frase)  # nenhuma regra serviu a um pedido de ação (ou não tem cérebro pra tentar)
@@ -611,6 +642,10 @@ def _continua(frase, cmds):
     u = ULTIMO_AJUSTE
     if not u["acao"] or time.time() - u["quando"] > 90: return cmds
     t = comandos.tira_enrolacao(norm(frase))
+    if u["acao"] == "ar" and (cmds is None or cmds and cmds[0][0] == "clima"):  # acabou de mexer no ar: "mais frio", "gela mais", "tá muito calor"
+        m = re.fullmatch(r"(?:ainda )?(?:ta|esta|to|estou|ficou|continua)(?: com)?(?: muito| meio| bem| ainda| um pouco)*(?: (fri\w+|gelad\w+)| (quente|calor))(?: demais| aqui| ainda)*", t)
+        r = ("ar", {"cmd": "mais" if m.group(1) else "menos"}) if m else comandos.ar_sobe_desce("o ar " + comandos.verbo_base(t)) if cmds is None else None
+        if r: return [r]
     m = re.fullmatch(r"(?:(aument\w*|sob\w*|mais alto|abaix\w*|diminu\w*|baix\w*|mais baixo)\s*)?(?:(?:o |a )?(?:volume|som))?\s*(mais|menos|um pouco|um pouco mais|mais um pouco|um pouquinho|de novo|outra vez|ainda mais|mais ainda)?(?: (?:o |a )?(?:volume|som))?", t)
     if not m or not (m.group(1) or m.group(2)) or (m.group(1) is None and m.group(2) is None): return cmds
     verbo, quanto = m.group(1) or "", m.group(2) or ""
@@ -619,7 +654,7 @@ def _continua(frase, cmds):
     if not verbo and quanto in ("de novo", "outra vez"):  # repete o último no mesmo sentido
         sobe = (u["args"].get("delta") or 1) > 0 if u["acao"] == "volume" else u["args"].get("cmd") != "menos"
     if u["acao"] == "volume": return [("volume", {"delta": 10 if sobe else -10, "app": u["args"].get("app")})]
-    if u["acao"] == "ar" and u["args"].get("cmd") in ("temp", "mais", "menos"): return [("ar", {"cmd": "mais" if sobe else "menos"})]
+    if u["acao"] == "ar" and u["args"].get("cmd") in ("temp", "mais", "menos", "ligar", "modo"): return [("ar", {"cmd": "mais" if sobe else "menos"})]
     return cmds
 
 # ---------- placa de vídeo: jogo abriu, o Jarvis sai dela na hora ----------

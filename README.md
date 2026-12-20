@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`C5DB0DFD9B40CD3F9667F8D4ED6F268BD5F2383293A581C1C3449CE9138B3CAC` (versão 2.2.5)<!--/sha-->
+<!--sha-->`1F4F191465F1A36B265609110097E3FA22FABC8BEFF24580AF1F706DEE1E0346` (versão 2.2.6)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -41,7 +41,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.
 - **Clipes**: escolha o programa favorito (Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam) na aba Clipes. "Clipa isso", "salva essa jogada", "marca esse momento", "começa a gravar", "encerra a gravação" e mais de 200 outros jeitos apertam a tecla dele, até em jogo, e a ilha mostra o que aconteceu com a cara do programa (pela tecla do teclado também). "Clipe salvo" só aparece com o vídeo na pasta. A tecla você marca apertando; dá pra abrir os atalhos do programa e desligar os dos outros (ele guarda como estava e devolve).
 - **Atalhos de voz**: cadastre uma frase e uma tecla suas, e ele aperta pra você, até em jogo.
-- **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "modo frio" ([passo a passo com prints](https://ei-jarvis.vercel.app/#ar)).
+- **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "deixa mais gelado", "sobe dois graus", "modo frio" ([passo a passo com prints](https://ei-jarvis.vercel.app/#ar)).
 - **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone e limite de chamadas de IA. Muda na hora. A cidade do clima ele acha sozinho pela internet (aproximada, sem GPS) e troca se você mudar de lugar.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 
@@ -58,6 +58,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 
 ## Dicas
 
+- **Ele pergunta, ele escuta:** se ele não entender, pede pra você repetir e já fica ouvindo, sem "Ei Jarvis" de novo. Depois de duas tentativas, para de insistir.
 - **Interromper:** chame "Ei Jarvis" enquanto ele pensa ou fala e ele corta na hora pra te ouvir. "Esquece", "para de falar", "chega" e "cancela" param o que ele estiver fazendo.
 - **Reunião:** "cria uma reunião" abre um Meet novo e deixa o link copiado (Ctrl+V cola).
 - **Contas:** "quanto é 32 vezes 1500", "15% de 200", "seno de 30" respondem na hora. Conta mais difícil (equação, derivada, integral, limite, juros) vai pra IA, que monta a expressão; quem calcula é o Jarvis, sem chute.

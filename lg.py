@@ -114,6 +114,12 @@ def controle(cmd, valor=None):
             if ok is None or (isinstance(ok, list) and valor not in ok): return f"O seu ar não tem ventilação {VENTOS.get(valor, valor.lower())}."
             liguei = _liga_se_desligado(dev)
             _manda(dev, {"airFlow": {chave: valor}}); return ("Liguei o ar com ventilação " if liguei else "Ventilação ") + f"{VENTOS.get(valor, valor.lower())}."
+        if cmd in ("vento_mais", "vento_menos"):
+            ok = _aceita(dev, "airFlow", "windStrength"); ordem = [x for x in ("LOW", "MID", "HIGH") if not isinstance(ok, list) or x in ok]
+            if ok is None or len(ordem) < 2: return "O seu ar não deixa mexer na ventilação."
+            liguei = _liga_se_desligado(dev); tem = (estado(dev).get("airFlow") or {}).get("windStrength"); i = ordem.index(tem) if tem in ordem else len(ordem) // 2; j = i + (1 if cmd == "vento_mais" else -1)
+            if not 0 <= j < len(ordem): return f"A ventilação já está {'no máximo' if j > 0 else 'no mínimo'}."
+            _manda(dev, {"airFlow": {"windStrength": ordem[j]}}); return ("Liguei o ar com ventilação " if liguei else "Ventilação ") + f"{VENTOS.get(ordem[j], ordem[j].lower())}."
         if cmd == "vento_nivel":
             ok = _aceita(dev, "airFlow", "windStep")
             if not isinstance(ok, dict): return "O seu ar não tem níveis de ventilação."
@@ -155,7 +161,7 @@ def controle(cmd, valor=None):
             if not ligado: return "O ar está desligado." + (f" O ambiente está em {t['currentTemperature']:.0f} graus." if t.get("currentTemperature") else "")
             return f"O ar está ligado no modo {MODOS.get(modo, 'atual')}" + (f", em {alvo:.0f} graus" if modo != "FAN" and alvo else "") + (f", e o ambiente está em {t['currentTemperature']:.0f}." if t.get("currentTemperature") else ".")
         if cmd in ("temp", "mais", "menos"):
-            novo = float(valor) if cmd == "temp" else float(round((alvo or 23) + (1 if cmd == "mais" else -1)))
+            novo = float(valor) if cmd == "temp" else float(round((alvo or 23) + (1 if cmd == "mais" else -1) * int(valor or 1)))
             novo = int(novo) if novo == int(novo) else round(novo * 2) / 2  # o ar aceita meio grau
             minimo, maximo = int(t.get("minTargetTemperature") or 16), int(t.get("maxTargetTemperature") or 30)
             if not minimo <= novo <= maximo: return f"Essa temperatura não dá. O seu ar aceita de {minimo} a {maximo} graus."
