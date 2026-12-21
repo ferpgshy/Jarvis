@@ -65,6 +65,7 @@ def _dib(hdc, w, h):
     arr = np.ctypeslib.as_array(ctypes.cast(bits, ctypes.POINTER(ctypes.c_uint8)), shape=(h, w, 4))
     return hb, arr
 
+PULSO = [None]  # jarvis preenche: a ilha bate o ponto a cada volta (se parar, o vigia avisa que ela travou)
 PRESO = [None]  # jarvis preenche: avisa a telemetria que um cartão ficou preso
 
 class Ilha:
@@ -261,6 +262,7 @@ class Ilha:
     LIMITE = {"clipe": 20, "abrir": 25, "ouvindo": 180, "pensando": 150}; LIMITE_GERAL = 120  # s sem nenhuma novidade
     def _tique(s):
         agora = time.time()
+        if PULSO[0]: PULSO[0]()
         while not s.q.empty():
             ev, dado = s.q.get_nowait(); s.novidade = agora
             if ev == "ocioso":

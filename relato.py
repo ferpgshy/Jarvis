@@ -15,7 +15,7 @@ def _resto(t, m):
 def regra(t):
     """Texto já sem acento -> ("relato", {...}) ou None."""
     s = re.sub(r"\s+", " ", re.sub(r"[^\w\s%]", " ", t)).strip(); s = re.sub(r"^(?:(?:ei |ola |fala )?jarvis |(?:mano|cara|po|olha|entao|por favor) )+", "", s); s = re.sub(r"(?: (?:por favor|pfv|ai|aqui|agora|mano|cara|jarvis|rapidinho))+$", "", s) if not re.search(r"d[oe] jarvis$", s) else s
-    s = re.sub(r"^(?:(?:eu )?(?:quero|queria|preciso|gostaria de|vou|tenho que|posso|da pra|tem como|deixa eu)|(?:voce |vc )?(?:pode|poderia|consegue)|como (?:eu )?(?:faco pra|posso))(?: te| me)? (?=\w)", "", s)
+    s = re.sub(r"^(?:eu )?(?:quero|queria) que (?:voce|vc|tu) (?=\w)", "", s); s = re.sub(r"^(?:(?:eu )?(?:quero|queria|preciso|gostaria de|vou|tenho que|posso|da pra|tem como|deixa eu)|(?:voce |vc )?(?:pode|poderia|consegue)|como (?:eu )?(?:faco pra|posso))(?: te| me)? (?=\w)", "", s)
     if re.fullmatch(r"(?:(?:voce|vc|tu) (?:errou|entendeu errado|fez errado|nao entendeu(?: nada)?|nao fez nada|bugou)(?: de novo| tudo)?|nao (?:era|foi|e) (?:bem )?isso(?: que eu (?:pedi|falei|queria|disse))?|(?:isso|voce|vc|o jarvis) (?:ta|esta) (?:bugad[oa]|quebrad[oa]|com (?:bug|defeito|problema))|(?:que bug|bugou|deu bug|ta bugado|ta bugada)(?: aqui| de novo)?)", s):
         return ("relato", {"texto": "", "tipo": "errou"})
     m = re.match(rf"(?:avis|fal|diz|dig|cont|inform|mand|reclam|pec|ped)\w* (?:um recado |uma mensagem )?{CRIADOR}(?: (?:que|pra|para|dizendo que|falando que))?(?: |$)", s)

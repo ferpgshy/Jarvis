@@ -6,7 +6,7 @@ import hashlib, json, os, pathlib, platform, re, sys, threading, time, traceback
 
 URL = os.environ.get("JARVIS_TELEMETRIA_URL") or "https://ei-jarvis.vercel.app/api/telemetria"
 LIMITE_DIA = 30
-_E = {"ligada": False, "arq": None, "versao": "?", "fila": [], "vistos": set(), "thread": None}
+_E = {"ligada": False, "arq": None, "versao": "?", "fila": [], "vistos": set(), "thread": None, "frases": False}
 _T = threading.Lock()
 
 def _home():
@@ -78,9 +78,11 @@ def nao_entendi(frase):
     if len(t) < 3: return False
     return _poe({"tipo": "nao_entendi", "sig": assinatura("ne", re.sub(r"<numero>|\d+", "#", t)), "texto": t, "quando": int(time.time())})
 
-def sinal(nome, detalhe=""):
-    """Um problema que o próprio Jarvis percebeu (cartão preso, resposta lenta, RAM alta, ação que falhou). Só o tipo dele: nunca o que a pessoa pediu."""
-    d = limpa(detalhe, 160); return _poe({"tipo": "sinal", "sig": assinatura("sinal", nome, re.sub(r"\d+", "#", d)), "nome": limpa(nome, 40), "detalhe": d, "quando": int(time.time())})
+def sinal(nome, detalhe="", area="sinal", causa="", frase="", numeros=None):
+    """Um problema que o próprio Jarvis percebeu (cartão preso, resposta lenta, RAM alta, ação que falhou). Vai o tipo, a causa e os números.
+    A frase (de um pedido que ele entendeu errado) só vai se a pessoa também deixou isso (config "telemetria_frases"); senão nem a causa, que repete a frase."""
+    if frase and not _E["frases"]: frase = causa = ""
+    d = limpa(detalhe, 160); return _poe({"tipo": "sinal", "sig": assinatura("sinal", nome, re.sub(r"\d+", "#", d), frase.strip().lower() if area == "entendeu errado" else ""), "nome": limpa(nome, 60), "detalhe": d, "area": limpa(area, 24), "causa": limpa(causa, 400), "frase": limpa(re.sub(r"\s+", " ", frase).strip().lower(), 160), "numeros": {limpa(k, 40): limpa(v, 120) for k, v in list((numeros or {}).items())[:14]}, "quando": int(time.time())})
 
 def relato(texto, classe="problema", origem="voz", contexto="", post=None):
     """O que a pessoa contou e mandou enviar. Vai na hora e não depende do "Ajudar a melhorar": quem confirmou foi ela. True = chegou."""

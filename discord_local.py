@@ -320,7 +320,7 @@ def regra(t):
     t = conserta_call(re.sub(r"\s+", " ", re.sub(r"[^\w\s%]", " ", t)).strip()); disc = bool(re.search(r"\b(?:no|do|pelo|meu) discord\b", t))
     s = re.sub(r"\b(?:no|do|pelo|meu) discord\b|\b(?:por favor|pfv|mano|cara|parceiro|jarvis|rapidinho|agora|pra mim|para mim|entao)\b", " ", t)
     s = re.sub(r"\b(?:ai|la|aqui)\b(?! d[ao]\b)", " ", s); s = re.sub(r"\s+", " ", s).strip()
-    s = re.sub(r"^(?:(?:voce|vc|tu) )?(?:pode|consegue|poderia|eu quero|quero|queria|preciso) (?:que (?:voce|vc) )?(?=\w+(?:ar|er|ir)\b|me\b)", "", s)
+    s = re.sub(r"^(?:(?:voce|vc|tu) )?(?:pode|consegue|poderia|eu quero|quero|queria|preciso) (?:que (?:voce|vc) )?(?=\w+(?:ar|er|ir)\b|me\b|(?:coloqu|bot|deix|ponh)e?m?\b|coloque\b|ponha\b)", "", s)
     s = re.sub(r"^(?:me )?(?:diz|fala|conta|mostra|ve|olha) (?=quem|quant|se tem)", "", s)
     if re.search(r"\b(?:cri\w+|marc\w+|agend\w+|meet|reuniao|link|lembr\w*|toc\w+|pesquis\w*|of duty|me maybe)\b", s): return None
     fala = lambda cmd, **k: ("discord", {"cmd": cmd, **k}); temcall = re.search(rf"\b{CALL}\b", s)
@@ -336,6 +336,7 @@ def regra(t):
     if re.fullmatch(rf"me (?:mut\w*|silenci\w*|cal\w*){na}|(?:me )?(?:deix\w*|fic\w*) (?:mudo|mutad[oa]|no mudo|no mute){na}|me (?:coloc\w*|bot\w*|poe|ponh\w*) (?:no|em) mu(?:do|te){na}|(?:mut\w*|silenci\w*|fech\w*|deslig\w*|desativ\w*|cort\w*|trav\w*) {dono}{na}", s): return fala("mudo", valor=True)
     # sair
     if re.fullmatch(rf"(?:me |eu )?{_SAI}(?: me| eu)? (?:d[ao]|a|o|dess[ae]|dest[ae]|essa|esta)(?: minha| meu)? {CALL}(?: de voz)?", s): return fala("sair")
+    if re.fullmatch(rf"(?:deix|coloc|coloqu|bot|poe|ponh)\w* (?:a |minha )?{CALL} (?:no|em) mu(?:do|te)|(?:deix|coloc|coloqu|bot|poe|ponh)\w* (?:o )?(?:meu )?{MIC} (?:no|em) mu(?:do|te)", s): return fala("mudo", valor=True)  # "coloca a call no mudo" tentava entrar numa call chamada "no mudo"
     # entrar: "entra na call X (do servidor Y)"
     m = re.fullmatch(rf"(?:a gente )?(?:me |eu )?{_ENTRA}(?: me| eu| a gente)? (?:n[ao]|em|pr[ao]|para [ao]|para|de|a)(?: uma| minha| meu)? (?:{CALL}|(sala))(?: de voz)?(?: (.+))?", s)
     resto = None

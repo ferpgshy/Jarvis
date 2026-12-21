@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 2.3.7
+- O Jarvis percebe sozinho quando algo dá errado e, de quem autorizou, manda já com a causa: travou (e em que ponto), demorou (por culpa da IA, da ação, da voz ou do PC no limite), gastou memória, processador ou placa demais, fechou sozinho, microfone parou e instalação que falhou.
+- Ele também percebe quando entendeu errado (mandou pro Spotify o que não é música, pesquisou só um pedaço da pergunta, você precisou repetir). O texto desses pedidos só vai se você deixar: ele pergunta uma vez.
+- Launcher: com versão nova, o botão do canto vira "Atualizar agora". Antes continuava "Procurar atualização" mesmo já tendo achado.
+- "Pesquisa no Google me diz quanto custa X" pesquisa só a pergunta, e se ela vier cortada ele pede pra repetir. "Coloca a call no mudo" muta em vez de procurar uma call chamada "no mudo". "Bota a ilha embaixo" não toca mais uma música qualquer.
+- Site: abrir um tutorial pelo launcher para no tutorial certo.
+
 ## 2.3.6
 - Contar um problema ou dar uma ideia: fala "quero contar um problema", "tenho uma sugestão" ou "você errou". Ele pergunta, lê de volta e só manda depois do seu "sim". No launcher é o botão Contar um problema, no Início, e no site também dá, sem conta em lugar nenhum.
 - O Início do launcher mostra o que já foi resolvido com a ajuda de quem usa, e os pedidos que falharam no seu PC e agora funcionam.

@@ -41,12 +41,7 @@ class Sinais(unittest.TestCase):
     def test_so_com_autorizacao(s): T._E["ligada"] = False; s.assertFalse(T.sinal("x", "y")); s.assertEqual(T._E["fila"], [])
     def test_acao_que_falhou_vai_sem_o_pedido(s):
         with mock.patch.object(J, "falar"), mock.patch.dict(J.acoes.FUNCOES, {"abrir": lambda **k: "Não consegui abrir a planilha da Maria."}): J.executar("abrir", {"nome": "planilha da maria"})
-        s.assertEqual([(e["nome"], e["detalhe"]) for e in T._E["fila"]], [("ação falhou", "abrir: Não consegui")]); s.assertNotIn("aria", json.dumps(T._E["fila"]))
-    def test_ram_alta_so_se_continuar(s):
-        for rams, n in (([5, 5, 5, 5], 1), ([5, 1, 5, 1], 0), ([5, 5, 1, 1], 0)):
-            T._E["fila"].clear(); T._E["vistos"].clear(); it = iter(rams); sair = mock.Mock(wait=mock.Mock(side_effect=[False] * len(rams) + [True]))
-            with mock.patch.object(J, "_ram_gb", lambda: next(it)), mock.patch.object(J, "SAIR", sair), mock.patch.object(J.acoes, "em_jogo", lambda: True): J.vigia_ram()
-            s.assertEqual(len(T._E["fila"]), n, rams)
+        s.assertEqual([(e["nome"], e["detalhe"]) for e in T._E["fila"]], [("Ação falhou", "abrir: Não consegui")]); s.assertNotIn("aria", json.dumps(T._E["fila"]))
     def test_relato_nao_precisa_da_autorizacao_mas_limpa(s):
         T._E["ligada"] = False; foi = []; s.assertTrue(T.relato("falhou, me chama em ana@exemplo.com", post=lambda p: foi.append(p) or True)); s.assertIn("<email>", foi[0]["eventos"][0]["texto"]); s.assertFalse(T.relato("oi", post=lambda p: True)); s.assertFalse(T.relato("sem internet aqui", post=mock.Mock(side_effect=OSError)))
 

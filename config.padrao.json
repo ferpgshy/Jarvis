@@ -41,6 +41,7 @@
   "spike_medidas": [],
   "icone_bandeja": true,
   "telemetria": null,
+  "telemetria_frases": null,
   "modo_conversa": true,
   "reconhecer_musica": true,
   "segundos_reconhecer_musica": 9,

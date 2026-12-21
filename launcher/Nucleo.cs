@@ -111,6 +111,34 @@ static class N
         return Posta(new Dictionary<string, object> { { "tipo", "erro" }, { "sig", sig }, { "onde", "launcher" }, { "detalhe", string.Join("\n", linhas) } });
     }
 
+    /// Um problema que o launcher percebeu sozinho (só de quem autorizou).
+    public static bool Sinal(string nome, string detalhe, string area, string causa, Dictionary<string, object> numeros, bool sim = false)
+    {
+        if (!sim && !PodeMandar()) return false;
+        var sig = Assina("sinal|" + nome + "|" + Regex.Replace(detalhe ?? "", @"\d+", "#")); lock (jaMandou) if (!jaMandou.Add(sig)) return false;
+        return Posta(new Dictionary<string, object> { { "tipo", "sinal" }, { "sig", sig }, { "nome", nome }, { "detalhe", Limpa(detalhe, 160) }, { "area", area }, { "causa", Limpa(causa, 400) }, { "numeros", (numeros ?? new Dictionary<string, object>()).ToDictionary(k => k.Key, k => (object)Limpa(Convert.ToString(k.Value), 200)) } });
+    }
+    /// Por que a instalação falhou, em português: é o que separa "a internet dele caiu" de "o Jarvis está quebrado".
+    public static string CausaDe(Exception ex)
+    {
+        for (var e = ex; e != null; e = e.InnerException)
+        {
+            var w = e as WebException; int h = Marshal.GetHRForException(e) & 0xFFFF;
+            if (w != null) { var r = w.Response as HttpWebResponse; return r != null ? "o servidor respondeu " + (int)r.StatusCode : w.Status == WebExceptionStatus.Timeout ? "a internet demorou demais e o download parou" : "sem internet, ou o download foi cortado (" + w.Status + ")"; }
+            if (h == 0x70 || h == 0x27) return "disco cheio";
+            if (h == 0x20 || h == 0x21) return "um arquivo estava em uso por outro programa";
+            if (e is UnauthorizedAccessException || h == 0x5) return "o Windows ou o antivírus não deixou gravar";
+            if (e is InvalidDataException) return "o arquivo baixado veio quebrado";
+        }
+        return "erro no próprio instalador: " + ex.GetType().Name;
+    }
+    static string LivreEm(string pasta) { try { return new DriveInfo(Path.GetPathRoot(pasta)).AvailableFreeSpace / 1000000000 + " GB"; } catch { return "?"; } }
+    public static bool MandaInstalacao(string oque, string etapa, Exception ex, double minutos, bool sim)
+    {
+        var onde = Regex.Matches(ex.ToString(), @"\b(N|Janela)\.(\w+)\(").Cast<Match>().Select(m => m.Groups[2].Value).Distinct().Take(4);
+        return Sinal(oque + " falhou", Regex.Replace(etapa ?? "", @"[\d.,%]+", "#"), "instalação", CausaDe(ex), new Dictionary<string, object> { { "Parou em", etapa }, { "Erro", ex.GetType().Name + ": " + ex.Message }, { "No código", string.Join(" < ", onde) }, { "Depois de", minutos.ToString("0.0") + " min" }, { "Disco livre", LivreEm(Raiz) }, { "Já instalado antes", Instalado() ? "sim, " + (VersaoInstalada() ?? "?") : "não" } }, sim);
+    }
+
     // ---------- o que já foi resolvido (resolvidos.json vem com o programa; dados/resolvidos.json é desta pessoa) ----------
     public static List<string[]> Resolvidos()  // versão, o que era, como ficou
     {

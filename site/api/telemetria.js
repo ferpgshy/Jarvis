@@ -8,6 +8,8 @@ const SIG = /^[0-9a-f]{10}$/, ID = /^[0-9a-f]{32}$/;
 
 const corta = (t, n) => String(t == null ? "" : t).slice(0, n);
 const TIPOS = { erro: "erro", nao_entendi: "nao-entendi", chamados: "chamados", relato: "relato", sinal: "sinal" };
+// o que o Jarvis percebe sozinho: a área vira etiqueta e começo do título
+const AREAS = { "travou": "travou", "lento": "lento", "consumo": "consumo", "entendeu errado": "entendeu-errado", "insatisfeito": "insatisfeito", "microfone": "microfone", "instalação": "instalacao", "falhou": "falhou" };
 const ORIGEM = { voz: "por voz", launcher: "pelo launcher", site: "pelo site" };
 const RELATOS_DIA = 60, RELATOS_PESSOA = 8;  // por dia: segura robô e brincadeira
 // a pessoa escreve livre: e-mail, link, telefone e números longos saem antes de virar issue
@@ -26,7 +28,10 @@ function valida(corpo) {
 function titulo(e) {
   if (e.tipo === "chamados") return `[chamados] como as pessoas chamam o Jarvis · sig:${e.sig}`;
   if (e.tipo === "relato") return `[${e.classe === "sugestao" ? "ideia" : "relato"}] ${corta(limpa(e.texto).replace(/\s+/g, " ").trim(), 90)} · sig:${e.sig}`;
-  if (e.tipo === "sinal") return `[sinal] ${corta(limpa(e.nome), 40)}: ${corta(limpa(e.detalhe), 90)} · sig:${e.sig}`;
+  if (e.tipo === "sinal") {
+    const extra = e.frase ? `"${corta(limpa(e.frase), 60)}"` : corta(limpa(e.detalhe), 80);
+    return `[${AREAS[e.area] ? e.area : "sinal"}] ${corta(limpa(e.nome), 60)}${extra ? ": " + extra : ""} · sig:${e.sig}`;
+  }
   return e.tipo === "erro"
     ? `[erro] ${corta((String(e.detalhe || "").trim().split("\n").pop() || "erro"), 90)} · sig:${e.sig}`
     : `[não entendi] "${corta(e.texto, 90)}" · sig:${e.sig}`;
@@ -36,7 +41,11 @@ function texto(e, p) {
   const quem = `versão ${p.versao || "?"} · ${p.windows || "Windows"} · instalação ${p.id.slice(0, 8)}`;
   if (e.tipo === "chamados") return `Resumo das tentativas de chamar (${quem}):\n\n` + "```json\n" + corta(JSON.stringify(e.dados, null, 1), 6000) + "\n```";
   if (e.tipo === "relato") return `Contado **${ORIGEM[e.origem] || "por alguém"}** (${quem}):\n\n${bloco(limpa(e.texto).slice(0, 1500))}` + (e.contexto ? `\n${corta(limpa(e.contexto), 300)}` : "");
-  if (e.tipo === "sinal") return `O próprio Jarvis percebeu (${quem}):\n\n${bloco(limpa(`${e.nome}: ${e.detalhe || ""}`))}`;
+  if (e.tipo === "sinal") {
+    const cel = (t) => corta(limpa(t), 200).replace(/[|\r\n]+/g, " ").replace(/@/g, "@\u200b"), nums = Object.entries(e.numeros && typeof e.numeros === "object" ? e.numeros : {}).slice(0, 14);
+    return `O próprio Jarvis percebeu (${quem}).\n\n**O que aconteceu:** ${cel(e.nome)}${e.detalhe ? ` (${cel(e.detalhe)})` : ""}\n` + (e.causa ? `**Causa provável:** ${cel(e.causa)}\n` : "")
+      + (e.frase ? `\n**A pessoa falou:**\n${bloco(limpa(e.frase))}\n` : "") + (nums.length ? `\n| Medida | Valor |\n|---|---|\n` + nums.map(([k, v]) => `| ${cel(k)} | ${cel(v)} |`).join("\n") + "\n" : "");
+  }
   return e.tipo === "erro" ? `**Onde:** ${corta(e.onde, 80) || "?"}\n${quem}\n\n${bloco(e.detalhe)}` : `**Pedido:** ${corta(e.texto, 160)}\n${quem}`;
 }
 
@@ -68,6 +77,15 @@ function semSucesso(d) {
   return soma("atendeu") === 0 && soma("voz_recusou") >= 5;
 }
 
+// em quantos PCs diferentes: guardado escondido no corpo da issue e mostrado no título ("· 3 PCs")
+const MARCA = /<!-- pcs:([0-9a-f,]*) -->/;
+function maisUm(issue, id) {
+  const pcs = new Set(((String(issue.body || "").match(MARCA) || [])[1] || "").split(",").filter(Boolean)); const antes = pcs.size; pcs.add(id.slice(0, 8));
+  if (pcs.size === antes || pcs.size > 500) return null;
+  const marca = `<!-- pcs:${[...pcs].join(",")} -->`, corpo = String(issue.body || "");
+  return { body: MARCA.test(corpo) ? corpo.replace(MARCA, marca) : corpo + "\n" + marca, title: String(issue.title).replace(/( · \d+ PCs)?( · sig:[0-9a-f]{10})$/, pcs.size > 1 ? ` · ${pcs.size} PCs$2` : "$2") };
+}
+
 // quantos relatos chegaram nas últimas 24 h (de todos, e desta instalação)
 async function cheio(fetcher, token, repo, id) {
   const desde = Date.now() - 864e5;
@@ -85,10 +103,12 @@ async function registra(p, { fetcher = fetch, token = process.env.GITHUB_TOKEN, 
     if (e.tipo === "relato" && await cheio(fetcher, token, repo, p.id)) { const erro = new Error("muitos relatos hoje"); erro.cheio = true; throw erro; }
     const achado = await acha(fetcher, token, repo, e.sig);
     if (achado) {
+      const pcs = resumo ? null : maisUm(achado, p.id);
+      if (pcs) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, pcs);
       if (achado.state === "closed" && abre) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, { state: "open" }); // voltou depois de corrigido
       if (achado.comments < MAX_COMENTARIOS) await gh(fetcher, token, "POST", `/repos/${repo}/issues/${achado.number}/comments`, { body: (resumo ? (abre ? "**Tentou e não conseguiu nenhuma vez.**\n" : "") : "Aconteceu de novo.\n") + texto(e, p) });
     } else {
-      const nova = await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: texto(e, p), labels: [TIPOS[e.tipo]] });
+      const nova = await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: texto(e, p) + `\n<!-- pcs:${p.id.slice(0, 8)} -->`, labels: [TIPOS[e.tipo], ...(e.tipo === "sinal" && AREAS[e.area] ? [AREAS[e.area]] : [])] });
       if (!abre && nova && nova.number) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${nova.number}`, { state: "closed" });
     }
     feitos++;

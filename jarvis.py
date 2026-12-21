@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import abertura, acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, resumo_dia, tela, notas, relato, transferencia, diario, sensores, mensagem, spike, telemetria
+import abertura, acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, resumo_dia, tela, notas, relato, transferencia, diario, sensores, mensagem, spike, telemetria, vigia
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -197,9 +197,7 @@ def _mostra_cartao(cartao, t=""):
 PERGUNTOU = [""]  # a última fala foi uma pergunta que ninguém respondeu ainda: o microfone tem que abrir
 def falar(t):
     if not t or not _valido(): return  # pedido interrompido: a resposta dele não é falada
-    if DEMOROU[0]:
-        if time.time() - DEMOROU[0] > 10: telemetria.sinal("resposta lenta", f"mais de 10 s: {CONTEXTO['acao'] or 'pergunta pra IA'}")
-        DEMOROU[0] = 0.0
+    if IA_INI[0]: VIGIA.pedido.soma("ia", time.time() - IA_INI[0]); IA_INI[0] = 0.0
     PERGUNTOU[0] = t if re.search(r"\?\s*$|Fala o nome\.$", t) else ""
     print("Jarvis:", t)
     if not t.startswith(("O que está copiado é:", "Antes você copiou:")): transferencia.ULTIMA_FALA[0] = t  # "copia o que você falou"
@@ -211,12 +209,12 @@ def falar(t):
             try: d = _detalhes(t)
             except Exception as e: print("[ilha] detalhes:", repr(e)); d = {}
             ilha.resposta(texto_da_ilha(t, d.get("grande")), d.get("icone"), d.get("img"), d.get("grande"), d.get("capa", False))
-    if TEXTO: return
+    if TEXTO: VIGIA.respondeu(); return
     import sounddevice as sd
     import numpy as np
     with trava:  # gera a frase seguinte enquanto a atual toca: a fala começa logo, sem esperar o texto todo
         frases = [f for f in re.split(r"(?<=[.!?…])\s+", t.strip()) if f] or [t]
-        prox = voz.audio(frases[0]); FALANDO.set()
+        t_voz = time.time(); prox = voz.audio(frases[0]); VIGIA.pedido.soma("voz", time.time() - t_voz); VIGIA.respondeu("gpu" if cerebro._SRV_GPU[0] else "cpu"); FALANDO.set()
         try:
           for i in range(len(frases)):
               a, prox = prox, None
@@ -370,7 +368,7 @@ def escutar(pre=None, confirmacao=False, espera=None, grava=None):
     if TEXTO: return input("Você: ")
     import numpy as np
     def ler():  # passa o áudio pro reconhecimento e o volume pras barrinhas da ilha
-        b = fila.get()
+        b = fila.get(); ULT_LER[0] = time.time(); VIGIA.pulsos.bate("o laço que ouve")
         if grava is not None: grava.append(b)
         if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
         return b
@@ -414,19 +412,18 @@ def _ram_gb():
         except psutil.Error: pass
     return tot / 1e9
 
-def vigia_ram(intervalo=300, limite=4.0):
-    """RAM alta por 10 minutos seguidos é defeito (a IA parada na memória, por exemplo): avisa a telemetria de quem autorizou."""
-    altas = 0
-    while not SAIR.wait(intervalo):
-        try:
-            altas = altas + 1 if _ram_gb() > limite else 0
-            if altas == 3:
-                import placa
-                telemetria.sinal("RAM alta", f"mais de {limite:.0f} GB por 10 minutos, modo {placa.modo(CFG)}, {'com' if placa.jogo_aberto(CFG) or acoes.em_jogo() else 'sem'} jogo")
-        except Exception: pass
+def _vram_da_ia():
+    """GB da placa ocupados pela IA que o Jarvis abriu."""
+    try: import requests; return sum(m.get("size_vram") or 0 for m in requests.get(cerebro.OLLAMA + "/api/ps", timeout=1).json().get("models", [])) / 1e9
+    except Exception: return 0.0
 
-DEMOROU = [0.0]  # quando o pedido começou (0 = já respondeu): resposta com mais de 10 s vira sinal
-FALHAS = ("Deu erro", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "O Discord não deixou")
+def _situacao():
+    import placa
+    return {"modo": placa.modo(CFG), "jogo": bool(acoes.em_jogo() or placa.jogo_aberto(CFG)), "vram": _vram_da_ia()}
+
+VIGIA = vigia.Vigia(lambda *a, **k: telemetria.sinal(*a, **k), norm, _situacao, vigia.Sessao(DADOS / "sessao.json"))
+ULT_LER, IA_INI = [0.0], [0.0]  # quando chegou o último áudio da fala; quando a IA começou a pensar
+FALHAS = ("Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "O Discord não deixou")
 def executar(acao, args, quieto=False):
     if not _valido(): return "interrompido"  # chamou de novo no meio: o pedido velho não faz mais nada
     if acao == "parar":  # "esquece", "para de falar", "deixa pra lá": o "Ei Jarvis" já cortou a fala; aqui para a IA que está executando
@@ -510,14 +507,16 @@ def executar(acao, args, quieto=False):
             antes = (_som_agora() or {}).get("titulo")
             if acao == "tocar" and not quieto and CFG.get("spotify_client_id"): ilha.cartao("som", fase="achando")
         porta = PORTA[0].antes() if PORTA[0] and acao == "abrir" and not quieto else None
+        t_acao = time.time()
         try: r = _qual_musica() if acao == "tocando_agora" else acoes.FUNCOES[acao](**args)
         except Exception as e: print(f"[erro] {acao}: {e!r}"); telemetria.erro(e, f"ação {acao}"); r = f"Deu erro em {acao}."
+        VIGIA.pedido.soma("agir", time.time() - t_acao)
     c = None
     if ilha and not quieto and acao in ("tocar", "spotify", "midia", "tocando_agora", "volume", "discord"):
         try: c = _cartao(acao, args, r, locals().get("antes"))
         except Exception as e: print("[ilha] cartão:", repr(e))
         if c and r: CONTEXTO["cartao"] = c
-    if not quieto and isinstance(r, str) and r.startswith(FALHAS): telemetria.sinal("ação falhou", f"{acao}: {next(f for f in FALHAS if r.startswith(f))}")  # só o tipo, nunca o texto (tem nome de música, de pessoa...)
+    if not quieto and isinstance(r, str) and r.startswith(FALHAS): telemetria.sinal("Ação falhou", f"{acao}: {next(f for f in FALHAS if r.startswith(f))}", area="falhou", causa="o programa ou serviço não aceitou o pedido")  # só o tipo, nunca o texto (tem nome de música, de pessoa...)
     if ilha and not quieto and acao == "spike" and str(r).startswith("Modo spike"): d, f = spike.CFG["spike_defuse"], spike.CFG["spike_folga"]; CONTEXTO["cartao"] = ("armar", {"fase": "ligou" if "desligado" not in r else "desligou", "inteiro": d + f, "meia": d / 2 + f})
     if PORTA[0] and not quieto and acao in ("abrir", "fechar"):
         try: _porta(acao, args, r, locals().get("porta"))
@@ -628,7 +627,8 @@ def atender(frase, papo=False):
         _atende(f, papo)
 
 def _atende(frase, papo=False):
-    PEDIDO_TEXTO[0] = frase; DEMOROU[0] = time.time(); diario.pedido()
+    PEDIDO_TEXTO[0] = frase; t_ini = time.time(); IA_INI[0] = 0.0; diario.pedido()
+    if not papo: VIGIA.comeca(min(30.0, t_ini - ULT_LER[0]) if ULT_LER[0] and t_ini - ULT_LER[0] < 30 else 0.0)
     CONTEXTO.pop("cartao", None); CONTEXTO.pop("tempo", None); CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, captura.como_atalhos(CFG), acoes.em_jogo())  # atalho cadastrado e clipe vêm antes de tudo: têm que ser instantâneos
     if at: executar(*at); return
@@ -646,7 +646,7 @@ def _atende(frase, papo=False):
     if cmds is None:  # "vai tomar no... não, brincadeira, Jarvis dormir": vale o que vem depois do último "Jarvis"
         m = re.search(r"(?i)\bjarvis\b[\s,.!]*(?!.*\bjarvis\b)(.+)$", frase)
         if m and m.group(1).strip(): cmds = interpretar(m.group(1), CFG["correcoes_de_fala"])
-    cmds = _continua(frase, cmds)  # "aumenta mais" logo depois de "aumenta o Spotify": continua no Spotify
+    cmds = _continua(frase, cmds); VIGIA.entendeu(frase, cmds, time.time() - t_ini)  # "aumenta mais" logo depois de "aumenta o Spotify": continua no Spotify
     if cmds == []: telemetria.nao_entendi(frase); falar("Não entendi. Fala de novo?" if TENTATIVA[0] < 2 else "Não peguei. Me chama de novo quando quiser."); return
     if cmds:
         for a, g in cmds:
@@ -659,7 +659,7 @@ def _atende(frase, papo=False):
     if not comandos.parece_pedido(frase):  # conversa com outra pessoa que acordou ele: fica quieto em vez de a IA inventar resposta
         print("[ignorei] não parece um pedido pra mim"); ilha and ilha.resposta("Não era comigo?", "x"); return
     if CFG.get("cerebro") not in ("local", "claude") or cerebro.VERBO_ACAO.match(comandos.norm(frase)): telemetria.nao_entendi(frase)  # nenhuma regra serviu a um pedido de ação (ou não tem cérebro pra tentar)
-    cerebro.pensar(frase, nivel(frase), CFG, executar, falar, _valido)
+    IA_INI[0] = time.time(); cerebro.pensar(frase, nivel(frase), CFG, executar, falar, _valido); IA_INI[0] = 0.0
     if not papo and not TEXTO and CFG.get("modo_conversa", True) and CFG.get("cerebro") in ("local", "claude") and not cerebro.VERBO_ACAO.match(comandos.norm(frase)) and _valido():
         _papo()  # bate-papo: continua ouvindo sem "Ei Jarvis"
 
@@ -671,17 +671,26 @@ def _pergunta_telemetria(espera=90):
     sim = ctypes.windll.user32.MessageBoxW(None, TEXTO_TELEMETRIA, "Jarvis", 0x4 | 0x20 | 0x40000 | 0x10000) == 6  # Sim/Não, pergunta, na frente, com foco
     _salva_telemetria(sim)
 
+def _pergunta_frases(espera=120):
+    """Quem já tinha dito Sim disse pra erros e pedidos NÃO entendidos. Pedido entendido ERRADO é outra coisa: pergunta, uma vez só."""
+    time.sleep(espera)
+    while acoes.em_jogo() or FALANDO.is_set(): time.sleep(30)
+    global _versao, _visto
+    sim = ctypes.windll.user32.MessageBoxW(None, "Você já ajuda a melhorar o Jarvis. Valeu!\n\nPosso mandar também o texto dos pedidos que ele entendeu ERRADO? Por exemplo: você pediu uma coisa e ele abriu o Spotify, ou você precisou repetir.\n\n"
+                                           "Só o texto daquele pedido, sem áudio, com nomes de usuário, e-mails, links e números longos apagados.", "Jarvis", 0x4 | 0x20 | 0x40000 | 0x10000) == 6
+    caminhos.salvar_config(telemetria_frases=bool(sim)); CFG["telemetria_frases"] = telemetria._E["frases"] = bool(sim); _versao, _visto = None, 0; codigo_mudou()
+
 TEXTO_TELEMETRIA = ("Ajudar a melhorar o Jarvis?\n\n"
                     "Se você deixar, ele manda pro criador do Jarvis:\n"
                     "  • os erros do programa;\n"
-                    "  • o texto dos pedidos que ele não entendeu;\n"
+                    "  • o texto dos pedidos que ele não entendeu, ou entendeu errado;\n"
                     "  • quando algo vai mal (demorou, falhou, travou na tela, gastou memória demais).\n\n"
                     "Nunca manda gravação de voz nem o resto do que você pede. Seu nome de usuário, e-mails, links e números longos "
                     "são apagados antes de sair do PC. Dá pra mudar quando quiser no launcher, em Configurações.")
 
 def _salva_telemetria(sim):
     global _versao, _visto
-    caminhos.salvar_config(telemetria=bool(sim)); CFG["telemetria"] = bool(sim); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
+    caminhos.salvar_config(telemetria=bool(sim), telemetria_frases=bool(sim)); CFG["telemetria"] = bool(sim); CFG["telemetria_frases"] = telemetria._E["frases"] = bool(sim); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
     telemetria.ligar(sim); print("[telemetria]", "ligada" if sim else "a pessoa preferiu não mandar")
 
 ULTIMO_AJUSTE = {"acao": None, "args": {}, "quando": 0.0}  # o último volume/ar mexido: "mais", "de novo" continuam nele
@@ -818,7 +827,7 @@ def _aplica_ilha(attr, valor):
 # Opções que entram na hora, sem reiniciar (cada reinício mostrava "Jarvis online" e o launcher piscava "dormindo"):
 # o Jarvis lê estas da CFG a cada uso; as que têm função ainda avisam quem guardou o valor na abertura.
 AO_VIVO = {
-    "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None,
+    "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None, "telemetria_frases": None,
     "outra_ia": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None, "cidade": None, "cidade_ponto": None,
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
@@ -915,7 +924,7 @@ def calibrar(wake):
 def main():
     global voz, ilha
     codigo_mudou()  # marca a versão do código que está rodando
-    if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start(); threading.Thread(target=vigia_placa, daemon=True, name="vigia-placa").start(); threading.Thread(target=vigia_ram, daemon=True, name="vigia-ram").start()
+    if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start(); threading.Thread(target=vigia_placa, daemon=True, name="vigia-placa").start(); threading.Thread(target=VIGIA.roda, args=(SAIR,), daemon=True, name="vigia").start()
     n_apps = acoes.iniciar(CFG, falar) if not CALIBRAR else 0  # calibrar não precisa da lista de programas
     if n_apps and (novo := captura.migra(CFG, list(acoes.APPS))):  # 1ª vez: o app de clipe favorito e as teclas (as que a pessoa já usava, ou as do próprio app)
         global _versao, _visto
@@ -951,8 +960,19 @@ def main():
         diario.iniciar(DADOS / "diario", acoes.em_jogo, acoes.musica_info); sensores.vigiar(CFG, aviso_temperatura)
         spike.iniciar(CFG, fala_spike, CFG.get("modo_spike", False), DADOS / "spike"); spike.SALVAR[0] = _salva_modo_spike; spike.SALVAR_TEMPO[0] = _salva_tempo_spike
         import resolvidos; threading.Thread(target=lambda: resolvidos.confere(DADOS, VERSAO, lambda f: interpretar(f, CFG["correcoes_de_fala"])), daemon=True, name="resolvidos").start()
-        import ilha as _ilha; _ilha.PRESO[0] = lambda e: telemetria.sinal("cartão preso na ilha", e)
-        telemetria.iniciar(CFG.get("telemetria") is True, DADOS / "telemetria.json", VERSAO)
+        import ilha as _ilha; _ilha.PRESO[0] = lambda e: telemetria.sinal("Cartão preso na ilha", e, area="travou", causa="o pedido morreu no meio e ninguém mandou o cartão sair")
+        VIGIA.pulsos.registra("a ilha", 20); _dono = [None]
+        def _bate():
+            if _dono[0] is None: _dono[0] = threading.get_ident(); VIGIA.pulsos.p["a ilha"]["id"] = _dono[0]
+            VIGIA.pulsos.bate("a ilha")
+        _ilha.PULSO[0] = _bate if ilha else None
+        if not ilha: VIGIA.pulsos.tira("a ilha")
+        telemetria._E["frases"] = CFG.get("telemetria_frases") is True; telemetria.iniciar(CFG.get("telemetria") is True, DADOS / "telemetria.json", VERSAO)
+        if not TEXTO:
+            import atexit, psutil
+            caiu = VIGIA.sessao.abre(VERSAO, psutil.boot_time()); atexit.register(VIGIA.sessao.fecha)
+            if caiu: telemetria.sinal("Fechou sozinho", caiu["fazendo"] or "parado, sem pedido", area="travou", causa="morreu sem se despedir (queda do processo ou alguém forçou)", numeros={"Ficou aberto": f"{caiu['min']:.0f} min", "Versão que caiu": caiu["versao"]})
+        if CFG.get("telemetria") is True and CFG.get("telemetria_frases") is None: threading.Thread(target=_pergunta_frases, daemon=True, name="pergunta-frases").start()
         if CFG.get("telemetria") is None: threading.Thread(target=_pergunta_telemetria, daemon=True, name="pergunta-telemetria").start()
     if TEXTO:
         tela.banner(itens := status(n_apps, "modo texto"), "Modo texto. Digita o comando, Ctrl+C pra sair.")
@@ -993,11 +1013,13 @@ def main():
         if so_dono: print(f"[voz] só a voz do dono ativa (precisa parecer {locutor.limite:.2f})")
         insiste = Insistindo()
         quase = Quase(CFG.get("quase_com_voz", 0.24) if so_dono else 0)  # quase-acerto + voz do dono = atende
+        VIGIA.pulsos.registra("o laço que ouve", 45)
         while True:
             if SAIR.is_set(): voz.desligar(); print("Fechando a pedido do launcher."); sys.exit(0)
+            VIGIA.pulsos.bate("o laço que ouve")
             if CONFIRMANDO.is_set(): time.sleep(0.03); continue  # não disputa o microfone com a pergunta "Posso?"
-            try: b = fila.get(timeout=1)
-            except queue.Empty: continue
+            try: b = fila.get(timeout=1); VIGIA.microfone(True)
+            except queue.Empty: VIGIA.microfone(False); VIGIA.pulsos.bate("o laço que ouve"); continue
             if SAIDA[0] is not None: voz.desligar(); sys.exit(SAIDA[0])  # o pedido pediu pra dormir/fechar
             if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
             recentes.append(b); janela.append(b); recentes_pt.append(b); nota = wake.passo(b); via, nota_ei = "ei", nota
@@ -1009,7 +1031,7 @@ def main():
                     try: txt = voz.transcrever(list(recentes_pt)[-27:])  # ~2,2 s: o "Olá Jarvis" inteiro
                     except Exception as e: txt = ""; print("[wake] conferir:", repr(e))
                     if parece_jarvis(txt): print(f'[wake] ouvi "Jarvis" em português (nota {wake.nota_pt:.2f})'); nota, via, nota_ei = 1.0, "pt", wake.nota_pt
-                    else: print(f'[wake] o detector em português disparou, mas a fala não parecia "Jarvis": ignorei'); telemetria.chamado("pt", wake.nota_pt, p_pt, quase=True)
+                    else: print(f'[wake] o detector em português disparou, mas a fala não parecia "Jarvis": ignorei'); telemetria.chamado("pt", wake.nota_pt, p_pt, quase=True); VIGIA.disparou_a_toa()
             if chamado and nota < CFG["sensibilidade"] and not FALANDO.is_set() and chamado.passo(b): print('[wake] ouvi "Jarvis" no meio da frase'); nota, via = 1.0, "frase"  # "Eaê Jarvis", "Olá Jarvis" (falando, ele mesmo diz "Jarvis")
             conferido = None
             if nota < CFG["sensibilidade"]:
@@ -1031,7 +1053,7 @@ def main():
                 if p < locutor.limite:
                     print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset()
                     if insiste.recusou(time.time()):  # está tentando e ele parece surdo: explica, sem falar em voz alta (pode ser um vídeo)
-                        print("[voz] 3 chamados recusados em 1 min: avisei"); telemetria.sinal("voz recusada", "3 chamados seguidos recusados em 1 minuto")
+                        print("[voz] 3 chamados recusados em 1 min: avisei"); telemetria.sinal("Não reconheceu a voz", "3 chamados seguidos recusados em 1 minuto", area="microfone", causa="calibragem fraca, outro microfone ou outra pessoa chamando", numeros={"Parecida com a do dono": f"{p:.2f} (precisa {locutor.limite:.2f})"})
                         if ilha and not acoes.em_jogo(): ilha.erro("Ouvi me chamarem, mas não reconheci a voz. Se for você, refaça a calibragem no launcher."); ilha.ocioso(6)
                     if chamado: chamado.reset()
                     continue
@@ -1057,7 +1079,9 @@ def main():
             if f:
                 if ilha: ilha.entendi(f)
                 PEDIDO[0] = threading.Thread(target=_roda_pedido, args=(f, GERACAO[0]), daemon=True, name="pedido"); PEDIDO[0].start()  # o laço volta a ouvir na hora
-            elif ilha: ilha.ocioso(3)
+            else:
+                VIGIA.nao_ouviu()
+                if ilha: ilha.ocioso(3)
             esvaziar(); wake.reset()
             if chamado: chamado.reset()
 

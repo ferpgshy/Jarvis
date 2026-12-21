@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local, verbos, relato
+import musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local, verbos, relato, vigia
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -284,7 +284,8 @@ def um(t):
        and not re.search(r"\bar\s*-?\s*condicionado\b|\btemperatura d[oa] ar\b|\b(?:quanto|qual o) tempo\b|\btempo (?:de|que|pra|para) (?:jogo|falta|leva|demora)|timer|lembr|\b(?:musicas?|playlist|som|sons)\b|^(?:toc|toque|coloc|bot|poe|quero ouvir|reproduz)", t):
         sem_dia = re.sub(r"(?: (?:neste|nesse|este|esse|no|de|pro|para o|pra) fim de semana| (?:essa|nessa|esta|nesta) semana| semana que vem| (?:agora )?a (?:tarde|noite)| de manha| hoje| amanha| agora)+$", "", t)
         m = re.search(r"\b(?:em|de|para|pra|no|na) (?!(?:hoje|amanha|agora|tempo|mim|voce|nos|a gente|aqui|ca|casa|minha cidade|la fora|fora|ar|sol|frio|calor|chuva|guarda chuva|guarda-chuva|fim de semana|semana)\b)([a-z][a-z ]+?)$", sem_dia)
-        return ("clima", {"quando": "amanha" if "amanha" in t else "hoje", "cidade": m.group(1) if m else ""})
+        cid = re.sub(r"^(?:(?:hoje|amanha|agora|essa|esta|de|a|noite|tarde|manha|madrugada|la|ali|aqui|em|no|na)\s+)+", "", m.group(1)).strip() if m else ""  # "hoje de noite lá na praia do sul"
+        return ("clima", {"quando": "amanha" if "amanha" in t else "hoje", "cidade": cid})
     # YouTube: abrir o vídeo direto (antes da música, senão "toca X no youtube" vira Spotify)
     m = f(r"(toc\w*|toque|rod\w*|coloc\w*|bot\w*|poe|abr\w*|assist\w*|(?:eu )?quero (?:ver|assistir)|mostr\w*|pass\w*|reproduz\w*|play|da play|ve|ver)\b(.*?) ?\b(?:n[oa]|pelo) youtube\b(.*)", t)
     if m:  # junta o que vem antes e depois de "no youtube": "coloca um video pra mim no youtube sobre X", "roda no youtube X", "coloca o video X no youtube"
@@ -299,7 +300,9 @@ def um(t):
         busca = re.sub(r"\bhashtag (\d+)", r"#\1", re.sub(r"^(?:o |a )(?=\w+ \w)", "", m.group(1)) if re.match(r"(?:sobre|de) ", t[m.start(1) - 6:m.start(1)] + " ") else m.group(1))
         return ("youtube", {"busca": busca.strip()})
     # música (Spotify): módulo próprio, ver musica.py
+    if re.fullmatch(r"(?:quero |deixa eu )?(?:ouvir|escutar|ouve|escuta) (?:de novo|outra vez|mais uma vez)(?: essa(?: musica)?)?", t): return ("spotify", {"cmd": "inicio"})
     r = None if _pede_volume(t) else musica.entender(t)
+    if r and r[0] == "tocar" and (x := vigia.suspeita(t, [r], norm)) and x[0] == "spotify" and vigia._COISA_DO_PC.search(norm(r[1]["busca"])): r = None  # "bota a ilha embaixo", "bota o teclado em inglês": melhor não entender do que tocar uma música qualquer
     if r: return r
     # volume
     if f(r"(?:(?:deixa |coloca |bota )?(?:o som |o volume )?mais (alto|baixo)|(?:ta|esta) (?:muito |meio )?(alto|baixo)(?: nao (?:to|estou) ouvindo)?|nao (?:to|estou) ouvindo)", t):
@@ -346,6 +349,9 @@ def um(t):
             texto = re.sub(r"^(?:(?:de|do|da|dos|das|sobre|com|chamado|que se chama)\s+)+", "", texto).strip() or texto
         onde = "google" if onde in ("brave", "navegador", "chrome", "internet", "web") else onde; texto = re.sub(r"\bhashtag (\d+)", r"#\1", texto)
         if onde == "youtube": texto = re.sub(r"^(?:o |um |uns )?videos? (?:de |do |da |sobre )?", "", texto)
+        # a pergunta é o que sobra depois da enrolação: "me diz quanto custa X", "uma coisa pra mim sobre como faz Y"
+        texto = re.sub(r"^(?:(?:jarvis|por favor|pra mim|ai|(?:e )?me (?:diz|fala|conta|explica|mostra)(?: ai)?|(?:eu )?(?:quero|queria|preciso) saber|(?:voce )?(?:sabe|pode|consegue) me (?:dizer|falar)|(?:uma?|alguma) (?:coisa|parada|negocio|informacao)(?: ai)?(?: pra mim)? (?:sobre|de)|como que(?= faz))\s+)+", lambda m: "como " if m.group(0).rstrip().endswith("como que") else "", texto).strip()
+        if re.search(r"^(?:se|que|qual|como|no|na|em|de|do|da|pra|para|o|a)$|\b(?:da pra|tem como|e possivel|sobre|se|que|qual|quanto|como|no|na|do|da|de|pra|para|com|um|uma)$", texto): return ("responder", {"texto": "Só peguei um pedaço da pergunta. Fala ela inteira de novo?"})  # cortou no meio: melhor perguntar do que pesquisar "se dá pra"
         return ("pesquisar", {"onde": onde, "texto": texto})
     # digitar
     m = f(r"(?:digit\w+|escrev\w+) (.+)", t)
@@ -362,6 +368,7 @@ def um(t):
     m = f(r"fech\w* (.+)", t)
     if m: return ("fechar", {"nome": limpa(m.group(1)), "forcar": False})
     m = f(rf"{ABRE} (.+)", t)
+    if m and re.match(r"(?:que horas|que dia|quanto|quando|qual|quem|onde|como|por ?que)\b", m.group(1)): return ("pesquisar", {"onde": "google", "texto": m.group(1) if re.match(r"que horas .*\b(?:abr|fech)", m.group(1)) else t})  # "abre que horas fecha o mercado" é pergunta
     if m and len(m.group(1).split()) <= 7: return ("abrir", {"nome": limpa(m.group(1))})
     # volume com o verbo mal reconhecido: "a producao do spotify para 30%", "discord em 20 por cento"
     m = re.search(r"(?:\bd[oa] )?([a-z][\w.]*(?: [a-z][\w.]*)?) (?:pra|para|em|a|no) (\d+) ?(?:%|por cento)$", t)
