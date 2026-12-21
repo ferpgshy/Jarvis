@@ -1,0 +1,11 @@
+[
+ {"versao": "2.3.5", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Não dava pra baixar a voz de uma pessoa da call", "agora": "\"Baixa a voz do Léo\" mexe só nela, e até o apelido vale."},
+ {"versao": "2.3.5", "contado": "20/12/2026", "resolvido": "21/12/2026", "era": "\"Deixe os sons do Windows em 100%\" não era entendido", "agora": "Som, sons, Windows, PC: fale do seu jeito."},
+ {"versao": "2.3.4", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O mute da call estava escondido e sem botão de desligar", "agora": "Virou um botão em Configurações, com o passo a passo do Discord."},
+ {"versao": "2.3.3", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O Jarvis segurava 4,8 GB de RAM com jogo aberto", "agora": "A IA só ocupa a memória enquanto responde."},
+ {"versao": "2.3.2", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "A voz calibrada continuava aparecendo como pendente", "agora": "Salvou, apareceu como feita na hora."},
+ {"versao": "2.2.9", "contado": "20/12/2026", "resolvido": "20/12/2026", "era": "O cartão \"Abrindo\" ficava preso no topo da tela", "agora": "Nenhum cartão fica preso: ele some sozinho."},
+ {"versao": "2.2.8", "contado": "20/12/2026", "resolvido": "20/12/2026", "era": "\"Desconecte da call\" não funcionava", "agora": "Todo comando entende o verbo de qualquer jeito."},
+ {"versao": "2.2.6", "contado": "20/12/2026", "resolvido": "20/12/2026", "era": "Ele dizia \"fala de novo\" e não escutava", "agora": "Perguntou, já fica ouvindo a resposta."},
+ {"versao": "2.2.0", "contado": "19/12/2026", "resolvido": "19/12/2026", "era": "Recado sem dizer o aplicativo não era entendido", "agora": "Ele pergunta se é no Discord ou no WhatsApp."}
+]

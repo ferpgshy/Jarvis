@@ -54,6 +54,73 @@ static class N
     {
         try { lock (travaLog) { Directory.CreateDirectory(Raiz); File.AppendAllText(LogPath, DateTime.Now.ToString("dd/MM HH:mm:ss ") + s + "\r\n", Encoding.UTF8); } }
         catch { }
+        if (s != null && s.StartsWith("ERRO")) System.Threading.Tasks.Task.Factory.StartNew(() => MandaErro(s, false));  // quem autorizou: o erro vira issue sozinho
+    }
+
+    // ---------- problemas que viram issue ----------
+    static readonly string URL_TEL = Environment.GetEnvironmentVariable("JARVIS_TELEMETRIA_URL") ?? "https://ei-jarvis.vercel.app/api/telemetria";
+    static string ArqTel { get { return Path.Combine(Dados, "telemetria.json"); } }
+    public static bool PodeMandar() { return Convert.ToString(ConfigEfetiva("telemetria") ?? "").ToLower() == "true"; }
+    /// O mesmo código aleatório que o Jarvis usa: só pra contar quantas pessoas tiveram o mesmo problema.
+    static string IdTel()
+    {
+        var js = new JavaScriptSerializer(); Dictionary<string, object> d = null;
+        try { if (File.Exists(ArqTel)) d = js.Deserialize<Dictionary<string, object>>(File.ReadAllText(ArqTel, Encoding.UTF8)); } catch { }
+        d = d ?? new Dictionary<string, object>(); var id = d.ContainsKey("id") ? Convert.ToString(d["id"]) : "";
+        if (id.Length == 32) return id;
+        id = Guid.NewGuid().ToString("N"); d["id"] = id;
+        try { Directory.CreateDirectory(Dados); File.WriteAllText(ArqTel, js.Serialize(d), new UTF8Encoding(false)); } catch { }
+        return id;
+    }
+    /// Tira o que identifica a pessoa: pasta e nome do usuário, e-mail, link e número longo (igual ao telemetria.py).
+    public static string Limpa(string t, int n)
+    {
+        t = t ?? ""; var casa = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); var eu = Environment.UserName;
+        if (casa.Length > 3) t = Regex.Replace(t, Regex.Escape(casa), "~", RegexOptions.IgnoreCase);
+        if (eu.Length >= 3) t = Regex.Replace(t, Regex.Escape(eu), "<usuario>", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"[\w.+-]+@[\w-]+\.[\w.]+", "<email>"); t = Regex.Replace(t, @"https?://\S+|www\.\S+", "<link>"); t = Regex.Replace(t, @"\d{5,}", "<numero>");
+        return t.Length > n ? t.Substring(0, n) : t;
+    }
+    static string Assina(string s) { using (var h = System.Security.Cryptography.SHA1.Create()) return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(s))).Replace("-", "").ToLower().Substring(0, 10); }
+    static bool Posta(Dictionary<string, object> ev)
+    {
+        try
+        {
+            var corpo = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "id", IdTel() }, { "versao", Programa.VERSAO }, { "windows", Limpa(Environment.OSVersion.ToString(), 60) }, { "eventos", new[] { ev } } }));
+            var r = (HttpWebRequest)WebRequest.Create(URL_TEL); r.Method = "POST"; r.ContentType = "application/json"; r.UserAgent = "Jarvis-Launcher"; r.Timeout = 12000; r.ContentLength = corpo.Length;
+            using (var s = r.GetRequestStream()) s.Write(corpo, 0, corpo.Length);
+            using (var x = (HttpWebResponse)r.GetResponse()) return (int)x.StatusCode < 300;
+        }
+        catch { return false; }
+    }
+    /// O que a pessoa escreveu e clicou em mandar. Não depende do "Ajudar a melhorar": foi ela quem mandou.
+    public static bool Relato(string texto, bool ideia)
+    {
+        var t = Limpa(texto.Trim(), 1500); if (t.Length < 4) return false;
+        return Posta(new Dictionary<string, object> { { "tipo", "relato" }, { "sig", Assina("relato|" + IdTel() + "|" + t) }, { "texto", t }, { "classe", ideia ? "sugestao" : "problema" }, { "origem", "launcher" }, { "contexto", "Processamento: " + Processamento() } });
+    }
+    static readonly HashSet<string> jaMandou = new HashSet<string>();
+    /// Erro do launcher: vai sozinho se a pessoa autorizou, ou com sim = true quando ela aceitou mandar este.
+    public static bool MandaErro(string erro, bool sim)
+    {
+        if (!sim && !PodeMandar()) return false;
+        var l = Limpa(erro, 3000); var linhas = l.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).ToList(); if (linhas.Count == 0) return false;
+        var onde = linhas.FirstOrDefault(x => Regex.IsMatch(x, @"\b(?:N|Janela|Programa)\.")) ?? ""; var sig = Assina("launcher|" + Regex.Replace(linhas[0], @"\d+", "#") + "|" + Regex.Replace(onde, @"\d+", "#"));
+        lock (jaMandou) if (!jaMandou.Add(sig)) return false;  // o mesmo erro, uma vez só por abertura
+        linhas.Add(linhas[0]);  // a última linha vira o título da issue
+        return Posta(new Dictionary<string, object> { { "tipo", "erro" }, { "sig", sig }, { "onde", "launcher" }, { "detalhe", string.Join("\n", linhas) } });
+    }
+
+    // ---------- o que já foi resolvido (resolvidos.json vem com o programa; dados/resolvidos.json é desta pessoa) ----------
+    public static List<string[]> Resolvidos()  // versão, o que era, como ficou
+    {
+        try { return ((object[])new JavaScriptSerializer().DeserializeObject(File.ReadAllText(Path.Combine(App, "resolvidos.json"), Encoding.UTF8))).Cast<Dictionary<string, object>>().Select(d => new[] { Convert.ToString(d["versao"]), Convert.ToString(d["era"]), Convert.ToString(d["agora"]) }).ToList(); }
+        catch { return new List<string[]>(); }
+    }
+    public static List<string> ResolvidosAqui()
+    {
+        try { var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(Dados, "resolvidos.json"), Encoding.UTF8)); return ((System.Collections.IEnumerable)d["frases"]).Cast<object>().Select(Convert.ToString).ToList(); }
+        catch { return new List<string>(); }
     }
 
     // ---------- versões ----------

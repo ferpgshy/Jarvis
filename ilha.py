@@ -65,6 +65,8 @@ def _dib(hdc, w, h):
     arr = np.ctypeslib.as_array(ctypes.cast(bits, ctypes.POINTER(ctypes.c_uint8)), shape=(h, w, 4))
     return hb, arr
 
+PRESO = [None]  # jarvis preenche: avisa a telemetria que um cartão ficou preso
+
 class Ilha:
     TAMANHOS = {"pequena": 0.8, "normal": 1.0, "grande": 1.25, "enorme": 1.5}  # config "tamanho_ilha"
 
@@ -280,7 +282,7 @@ class Ilha:
             s.ate = (agora + (6 if dado else 2.5)) if ev == "online" else 0.0  # só a abertura some sozinha; o resto espera o "ocioso"
         if s.estado == "entendi" and agora - s.t0 > 1.1: s.estado, s.t0 = "pensando", agora  # demorou: é a IA pensando
         if s.ate and agora >= s.ate: s.estado, s.ate = ("musica" if s.musica and s.musica_sempre else "oculto"), 0.0
-        if not s.ate and s.estado not in ("oculto", "musica", "contagem") and agora - max(s.t0, getattr(s, "novidade", 0)) > s.LIMITE.get(s.estado, s.LIMITE_GERAL): print(f"[ilha] {s.estado} ficou preso: tirei da tela"); s.estado = "musica" if s.musica and s.musica_sempre else "oculto"
+        if not s.ate and s.estado not in ("oculto", "musica", "contagem") and agora - max(s.t0, getattr(s, "novidade", 0)) > s.LIMITE.get(s.estado, s.LIMITE_GERAL): print(f"[ilha] {s.estado} ficou preso: tirei da tela"); PRESO[0] and PRESO[0](s.estado); s.estado = "musica" if s.musica and s.musica_sempre else "oculto"
         if s.estado == "musica" and not s.musica: s.estado = "oculto"
         if s.estado == "oculto" and s.musica and s.musica_sempre and not s.em_jogo(): s.estado = "musica"
         if s.estado == "armar":  # o aviso do modo spike tem o próprio tempo

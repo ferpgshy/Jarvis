@@ -90,6 +90,9 @@ const L={
 'eae jarvis':()=>r('check','Tô aqui. Pode pedir.'),
 'acha o pdf do contrato':()=>r('janela','Achei Contrato em Documentos. Mostrei na pasta.'),
 'o que eu fiz ontem':()=>r('relogio','Ontem você usou o PC por 4 horas. Mais usados: Discord, duas horas; Spotify, uma hora.',{ms:6200}),
+'quero contar um problema':()=>({passos:[{icone:'estrela',texto:'Me conta o que aconteceu.',ms:2300},{ouve:'A ilha não saiu da tela',ms:2000},{icone:'estrela',texto:'Entendi assim: A ilha não saiu da tela. Mando pro criador do Jarvis?',ms:4400},{ouve:'Manda',ms:1500},{icone:'check',texto:'Mandei. Obrigado por contar, isso melhora o Jarvis pra todo mundo.',ms:4000}]}),
+'tenho uma sugestao':()=>({passos:[{icone:'estrela',texto:'Boa. Qual é a ideia?',ms:2300},{ouve:'Avisar quando meu jogo atualizar',ms:2000},{icone:'estrela',texto:'Entendi assim: Avisar quando meu jogo atualizar. Mando pro criador do Jarvis?',ms:4600},{ouve:'Manda',ms:1500},{icone:'check',texto:'Mandei. Obrigado por contar, isso melhora o Jarvis pra todo mundo.',ms:4000}]}),
+'voce errou':()=>({passos:[{icone:'estrela',texto:'Foi mal. Me conta o que era pra acontecer, que eu mando pra corrigirem.',ms:4000}]}),
 'clipa isso':()=>clip('medal-clipar',{volta:1,texto:'Clipe salvo.'}),'salva essa jogada':()=>clip('medal-clipar',{volta:1,texto:'Clipe salvo.'}),'faz um clipe dos ultimos 30 segundos':()=>clip('medal-clipar',{volta:1,texto:'Clipe salvo.'}),
 'marca esse momento':()=>clip('medal-marcar'),'comeca a gravar':()=>clip('medal-gravar'),'para de gravar':()=>clip('medal-parar'),'encerra a gravacao':()=>clip('medal-parar')};
 /* "e", "o", "x²" e a pontuação somem do mesmo jeito que no Jarvis */

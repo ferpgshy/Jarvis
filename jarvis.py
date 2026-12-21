@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import abertura, acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, resumo_dia, tela, notas, transferencia, diario, sensores, mensagem, spike, telemetria
+import abertura, acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, resumo_dia, tela, notas, relato, transferencia, diario, sensores, mensagem, spike, telemetria
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -197,6 +197,9 @@ def _mostra_cartao(cartao, t=""):
 PERGUNTOU = [""]  # a última fala foi uma pergunta que ninguém respondeu ainda: o microfone tem que abrir
 def falar(t):
     if not t or not _valido(): return  # pedido interrompido: a resposta dele não é falada
+    if DEMOROU[0]:
+        if time.time() - DEMOROU[0] > 10: telemetria.sinal("resposta lenta", f"mais de 10 s: {CONTEXTO['acao'] or 'pergunta pra IA'}")
+        DEMOROU[0] = 0.0
     PERGUNTOU[0] = t if re.search(r"\?\s*$|Fala o nome\.$", t) else ""
     print("Jarvis:", t)
     if not t.startswith(("O que está copiado é:", "Antes você copiou:")): transferencia.ULTIMA_FALA[0] = t  # "copia o que você falou"
@@ -396,6 +399,34 @@ def confirmar(pergunta):
     r = norm(perguntar(pergunta))
     return bool(re.search(r"\b(?:sim|confirm\w*|pode|manda|isso|claro|com certeza|vai)\b", r)) and not re.search(r"\b(?:nao|cancel\w*|para|deixa)\b", r)
 
+def _contexto_tecnico():
+    """Vai junto do relato: só a situação do programa, nada da pessoa."""
+    import placa
+    try: return f"{placa.modo(CFG)} · {'com' if placa.estado() else 'sem'} placa NVIDIA · {'jogo aberto' if acoes.em_jogo() or placa.jogo_aberto(CFG) else 'sem jogo'} · {_ram_gb():.1f} GB de RAM"
+    except Exception: return ""
+
+def _ram_gb():
+    """RAM do Jarvis inteiro (ele, o ouvido, a voz e a IA que ele abriu)."""
+    import psutil
+    eu = psutil.Process(); tot = 0
+    for p in [eu, *eu.children(recursive=True)]:
+        try: tot += p.memory_info().rss
+        except psutil.Error: pass
+    return tot / 1e9
+
+def vigia_ram(intervalo=300, limite=4.0):
+    """RAM alta por 10 minutos seguidos é defeito (a IA parada na memória, por exemplo): avisa a telemetria de quem autorizou."""
+    altas = 0
+    while not SAIR.wait(intervalo):
+        try:
+            altas = altas + 1 if _ram_gb() > limite else 0
+            if altas == 3:
+                import placa
+                telemetria.sinal("RAM alta", f"mais de {limite:.0f} GB por 10 minutos, modo {placa.modo(CFG)}, {'com' if placa.jogo_aberto(CFG) or acoes.em_jogo() else 'sem'} jogo")
+        except Exception: pass
+
+DEMOROU = [0.0]  # quando o pedido começou (0 = já respondeu): resposta com mais de 10 s vira sinal
+FALHAS = ("Deu erro", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "O Discord não deixou")
 def executar(acao, args, quieto=False):
     if not _valido(): return "interrompido"  # chamou de novo no meio: o pedido velho não faz mais nada
     if acao == "parar":  # "esquece", "para de falar", "deixa pra lá": o "Ei Jarvis" já cortou a fala; aqui para a IA que está executando
@@ -429,6 +460,11 @@ def executar(acao, args, quieto=False):
     if acao == "ditado":
         if quieto: return "ditado só vale por pedido de voz"
         return ditar()
+    if acao == "relato":
+        if quieto: return "contar um problema só vale por pedido de voz"
+        CONTEXTO.update(acao=acao, args=args)
+        r = relato.executa(args.get("texto", ""), args.get("tipo", "problema"), perguntar, confirmar, lambda t, c: telemetria.relato(t, c, "voz", _contexto_tecnico()))
+        falar(r); return r
     if acao == "mensagem":
         if quieto: return "mensagem só vale por pedido de voz"  # a IA nunca manda mensagem sozinha
         CONTEXTO.update(acao=acao, args=args); quem = (args.get("app", "discord"), args.get("nome", ""), args.get("texto", ""))
@@ -481,6 +517,7 @@ def executar(acao, args, quieto=False):
         try: c = _cartao(acao, args, r, locals().get("antes"))
         except Exception as e: print("[ilha] cartão:", repr(e))
         if c and r: CONTEXTO["cartao"] = c
+    if not quieto and isinstance(r, str) and r.startswith(FALHAS): telemetria.sinal("ação falhou", f"{acao}: {next(f for f in FALHAS if r.startswith(f))}")  # só o tipo, nunca o texto (tem nome de música, de pessoa...)
     if ilha and not quieto and acao == "spike" and str(r).startswith("Modo spike"): d, f = spike.CFG["spike_defuse"], spike.CFG["spike_folga"]; CONTEXTO["cartao"] = ("armar", {"fase": "ligou" if "desligado" not in r else "desligou", "inteiro": d + f, "meia": d / 2 + f})
     if PORTA[0] and not quieto and acao in ("abrir", "fechar"):
         try: _porta(acao, args, r, locals().get("porta"))
@@ -591,7 +628,7 @@ def atender(frase, papo=False):
         _atende(f, papo)
 
 def _atende(frase, papo=False):
-    PEDIDO_TEXTO[0] = frase; diario.pedido()
+    PEDIDO_TEXTO[0] = frase; DEMOROU[0] = time.time(); diario.pedido()
     CONTEXTO.pop("cartao", None); CONTEXTO.pop("tempo", None); CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, captura.como_atalhos(CFG), acoes.em_jogo())  # atalho cadastrado e clipe vêm antes de tudo: têm que ser instantâneos
     if at: executar(*at); return
@@ -637,7 +674,8 @@ def _pergunta_telemetria(espera=90):
 TEXTO_TELEMETRIA = ("Ajudar a melhorar o Jarvis?\n\n"
                     "Se você deixar, ele manda pro criador do Jarvis:\n"
                     "  • os erros do programa;\n"
-                    "  • o texto dos pedidos que ele não entendeu.\n\n"
+                    "  • o texto dos pedidos que ele não entendeu;\n"
+                    "  • quando algo vai mal (demorou, falhou, travou na tela, gastou memória demais).\n\n"
                     "Nunca manda gravação de voz nem o resto do que você pede. Seu nome de usuário, e-mails, links e números longos "
                     "são apagados antes de sair do PC. Dá pra mudar quando quiser no launcher, em Configurações.")
 
@@ -877,7 +915,7 @@ def calibrar(wake):
 def main():
     global voz, ilha
     codigo_mudou()  # marca a versão do código que está rodando
-    if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start(); threading.Thread(target=vigia_placa, daemon=True, name="vigia-placa").start()
+    if not TEXTO and not CALIBRAR: um_jarvis_so(); ouve_pedido_de_sair(); threading.Thread(target=vigia_atualizacao, daemon=True).start(); threading.Thread(target=vigia_placa, daemon=True, name="vigia-placa").start(); threading.Thread(target=vigia_ram, daemon=True, name="vigia-ram").start()
     n_apps = acoes.iniciar(CFG, falar) if not CALIBRAR else 0  # calibrar não precisa da lista de programas
     if n_apps and (novo := captura.migra(CFG, list(acoes.APPS))):  # 1ª vez: o app de clipe favorito e as teclas (as que a pessoa já usava, ou as do próprio app)
         global _versao, _visto
@@ -912,6 +950,8 @@ def main():
         notas.iniciar(DADOS / "notas.json"); transferencia.iniciar(acoes.copiar, acoes.colado)
         diario.iniciar(DADOS / "diario", acoes.em_jogo, acoes.musica_info); sensores.vigiar(CFG, aviso_temperatura)
         spike.iniciar(CFG, fala_spike, CFG.get("modo_spike", False), DADOS / "spike"); spike.SALVAR[0] = _salva_modo_spike; spike.SALVAR_TEMPO[0] = _salva_tempo_spike
+        import resolvidos; threading.Thread(target=lambda: resolvidos.confere(DADOS, VERSAO, lambda f: interpretar(f, CFG["correcoes_de_fala"])), daemon=True, name="resolvidos").start()
+        import ilha as _ilha; _ilha.PRESO[0] = lambda e: telemetria.sinal("cartão preso na ilha", e)
         telemetria.iniciar(CFG.get("telemetria") is True, DADOS / "telemetria.json", VERSAO)
         if CFG.get("telemetria") is None: threading.Thread(target=_pergunta_telemetria, daemon=True, name="pergunta-telemetria").start()
     if TEXTO:
@@ -991,7 +1031,7 @@ def main():
                 if p < locutor.limite:
                     print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset()
                     if insiste.recusou(time.time()):  # está tentando e ele parece surdo: explica, sem falar em voz alta (pode ser um vídeo)
-                        print("[voz] 3 chamados recusados em 1 min: avisei")
+                        print("[voz] 3 chamados recusados em 1 min: avisei"); telemetria.sinal("voz recusada", "3 chamados seguidos recusados em 1 minuto")
                         if ilha and not acoes.em_jogo(): ilha.erro("Ouvi me chamarem, mas não reconheci a voz. Se for você, refaça a calibragem no launcher."); ilha.ocioso(6)
                     if chamado: chamado.reset()
                     continue

@@ -442,7 +442,7 @@ partial class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1160), S(800)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaMudo(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaMudo(); MontaRelato(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -485,9 +485,9 @@ partial class Janela : Form
 
     void Mostra(Panel p)
     {
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes }) if (x != null) x.Visible = x == p;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
-        navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
+        navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo || p == pRelato; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
         navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pMudo || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
         foreach (var n in new[] { navInicio, navIA, navCon, navClipes, navJogos, navDes, navCfg }) n.Invalidate();
         if (p == pPrincipal && !ocupado && N.Instalado()) { AtualizaChecklist(); AtualizaHero(); }  // voltou pro Início: a lista mostra o que acabou de ser feito (antes só reabrindo o launcher)
@@ -570,10 +570,72 @@ partial class Janela : Form
             tNome.TextChanged += (s2, e2) => lNomeDica.Text = tNome.Text.Trim() != Convert.ToString(N.ConfigEfetiva("nome_usuario") ?? "") ? "Enter ou Salvar" : lNomeDica.Text;
         }
         // novidades da versão
-        novidades = new Cartao { Location = new Point(0, S(452)), Size = new Size(W, pPrincipal.Height - S(452)) }; pPrincipal.Controls.Add(novidades);
-        lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(12), W - S(36), S(22));
-        lNovidades = Rotulo(novidades, "", 9.5f, false, Cor.Sub, S(18), S(38), W - S(36), novidades.Height - S(48)); lNovidades.AutoEllipsis = false;  // sem a dica automática do Windows (mostrava tudo numa linha gigante)
+        novidades = new Cartao { Location = new Point(0, S(452)), Size = new Size(cw, pPrincipal.Height - S(452)) }; pPrincipal.Controls.Add(novidades);
+        lNovTitulo = Rotulo(novidades, "Novidades", 10, true, Cor.Texto, S(18), S(12), cw - S(36), S(22));
+        lNovidades = Rotulo(novidades, "", 9.5f, false, Cor.Sub, S(18), S(38), cw - S(36), novidades.Height - S(48)); lNovidades.AutoEllipsis = false;  // sem a dica automática do Windows (mostrava tudo numa linha gigante)
+        // você fala, a gente conserta: o que já foi resolvido com a ajuda de quem usa, e onde contar o próximo
+        cFala = new Cartao { Location = new Point(cw + S(12), S(452)), Size = new Size(cw, pPrincipal.Height - S(452)) }; pPrincipal.Controls.Add(cFala);
+        Rotulo(cFala, "Você fala, a gente conserta", 10, true, Cor.Texto, S(18), S(12), cw - S(36), S(22));
+        lFala = Rotulo(cFala, "", 9.5f, false, Cor.Sub, S(18), S(36), cw - S(36), cFala.Height - S(92)); lFala.AutoEllipsis = false;
+        var bContar = NovoBotao(cFala, "Contar um problema", Botao.Estilo.Normal, S(18), cFala.Height - S(46), S(170), S(32), 9); bContar.Click += (s, e) => { if (!ocupado) AbreRelato(); };
         foreach (var c in new Control[] { novidades, lNovidades, lNovTitulo }) { c.Cursor = Cursors.Hand; c.Click += (s, e) => { try { Process.Start(N.Base + "/releases/latest"); } catch { } }; }  // clique: notas completas
+    }
+
+    Cartao cFala; Label lFala;
+    void MostraFala()
+    {
+        var aqui = N.ResolvidosAqui(); var todos = N.Resolvidos(); var l = new List<string>();
+        foreach (var f in aqui.Take(2)) l.Add("✓  Você pediu \"" + f + "\" e ele não entendeu. Agora entende.");
+        foreach (var r in todos.Take(Math.Max(2, 4 - l.Count))) l.Add("✓  " + r[1] + ". Resolvido na " + r[0] + ".");
+        if (l.Count == 0) l.Add("Deu algum problema? Conta aqui: chega direto pra quem faz o Jarvis.");
+        while (l.Count > 1 && TextRenderer.MeasureText(string.Join("\n", l), lFala.Font, new Size(lFala.Width, int.MaxValue), TextFormatFlags.WordBreak).Height > lFala.Height) l.RemoveAt(l.Count - 1);
+        lFala.Text = string.Join("\n", l);
+    }
+
+    // ---------- contar um problema: vira um relato pra quem faz o Jarvis, sem precisar de conta em lugar nenhum ----------
+    Panel pRelato; TextBox tRelato; Label lRelato, lResolvidos; Botao bMandar; bool ideia;
+    void MontaRelato()
+    {
+        pRelato = Pagina(); var W = pRelato.Width;
+        Rotulo(pRelato, "Você fala, a gente conserta", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pRelato, "Conta do seu jeito, como se fosse pra um amigo. Chega direto pra quem faz o Jarvis, e a correção volta numa atualização.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
+        var c = new Cartao { Location = new Point(0, S(80)), Size = new Size(W, S(262)) }; pRelato.Controls.Add(c);
+        var bProb = NovoBotao(c, "", Botao.Estilo.Normal, S(18), S(16), S(130), S(32), 9); var bIdeia = NovoBotao(c, "", Botao.Estilo.Normal, S(156), S(16), S(130), S(32), 9);
+        Action tipo = () => { bProb.Text = (ideia ? "" : "✓ ") + "Problema"; bIdeia.Text = (ideia ? "✓ " : "") + "Ideia"; bProb.Invalidate(); bIdeia.Invalidate(); };
+        bProb.Click += (s, e) => { ideia = false; tipo(); }; bIdeia.Click += (s, e) => { ideia = true; tipo(); }; tipo();
+        tRelato = new TextBox { Location = new Point(S(18), S(60)), Size = new Size(W - S(36), S(110)), Multiline = true, AcceptsReturn = true, MaxLength = 1500, Font = Desenho.Fonte(10.5f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "O que aconteceu" }; c.Controls.Add(tRelato);
+        bMandar = NovoBotao(c, "Mandar", Botao.Estilo.Principal, S(18), S(184), S(150), S(38), 10); bMandar.Click += (s, e) => MandaRelato();
+        lRelato = Rotulo(c, "", 10, false, Cor.Sub, S(184), S(193), W - S(204), S(24));
+        Rotulo(c, "Vai só o que você escrever, a versão do Jarvis e a do Windows. Não coloque senha nem dado pessoal.", 8.5f, false, Cor.Sub, S(18), S(232), W - S(36), S(18));
+        var r = new Cartao { Location = new Point(0, S(358)), Size = new Size(W, S(272)) }; pRelato.Controls.Add(r);
+        Rotulo(r, "Já resolvidos com a ajuda de quem usa", 10.5f, true, Cor.Texto, S(18), S(14), W - S(36), S(22));
+        lResolvidos = Rotulo(r, "", 9.5f, false, Cor.Sub, S(18), S(42), W - S(36), S(220)); lResolvidos.AutoEllipsis = false;
+        var voltar = NovoBotao(pRelato, "Voltar", Botao.Estilo.Normal, 0, S(646), S(150), S(34), 9.5f); voltar.Click += (s, e) => { pRelato.Focus(); Mostra(pPrincipal); };
+    }
+
+    void AbreRelato()
+    {
+        lRelato.Text = ""; lRelato.ForeColor = Cor.Sub;
+        var l = N.ResolvidosAqui().Take(2).Select(f => "✓  No seu PC: \"" + f + "\" agora funciona.").Concat(N.Resolvidos().Select(r => "✓  " + r[1] + ". " + r[2] + "  (" + r[0] + ")")).ToList();
+        while (l.Count > 1 && TextRenderer.MeasureText(string.Join("\n", l), lResolvidos.Font, new Size(lResolvidos.Width, int.MaxValue), TextFormatFlags.WordBreak).Height > lResolvidos.Height) l.RemoveAt(l.Count - 1);
+        lResolvidos.Text = string.Join("\n", l); Mostra(pRelato); tRelato.Focus();
+    }
+
+    void MandaRelato()
+    {
+        var t = tRelato.Text.Trim(); lRelato.ForeColor = Cor.Sub;
+        if (t.Length < 8) { lRelato.Text = "Conta um pouquinho mais, pra dar pra entender."; tRelato.Focus(); return; }
+        bMandar.Enabled = false; lRelato.Text = "Mandando…"; bool id = ideia;
+        Task.Factory.StartNew(() =>
+        {
+            bool ok = N.Relato(t, id);
+            BeginInvoke((Action)(() =>
+            {
+                bMandar.Enabled = true; lRelato.ForeColor = ok ? Cor.Verde : Cor.Vermelho;
+                lRelato.Text = ok ? "Chegou. Obrigado por contar, isso melhora o Jarvis pra todo mundo." : "Não deu pra mandar agora. O texto continua aí: tenta de novo daqui a pouco.";
+                if (ok) tRelato.Text = "";
+            }));
+        });
     }
 
     bool SoMinhaVoz() { var v = N.ConfigEfetiva("so_minha_voz"); return v == null || Convert.ToString(v).ToLower() == "true"; }
@@ -607,7 +669,7 @@ partial class Janela : Form
         bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); bool ligada = cc == "local" || (cc == "auto" && pronta);
         poe(itens[3], pronta && ligada ? 0 : 1, pronta ? (ligada ? "Ligada · " + (N.Processamento() == "cpu" ? "só no processador" : N.Processamento() == "gpu" ? "na placa de vídeo" : "na placa quando livre") : "Instalada, mas desligada") : "Faltando · parte do Jarvis (≈ 4 GB)", pronta ? (ligada ? "Ver" : "Ligar") : "Instalar");
         bool lg = N.LGConfigurado(); poe(itens[4], lg ? 0 : 2, lg ? "Conectado" : "Opcional", lg ? "Ver" : "Conectar");
-        lConta.Text = itens.Count(i => i.M.Tipo == 0) + " de " + itens.Count + " prontos"; MostraNome();
+        lConta.Text = itens.Count(i => i.M.Tipo == 0) + " de " + itens.Count + " prontos"; MostraNome(); MostraFala();
     }
 
     /// Jarvis aberto ou dormindo: o orbe pulsa ou apaga, e o botão "Fazer o Jarvis dormir" só aparece com ele aberto.
@@ -673,7 +735,7 @@ partial class Janela : Form
     {
         foreach (var n in new[] { navIA, navCon, navJogos, navDes, navCfg }) n.Enabled = instalado && !ocupado;
         bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = cNome.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
-        novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
+        novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Width = lista ? S(434) : pPrincipal.Width; cFala.Visible = lista; novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();
         AtualizaHero();
     }
@@ -754,6 +816,7 @@ partial class Janela : Form
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
         else if (args.Contains("/atalhos") && N.Instalado()) AbreAtalhos();
         else if (args.Contains("/mudo") && N.Instalado()) AbreMudo();
+        else if (args.Contains("/contar") && N.Instalado()) AbreRelato();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
     }
 
@@ -822,7 +885,9 @@ partial class Janela : Form
                 {
                     ocupado = false; barra.Visible = false; principal.Enabled = true; principal.Text = "Tentar de novo"; Extras(N.Instalado());
                     lStatus.ForeColor = Cor.Vermelho; lStatus.Text = "Deu erro: " + ex.Message + "  Detalhes em " + N.LogPath;
-                    if (fecharAoTerminar) Close();
+                    if (fecharAoTerminar) { Close(); return; }
+                    if (!N.PodeMandar() && MessageBox.Show(this, "Deu um erro e a gente quer consertar.\n\nPosso mandar só este erro pra quem faz o Jarvis? Vai a mensagem do erro, a versão do Jarvis e a do Windows.", "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                        Task.Factory.StartNew(() => N.MandaErro("ERRO: " + ex, true));
                 }));
             }
         }, TaskCreationOptions.LongRunning);
@@ -1213,7 +1278,7 @@ partial class Janela : Form
 
         int x2 = col + S(16);
         grupo("Privacidade e IA", x2, S(56), col, 5);
-        chave("Ajudar a melhorar o Jarvis", "Erros e pedidos não entendidos, nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
+        chave("Ajudar a melhorar o Jarvis", "Problemas viram conserto sozinhos. Nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
         {   // a IA: modelo (4b leve, padrão; 9b mais esperta) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
             var bMod = botao("IA", "A Inteligente entende melhor", S(130));
             var bProc = botao("Processamento", "Onde a IA roda", S(130));
@@ -1623,6 +1688,8 @@ static class Programa
         try { if (Directory.Exists(N.Raiz)) Directory.SetCurrentDirectory(N.Raiz); } catch { }  // aberto pelo Jarvis, herdava a pasta "app" e travava a troca dela na atualização
         try { SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+        Application.ThreadException += (s, e) => N.Log("ERRO não tratado: " + e.Exception);  // antes fechava com a tela de erro do Windows e ninguém ficava sabendo
+        AppDomain.CurrentDomain.UnhandledException += (s, e) => { N.Log("ERRO fatal: " + e.ExceptionObject); System.Threading.Thread.Sleep(2500); };  // dá tempo de mandar
         bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);
         bool soPrint = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_PRINT") == "1";  // teste de tela (área de trabalho escondida): não mexe no launcher aberto
         if (!criado && args.Contains("/reaberto"))  // reiniciando depois de atualizar: espera a janela antiga fechar e assume o lugar dela

@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local, verbos
+import musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local, verbos, relato
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -202,6 +202,8 @@ def um(t):
     if re.fullmatch(rf"(?:{CUMPRIMENTO}\s*)+", t): return ("responder", {"texto": "Tô aqui. Pode pedir."})  # "Olá, Jarvis. Bom dia, Jarvis."
     t = verbo_base(ouviu_errado(t))
     r = ar_sobe_desce(t)
+    if r: return r
+    r = relato.regra(t)  # "quero contar um problema", "você errou": vira relato pro criador
     if r: return r
     r = discord_local.regra(t)  # antes da reunião: "desliga a call" criava um Meet
     if r: return r
@@ -482,7 +484,7 @@ def interpretar(texto, correcoes=None):
     if not r: return r
     for a, args in r:
         for k in CAMPOS_FALADOS:  # anotação e mensagem guardam do jeito que você falou (João, Jarvis); o resto vai em minúsculas
-            if isinstance(args.get(k), str) and args[k]: args[k] = _com_acento(args[k], texto, manter=a in ("nota", "mensagem"))
+            if isinstance(args.get(k), str) and args[k]: args[k] = _com_acento(args[k], texto, manter=a in ("nota", "mensagem", "relato"))
         if a == "mensagem" and args.get("texto") and re.search(re.escape(args["texto"].rstrip("?")) + r"\W+agora\W*$", texto, re.I): args["texto"] += " agora"  # "vou sair agora": a limpeza da enrolação comia o "agora" do recado
     return r
 

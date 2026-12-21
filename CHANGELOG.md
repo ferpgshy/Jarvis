@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.3.6
+- Contar um problema ou dar uma ideia: fala "quero contar um problema", "tenho uma sugestão" ou "você errou". Ele pergunta, lê de volta e só manda depois do seu "sim". No launcher é o botão Contar um problema, no Início, e no site também dá, sem conta em lugar nenhum.
+- O Início do launcher mostra o que já foi resolvido com a ajuda de quem usa, e os pedidos que falharam no seu PC e agora funcionam.
+- Com "Ajudar a melhorar" ligado, o Jarvis também avisa sozinho quando algo vai mal: cartão preso, resposta lenta, ação que falhou, memória demais e erros do launcher. Só o tipo do problema, nunca o que você pediu.
+
 ## 2.3.5
 - "Baixa a voz do Léo", "deixa a voz da Ana em 50" e "muta a voz do Léo" mexem na pessoa da call do Discord. Vale até apelido: "a voz do Herreiro, que é o Portugal".
 - "Coloca o som em 30" tocava uma música chamada "em 30", e "deixe os sons do Windows em 100%" não era entendido. Corrigidos, com dezenas de variações.

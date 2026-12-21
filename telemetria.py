@@ -4,7 +4,7 @@ disser "Sim" na pergunta (config "telemetria": true). Antes de sair do PC, tira 
 links e números longos. Vai em segundo plano, junto, no máximo 30 por dia."""
 import hashlib, json, os, pathlib, platform, re, sys, threading, time, traceback, uuid
 
-URL = "https://ei-jarvis.vercel.app/api/telemetria"
+URL = os.environ.get("JARVIS_TELEMETRIA_URL") or "https://ei-jarvis.vercel.app/api/telemetria"
 LIMITE_DIA = 30
 _E = {"ligada": False, "arq": None, "versao": "?", "fila": [], "vistos": set(), "thread": None}
 _T = threading.Lock()
@@ -77,6 +77,20 @@ def nao_entendi(frase):
     t = limpa(re.sub(r"\s+", " ", str(frase or "")).strip().lower(), 160)
     if len(t) < 3: return False
     return _poe({"tipo": "nao_entendi", "sig": assinatura("ne", re.sub(r"<numero>|\d+", "#", t)), "texto": t, "quando": int(time.time())})
+
+def sinal(nome, detalhe=""):
+    """Um problema que o próprio Jarvis percebeu (cartão preso, resposta lenta, RAM alta, ação que falhou). Só o tipo dele: nunca o que a pessoa pediu."""
+    d = limpa(detalhe, 160); return _poe({"tipo": "sinal", "sig": assinatura("sinal", nome, re.sub(r"\d+", "#", d)), "nome": limpa(nome, 40), "detalhe": d, "quando": int(time.time())})
+
+def relato(texto, classe="problema", origem="voz", contexto="", post=None):
+    """O que a pessoa contou e mandou enviar. Vai na hora e não depende do "Ajudar a melhorar": quem confirmou foi ela. True = chegou."""
+    t = limpa(re.sub(r"\s+", " ", str(texto or "")).strip(), 1500)
+    if len(t) < 4: return False
+    ev = {"tipo": "relato", "sig": assinatura("relato", _id(), t), "texto": t, "classe": classe, "origem": origem, "contexto": limpa(contexto, 300), "quando": int(time.time())}
+    try:
+        if post: return bool(post(pacote([ev])))
+        import requests; return requests.post(URL, json=pacote([ev]), timeout=8).status_code < 300
+    except Exception: return False
 
 # ---------- tentativas de chamar ("Ei Jarvis", "Jarvis" no meio da frase, quase-acerto) ----------
 # Só números: a nota do chamado, a nota da voz e se atendeu. Junta tudo e manda um resumo a cada 6 horas ou 60 tentativas.
