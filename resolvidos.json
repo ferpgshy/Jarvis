@@ -1,4 +1,5 @@
 [
+ {"versao": "2.3.6", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Abrir um tutorial pelo launcher caía em outra parte do site", "agora": "Para no tutorial certo e fica nele."},
  {"versao": "2.3.5", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Não dava pra baixar a voz de uma pessoa da call", "agora": "\"Baixa a voz do Léo\" mexe só nela, e até o apelido vale."},
  {"versao": "2.3.5", "contado": "20/12/2026", "resolvido": "21/12/2026", "era": "\"Deixe os sons do Windows em 100%\" não era entendido", "agora": "Som, sons, Windows, PC: fale do seu jeito."},
  {"versao": "2.3.4", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O mute da call estava escondido e sem botão de desligar", "agora": "Virou um botão em Configurações, com o passo a passo do Discord."},
