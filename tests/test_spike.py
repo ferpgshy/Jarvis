@@ -178,3 +178,26 @@ class Comando(unittest.TestCase):
         finally: spike.SALVAR[0] = None
 
 if __name__ == "__main__": unittest.main()
+
+class FalasProntas(unittest.TestCase):
+    """Issue 16: a resposta de ligar o modo, no meio do jogo, esperou a voz carregar (5,7 s com o processador a 95%)."""
+    def setUp(s): s.velho = (spike.FALAR[0], spike.LIGADO[0], list(spike.MEDIDAS), spike._LACO[0]); spike._LACO[0] = object()
+    def tearDown(s): spike.FALAR[0], spike.LIGADO[0], spike.MEDIDAS[:], spike._LACO[0] = s.velho[0], s.velho[1], s.velho[2], s.velho[3]
+    def prepara(s, ligado, medidas=()):
+        ditas = []; import threading
+        antes = set(threading.enumerate()); spike.iniciar({"spike_medidas": list(medidas)}, lambda f, cache: ditas.append((f, cache)), ligado)
+        for t in set(threading.enumerate()) - antes: t.join(5)
+        return ditas
+    def test_quem_usa_ja_tem_as_falas_prontas(s):
+        for d in (s.prepara(True), s.prepara(False, [45.0])):
+            s.assertTrue(all(c for _, c in d)); f = [x for x, _ in d]
+            for x in ("Modo spike ligado.", "Quando plantarem, o tempo aparece na ilha.", "Modo spike desligado.", *spike.FALAS.values()): s.assertIn(x, f)
+    def test_quem_nunca_usou_nao_gasta_nada(s): s.assertEqual(s.prepara(False), [])
+    def test_frase_fixa_fica_guardada_mesmo_longa(s):
+        import ouvir, threading; v = ouvir.Voz.__new__(ouvir.Voz); v.trava = threading.Lock(); v._liga = lambda: None; gerou = []
+        class Tubo:
+            def send(t, m): gerou.append(m[1])
+            def recv(t): return ("ok", ("audio", 24000), True)
+        v.tubo = Tubo(); longa = spike.RESPOSTAS[1]
+        v.audio(longa); v.audio(longa); s.assertEqual(len(gerou), 2)  # resposta comum longa: gera toda vez (era assim)
+        v.audio(longa, guardar=True); v.audio(longa); s.assertEqual(len(gerou), 3)  # a do spike: guardou, a próxima sai na hora

@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.4.0
+- Microfone que cai (fone desconectado, driver travado, PC voltando da suspensão): o Jarvis percebe em 3 s e reabre sozinho. Antes ele ficava surdo até alguém reiniciar.
+- Se o microfone some no meio de um pedido, ele não trava mais esperando som: encerra o pedido e volta a ouvir.
+- Modo spike: quem usa já tem as falas prontas ao abrir o Jarvis. Ligar o modo no meio da partida chegou a demorar 8 s com o jogo pesando no processador.
+
 ## 2.3.9
 - Se você fala "Jarvis" em português 3 vezes em 1 minuto e ele não reconhece a sua voz, agora ele avisa na ilha e sugere refazer a calibragem. Antes esse aviso só vinha no "Ei Jarvis", e no "Olá Jarvis" ele ficava calado.
 - Conversa e vídeo perto do microfone não contam mais como alguém tentando chamar.

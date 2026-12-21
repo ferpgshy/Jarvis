@@ -1,4 +1,6 @@
 [
+ {"versao": "2.4.0", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O microfone caía e o Jarvis ficava surdo até reiniciar", "agora": "Ele percebe em 3 s e reabre o microfone sozinho."},
+ {"versao": "2.4.0", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Ligar o modo spike no meio da partida demorava 8 s", "agora": "As falas do spike já ficam prontas antes do jogo."},
  {"versao": "2.3.8", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O botão de procurar atualização parecia não fazer nada", "agora": "Só aparece botão quando tem versão nova, e o clique instala."},
  {"versao": "2.3.8", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "\"Me muda no Discord\" não era entendido", "agora": "Muta e desmuta, mesmo quando ele ouve \"muda\"."},
  {"versao": "2.3.7", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Pesquisar com \"me diz quanto custa...\" levava o \"me diz\" junto", "agora": "Pesquisa só a pergunta."},

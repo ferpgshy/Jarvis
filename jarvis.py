@@ -296,7 +296,7 @@ def ditar(limite=600):
                 if ilha: ilha.ouvindo()
                 import numpy as np
                 def ler():
-                    b = fila.get()
+                    b = bloco_do_mic()
                     if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
                     return b
                 r = voz.ouvir(ler, max(1.0, CFG.get("segundos_silencio_fim_da_fala", 0.6) + 0.4), None, {"correcoes": None, "atalhos": None, "sim_nao": False, "cedo": False})
@@ -332,7 +332,7 @@ def fala_spike(t, so_cache=False):
     """Modo spike: fala curta NA HORA, sem mexer na ilha (ela está mostrando o tempo). As frases ficam no cache de voz."""
     if TEXTO or not voz: print("[spike]", t); return
     try:
-        a = voz.audio(t)
+        a = voz.audio(t, guardar=True)
         if so_cache or not a: return
         import sounddevice as sd; print("[spike]", t); sd.play(a[0], a[1])
     except Exception as e: print("[spike] fala:", repr(e))
@@ -359,6 +359,15 @@ def aviso_temperatura(texto):
         if ilha: ilha.ocioso(4)
     threading.Thread(target=recolhe, daemon=True).start()
 
+MIC = [None]  # o microfone do laço que ouve (ouvir.Microfone)
+def bloco_do_mic():
+    """Um bloco de 80 ms. Antes era fila.get() sem limite: com o microfone caído no meio de um pedido, travava pra sempre.
+    Agora tenta reabrir e, sem som, devolve silêncio: a gravação acaba sozinha como se a pessoa não tivesse falado."""
+    import numpy as np
+    try: return fila.get(timeout=1)
+    except queue.Empty:
+        if MIC[0] is not None: MIC[0].cuida(pode_reiniciar=False)  # no meio de um pedido pode estar falando: só fecha e abre de novo
+        return np.zeros(1280, np.int16)
 def esvaziar():
     while not fila.empty(): fila.get_nowait()
 def bip(f=880):
@@ -368,7 +377,7 @@ def escutar(pre=None, confirmacao=False, espera=None, grava=None):
     if TEXTO: return input("Você: ")
     import numpy as np
     def ler():  # passa o áudio pro reconhecimento e o volume pras barrinhas da ilha
-        b = fila.get(); ULT_LER[0] = time.time(); VIGIA.pulsos.bate("o laço que ouve")
+        b = bloco_do_mic(); ULT_LER[0] = time.time(); VIGIA.pulsos.bate("o laço que ouve")
         if grava is not None: grava.append(b)
         if ilha: ilha.nivel(float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))))
         return b
@@ -989,12 +998,10 @@ def main():
     wake, voz = Wake(CFG.get("limite_jarvis_pt", 0.95), CFG.get("seguidas_jarvis_pt", 2)), Voz()
     if not CFG.get("chamar_jarvis_pt", True): wake.pt = None
     if wake.pt is not None: print('[wake] detector de "Jarvis" em português ligado (Olá/Fala/Eaê Jarvis, Djárvis, Járvis...)')
-    mic = next((i for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] and CFG["microfone"].lower() in d["name"].lower()), None) if CFG["microfone"] else None
-    if mic is None: mic_nome = "não achei" if CFG["microfone"] else sd.query_devices(kind="input")["name"]
-    else:  # o MME corta o nome em 31 letras; pega o nome inteiro de outra API e mostra só o que está entre parênteses
-        cheio = max((d["name"] for d in sd.query_devices() if d["max_input_channels"] and CFG["microfone"].lower() in d["name"].lower()), key=len)
-        m = re.search(r"\((?:\d+- )?([^)]+)\)?$", cheio); mic_nome = m.group(1) if m else cheio
-    with sd.InputStream(samplerate=16000, channels=1, dtype="int16", blocksize=BLOCO, device=mic, callback=lambda d, *_: fila.put(d[:, 0].copy())):
+    from ouvir import Microfone
+    microfone = MIC[0] = Microfone(sd, CFG["microfone"], fila.put)
+    with microfone:
+        mic_nome = microfone.nome
         if CALIBRAR: return calibrar_json(wake) if CALIBRAR_JSON else calibrar(wake)
         itens = status(n_apps, mic_nome[:30]); tela.banner(itens)
         aviso = os.environ.get("JARVIS_AVISO")  # o launcher avisa, por exemplo, que estava sem internet
@@ -1025,7 +1032,10 @@ def main():
             VIGIA.pulsos.bate("o laço que ouve")
             if CONFIRMANDO.is_set(): time.sleep(0.03); continue  # não disputa o microfone com a pergunta "Posso?"
             try: b = fila.get(timeout=1); VIGIA.microfone(True)
-            except queue.Empty: VIGIA.microfone(False); VIGIA.pulsos.bate("o laço que ouve"); continue
+            except queue.Empty:
+                VIGIA.microfone(False); VIGIA.pulsos.bate("o laço que ouve")
+                microfone.cuida(pode_reiniciar=not FALANDO.is_set()); continue
+            if microfone.chegou(): VIGIA.microfone_voltou()
             if SAIDA[0] is not None: voz.desligar(); sys.exit(SAIDA[0])  # o pedido pediu pra dormir/fechar
             if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
             recentes.append(b); janela.append(b); recentes_pt.append(b); nota = wake.passo(b); via, nota_ei = "ei", nota

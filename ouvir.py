@@ -98,6 +98,51 @@ class Locutor:
         loo = [float(E[i] @ (lambda x: x / np.linalg.norm(x))(np.delete(E, i, 0).mean(0))) for i in range(len(E))]
         limite = float(np.clip(min(loo) - 0.15, 0.25, cls.TETO)); arq = pathlib.Path(arq or cls.NOVO); tmp = arq.with_name(arq.stem + ".tmp.npz"); np.savez(tmp, media=m, limite=limite, n=len(E)); os.replace(tmp, arq); return limite  # troca de uma vez: o launcher pode fechar este processo no meio da gravação
 
+class Microfone:
+    """O microfone do laço que ouve. Antes era aberto uma vez só: se o Windows parasse de mandar som (fone desconectado, driver que
+    travou, PC que voltou da suspensão), o Jarvis ficava surdo até alguém reiniciar. Agora, 3 s sem nenhum bloco, ele fecha e abre de novo;
+    se não voltar, relê a lista de microfones do Windows (o fone pode ter voltado com outro número) e tenta a cada 5 s."""
+    SEM_SOM, ENTRE = 3.0, 5.0
+    def __init__(s, sd, nome_cfg, entrega, relogio=time.time):
+        s.sd, s.cfg, s.entrega, s.agora = sd, nome_cfg or "", entrega, relogio
+        s.stream = None; s.ultimo = s.tentou = 0.0; s.vezes = 0; s.caido = False; s.nome = "não achei"
+    def _bloco(s, d, *_): s.ultimo = s.agora(); s.entrega(d[:, 0].copy())
+    def acha(s):
+        """(número do dispositivo ou None pro padrão do Windows, nome pra mostrar)."""
+        ds = list(s.sd.query_devices()); alvo = s.cfg.lower()
+        if not alvo: return None, s.sd.query_devices(kind="input")["name"]
+        achados = [(i, d["name"]) for i, d in enumerate(ds) if d["max_input_channels"] and alvo in d["name"].lower()]
+        if not achados: return None, "não achei"
+        cheio = max((n for _, n in achados), key=len)  # o MME corta o nome em 31 letras: o nome inteiro vem de outra API
+        m = re.search(r"\((?:\d+- )?([^)]+)\)?$", cheio); return achados[0][0], m.group(1) if m else cheio
+    def abrir(s):
+        mic, s.nome = s.acha()
+        s.stream = s.sd.InputStream(samplerate=16000, channels=1, dtype="int16", blocksize=BLOCO, device=mic, callback=s._bloco); s.stream.start()
+        s.ultimo = s.agora(); return s.nome
+    def fechar(s):
+        st, s.stream = s.stream, None
+        if st is not None:
+            try: st.abort(); st.close()
+            except Exception: pass
+    def __enter__(s):
+        try: s.abrir()
+        except Exception as e: print("[mic] não abriu:", repr(e)); s.ultimo = 0.0; s.caido = True  # antes o Jarvis caía aqui; agora tenta de novo sozinho
+        return s
+    def __exit__(s, *a): s.fechar()
+    def cuida(s, pode_reiniciar=True):
+        """Chamado quando não chegou bloco. Devolve "voltou", "tentando" ou None (ainda é cedo)."""
+        t = s.agora()
+        if t - s.ultimo < s.SEM_SOM or t - s.tentou < s.ENTRE: return None
+        s.tentou = t; s.vezes += 1; s.caido = True; s.fechar()
+        try:
+            if s.vezes > 1 and pode_reiniciar: s.sd._terminate(); s.sd._initialize()  # relê os microfones do Windows (corta o som que estiver tocando: só fora da fala)
+            print(f"[mic] sem som há {t - s.ultimo:.0f} s: reabri o microfone ({s.abrir()})"); return "tentando"
+        except Exception as e: print("[mic] não consegui reabrir:", repr(e)); return "tentando"
+    def chegou(s):
+        """Chegou bloco: se estava caído, voltou."""
+        if not s.caido: return False
+        s.caido = False; s.vezes = 0; print(f"[mic] voltou ({s.nome})"); return True
+
 class Insistindo:
     """Chamou 3 vezes em 1 minuto e a voz foi recusada em todas: a pessoa está tentando e ele parece surdo. Avisa uma vez (até ele atender de novo)."""
     VEZES, JANELA = 3, 60
@@ -469,16 +514,17 @@ class Voz:
             if r[0] == "erro": s.desligar(); raise RuntimeError(r[1])
             return r[1]
     CACHE_MAX = 60
-    def audio(s, texto):
+    def audio(s, texto, guardar=False):
         """Áudio da frase. Respostas repetidas ("Pausado.", "Próxima.") ficam guardadas: saem na hora. Só guarda a voz definitiva
-        (a da placa, quando ela pode ser usada): a leve que saiu enquanto a da placa carregava não fica no lugar dela."""
+        (a da placa, quando ela pode ser usada): a leve que saiu enquanto a da placa carregava não fica no lugar dela.
+        guardar: frase fixa (as do modo spike) que fica guardada mesmo longa."""
         chave = (texto, os.environ.get("JARVIS_VOZ_VOLUME"))
         cache = s.__dict__.setdefault("cache", {})
         if chave in cache: cache[chave] = cache.pop(chave); return cache[chave]
         with s.trava:
             s._liga(); s.tubo.send(("falar", texto)); r = s.tubo.recv(); s.usado = time.time()
             if r[0] == "erro": raise RuntimeError(r[1])
-        if r[1] and len(texto) <= 40 and (len(r) < 3 or r[2]):
+        if r[1] and (len(texto) <= 40 or guardar) and (len(r) < 3 or r[2]):
             cache[chave] = r[1]
             while len(cache) > s.CACHE_MAX: cache.pop(next(iter(cache)))
         return r[1]

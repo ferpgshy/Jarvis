@@ -199,6 +199,10 @@ class Vigia:
         if chegou: s.vazio = 0.0; s.mic_avisou = False; return
         s.vazio = s.vazio or time.time()
         if time.time() - s.vazio > 15 and not s.mic_avisou: s.mic_avisou = True; s.sinal("Microfone parou", "o Windows parou de mandar som pro Jarvis", area="microfone", causa="microfone desconectado, em uso exclusivo por outro programa ou driver travado")
+    def microfone_voltou(s):
+        """Reabriu sozinho: se já tinha avisado que caiu, conta que voltou (a issue mostra que o conserto funcionou)."""
+        if s.mic_avisou: s.sinal("Microfone voltou sozinho", "o Jarvis reabriu o microfone", area="microfone", causa="reabriu depois de parar")
+        s.vazio = 0.0; s.mic_avisou = False
     @_seguro
     def passa(s, agora=None):
         """Uma volta do vigia (a cada 5 s)."""

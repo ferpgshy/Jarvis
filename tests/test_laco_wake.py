@@ -31,7 +31,10 @@ def roda(voz_nota, texto, disparos=3, via="pt", em_jogo=False):
         def erro(s, t): avisos.append(t)
         def __getattr__(s, n): return lambda *a, **k: None
     v = mock.Mock(); v.transcrever.side_effect = lambda a: ouvidas.append(1) or texto
-    g = dict(vars(J)); g.update(fila=Fila(), wake=Wake(), voz=v, ilha=Ilha(), parece_jarvis=ouvir.parece_jarvis, Insistindo=ouvir.Insistindo, codigo_mudou=lambda: False, CFG={**J.CFG, "so_minha_voz": True, "sensibilidade": 0.3})
+    class Mic:
+        def cuida(s, pode_reiniciar=True): pass
+        def chegou(s): return False
+    g = dict(vars(J)); g.update(microfone=Mic(), fila=Fila(), wake=Wake(), voz=v, ilha=Ilha(), parece_jarvis=ouvir.parece_jarvis, Insistindo=ouvir.Insistindo, codigo_mudou=lambda: False, CFG={**J.CFG, "so_minha_voz": True, "sensibilidade": 0.3})
     with mock.patch.object(ouvir, "Locutor", Loc), mock.patch.object(ouvir.Chamado, "disponivel", staticmethod(lambda: False)), mock.patch.object(J.acoes, "em_jogo", lambda: em_jogo), \
          mock.patch.object(J.telemetria, "sinal", lambda n, *a, **k: sinais.append((n, k.get("causa", "")))), mock.patch.object(J.telemetria, "chamado", lambda *a, **k: contados.append((a, k))):
         try: exec(LACO, g)
@@ -44,6 +47,26 @@ class Laco(unittest.TestCase):
     def test_conversa_em_volta_nao_avisa(s): s.assertEqual(roda(0.08, "então eu falei pra ela", 30)[:3], ([], [], 1))  # 30 disparos seguidos: liga o ouvido uma vez só
     def test_avisa_uma_vez_so(s): a, si, ouv, _ = roda(0.24, "Olá Jarvis", 12); s.assertEqual((len(a), len(si), ouv), (1, 1, 1))
     def test_em_jogo_nem_liga_o_ouvido(s): s.assertEqual(roda(0.24, "Olá Jarvis", 6, em_jogo=True)[:3], ([], [], 0))
+    def test_microfone_caido_e_cuidado_e_avisa_quando_volta(s):
+        cuidou, voltou = [], []; f = J.queue.Queue(); seq = [None, None, np.ones(1280, np.int16)]
+        class Fila:
+            def get(s, timeout=None):
+                if not seq: raise SystemExit(0)
+                b = seq.pop(0)
+                if b is None: raise J.queue.Empty
+                return b
+        class Mic:
+            def cuida(s, pode_reiniciar=True): cuidou.append(pode_reiniciar)
+            def chegou(s): return len(cuidou) == 2
+        class Wake:
+            pt = None
+            def passo(s, b): return 0.0
+            def ouviu_pt(s): return False
+        g = dict(vars(J)); g.update(microfone=Mic(), fila=Fila(), wake=Wake(), voz=mock.Mock(), ilha=None, Insistindo=ouvir.Insistindo, parece_jarvis=ouvir.parece_jarvis, codigo_mudou=lambda: False, CFG={**J.CFG, "so_minha_voz": False, "sensibilidade": 0.3})
+        with mock.patch.object(ouvir.Chamado, "disponivel", staticmethod(lambda: False)), mock.patch.object(J.VIGIA, "microfone_voltou", lambda: voltou.append(1)):
+            try: exec(LACO, g)
+            except SystemExit: pass
+        s.assertEqual((cuidou, voltou), ([True, True], [1]))
     def test_ei_jarvis_recusado_continua_avisando(s): a, si, _, _ = roda(0.05, "", 4, via="ei"); s.assertEqual((len(a), len(si)), (1, 1)); s.assertIn("outra pessoa", si[0][1])
 
 if __name__ == "__main__": unittest.main()

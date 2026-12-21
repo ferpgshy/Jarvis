@@ -282,14 +282,24 @@ def iniciar(cfg, falar, ligado, pasta=None):
     except (TypeError, ValueError): MEDIDAS[:] = []
     EXPLODE = round(sum(MEDIDAS) / len(MEDIDAS), 2) if MEDIDAS else 45.0
     if not _LACO[0]: _LACO[0] = threading.Thread(target=_laco, daemon=True, name="spike"); _LACO[0].start()
+    if falar and (ligado or MEDIDAS): threading.Thread(target=prepara_falas, daemon=True, name="spike-falas").start()
+
+RESPOSTAS = ("Modo spike desligado.", "Modo spike ligado. Quando plantarem, o tempo aparece na ilha.")
+def prepara_falas():
+    """Issue 16: ligar o modo no meio do jogo levou 8 s, 5,7 deles carregando a voz com o processador a 95%. Quem usa o modo spike
+    deixa as falas dele prontas ao abrir o Jarvis (PC ainda folgado): a resposta de ligar e desligar e os avisos da rodada."""
+    frases = [f for r in RESPOSTAS for f in re.split(r"(?<=[.!?…])\s+", r) if f] + list(FALAS.values())
+    for f in dict.fromkeys(frases):
+        try: FALAR[0](f, True)
+        except Exception: pass
 
 SALVAR = [None]  # salva "modo_spike" na config (jarvis preenche)
 def comando(ligar=True):
     LIGADO[0] = bool(ligar)
     if SALVAR[0]: SALVAR[0](ligar)
-    if not ligar: _zera(); return "Modo spike desligado."
+    if not ligar: _zera(); return RESPOSTAS[0]
     if FALAR[0]: threading.Thread(target=lambda: [FALAR[0](f, True) for f in FALAS.values()], daemon=True).start()  # deixa as falas prontas no cache
-    return "Modo spike ligado. Quando plantarem, o tempo aparece na ilha."
+    return RESPOSTAS[1]
 
 def regra(t):
     if not re.search(r"\b(?:mod\w*|moto|timer|tempo|contagem|cronometro) (?:d[ao] )?(?:spike|spaik|valorant\w*|bomba)\b", t): return None  # "moto spike", "mode spike": é como o reconhecimento às vezes ouve
