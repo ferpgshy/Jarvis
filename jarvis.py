@@ -833,6 +833,7 @@ def calibrar_json(wake):
     from ouvir import Locutor
     loc = Locutor() if Locutor.MODELO.exists() else None; janela = collections.deque(maxlen=20); melhor = None; impressoes = []
     print("PRONTO", flush=True); pico, ultimo = 0.0, 0.0
+    if not loc: print("SEMVOZ", flush=True)
     while True:
         try: b = fila.get(timeout=1)
         except queue.Empty: continue
@@ -843,8 +844,10 @@ def calibrar_json(wake):
         elif pico and time.time() - ultimo > 0.6:
             print(f"NOTA {pico:.3f}", flush=True)
             if loc and pico >= 0.15 and melhor is not None:  # impressão de voz: a partir de 3 "Ei Jarvis", vale (quando o launcher salvar)
-                impressoes.append(loc.impressao(melhor))
-                if len(impressoes) >= 3: Locutor.guardar(impressoes); print(f"VOZ {len(impressoes)}", flush=True)
+                try:
+                    impressoes.append(loc.impressao(melhor))
+                    if len(impressoes) >= 3: Locutor.guardar(impressoes); print(f"VOZ {len(impressoes)}", flush=True)
+                except Exception as e: loc = None; print("SEMVOZ", repr(e), flush=True)  # sem a impressão de voz, a calibragem ainda vale pela sensibilidade
             pico = 0.0; melhor = None; wake.reset()
 
 def calibrar(wake):

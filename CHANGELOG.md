@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.3.2
+- Launcher: depois de calibrar a voz, a lista do Início mostra "Voz calibrada" na hora (continuava "Falta calibrar" até reabrir). Vale também pro Spotify, a IA e o ar-condicionado.
+- O botão Salvar da calibragem só libera quando a sua voz já foi gravada. Antes, clicar rápido demais perdia a gravação e a calibragem ficava pendente de verdade.
+
 ## 2.3.1
 - Ligar o modo spike ficou bonito: o triângulo se monta na ilha, trava, acende, e a barra do timer aparece já com os seus tempos de "meia" e "inteiro". Se plantarem no meio do aviso, ele vira o timer na hora.
 - Desligar também tem o seu: os lados se soltam e apagam.

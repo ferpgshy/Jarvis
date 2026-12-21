@@ -96,7 +96,7 @@ class Locutor:
         """Média das impressões; limite = a pior delas contra a média das outras, menos uma folga (entre 0,25 e o TETO)."""
         E = np.array(impressoes); m = E.mean(0); m /= np.linalg.norm(m)
         loo = [float(E[i] @ (lambda x: x / np.linalg.norm(x))(np.delete(E, i, 0).mean(0))) for i in range(len(E))]
-        limite = float(np.clip(min(loo) - 0.15, 0.25, cls.TETO)); np.savez(arq or cls.NOVO, media=m, limite=limite, n=len(E)); return limite
+        limite = float(np.clip(min(loo) - 0.15, 0.25, cls.TETO)); arq = pathlib.Path(arq or cls.NOVO); tmp = arq.with_name(arq.stem + ".tmp.npz"); np.savez(tmp, media=m, limite=limite, n=len(E)); os.replace(tmp, arq); return limite  # troca de uma vez: o launcher pode fechar este processo no meio da gravação
 
 class Quase:
     """"Ei Jarvis" que ficou logo abaixo da sensibilidade. Guarda o áudio do pico da nota e, quando o pico passa

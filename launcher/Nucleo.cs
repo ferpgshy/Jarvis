@@ -26,11 +26,17 @@ static class N
     // "só a minha voz": a calibração grava a impressão de voz em voz_dono.novo.npz; só vale depois do "Salvar"
     public static string VozDono { get { return Path.Combine(Dados, "voz_dono.npz"); } }
     /// Já calibrou a voz alguma vez? Sem isso o Jarvis não abre: a calibração é obrigatória no primeiro uso.
-    public static bool Calibrado() { return File.Exists(VozDono); }
+    public static bool Calibrado() { return File.Exists(VozDono) || Convert.ToString(ConfigEfetiva("calibrado") ?? "").ToLower() == "true"; }
     static string VozNova { get { return Path.Combine(Dados, "voz_dono.novo.npz"); } }
-    public static void OficializaVozDono()
+    /// A voz gravada passa a valer. false = não deu (arquivo preso por antivírus, por exemplo): quem chama avisa e deixa tentar de novo.
+    public static bool OficializaVozDono()
     {
-        try { if (File.Exists(VozNova)) { if (File.Exists(VozDono)) File.Delete(VozDono); File.Move(VozNova, VozDono); } } catch (Exception e) { Log("voz do dono: " + e.Message); }
+        for (int i = 0; i < 10; i++)
+        {
+            try { if (File.Exists(VozNova)) { File.Copy(VozNova, VozDono, true); try { File.Delete(VozNova); } catch { } } return File.Exists(VozDono); }
+            catch (Exception e) { Log("voz do dono: " + e.Message); System.Threading.Thread.Sleep(150); }
+        }
+        return false;
     }
     public static void DescartaVozNova() { try { if (File.Exists(VozNova)) File.Delete(VozNova); } catch { } }          // preservado ao desinstalar
     public static string Modelos { get { return Path.Combine(Raiz, "modelos"); } }

@@ -490,6 +490,7 @@ partial class Janela : Form
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
         navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
         foreach (var n in new[] { navInicio, navIA, navCon, navClipes, navJogos, navDes, navCfg }) n.Invalidate();
+        if (p == pPrincipal && !ocupado && N.Instalado()) { AtualizaChecklist(); AtualizaHero(); }  // voltou pro Início: a lista mostra o que acabou de ser feito (antes só reabrindo o launcher)
     }
 
     void MontaPrincipal()
@@ -600,7 +601,7 @@ partial class Janela : Form
     {
         if (itens.Count < 5) return;
         Action<ItemChk, int, string, string> poe = (it, tipo, desc, botao) => { it.M.Tipo = tipo; it.D.Text = desc; it.B.Text = botao; it.B.Invalidate(); };
-        bool cal = N.Calibrado(); poe(itens[0], cal ? 0 : 1, cal ? (SoMinhaVoz() ? "Só a sua voz ativa ele" : "Qualquer voz ativa ele") : "Falta calibrar (1 minuto)", cal ? "Refazer" : "Calibrar");
+        bool cal = N.Calibrado(); poe(itens[0], cal ? 0 : 1, cal ? (SoMinhaVoz() && File.Exists(N.VozDono) ? "Só a sua voz ativa ele" : "Qualquer voz ativa ele") : "Falta calibrar (1 minuto)", cal ? "Refazer" : "Calibrar");
         var mic = Convert.ToString(N.ConfigEfetiva("microfone") ?? ""); poe(itens[1], 0, mic.Length == 0 ? "Padrão do Windows" : mic, "Trocar");
         bool spot = File.Exists(Path.Combine(N.Dados, "spotify_token.json")); poe(itens[2], spot ? 0 : 2, spot ? "Conectado" : "Opcional · toca a música exata", spot ? "Ver" : "Conectar");
         bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); bool ligada = cc == "local" || (cc == "auto" && pronta);
@@ -827,7 +828,7 @@ partial class Janela : Form
     }
 
     // ---------- calibrar a voz ----------
-    Notas notas; Label lCalib, lSugestao; Botao bComecar, bSalvarCal; Process procCal; double sugerido = 0.3; bool reabrirDepois;
+    Notas notas; Label lCalib, lSugestao; Botao bComecar, bSalvarCal; Process procCal; double sugerido = 0.3; bool reabrirDepois, vozGravada, semVoz;
 
     void MontaCalibrar()
     {
@@ -846,7 +847,12 @@ partial class Janela : Form
         bSoMinha.Click += (s, e) => { N.SalvarConfig("so_minha_voz", !soMinha()); mostraSo(); }; mostraSo();
         bSalvarCal.Enabled = false;
         bComecar.Click += (s, e) => ComecaCalibrar();
-        bSalvarCal.Click += (s, e) => { ParaCalibrar(); N.SalvarConfig("sensibilidade", sugerido); N.OficializaVozDono(); FechaCalibrar(); };
+        bSalvarCal.Click += (s, e) =>
+        {
+            ParaCalibrar();
+            if (!semVoz && !N.OficializaVozDono()) { lSugestao.Text = "Não consegui salvar a sua voz agora. Clique em Salvar de novo."; return; }  // antes voltava calado e ficava pendente
+            N.SalvarConfig("sensibilidade", sugerido); N.SalvarConfig("calibrado", true); FechaCalibrar();
+        };
         voltar.Click += (s, e) => FechaCalibrar();
     }
 
@@ -864,7 +870,7 @@ partial class Janela : Form
 
     void ComecaCalibrar()
     {
-        bComecar.Enabled = false; bComecar.Text = "Preparando o microfone…";
+        bComecar.Enabled = false; bComecar.Text = "Preparando o microfone…"; vozGravada = semVoz = false;
         Task.Factory.StartNew(() =>
         {
             reabrirDepois = reabrirDepois || N.JarvisRodando(); N.FecharJarvis();  // o Jarvis aberto responderia a cada "Ei Jarvis"
@@ -875,7 +881,8 @@ partial class Janela : Form
     void LinhaCalib(string l)
     {
         if (l.StartsWith("PRONTO")) { bComecar.Text = "Ouvindo… fale \"Ei Jarvis\""; return; }
-        if (l.StartsWith("VOZ ")) { lSugestao.Text += "\nSua voz foi gravada (" + l.Substring(4).Trim() + " vezes): com \"Só a minha voz\", outra pessoa não ativa ele."; return; }
+        if (l.StartsWith("SEMVOZ")) { semVoz = true; bSalvarCal.Enabled = notas.Valores.Count >= 3; return; }  // sem o modelo de voz: vale só a sensibilidade
+        if (l.StartsWith("VOZ ")) { vozGravada = true; bSalvarCal.Enabled = notas.Valores.Count >= 3; lSugestao.Text += "\nSua voz foi gravada (" + l.Substring(4).Trim() + " vezes): com \"Só a minha voz\", outra pessoa não ativa ele."; return; }
         if (!l.StartsWith("NOTA ")) return;
         double n; if (!double.TryParse(l.Substring(5), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out n)) return;
         if (n < 0.15) return;  // som parecido, não um "Ei Jarvis"
@@ -883,7 +890,7 @@ partial class Janela : Form
         var ord = notas.Valores.OrderBy(x => x).ToList(); var q = ord[ord.Count / 4];
         sugerido = q >= 0.45 ? 0.3 : Math.Max(0.25, Math.Round(q * 0.7, 2));
         lSugestao.Text = notas.Valores.Count + " tentativa(s), notas de " + ord.First().ToString("0.00") + " a " + ord.Last().ToString("0.00") + ".  Limite sugerido: " + sugerido.ToString("0.00") + (notas.Valores.Count < 4 ? "  (fale mais algumas vezes)" : "");
-        bSalvarCal.Enabled = notas.Valores.Count >= 3;
+        bSalvarCal.Enabled = notas.Valores.Count >= 3 && (vozGravada || semVoz);  // só depois de a voz estar gravada: salvar antes disso deixava pendente pra sempre
     }
 
     void ParaCalibrar() { try { if (procCal != null && !procCal.HasExited) { procCal.Kill(); procCal.WaitForExit(2000); } } catch { } }
