@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 2.3.5
+- "Baixa a voz do Léo", "deixa a voz da Ana em 50" e "muta a voz do Léo" mexem na pessoa da call do Discord. Vale até apelido: "a voz do Herreiro, que é o Portugal".
+- "Coloca o som em 30" tocava uma música chamada "em 30", e "deixe os sons do Windows em 100%" não era entendido. Corrigidos, com dezenas de variações.
+- Menos memória parado: o detector de "Jarvis" disparava à toa umas 30 vezes por hora e mantinha o ouvido inteiro (uns 800 MB) ligado pra sempre. Agora ele confere primeiro se a voz é a sua, e o ouvido sai da memória.
+- Se ele recusar a sua voz 3 vezes seguidas, a ilha avisa e sugere calibrar de novo, em vez de parecer surdo.
+
 ## 2.3.4
 - Mutar a call agora tem um switch em Configurações, com uma tela só dela explicando como gravar a tecla no Discord.
 - A tela "Atalhos de voz" saiu: clipe se resolve na aba Clipes. Quem já tinha cadastrado algum continua com ele funcionando e podendo mudar.

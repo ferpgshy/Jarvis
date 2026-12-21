@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`3D8F0AECFD0F662CCBD4AAB4DA69E5F4C5FD544527111B9FE864C1B5901A801B` (versão 2.3.4)<!--/sha-->
+<!--sha-->`CE42923BDB85E07BFE276FB18641A0D21F9B12446D09318887A09F3EF5F727EA` (versão 2.3.5)<!--/sha-->
 
 ## O que o launcher faz
 

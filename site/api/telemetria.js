@@ -51,17 +51,27 @@ async function acha(fetcher, token, repo, sig) {
   return null;
 }
 
+// Resumo de chamados é estatística, não defeito: fica tudo numa issue só, fechada. Ela só abre quando alguém tentou e não conseguiu nenhuma vez.
+const SIG_CHAMADOS = "c4a3ad05aa";
+function semSucesso(d) {
+  const v = Object.entries((d && d.por) || {}).filter(([via, x]) => via !== "pt" && x && typeof x === "object").map(([, x]) => x);
+  const soma = (k) => v.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+  return soma("atendeu") === 0 && soma("voz_recusou") >= 5;
+}
+
 async function registra(p, { fetcher = fetch, token = process.env.GITHUB_TOKEN, repo = process.env.TELEMETRIA_REPO } = {}) {
   token = String(token || "").trim(); repo = String(repo || "").trim();  // valor colado com espaço ou quebra de linha
   if (!token || !repo) throw new Error("faltam GITHUB_TOKEN e TELEMETRIA_REPO na Vercel");
   let feitos = 0;
-  for (const e of p.eventos) {
+  for (const bruto of p.eventos) {
+    const resumo = bruto.tipo === "chamados", e = resumo ? { ...bruto, sig: SIG_CHAMADOS } : bruto, abre = !resumo || semSucesso(e.dados);
     const achado = await acha(fetcher, token, repo, e.sig);
     if (achado) {
-      if (achado.state === "closed") await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, { state: "open" }); // voltou depois de corrigido
-      if (achado.comments < MAX_COMENTARIOS) await gh(fetcher, token, "POST", `/repos/${repo}/issues/${achado.number}/comments`, { body: "Aconteceu de novo.\n" + texto(e, p) });
+      if (achado.state === "closed" && abre) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, { state: "open" }); // voltou depois de corrigido
+      if (achado.comments < MAX_COMENTARIOS) await gh(fetcher, token, "POST", `/repos/${repo}/issues/${achado.number}/comments`, { body: (resumo ? (abre ? "**Tentou e não conseguiu nenhuma vez.**\n" : "") : "Aconteceu de novo.\n") + texto(e, p) });
     } else {
-      await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: texto(e, p), labels: [e.tipo === "erro" ? "erro" : e.tipo === "chamados" ? "chamados" : "nao-entendi"] });
+      const nova = await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: texto(e, p), labels: [e.tipo === "erro" ? "erro" : e.tipo === "chamados" ? "chamados" : "nao-entendi"] });
+      if (!abre && nova && nova.number) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${nova.number}`, { state: "closed" });
     }
     feitos++;
   }
@@ -83,3 +93,4 @@ module.exports = handler;
 module.exports.valida = valida;
 module.exports.registra = registra;
 module.exports.titulo = titulo;
+module.exports.semSucesso = semSucesso;

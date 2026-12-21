@@ -348,6 +348,19 @@ def regra(t):
         if x: resto, sv = x.group(1), x.group(2)
         elif re.match(r"(?:servidor|server) ", resto): resto, sv = "", resto.split(" ", 1)[1]
         return fala("entrar", nome=resto, servidor=sv)
+    # "baixa a voz do Portugal": falou em VOZ de alguém, é da call com certeza (se a pessoa não estiver lá, ele diz)
+    m = re.fullmatch(rf"(aument\w*|sob\w*|sub\w*|abaix\w*|baix\w*|diminu\w*|reduz\w*|deix\w*|coloc\w*|bot\w*|poe|ponh\w*|mut\w*|silenci\w*|cal\w*|tir\w*|cort\w*|desmut\w*|volt\w*)(?: (?:um pouco|um pouquinho|mais|bem))? (?:a |com a )?voz(?: ai| la| ali)? d[oae] (?:o |a |meu |minha )?(.+?)"
+                     rf"(?: (?:um pouco |um pouquinho |bem )?(mais baix\w*|mais alt\w*|um pouco|um pouquinho))?{na}(?: (?:pra|para|em|a|no|ate) (\d{{1,3}})(?: ?%| por cento)?)?{na}", s)
+    if m:
+        v, nome, jeito, n = m.group(1), m.group(2), m.group(3) or "", m.group(4)
+        dois = re.fullmatch(r"(.+?) (?:que e|ou|vulgo|tambem conhecido como) (?:o |a )?(.+)", nome)  # "do Herreiro, que é o Portugal": vale o nome que está na call
+        if dois: nome = next((x for x in dois.groups() if na_call(x)), dois.group(1))
+        if not _NAO_PESSOA.search(nome) and not re.search(r"\b(?:videos?|filme|narrador|cantor|cantora|assistente|navegador|live|jogo|personagem)\b", nome) and len(nome.split()) <= 3:
+            if re.match(r"mut|silenci|cal|tir|cort", v): return fala("pessoa_mudo", nome=nome, valor=True)
+            if re.match(r"desmut|volt", v): return fala("pessoa_mudo", nome=nome, valor=False)
+            if n: return fala("pessoa_volume", nome=nome, valor=int(n))
+            if re.match(r"aument|sob|sub", v) or "alt" in jeito: return fala("pessoa_volume", nome=nome, delta=30)
+            if re.match(r"abaix|baix|diminu|reduz", v) or "baix" in jeito: return fala("pessoa_volume", nome=nome, delta=-30)
     # uma pessoa da call: só se ela estiver lá agora
     m = re.fullmatch(rf"(aument\w*|sob\w*|abaix\w*|baix\w*|diminu\w*|deix\w*|coloc\w*|bot\w*|poe|mut\w*|silenci\w*|cal\w*|desmut\w*)(?: (?:o volume|o som|a voz|o audio|o microfone) d[oae])? (?:o |a )?(.+?){na}(?: (?:pra|para|em|a|no) (\d{{1,3}})(?: ?%| por cento)?)?{na}", s)
     if m and not _NAO_PESSOA.search(m.group(2)) and len(m.group(2).split()) <= 3 and (m.group(3) or not re.match(r"deix|coloc|bot|poe", m.group(1))) and na_call(m.group(2)):

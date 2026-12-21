@@ -297,7 +297,7 @@ def um(t):
         busca = re.sub(r"\bhashtag (\d+)", r"#\1", re.sub(r"^(?:o |a )(?=\w+ \w)", "", m.group(1)) if re.match(r"(?:sobre|de) ", t[m.start(1) - 6:m.start(1)] + " ") else m.group(1))
         return ("youtube", {"busca": busca.strip()})
     # música (Spotify): módulo próprio, ver musica.py
-    r = musica.entender(t)
+    r = None if _pede_volume(t) else musica.entender(t)
     if r: return r
     # volume
     if f(r"(?:(?:deixa |coloca |bota )?(?:o som |o volume )?mais (alto|baixo)|(?:ta|esta) (?:muito |meio )?(alto|baixo)(?: nao (?:to|estou) ouvindo)?|nao (?:to|estou) ouvindo)", t):
@@ -486,6 +486,16 @@ def interpretar(texto, correcoes=None):
         if a == "mensagem" and args.get("texto") and re.search(re.escape(args["texto"].rstrip("?")) + r"\W+agora\W*$", texto, re.I): args["texto"] += " agora"  # "vou sair agora": a limpeza da enrolação comia o "agora" do recado
     return r
 
+def _pede_volume(t):
+    """"coloca o som em 30", "bota o volume do windows no máximo", "coloca a voz do Léo em 80%": o som é a coisa pedida, não uma música."""
+    return re.match(rf"(?:(?:voce |vc )?(?:pode|poderia|consegue|quero que voce|queria que voce) )?(?:coloc|coloqu|bot|poe|ponh|deix)\w* (?:(?:o |a |todo o )?(?:volume|altura)\b|(?:o |todo o )?som (?:d[oa] )?(?:windows|pc|computador|sistema|{APPS_SOM})\b|(?:o |todo o )?som (?:em|no|na|pra|para|ate|a|mais|bem)\b.*(?:\d|maximo|minimo|metade|talo|alto|baixo)|(?:o )?som \d|a voz(?: ai| la)? d[oae] )", t) is not None
+
+def _sons(t):
+    """"deixe os sons no windows 100%" = o som do Windows. "toca sons da natureza" continua sendo música."""
+    if re.search(r"\bsons\b", t) and (re.search(r"\b(?:windows|pc|computador|sistema)\b", t) or re.search(r"\bsons (?:em |no |na |pra |para )?(?:\d|maximo|minimo|metade|talo)", t) or re.match(r"(?:abaix|aument|diminu|sob[ea]|baix|mut|desmut|silenci)\w* (?:todos )?(?:os )?sons\b", t)):
+        t = re.sub(r"\b(?:todos )?(?:(os) )?sons\b", lambda m: "o som" if m.group(1) else "som", t); t = re.sub(r"\bsom n[oa] (windows|pc|computador|sistema)\b", r"som do \1", t)  # "deixe os sons no windows 100%"
+    return t
+
 def ouviu_errado(t):
     """Trocas que o reconhecimento faz de verdade nos comandos (medidas com frases faladas). Só em contexto que não deixa dúvida."""
     t = re.sub(r"\b(?:cutilhas?|curtilhas?|cortidas|cutidas|curtias)\b", "curtidas", t)
@@ -504,7 +514,7 @@ def _interpretar(texto, correcoes=None):
     if r: return [("responder", {"texto": r})]
     t = norm(texto)
     for a, b in (correcoes or {}).items(): t = re.sub(rf"\b{re.escape(norm(a))}\b", norm(b), t)
-    t = traduz_ingles(t)
+    t = _sons(traduz_ingles(t))
     # "você tocou errado, eu quero jingle bell de mc teteu", "não é essa, quero X": é um pedido de música, não papo pra IA
     m = re.match(r"(?:(?:voce|vc|tu)\s+)?(?:(?:tocou|botou|colocou|pos)\s+(?:errad[oa]|a errada|a musica errada|outra(?: musica)?)|nao (?:e|era) (?:essa|esta|isso)|errou)"
                  r"[\s,.!]*(?:(?:nao (?:e|era) (?:essa|esta))[\s,.!]*)?(?:(?:eu\s+)?(?:quero|queria|pedi)|era)\s+(?:a |o |pra tocar )?(.+)$", t)
@@ -512,7 +522,7 @@ def _interpretar(texto, correcoes=None):
     vol = None  # "toca X com 15% de altura / no volume 30": o número é volume, não parte do nome da música
     m = re.search(r"(?:,?\s+(?:com|no|em|e|a|de)\s+(?:o |a )?(?:volume|som|altura)?\s*(?:em|no|de|a|pra)?\s*(\d{1,3})\s*(?:%|por cento)(?:\s+de\s+(?:volume|altura|som))?"
                   r"|,?\s+(?:com|no|em|e)\s+(?:o |a )?(?:volume|som|altura)\s+(?:em |no |de |a |pra )?(\d{1,3})(?:\s*%|\s+por cento)?)\s*$", t)
-    if m and re.match(r"(?:(?:voce |vc )?(?:pode|poderia|consegue|quero que voce|queria que voce) )?(?:toc|toqu|coloc|bot|poe|ponha|quero ouvir|play|reproduz)", t):
+    if m and not _pede_volume(t) and re.match(r"(?:(?:voce |vc )?(?:pode|poderia|consegue|quero que voce|queria que voce) )?(?:toc|toqu|coloc|bot|poe|ponha|quero ouvir|play|reproduz)", t):
         vol = min(int(m.group(1) or m.group(2)), 100); t = t[:m.start()].strip()
     musica.PROTEGIDOS = {norm(b) for b in (correcoes or {}).values()}
     if not t or sum(c.isascii() and c.isalnum() for c in t) < 2: return []

@@ -98,6 +98,17 @@ class Locutor:
         loo = [float(E[i] @ (lambda x: x / np.linalg.norm(x))(np.delete(E, i, 0).mean(0))) for i in range(len(E))]
         limite = float(np.clip(min(loo) - 0.15, 0.25, cls.TETO)); arq = pathlib.Path(arq or cls.NOVO); tmp = arq.with_name(arq.stem + ".tmp.npz"); np.savez(tmp, media=m, limite=limite, n=len(E)); os.replace(tmp, arq); return limite  # troca de uma vez: o launcher pode fechar este processo no meio da gravação
 
+class Insistindo:
+    """Chamou 3 vezes em 1 minuto e a voz foi recusada em todas: a pessoa está tentando e ele parece surdo. Avisa uma vez (até ele atender de novo)."""
+    VEZES, JANELA = 3, 60
+    def __init__(s): s.quando = []; s.avisou = False
+    def atendeu(s): s.quando.clear(); s.avisou = False
+    def recusou(s, t):
+        """True quando é hora de avisar."""
+        s.quando = [x for x in s.quando if t - x < s.JANELA] + [t]
+        if s.avisou or len(s.quando) < s.VEZES: return False
+        s.avisou = True; return True
+
 class Quase:
     """"Ei Jarvis" que ficou logo abaixo da sensibilidade. Guarda o áudio do pico da nota e, quando o pico passa
     (0,24 s sem subir), devolve esse áudio uma vez pra conferir se é a voz do dono. Também diz quando mostrar o "quase ouvi"."""
@@ -427,9 +438,9 @@ def _sintetiza(voz, texto):
     return (a, taxa) if a is not None else None
 
 class Voz:
-    def __init__(s): s.proc = None; s.usado = 0; s.trava = threading.RLock()
+    def __init__(s): s.proc = None; s.usado = 0; s.trava = threading.RLock(); s.conferindo = False
     def _liga(s):
-        s.usado = time.time()
+        s.usado = time.time(); s.conferindo = False
         if s.proc is None or not s.proc.is_alive():
             import multiprocessing as mp
             c = mp.get_context("spawn"); s.tubo, filho = c.Pipe(); s.proc = c.Process(target=_trabalhador, args=(filho,), daemon=True); s.proc.start(); filho.close()
@@ -444,10 +455,15 @@ class Voz:
             s.usado = time.time()
             if r[0] == "erro": s.desligar(); raise RuntimeError(r[1])
             return r[1]
+    CONFERE = 5  # min: o ouvido ligado só pra conferir um disparo sai logo (são uns 800 MB)
     def transcrever(s, blocos):
-        """Texto de um trecho curto (blocos int16 de 80 ms)."""
+        """Texto de um trecho curto (blocos int16 de 80 ms). É só uma conferência: não conta como uso, senão os disparos à toa
+        (uns 30 por hora) renovavam os 30 min pra sempre e o ouvido nunca saía da memória."""
         with s.trava:
-            s._liga(); s.tubo.send(("transcrever", np.concatenate(blocos).tobytes())); r = s.tubo.recv(); s.usado = time.time()
+            so_confere, antes = s.conferindo or s.proc is None or not s.proc.is_alive(), s.usado
+            s._liga(); s.tubo.send(("transcrever", np.concatenate(blocos).tobytes())); r = s.tubo.recv()
+            s.conferindo = so_confere
+            if not so_confere: s.usado = antes
             if r[0] == "erro": s.desligar(); raise RuntimeError(r[1])
             return r[1]
     CACHE_MAX = 60
@@ -470,6 +486,7 @@ class Voz:
     def desligar(s):
         if s.proc: s.proc.kill(); s.proc.join(); s.tubo.close(); s.proc = None
     def descarregar_se_parado(s, minutos):
+        if s.conferindo: minutos = min(minutos, s.CONFERE)
         if s.proc and time.time() - s.usado > minutos * 60 and s.trava.acquire(blocking=False):
             try: s.desligar()
             finally: s.trava.release()
