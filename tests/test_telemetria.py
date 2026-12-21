@@ -58,6 +58,11 @@ class Chamados(unittest.TestCase):
         s.assertEqual((d["ei"]["tentativas"], d["ei"]["atendeu"], d["ei"]["quase"]), (40, 30, 10))
         s.assertEqual((d["frase"]["voz_recusou"], d["frase"]["voz"][2]), (20, 20))
         s.assertNotIn("texto", T._E["fila"][0])  # nada do que a pessoa falou
+    def test_diz_ha_quanto_tempo_atendeu(s):
+        for i in range(60): T.chamado("pt", 1.0, 0.1, disse=i == 7)
+        d = T._E["fila"][0]["dados"]; s.assertIsNone(d["atendeu_ha_h"]); s.assertEqual(d["por"]["pt"]["disse_jarvis"], 1)
+        T.chamado("ei", 0.5, 0.6, aceito=True); [T.chamado("ei", 0.2, None, quase=True) for _ in range(59)]; s.assertEqual(T._E["fila"][1]["dados"]["atendeu_ha_h"], 0.0)
+        [T.chamado("pt", 1.0, 0.1) for _ in range(60)]; s.assertEqual(T._E["fila"][2]["dados"]["atendeu_ha_h"], 0.0)  # lembra entre um resumo e outro
     def test_desligada_nao_conta(s):
         T._E["ligada"] = False; T.chamado("ei", 0.5, 0.5, aceito=True); s.assertEqual(T._CH["n"], 0)
 

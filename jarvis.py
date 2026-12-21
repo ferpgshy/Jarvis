@@ -1011,7 +1011,13 @@ def main():
             except Exception as e: print("[wake] detector de Jarvis não abriu:", repr(e))
         so_dono = CFG.get("so_minha_voz", True) and locutor.pronto()
         if so_dono: print(f"[voz] só a voz do dono ativa (precisa parecer {locutor.limite:.2f})")
-        insiste = Insistindo()
+        insiste, insiste_pt = Insistindo(), Insistindo()
+        def nao_reconheci(p):
+            """3 chamados recusados em 1 min: explica na ilha, sem falar em voz alta (pode ser um vídeo). Medido: o dono, mesmo longe e com ruído,
+            fica abaixo de 0,20 em 6% das vezes; outra pessoa, em 81%."""
+            insiste.avisou = insiste_pt.avisou = True; print("[voz] 3 chamados recusados em 1 min: avisei")
+            telemetria.sinal("Não reconheceu a voz", "3 chamados seguidos recusados em 1 minuto", area="microfone", causa="a voz não parece a do dono: outra pessoa, um vídeo ou calibragem feita por outra pessoa" if p < 0.2 else "calibragem fraca ou outro microfone (fone bluetooth, por exemplo)", numeros={"Parecida com a do dono": f"{p:.2f} (precisa {locutor.limite:.2f})"})
+            if ilha and not acoes.em_jogo(): ilha.erro("Ouvi me chamarem, mas não reconheci a voz. Se for você, refaça a calibragem no launcher."); ilha.ocioso(6)
         quase = Quase(CFG.get("quase_com_voz", 0.24) if so_dono else 0)  # quase-acerto + voz do dono = atende
         VIGIA.pulsos.registra("o laço que ouve", 45)
         while True:
@@ -1026,7 +1032,14 @@ def main():
             if nota < CFG["sensibilidade"] and wake.ouviu_pt() and not FALANDO.is_set():
                 # primeiro de quem é a voz (0,02 s): se não é do dono, seria recusado lá embaixo de qualquer jeito, e assim nem liga o ouvido (800 MB)
                 p_pt = locutor.parecido(np.concatenate(janela).astype(np.float32) / 32768) if so_dono else None
-                if p_pt is not None and p_pt < locutor.limite: telemetria.chamado("pt", wake.nota_pt, p_pt)
+                if p_pt is not None and p_pt < locutor.limite:
+                    disse = False
+                    if insiste_pt.recusou(time.time()) and not acoes.em_jogo():  # 3 em 1 min: só agora vale ligar o ouvido e ver se disseram "Jarvis" mesmo
+                        try: disse = parece_jarvis(voz.transcrever(list(recentes_pt)[-27:]))
+                        except Exception as e: print("[wake] conferir:", repr(e))
+                        if disse: nao_reconheci(p_pt)
+                        else: insiste_pt.folga(time.time())
+                    telemetria.chamado("pt", wake.nota_pt, p_pt, disse=disse)
                 else:
                     try: txt = voz.transcrever(list(recentes_pt)[-27:])  # ~2,2 s: o "Olá Jarvis" inteiro
                     except Exception as e: txt = ""; print("[wake] conferir:", repr(e))
@@ -1052,12 +1065,10 @@ def main():
                 telemetria.chamado(via, nota_ei, p, aceito=p >= locutor.limite)
                 if p < locutor.limite:
                     print(f"[voz] não é a voz do dono (parece {p:.2f}, precisa {locutor.limite:.2f}): ignorei"); wake.reset()
-                    if insiste.recusou(time.time()):  # está tentando e ele parece surdo: explica, sem falar em voz alta (pode ser um vídeo)
-                        print("[voz] 3 chamados recusados em 1 min: avisei"); telemetria.sinal("Não reconheceu a voz", "3 chamados seguidos recusados em 1 minuto", area="microfone", causa="calibragem fraca, outro microfone ou outra pessoa chamando", numeros={"Parecida com a do dono": f"{p:.2f} (precisa {locutor.limite:.2f})"})
-                        if ilha and not acoes.em_jogo(): ilha.erro("Ouvi me chamarem, mas não reconheci a voz. Se for você, refaça a calibragem no launcher."); ilha.ocioso(6)
+                    if insiste.recusou(time.time()): nao_reconheci(p)  # está tentando e ele parece surdo
                     if chamado: chamado.reset()
                     continue
-                insiste.atendeu(); print(f"[voz] é você (parece {p:.2f})")  # pra investigar disparo à toa
+                insiste.atendeu(); insiste_pt.atendeu(); print(f"[voz] é você (parece {p:.2f})")  # pra investigar disparo à toa
             if relogio.silenciar(): print("[relogio] chamou: parei o toque")  # alarme tocando e a pessoa falou com ele
             if PEDIDO[0] and PEDIDO[0].is_alive(): interromper("chamou de novo enquanto ele pensava/falava")
             quase.zera(); muta_call(True); bip(); pre = list(recentes); recentes.clear()  # a call para de ouvir até ele entender o pedido

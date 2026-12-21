@@ -61,13 +61,21 @@ class Ouvido(unittest.TestCase):
 class Insiste(unittest.TestCase):
     def test_avisa_uma_vez(s):
         i = ouvir.Insistindo(); s.assertEqual([i.recusou(t) for t in (0, 20, 40, 45, 50)], [False, False, True, False, False]); i.atendeu(); s.assertEqual([i.recusou(t) for t in (100, 110, 120)], [False, False, True])
+    def test_era_conversa_da_folga(s):
+        i = ouvir.Insistindo(); [i.recusou(t) for t in (0, 1, 2)]; i.folga(2); s.assertFalse(any(i.recusou(t) for t in range(3, 600, 5))); s.assertEqual([i.recusou(t) for t in (700, 710, 720)], [False, False, True])
     def test_recusas_espalhadas_nao_avisam(s): i = ouvir.Insistindo(); s.assertFalse(any(i.recusou(t) for t in range(0, 3000, 40)))
 
 @unittest.skipUnless(shutil.which("node") and SITE.exists(), "precisa do node")
 class Servidor(unittest.TestCase):
     JS = """const {registra}=require('./api/telemetria.js');const d=JSON.parse(process.argv[1]),log=[];const f=async(u,o)=>{log.push([o.method,u.split('repos/a/b')[1].split('?')[0],o.body?JSON.parse(o.body).state||JSON.parse(o.body).title||'coment':'']);const j=o.method==='GET'?d.lista:{number:77};return{ok:true,status:200,json:async()=>j}};registra({id:'0'.repeat(32),versao:'1',windows:'w',eventos:[d.ev]},{fetcher:f,token:'t',repo:'a/b'}).then(()=>console.log(JSON.stringify(log)))"""
     def roda(s, ev, lista=()): p = subprocess.run(["node", "-e", s.JS, json.dumps({"ev": ev, "lista": list(lista)})], cwd=SITE, capture_output=True, text=True, encoding="utf-8"); s.assertEqual(p.returncode, 0, p.stderr[:400]); return json.loads(p.stdout)
-    def ch(s, atendeu, recusou): return {"tipo": "chamados", "sig": "1234567890", "dados": {"horas": 1, "por": {"ei": {"atendeu": atendeu, "voz_recusou": recusou}, "pt": {"atendeu": 0, "voz_recusou": 40}}}}
+    def ch(s, atendeu, recusou): return {"tipo": "chamados", "sig": "1234567890", "dados": {"horas": 1, "por": {"ei": {"atendeu": atendeu, "voz_recusou": recusou, "voz": [0, 0, recusou, 0, 0, 0, 0, 0, 0, 0]}, "pt": {"atendeu": 0, "voz_recusou": 40, "voz": [20, 10, 10, 0, 0, 0, 0, 0, 0, 0]}}}}
+    # issue 48: 60 disparos, nenhum atendido, mas as vozes eram de outra pessoa (conversa ou vídeo perto do microfone)
+    def outra(s, **mais): return {"tipo": "chamados", "sig": "1234567890", "dados": {"horas": 2.2, "por": {"pt": {"tentativas": 33, "atendeu": 0, "voz_recusou": 29, "quase": 4, "voz": [16, 10, 5, 1, 1, 0, 0, 0, 0, 0]}, "ei": {"tentativas": 26, "atendeu": 0, "voz_recusou": 8, "quase": 18, "voz": [6, 2, 0, 0, 0, 0, 0, 0, 0, 0]}}, **mais}}
+    def test_conversa_em_volta_nao_abre(s):
+        for e in (s.outra(), s.outra(atendeu_ha_h=3.0, contando_ha_h=90), s.outra(atendeu_ha_h=None, contando_ha_h=2.2)): s.assertNotIn(["PATCH", "/issues/5", "open"], s.roda(e, [s.UNICA]))
+    def test_nunca_atendeu_ninguem_abre(s): s.assertIn(["PATCH", "/issues/5", "open"], s.roda(s.outra(atendeu_ha_h=None, contando_ha_h=30), [s.UNICA]))
+    def test_disse_jarvis_e_foi_recusado_abre(s): e = s.outra(); e["dados"]["por"]["pt"]["disse_jarvis"] = 1; s.assertIn(["PATCH", "/issues/5", "open"], s.roda(e, [s.UNICA]))
     UNICA = {"number": 5, "state": "closed", "title": "[chamados] x · sig:c4a3ad05aa", "comments": 1}
     def test_estatistica_nao_abre_issue(s):
         s.assertEqual([x[0] for x in s.roda(s.ch(4, 2))], ["GET", "POST", "PATCH"]); s.assertEqual(s.roda(s.ch(4, 2))[2][2], "closed"); s.assertEqual([x[:2] for x in s.roda(s.ch(4, 2), [s.UNICA])], [["GET", "/issues"], ["POST", "/issues/5/comments"]])

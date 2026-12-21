@@ -98,14 +98,16 @@ def relato(texto, classe="problema", origem="voz", contexto="", post=None):
 # Só números: a nota do chamado, a nota da voz e se atendeu. Junta tudo e manda um resumo a cada 6 horas ou 60 tentativas.
 _CH = {"inicio": time.time(), "n": 0, "por": {}}
 def _hist(v): return min(9, max(0, int(float(v) * 10)))
-def chamado(via, nota, voz=None, aceito=False, quase=False):
-    """via: "ei", "frase" ou "quase". aceito: ele atendeu. quase: chegou perto e não atendeu."""
+def chamado(via, nota, voz=None, aceito=False, quase=False, disse=False):
+    """via: "ei", "pt", "frase" ou "quase". aceito: ele atendeu. quase: chegou perto e não atendeu. disse: transcreveu e era "Jarvis" mesmo.
+    Disparo não é tentativa: conversa e vídeo perto do microfone também entram na conta."""
     if not _E["ligada"]: return
     with _T:
         d = _CH["por"].setdefault(via, {"tentativas": 0, "atendeu": 0, "voz_recusou": 0, "quase": 0, "notas": [0] * 10, "voz": [0] * 10})
         d["tentativas"] += 1; d["notas"][_hist(nota)] += 1
         if voz is not None: d["voz"][_hist(voz)] += 1
-        if aceito: d["atendeu"] += 1
+        if disse: d["disse_jarvis"] = d.get("disse_jarvis", 0) + 1
+        if aceito: d["atendeu"] += 1; _CH["atendeu_em"] = time.time()
         elif quase: d["quase"] += 1
         else: d["voz_recusou"] += 1
         _CH["n"] += 1
@@ -115,8 +117,10 @@ def _fecha_chamados():
     """(com a trava) Põe o resumo na fila e começa outro."""
     if not _CH["n"]: return
     horas = round((time.time() - _CH["inicio"]) / 3600, 1)
-    _E["fila"].append({"tipo": "chamados", "sig": assinatura("chamados", _E["versao"]), "dados": {"horas": horas, "por": _CH["por"]}, "quando": int(time.time())})
-    _CH.update(inicio=time.time(), n=0, por={})
+    e = _estado(); agora = time.time(); e.setdefault("chamados_desde", _CH["inicio"]); e["atendeu_em"] = _CH.get("atendeu_em") or e.get("atendeu_em"); _salva(e)
+    sem = round((agora - e["atendeu_em"]) / 3600, 1) if e["atendeu_em"] else None  # None: nunca atendeu desde que começou a contar
+    _E["fila"].append({"tipo": "chamados", "sig": assinatura("chamados", _E["versao"]), "dados": {"horas": horas, "por": _CH["por"], "atendeu_ha_h": sem, "contando_ha_h": round((agora - e["chamados_desde"]) / 3600, 1)}, "quando": int(agora)})
+    _CH.update(inicio=agora, n=0, por={}, atendeu_em=None)
 
 def _gancho(antigo):
     def h(tipo, valor, tb):

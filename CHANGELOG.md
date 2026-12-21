@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.3.9
+- Se você fala "Jarvis" em português 3 vezes em 1 minuto e ele não reconhece a sua voz, agora ele avisa na ilha e sugere refazer a calibragem. Antes esse aviso só vinha no "Ei Jarvis", e no "Olá Jarvis" ele ficava calado.
+- Conversa e vídeo perto do microfone não contam mais como alguém tentando chamar.
+
 ## 2.3.8
 - Launcher: em dia, o cartão da versão não tem mais botão, porque não havia nada pra fazer ali. Com o launcher aberto ele confere sozinho, e quando sai versão nova aparece "Atualizar agora": um clique instala e reabre.
 - "Me muda no Discord", "me desmuda no Discord" e "me multa no Discord" (é assim que ele às vezes ouve "me muta") agora funcionam com "no Discord" no fim.

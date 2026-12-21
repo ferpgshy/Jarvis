@@ -39,7 +39,7 @@ function titulo(e) {
 
 function texto(e, p) {
   const quem = `versão ${p.versao || "?"} · ${p.windows || "Windows"} · instalação ${p.id.slice(0, 8)}`;
-  if (e.tipo === "chamados") return `Resumo das tentativas de chamar (${quem}):\n\n` + "```json\n" + corta(JSON.stringify(e.dados, null, 1), 6000) + "\n```";
+  if (e.tipo === "chamados") return `Resumo dos disparos do microfone (conversa e vídeo em volta também contam) (${quem}):\n\n` + "```json\n" + corta(JSON.stringify(e.dados, null, 1), 6000) + "\n```";
   if (e.tipo === "relato") return `Contado **${ORIGEM[e.origem] || "por alguém"}** (${quem}):\n\n${bloco(limpa(e.texto).slice(0, 1500))}` + (e.contexto ? `\n${corta(limpa(e.contexto), 300)}` : "");
   if (e.tipo === "sinal") {
     const cel = (t) => corta(limpa(t), 200).replace(/[|\r\n]+/g, " ").replace(/@/g, "@\u200b"), nums = Object.entries(e.numeros && typeof e.numeros === "object" ? e.numeros : {}).slice(0, 14);
@@ -69,12 +69,18 @@ async function acha(fetcher, token, repo, sig) {
   return null;
 }
 
-// Resumo de chamados é estatística, não defeito: fica tudo numa issue só, fechada. Ela só abre quando alguém tentou e não conseguiu nenhuma vez.
+// Resumo de chamados é estatística, não defeito: fica tudo numa issue só, fechada. Ela só abre quando há sinal de que o DONO tentou e não conseguiu nenhuma vez.
+// Disparo não é tentativa: conversa e vídeo perto do microfone também disparam. Medido: outra pessoa fica abaixo de 0,20 em 81% das vezes, o dono em 6% no pior caso.
 const SIG_CHAMADOS = "c4a3ad05aa";
 function semSucesso(d) {
   const v = Object.entries((d && d.por) || {}).filter(([via, x]) => via !== "pt" && x && typeof x === "object").map(([, x]) => x);
-  const soma = (k) => v.reduce((a, x) => a + (Number(x[k]) || 0), 0);
-  return soma("atendeu") === 0 && soma("voz_recusou") >= 5;
+  const soma = (k) => v.reduce((a, x) => a + (Number(x[k]) || 0), 0), pt = ((d && d.por) || {}).pt || {};
+  if (soma("atendeu") + (Number(pt.atendeu) || 0) > 0) return "";
+  if (soma("disse_jarvis") + (Number(pt.disse_jarvis) || 0) > 0) return "falou \"Jarvis\" e a voz foi recusada: calibragem fraca, outro microfone ou outra pessoa";
+  if (soma("voz_recusou") < 5) return "";
+  if (d.atendeu_ha_h === null && Number(d.contando_ha_h) >= 24) return "nunca atendeu ninguém em mais de um dia: a calibragem pode ter sido feita por outra pessoa";
+  const parecida = v.reduce((a, x) => a + (Array.isArray(x.voz) ? x.voz.slice(2).reduce((m, n) => m + (Number(n) || 0), 0) : 0), 0);
+  return parecida >= 5 ? "a voz parece um pouco a do dono, mas não passou: calibragem fraca ou outro microfone" : "";
 }
 
 // em quantos PCs diferentes: guardado escondido no corpo da issue e mostrado no título ("· 3 PCs")
@@ -99,16 +105,17 @@ async function registra(p, { fetcher = fetch, token = process.env.GITHUB_TOKEN, 
   if (!token || !repo) throw new Error("faltam GITHUB_TOKEN e TELEMETRIA_REPO na Vercel");
   let feitos = 0;
   for (const bruto of p.eventos) {
-    const resumo = bruto.tipo === "chamados", e = resumo ? { ...bruto, sig: SIG_CHAMADOS } : bruto, abre = !resumo || semSucesso(e.dados);
+    const resumo = bruto.tipo === "chamados", e = resumo ? { ...bruto, sig: SIG_CHAMADOS } : bruto, motivo = resumo ? semSucesso(e.dados) : "", abre = !resumo || !!motivo;
+    const leitura = motivo ? `**O dono tentou e não conseguiu nenhuma vez:** ${motivo}.\n\n` : "Só estatística: nada indica que o dono tentou e foi recusado.\n\n";
     if (e.tipo === "relato" && await cheio(fetcher, token, repo, p.id)) { const erro = new Error("muitos relatos hoje"); erro.cheio = true; throw erro; }
     const achado = await acha(fetcher, token, repo, e.sig);
     if (achado) {
       const pcs = resumo ? null : maisUm(achado, p.id);
       if (pcs) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, pcs);
       if (achado.state === "closed" && abre) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${achado.number}`, { state: "open" }); // voltou depois de corrigido
-      if (achado.comments < MAX_COMENTARIOS) await gh(fetcher, token, "POST", `/repos/${repo}/issues/${achado.number}/comments`, { body: (resumo ? (abre ? "**Tentou e não conseguiu nenhuma vez.**\n" : "") : "Aconteceu de novo.\n") + texto(e, p) });
+      if (achado.comments < MAX_COMENTARIOS) await gh(fetcher, token, "POST", `/repos/${repo}/issues/${achado.number}/comments`, { body: (resumo ? leitura : "Aconteceu de novo.\n") + texto(e, p) });
     } else {
-      const nova = await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: texto(e, p) + `\n<!-- pcs:${p.id.slice(0, 8)} -->`, labels: [TIPOS[e.tipo], ...(e.tipo === "sinal" && AREAS[e.area] ? [AREAS[e.area]] : [])] });
+      const nova = await gh(fetcher, token, "POST", `/repos/${repo}/issues`, { title: titulo(e), body: (resumo ? leitura : "") + texto(e, p) + `\n<!-- pcs:${p.id.slice(0, 8)} -->`, labels: [TIPOS[e.tipo], ...(e.tipo === "sinal" && AREAS[e.area] ? [AREAS[e.area]] : [])] });
       if (!abre && nova && nova.number) await gh(fetcher, token, "PATCH", `/repos/${repo}/issues/${nova.number}`, { state: "closed" });
     }
     feitos++;

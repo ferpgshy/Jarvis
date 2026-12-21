@@ -101,10 +101,12 @@ class Locutor:
 class Insistindo:
     """Chamou 3 vezes em 1 minuto e a voz foi recusada em todas: a pessoa está tentando e ele parece surdo. Avisa uma vez (até ele atender de novo)."""
     VEZES, JANELA = 3, 60
-    def __init__(s): s.quando = []; s.avisou = False
+    def __init__(s): s.quando = []; s.avisou = False; s.ate = 0
     def atendeu(s): s.quando.clear(); s.avisou = False
+    def folga(s, t, segundos=600): s.quando.clear(); s.avisou = False; s.ate = t + segundos  # era conversa em volta: não confere de novo por um tempo
     def recusou(s, t):
         """True quando é hora de avisar."""
+        if t < s.ate: return False
         s.quando = [x for x in s.quando if t - x < s.JANELA] + [t]
         if s.avisou or len(s.quando) < s.VEZES: return False
         s.avisou = True; return True
