@@ -532,10 +532,13 @@ static class N
         catch (Exception e) { Log("copiar launcher: " + e.Message); }
     }
 
-    static string AtalhoArea { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Jarvis.lnk"); } }
-    static string AtalhoMenu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis.lnk"); } }
+    // Numa pasta de teste (JARVIS_LAUNCHER_RAIZ) nada sai dela: nem os atalhos nem o registro do Jarvis de verdade.
+    static readonly bool DeTeste = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_RAIZ") != null;
+    static string PastaAtalho(Environment.SpecialFolder f) { if (!DeTeste) return Environment.GetFolderPath(f); var p = Path.Combine(Raiz, "atalhos", f.ToString()); Directory.CreateDirectory(p); return p; }
+    static string AtalhoArea { get { return Path.Combine(PastaAtalho(Environment.SpecialFolder.DesktopDirectory), "Jarvis.lnk"); } }
+    static string AtalhoMenu { get { return Path.Combine(PastaAtalho(Environment.SpecialFolder.Programs), "Jarvis.lnk"); } }
     // Um atalho só ("Jarvis"): dormindo, acorda; acordado, abre o launcher. O segundo atalho (até a 1.0.7) confundia e é apagado.
-    static string AtalhoAntigo { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Jarvis Launcher.lnk"); } }
+    static string AtalhoAntigo { get { return Path.Combine(PastaAtalho(Environment.SpecialFolder.Programs), "Jarvis Launcher.lnk"); } }
     public static string IconeArq { get { return Path.Combine(Raiz, "Jarvis.ico"); } }  // fora do .exe: o .exe é trocado a cada atualização e o Windows guardava ícone vazio
     static void EscreveIcone()
     {
@@ -634,8 +637,8 @@ static class N
         return mudou;
     }
 
-    const string CHAVE_DESINSTALAR = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis";
-    const string CHAVE_INICIO = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    static readonly string CHAVE_DESINSTALAR = DeTeste ? @"Software\JarvisTeste\Desinstalar" : @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis";
+    static readonly string CHAVE_INICIO = DeTeste ? @"Software\JarvisTeste\Inicio" : @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     static void Registro(string versao)
     {

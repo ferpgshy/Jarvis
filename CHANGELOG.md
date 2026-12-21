@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.3.8
+- Launcher: em dia, o cartão da versão não tem mais botão, porque não havia nada pra fazer ali. Com o launcher aberto ele confere sozinho, e quando sai versão nova aparece "Atualizar agora": um clique instala e reabre.
+- "Me muda no Discord", "me desmuda no Discord" e "me multa no Discord" (é assim que ele às vezes ouve "me muta") agora funcionam com "no Discord" no fim.
+
 ## 2.3.7
 - O Jarvis percebe sozinho quando algo dá errado e, de quem autorizou, manda já com a causa: travou (e em que ponto), demorou (por culpa da IA, da ação, da voz ou do PC no limite), gastou memória, processador ou placa demais, fechou sozinho, microfone parou e instalação que falhou.
 - Ele também percebe quando entendeu errado (mandou pro Spotify o que não é música, pesquisou só um pedaço da pergunta, você precisou repetir). O texto desses pedidos só vai se você deixar: ele pergunta uma vez.

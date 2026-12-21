@@ -1,5 +1,7 @@
 [
- {"versao": "2.3.7", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Achava a versão nova e o botão continuava \"Procurar atualização\"", "agora": "Achou, vira \"Atualizar agora\"."},
+ {"versao": "2.3.8", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O botão de procurar atualização parecia não fazer nada", "agora": "Só aparece botão quando tem versão nova, e o clique instala."},
+ {"versao": "2.3.8", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "\"Me muda no Discord\" não era entendido", "agora": "Muta e desmuta, mesmo quando ele ouve \"muda\"."},
+ {"versao": "2.3.7", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Pesquisar com \"me diz quanto custa...\" levava o \"me diz\" junto", "agora": "Pesquisa só a pergunta."},
  {"versao": "2.3.6", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Abrir um tutorial pelo launcher caía em outra parte do site", "agora": "Para no tutorial certo e fica nele."},
  {"versao": "2.3.5", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Não dava pra baixar a voz de uma pessoa da call", "agora": "\"Baixa a voz do Léo\" mexe só nela, e até o apelido vale."},
  {"versao": "2.3.5", "contado": "20/12/2026", "resolvido": "21/12/2026", "era": "\"Deixe os sons do Windows em 100%\" não era entendido", "agora": "Som, sons, Windows, PC: fale do seu jeito."},

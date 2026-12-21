@@ -33,6 +33,12 @@ class Consertados(unittest.TestCase):
         for f in ("bota a ilha embaixo", "bota o teclado em inglês", "coloca o monitor do lado"): s.assertNotEqual((I(f) or [("", {})])[0][0], "tocar", f)
         for f in ("toca janela de vidro", "toca cabelo de sol", "coloca cabelo de sol pra tocar", "toca o som do matuê"): s.assertEqual(I(f)[0][0], "tocar", f)
     def test_call_no_mudo(s):
+        for pre in ("", "jarvis ", "pode ", "por favor "):  # issue 47: "muta" ouvido como "muda", com "no discord" no fim
+            for fim in ("no discord", "no discord por favor", "ai no discord", "la no discord", "pelo discord", "no meu discord"):
+                for v, liga in (("me muda", True), ("me muta", True), ("me multa", True), ("me desmuda", False), ("me desmuta", False)):
+                    f = pre + v + " " + fim; s.assertEqual(I(f), [("discord", {"cmd": "mudo", "valor": liga})], f)
+        for f, nao in (("me muda pra call casa no discord", "mudo"), ("abre o discord", "mudo"), ("muda a música no discord", "mudo")):
+            s.assertNotEqual((I(f) or [("", {})])[0][1].get("cmd"), nao, f)
         for f in ("coloca a call no mudo", "bota a call no mudo", "deixa a call no mute", "ponha a call em mudo"): s.assertEqual(I(f), [("discord", {"cmd": "mudo", "valor": True})], f)
     def test_clima_do_lugar_certo(s): s.assertEqual(norm(I("previsão do tempo pra hoje de noite lá na praia do sul")[0][1]["cidade"]), "praia do sul"); s.assertEqual(norm(I("previsão do tempo pra Curitiba")[0][1]["cidade"]), "curitiba")
     def test_ouvir_de_novo(s): s.assertEqual(I("ouvir de novo"), [("spotify", {"cmd": "inicio"})])

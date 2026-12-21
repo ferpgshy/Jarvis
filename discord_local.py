@@ -317,7 +317,9 @@ _SAI = r"(?:sai\w*|desconect\w*|tir\w*|deslig\w*|encerr\w*|cai\w*|larg\w*|fech\w
 MIC = r"(?:microfone|mic|mike|micro)"
 def regra(t):
     """Texto já sem acento -> ("discord", {...}) ou None. Olha o sentido (verbo + call/microfone/pessoa), não a frase exata."""
-    t = conserta_call(re.sub(r"\s+", " ", re.sub(r"[^\w\s%]", " ", t)).strip()); disc = bool(re.search(r"\b(?:no|do|pelo|meu) discord\b", t))
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w\s%]", " ", t)).strip(); no_dc = re.search(r" (?:no|do|pelo|la no) (?:meu )?discord\b", t)
+    if no_dc: t = conserta_call((t[:no_dc.start()] + t[no_dc.end():]).strip()) + " no discord"  # "me muda no discord": o conserto de "muta" só olhava a frase inteira
+    t = conserta_call(t); disc = bool(re.search(r"\b(?:no|do|pelo|meu) discord\b", t))
     s = re.sub(r"\b(?:no|do|pelo|meu) discord\b|\b(?:por favor|pfv|mano|cara|parceiro|jarvis|rapidinho|agora|pra mim|para mim|entao)\b", " ", t)
     s = re.sub(r"\b(?:ai|la|aqui)\b(?! d[ao]\b)", " ", s); s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"^(?:(?:voce|vc|tu) )?(?:pode|consegue|poderia|eu quero|quero|queria|preciso) (?:que (?:voce|vc) )?(?=\w+(?:ar|er|ir)\b|me\b|(?:coloqu|bot|deix|ponh)e?m?\b|coloque\b|ponha\b)", "", s)

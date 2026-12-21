@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`AC36AFC539E5B0A81BD423B47BA393EBB7154D40C1D8A49A8F0688C618383BF8` (versão 2.3.7)<!--/sha-->
+<!--sha-->`2B91124592D1F1006CCBCD048E302A9F9793CF26BCC3B569CB701E91BA80D1CD` (versão 2.3.8)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -21,7 +21,7 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Calibrar voz** (obrigatório no primeiro uso, leva 1 minuto): você fala "Ei Jarvis" algumas vezes e ele ajusta a sensibilidade pra sua voz. Com **Só a minha voz** ligado, ele guarda a sua impressão de voz e ignora outras pessoas (na call, na live, no vídeo). Se o "Ei Jarvis" sair fraco mas a voz for claramente a sua, ele atende mesmo assim.
 - **Voz do Jarvis**: uma voz só, a do Jarvis, em qualquer PC: na CPU fala a versão leve (treinada a partir da voz completa, uns 60 MB, cada frase em menos de 0,2 s). Com placa NVIDIA de 11 GB ou mais (modo Misto ou Só placa), ela fala na versão completa, mais natural, gerada na placa; com jogo aberto ou placa ocupada, volta pra versão leve na CPU na hora, e se a placa demorar numa frase, aquela frase sai na leve (o Jarvis nunca fica mudo esperando). O launcher baixa uns 6 GB pra isso e apaga se você sair da placa. Em Configurações → Voz, o microfone é uma caixa de seleção (Padrão do Windows ou qualquer um) e o volume é um controle deslizante, de 5 em 5.
 - **Ver o núcleo**: mostra, dentro do launcher, a esfera de 640 neurônios com núcleo de energia, órbitas e anel que reage ao som; ela muda com o que o Jarvis está fazendo (ouvindo, pensando, falando, erro). Dá pra soltar na área de trabalho, ou pedir por voz: "mostra o núcleo".
-- **Procurar atualização**: confere na hora, além da verificação automática.
+- **Atualizar agora**: aparece quando sai versão nova, e um clique instala. Em dia não tem botão: ele confere e atualiza sozinho.
 - **Spotify (opcional)**: cole o Client ID do seu app do Spotify pra ele tocar a música exata ([passo a passo com prints](https://ei-jarvis.vercel.app/#spotify)).
 - **Curtidas do zero**: "inicia do zero as músicas curtidas", "toca minhas curtidas do começo", "recomeça as curtidas": toca da primeira, em ordem, com o aleatório desligado. Vale também pra playlist e álbum ("toca a playlist treino do começo").
 - **Discord por voz (opcional)**: "entra na call casa", "sai da call", "me muta", "quem tá na call?", "abaixa o Fulano", sem abrir nada e até com jogo aberto. Usa o canal local oficial do Discord: em Conexões → Discord, crie um app grátis, cole o ID do aplicativo e autorize, sem senha nem chave secreta ([passo a passo com prints](https://ei-jarvis.vercel.app/#discord-tutorial); `discord_client_id`).

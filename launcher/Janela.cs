@@ -414,7 +414,7 @@ partial class Janela : Form
 
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
-    Botao bProcurar;
+    Botao bProcurar; Cartao cVersao; Label lVerDica; readonly System.Windows.Forms.Timer confere = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
     Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
     NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
@@ -532,12 +532,13 @@ partial class Janela : Form
         navJogos = nav("Jogos", "\uE7FC", 4, () => AbreJogos());
         navDes = nav("Desempenho", "\uE9D9", 5, () => AbreDesempenho());
         navCfg = nav("Configurações", "", 6, () => AbreConfig());
-        var ver = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(ver);
+        cVersao = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(cVersao); var ver = cVersao;
+        lVerDica = Rotulo(ver, "", 8.5f, false, Cor.Sub, S(14), S(49), S(168), S(18));
         lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
         lVersoes = Rotulo(ver, "Conferindo…", 10, true, Cor.Sub, S(14), S(28), S(168), S(20));
-        bProcurar = NovoBotao(ver, "Procurar atualização", Botao.Estilo.Normal, S(10), S(56), S(172), S(30), 8.5f);
+        bProcurar = NovoBotao(ver, "Tentar de novo", Botao.Estilo.Normal, S(10), S(56), S(172), S(30), 8.5f);
         bProcurar.Click += (s, e) => { if (ocupado) return; if (bProcurar.Tipo == Botao.Estilo.Principal) { Mostra(pPrincipal); AcaoPrincipal(); } else ProcurarAtualizacao(); };
-        vigia.Tick += (s, e) => VeSeAcordado(); vigia.Start();
+        vigia.Tick += (s, e) => VeSeAcordado(); vigia.Start(); confere.Tick += (s, e) => ConfereSozinho(); confere.Start();
         // se a janela parar de responder por 6 s, o launcher avisa (de quem autorizou) em que tela foi
         new Thread(() =>
         {
@@ -795,7 +796,18 @@ partial class Janela : Form
         return "Abrir";
     }
 
-    /// Botão "Procurar atualização": confere agora (além da conferência automática) e mostra o resultado.
+    /// Com o launcher aberto: a cada 10 min vê se saiu versão nova. Só mexe na tela se saiu (ou se a internet voltou).
+    void ConfereSozinho()
+    {
+        if (ocupado || esperandoInstalacao) return;
+        Task.Factory.StartNew(() =>
+        {
+            var v = N.VersaoMaisNova(); if (v == null || v == maisNova) return; var nov = N.Novidades(v);
+            BeginInvoke((Action)(() => { if (!ocupado && !IsDisposed) MostraEstado(v, nov, false); }));
+        });
+    }
+
+    /// Botão "Tentar de novo" (estava sem internet): confere agora (além da conferência automática) e mostra o resultado.
     void ProcurarAtualizacao()
     {
         if (ocupado) return;
@@ -813,13 +825,15 @@ partial class Janela : Form
         });
     }
 
-    /// O botão do cartão da versão faz o que o texto dele diz: achou versão nova, ele atualiza (antes continuava "Procurar atualização").
+    /// O cartão da versão só tem botão quando existe o que fazer. Em dia, nada: o launcher confere sozinho, e "Procurar atualização" parecia não fazer nada.
     void MostraBotaoVersao()
     {
         var est = Estado(); bool faz = est == "Atualizar e abrir" || (est == "Instalar" && maisNova != null);
         bProcurar.Tipo = faz ? Botao.Estilo.Principal : Botao.Estilo.Normal;
-        bProcurar.Text = ocupado ? "Aguarde…" : est == "Atualizar e abrir" ? "Atualizar agora" : faz ? "Instalar" : maisNova == null ? "Tentar de novo" : "Procurar atualização";
-        bProcurar.Enabled = !ocupado; bProcurar.Invalidate();
+        bProcurar.Text = ocupado ? "Aguarde…" : est == "Atualizar e abrir" ? "Atualizar agora" : faz ? "Instalar" : "Tentar de novo";
+        bProcurar.Enabled = !ocupado; bProcurar.Visible = !esperandoInstalacao && (faz || maisNova == null); bProcurar.Invalidate();
+        var au = N.ConfigEfetiva("atualizar_sozinho"); lVerDica.Text = "Atualiza sozinho"; lVerDica.Visible = !bProcurar.Visible && !esperandoInstalacao && !(au is bool && !(bool)au);
+        int alt = bProcurar.Visible ? S(96) : lVerDica.Visible ? S(74) : S(58); cVersao.Bounds = new Rectangle(S(12), ClientSize.Height - S(16) - alt, S(192), alt);
     }
 
     bool esperandoInstalacao;
@@ -829,7 +843,7 @@ partial class Janela : Form
         {
             maisNova = v; esperandoInstalacao = true; principal.Text = "Atualizando em segundo plano…"; principal.Enabled = false; principal.Invalidate();
             lVersoes.Text = "Atualizando…"; lVersoes.ForeColor = Cor.Ciano; lStatus.Text = "O Jarvis está se atualizando. Esta tela se atualiza sozinha quando terminar.";
-            Extras(false); return;
+            Extras(false); MostraBotaoVersao(); return;
         }
         maisNova = v; var inst = N.VersaoInstalada(); var est = Estado();
         principal.Text = TextoPrincipal(est); principal.Enabled = !(est == "Instalar" && maisNova == null && v == null) && !(est == "Abrir" && Vivo() == 1);
@@ -842,7 +856,7 @@ partial class Janela : Form
         lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Vai ficar em " + N.Raiz : "";
         Extras(inst != null && N.Instalado());
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
-        if (!inicio) return;  // o botão "Procurar atualização" só atualiza a tela, não repete o que veio pela linha de comando
+        if (!inicio) return;  // conferir de novo só atualiza a tela, não repete o que veio pela linha de comando
         if (modoDesinstalar && N.Instalado()) { Mostra(pDesinstalar); if (args.Contains("/sim")) bSim.Clicar(); }
         else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(!N.Calibrado()); bComecar.Clicar(); }
         else if (N.Instalado() && !N.Calibrado() && est == "Abrir") AbreCalibrar(true);  // nunca calibrou: começa por aqui
