@@ -90,14 +90,27 @@ def modelo(cfg):
     """Um modelo só (config "modelo_local": qwen3.5:4b padrão, ou o 9b se a pessoa escolher no launcher), na placa ou na CPU."""
     return cfg["modelo_local"]
 
-def soltar_placa():
-    """Tira da placa a IA que o servidor do Jarvis deixou carregada (keep_alive 0 = descarrega já). Só mexe no servidor do Jarvis
-    (porta própria). Devolve os modelos que saíram. A próxima pergunta carrega de novo, já na CPU (opcoes -> num_gpu 0)."""
+def fica(cfg):
+    """Quanto tempo a IA fica carregada depois de responder. Na placa livre, 30 min; na RAM (modo CPU, ou jogo aberto), só 2:
+    são uns 3,5 GB que fazem falta pro jogo."""
+    return f"{cfg.get('minutos_ia_carregada', 10)}m" if usa_gpu(cfg) else f"{cfg.get('minutos_ia_na_ram', 2)}m"
+
+def _ainda_fica(m):
+    """Segundos que faltam pro Ollama descarregar este modelo sozinho (0 se não dá pra saber)."""
+    import datetime
+    x = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:\d\d)$", str(m.get("expires_at") or ""))
+    return (datetime.datetime.fromisoformat(x.group(1) + x.group(2).replace("Z", "+00:00")) - datetime.datetime.now(datetime.timezone.utc)).total_seconds() if x else 0
+
+def soltar_placa(cfg=None):
+    """Jogo abriu: tira da memória a IA que o servidor do Jarvis deixou carregada (keep_alive 0 = descarrega já). Só mexe no servidor
+    do Jarvis (porta própria). Sai a que está na placa e a que ia ficar muito tempo na RAM; a que acabou de responder durante o jogo
+    fica os 2 min dela. Devolve os modelos que saíram. A próxima pergunta carrega de novo, já na CPU (opcoes -> num_gpu 0)."""
+    limite = (cfg or {}).get("minutos_ia_na_ram", 2) * 60 + 5
     try: carregados = requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", [])
     except Exception: return []
     saiu = []
     for m in carregados:
-        if (m.get("size_vram") or 0) > 0:
+        if (m.get("size_vram") or 0) > 0 or _ainda_fica(m) > limite:
             try: requests.post(OLLAMA + "/api/generate", timeout=10, json={"model": m["name"], "keep_alive": 0}); saiu.append(m["name"])
             except Exception: pass
     return saiu
@@ -182,7 +195,7 @@ def local(conversa, nivel, cfg, ao_acao=None, ao_fala=None):
     try:
         if ao_acao:
             buf, feitas, falou = "", 0, False
-            with requests.post(OLLAMA + "/api/chat", timeout=180, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+            with requests.post(OLLAMA + "/api/chat", timeout=180, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "format": "json", "keep_alive": fica(cfg),
                     "options": opcoes(cfg, temperature=0, num_predict=300), "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]}) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
@@ -196,20 +209,22 @@ def local(conversa, nivel, cfg, ao_acao=None, ao_fala=None):
             for a in fim["acoes"][feitas:]: ao_acao(*a)  # alguma que o leitor parcial não pegou
             if not falou: ao_fala(fim["fala"])
             return {**fim, "nivel": nivel, "ao_vivo": True}
-        r = requests.post(OLLAMA + "/api/chat", timeout=180, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+        r = requests.post(OLLAMA + "/api/chat", timeout=180, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": fica(cfg),
             "options": opcoes(cfg, temperature=0, num_predict=300), "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]})
         r.raise_for_status(); return {**extrai(r.json()["message"]["content"]), "nivel": nivel}
     except requests.RequestException as e: print("[cérebro]", e); return {"fala": "A IA local não respondeu. Vê se o Ollama está aberto.", "acoes": [], "continuar": False, "nivel": nivel}
     finally: parar.set()
 
 def aquecer(cfg):
-    """No "Ei Jarvis": se a IA local está descarregada, já carrega enquanto a pessoa fala (2 a 4 s a menos na primeira pergunta)."""
+    """No "Ei Jarvis": se a IA local está descarregada, já carrega enquanto a pessoa fala (2 a 4 s a menos na primeira pergunta).
+    Só na placa: na RAM, "pausa" ou "abre o Discord" no meio do jogo ocupava 3,5 GB à toa. Lá ela carrega quando a pergunta precisar dela."""
     if cfg.get("cerebro") != "local": return
     def vai():
+        import placa
         try:
-            if not _subir_ollama(cfg): return
+            if not _subir_ollama(cfg) or not placa.usar(cfg): return  # o servidor vazio pesa 50 MB e economiza 3 s
             if any(m.get("name", "").startswith(modelo(cfg)) for m in requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", [])): return
-            requests.post(OLLAMA + "/api/generate", timeout=60, json={"model": modelo(cfg), "prompt": "", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m", "options": opcoes(cfg)})
+            requests.post(OLLAMA + "/api/generate", timeout=60, json={"model": modelo(cfg), "prompt": "", "keep_alive": fica(cfg), "options": opcoes(cfg)})
         except Exception: pass
     import threading; threading.Thread(target=vai, daemon=True).start()
 
@@ -227,7 +242,7 @@ def pergunta_curta(sistema, pergunta, cfg):
     if not _subir_ollama(cfg): return ""
     import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
     try:
-        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "keep_alive": fica(cfg),
             "options": opcoes(cfg, temperature=0, num_predict=130), "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": pergunta}]}); r.raise_for_status()
         return re.sub(r"[*_#`]+", "", (r.json().get("message") or {}).get("content", "")).strip()
     except Exception as e: print("[cérebro] pesquisa:", type(e).__name__); return ""
@@ -236,7 +251,7 @@ def pergunta_curta(sistema, pergunta, cfg):
 def _so_conta(pedido, cfg):
     """Atalho de conta na IA local: instruções curtas (~200 pedaços em vez de ~700) e resposta só com a expressão. ~2 s em vez de ~8."""
     try:
-        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": fica(cfg),
             "options": opcoes(cfg, temperature=0, num_predict=120), "messages": [{"role": "system", "content": CONTA_SIS}, {"role": "user", "content": pedido}]})
         r.raise_for_status(); d = json.loads(re.search(r"\{.*\}", r.json()["message"]["content"], re.S).group())
         return str(d.get("e") or d.get("expressao") or "").strip()
@@ -366,7 +381,7 @@ def _conversa(pedido, cfg, falar, valido):
     def gera():
         buf = ""
         try:
-            with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "keep_alive": f"{cfg.get('minutos_ia_carregada', 10)}m",
+            with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "keep_alive": fica(cfg),
                     "options": opcoes(cfg, temperature=0.2, num_predict=160), "messages": [{"role": "system", "content": sistema}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():

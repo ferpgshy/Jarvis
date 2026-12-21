@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.3.3
+- Bem menos memória RAM com jogo aberto ou no modo CPU: a IA (uns 3,5 GB) só carrega quando a pergunta precisa dela e sai 2 minutos depois da resposta (ficava 30, e qualquer "Ei Jarvis" já carregava).
+- Abriu um jogo: a IA que estava parada na memória sai na hora, mesmo que esteja na RAM.
+- Sem jogo e com a placa livre, nada muda.
+
 ## 2.3.2
 - Launcher: depois de calibrar a voz, a lista do Início mostra "Voz calibrada" na hora (continuava "Falta calibrar" até reabrir). Vale também pro Spotify, a IA e o ar-condicionado.
 - O botão Salvar da calibragem só libera quando a sua voz já foi gravada. Antes, clicar rápido demais perdia a gravação e a calibragem ficava pendente de verdade.

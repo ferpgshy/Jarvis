@@ -681,7 +681,7 @@ def vigia_placa(intervalo=10):
             if placa.modo(cfg) != "misto": continue
             motivo = acoes.em_jogo() and "jogo em tela cheia" or placa.jogo_aberto(cfg) or placa.outra_ia(cfg)
             if not motivo: continue
-            if cerebro.soltar_placa(): print(f"[placa] {motivo if isinstance(motivo, str) else 'jogo'} aberto: tirei a IA da placa (a próxima resposta vai pela CPU)")
+            if cerebro.soltar_placa(cfg): print(f"[placa] {motivo if isinstance(motivo, str) else 'jogo'} aberto: tirei a IA da memória (ela volta quando você perguntar algo, pela CPU)")
             # a voz da placa se fecha sozinha, dentro do processo da voz (ouvir._vigia_placa)
         except Exception as e: print("[placa] vigia:", repr(e))
 
