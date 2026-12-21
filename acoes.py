@@ -474,6 +474,7 @@ def mudo_chamada(ligar):
     """Muta a call (ex.: Discord) do "Ei Jarvis" até ele entender o pedido.
     Modo "alternar" (padrão; atalho "Ativar/desativar microfone"): aperta uma vez pra mutar e outra pra desmutar.
     Modo "segurar" (atalho "Pressionar para silenciar"): segura a tecla e solta. Trava: desfaz sozinho em 60 s."""
+    if ligar and not CFG.get("mutar_chamada", True): return  # a pessoa desligou em Configurações (desmutar continua valendo, se já estava mutada)
     if str(CFG.get("mutar_chamada_modo") or "alternar") == "alternar": return _mudo_alternar(ligar)
     import atexit
     vk = []

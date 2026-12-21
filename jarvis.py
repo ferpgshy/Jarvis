@@ -165,7 +165,7 @@ def _detalhes(texto):
 def muta_call(ligar):
     """Muta/desmuta a call (tecla do Discord) e avisa na ilha enquanto ela está mutada."""
     acoes.mudo_chamada(ligar)
-    if ilha: ilha.mudo(bool(ligar and CFG.get("mutar_chamada_teclas")))
+    if ilha: ilha.mudo(bool(ligar and CFG.get("mutar_chamada", True) and CFG.get("mutar_chamada_teclas")))
 ERRO = ("Deu erro", "Deu ruim", "Não consegui", "O Spotify recusou", "O Spotify deu erro", "O Spotify demorou", "Não achei", "Não tem nada", "Não conheço", "Não entendi")
 
 def texto_da_ilha(t, grande):

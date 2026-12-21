@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`8D6C6183CA45693009EE541E917C74CC67F48A0E46550D2C85EBF68723D00130` (versão 2.3.3)<!--/sha-->
+<!--sha-->`3D8F0AECFD0F662CCBD4AAB4DA69E5F4C5FD544527111B9FE864C1B5901A801B` (versão 2.3.4)<!--/sha-->
 
 ## O que o launcher faz
 
@@ -39,9 +39,8 @@ Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Ge
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa, o texto dos pedidos que não entendeu e um resumo só com números de como ele foi chamado (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.
 - **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
-- **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Em Atalhos de voz > Mutar a call.
+- **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Liga e desliga em Configurações → **Mutar a call enquanto falo**; em **Tecla de mutar a call** tem o passo a passo do Discord.
 - **Clipes**: escolha o programa favorito (Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam) na aba Clipes. "Clipa isso", "salva essa jogada", "marca esse momento", "começa a gravar", "encerra a gravação" e mais de 200 outros jeitos apertam a tecla dele, até em jogo, e a ilha mostra o que aconteceu com a cara do programa (pela tecla do teclado também). "Clipe salvo" só aparece com o vídeo na pasta. A tecla você marca apertando; dá pra abrir os atalhos do programa e desligar os dos outros (ele guarda como estava e devolve).
-- **Atalhos de voz**: cadastre uma frase e uma tecla suas, e ele aperta pra você, até em jogo.
 - **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "deixa mais gelado", "sobe dois graus", "modo frio" ([passo a passo com prints](https://ei-jarvis.vercel.app/#ar)).
 - **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone e limite de chamadas de IA. Muda na hora. A cidade do clima ele acha sozinho pela internet (aproximada, sem GPS) e troca se você mudar de lugar.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.

@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 2.3.4
+- Mutar a call agora tem um switch em Configurações, com uma tela só dela explicando como gravar a tecla no Discord.
+- A tela "Atalhos de voz" saiu: clipe se resolve na aba Clipes. Quem já tinha cadastrado algum continua com ele funcionando e podendo mudar.
+- Atualizar pesa menos no Windows: antes, toda atualização mandava recarregar os ícones do Windows inteiro, mesmo sem nada ter mudado.
+- A animação do launcher para quando ele não está na frente.
+
 ## 2.3.3
 - Bem menos memória RAM com jogo aberto ou no modo CPU: a IA (uns 3,5 GB) só carrega quando a pergunta precisa dela e sai 2 minutos depois da resposta (ficava 30, e qualquer "Ei Jarvis" já carregava).
 - Abriu um jogo: a IA que estava parada na memória sai na hora, mesmo que esteja na RAM.

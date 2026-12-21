@@ -212,7 +212,7 @@ class NucleoVivo : Control
             foreach (var v in viz.OrderBy(v => v.Key).Take(3)) { A.Add(i); B.Add(v.Value); }
         }
         la = A.ToArray(); lb = B.ToArray();
-        tm.Tick += (s, e) => { if (LerDoJarvis && rel.Elapsed.TotalSeconds - lido > 0.25) { lido = rel.Elapsed.TotalSeconds; LeEstado(); } Invalidate(); };
+        tm.Tick += (s, e) => { if (!Visible || Form.ActiveForm == null) return; if (LerDoJarvis && rel.Elapsed.TotalSeconds - lido > 0.25) { lido = rel.Elapsed.TotalSeconds; LeEstado(); } Invalidate(); };
     }
     protected override void OnVisibleChanged(EventArgs e) { if (Visible) tm.Start(); else tm.Stop(); base.OnVisibleChanged(e); }
     protected override void Dispose(bool d) { if (d) tm.Dispose(); base.Dispose(d); }
@@ -361,7 +361,7 @@ class Orbe : Control
 {
     readonly System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 33 }; readonly Stopwatch rel = Stopwatch.StartNew();
     public bool Ativo = true;
-    public Orbe() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); t.Tick += (s, e) => Invalidate(); t.Start(); }
+    public Orbe() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); t.Tick += (s, e) => { if (Visible && Form.ActiveForm != null) Invalidate(); }; t.Start(); }
     protected override void Dispose(bool d) { if (d) t.Dispose(); base.Dispose(d); }
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -442,7 +442,7 @@ partial class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1160), S(800)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaMudo(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -485,10 +485,10 @@ partial class Janela : Form
 
     void Mostra(Panel p)
     {
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes }) if (x != null) x.Visible = x == p;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
-        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
+        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pMudo || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
         foreach (var n in new[] { navInicio, navIA, navCon, navClipes, navJogos, navDes, navCfg }) n.Invalidate();
         if (p == pPrincipal && !ocupado && N.Instalado()) { AtualizaChecklist(); AtualizaHero(); }  // voltou pro Início: a lista mostra o que acabou de ser feito (antes só reabrindo o launcher)
     }
@@ -753,6 +753,7 @@ partial class Janela : Form
         else if (args.Contains("/nucleo") && N.Instalado()) Mostra(pNucleo);
         else if (args.Contains("/ar") && N.Instalado()) AbreAr();
         else if (args.Contains("/atalhos") && N.Instalado()) AbreAtalhos();
+        else if (args.Contains("/mudo") && N.Instalado()) AbreMudo();
         else if ((modoAtualizar || modoInstalar) && principal.Enabled) AcaoPrincipal();
     }
 
@@ -1148,7 +1149,7 @@ partial class Janela : Form
 
     void MontaConfig()
     {
-        pConfig = Pagina(); var W = pConfig.Width; int col = (W - S(16)) / 2, h = S(47), dy = (h - S(38)) / 2, y = 0, cw = 0; Cartao card = null;
+        pConfig = Pagina(); var W = pConfig.Width; int col = (W - S(16)) / 2, h = S(43), dy = (h - S(38)) / 2, y = 0, cw = 0; Cartao card = null;
         Rotulo(pConfig, "Configurações", 20, true, Cor.Texto, 0, 0, S(300), S(40));
         var bDes = NovoBotao(pConfig, "Desinstalar…", Botao.Estilo.Perigo, W - S(130), S(4), S(130), S(32), 9); bDes.Click += (s, e) => { pConfig.Focus(); Mostra(pDesinstalar); };
         Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
@@ -1203,9 +1204,10 @@ partial class Janela : Form
         chave("Por cima de jogos", "No jogo, use Tela cheia em janela (sem bordas)", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
         chave("Música tocando", "Nome e capa quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
 
-        grupo("Comportamento", 0, S(56) + alto1 + S(16), col, 4);
+        grupo("Comportamento", 0, S(56) + alto1 + S(16), col, 5);
         chave("Abrir com o Windows", "Já começa ouvindo quando o PC liga", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
         chave("Só a minha voz", "Outra pessoa não ativa ele", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
+        chave("Mutar a call enquanto falo", "O Discord não ouve o que você pede pro Jarvis", () => MudoLigado(), v => LigaMudo(v));
         chave("Confirmar antes de desligar", "Desligar, reiniciar ou sair da conta", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
 
@@ -1253,13 +1255,15 @@ partial class Janela : Form
         tLimite.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
         atualizaConfig.Add(() => { var cid = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); bool tem = cid != "" && Convert.ToString(N.ConfigEfetiva("cidade_ponto") ?? "") != ""; lCidade.Text = tem ? cid : "Procurando…"; lCidade.ForeColor = tem ? Cor.Texto : Cor.Sub; tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
 
-        grupo("Atalhos", x2, S(56) + alto1 + S(16), col, 4);
+        grupo("Atalhos", x2, S(56) + alto1 + S(16), col, 5);
         chave("No Menu Iniciar", "Pra abrir o launcher pelo Iniciar", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
         chave("Na área de trabalho", "Um ícone do Jarvis na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
         var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
-        var bAtalhos = botao("Atalhos de voz (clipe)", "\"Ei Jarvis, clipa isso\" e outros", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); };
+        var bTeclaMudo = botao("Tecla de mutar a call", "A mesma no Jarvis e no Discord", S(100)); bTeclaMudo.Click += (s, e) => { pConfig.Focus(); AbreMudo(); };
+        if (TemAtalhos()) { var bAtalhos = botao("Atalhos de voz antigos", "Os que você já cadastrou; clipe agora é na aba Clipes", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); }; }
+        atualizaConfig.Add(() => { var c = TeclaMudo(); bTeclaMudo.Text = c.Length == 0 ? "Escolher…" : c.Length <= 10 ? c.ToUpper() : "Mudar…"; bTeclaMudo.Invalidate(); });
 
-        grupo("Voz", 0, S(56) + alto1 + S(16) + S(38) + 4 * h + S(10) + S(16), W, 1);  // a voz é fixa (a que a pessoa criou): só microfone e volume
+        grupo("Voz", 0, S(56) + alto1 + S(16) + S(38) + 5 * h + S(10) + S(16), W, 1);  // a voz é fixa (a que a pessoa criou): só microfone e volume
         {   // microfone: caixa de seleção (Padrão do Windows + os microfones); volume da voz: controle deslizante (5% a 100%)
             rotulos("Microfone e volume", "Qual ele escuta e a altura da voz", S(200));
             int xVol = W - S(18) - S(300);
@@ -1345,54 +1349,98 @@ partial class Janela : Form
     }
 
     // ---------- atalhos de voz: "clipa" = Alt+F8 (Medal) etc. A pessoa cadastra; vale em jogo (é a escolha dela) ----------
-    CapturaTecla tMudo; Botao bModo;
-    string ModoMudo() { var v = Convert.ToString(N.ConfigEfetiva("mutar_chamada_modo") ?? ""); return v == "segurar" ? "segurar" : "alternar"; }
-    void MostraModo() { bModo.Text = ModoMudo() == "segurar" ? "Modo: Segurar" : "Modo: Alternar"; bModo.Invalidate(); }
-    Panel pAtalhos; readonly List<TextBox> aFrase = new List<TextBox>(); readonly List<CapturaTecla> aTecla = new List<CapturaTecla>(); Botao bEmJogo;
+    Panel pAtalhos; readonly List<TextBox> aFrase = new List<TextBox>(); readonly List<CapturaTecla> aTecla = new List<CapturaTecla>(); Chave cEmJogo;
 
     void MontaAtalhos()
     {
         pAtalhos = Pagina(); var W = pAtalhos.Width;
-        Rotulo(pAtalhos, "Atalhos de voz", 22, true, Cor.Texto, 0, S(2), W, S(46));
-        Rotulo(pAtalhos, "Fale a frase depois do \"Ei Jarvis\" e ele aperta as teclas. Use | pra variações.\nPra marcar a tecla: clique no campo e aperte a combinação.", 9, false, Cor.Sub, S(2), S(48), W, S(38));
-        Rotulo(pAtalhos, "Clipar, gravar e marcar já vêm prontos, na aba Clipes.", 9.5f, false, Cor.Texto, S(2), S(98), W - S(170), S(24));
-        var bClipes = NovoBotao(pAtalhos, "Abrir Clipes", Botao.Estilo.Normal, W - S(150), S(92), S(150), S(30), 9); bClipes.Click += (s, e) => { SalvaAtalhos(); AbreClipes(); };
-        Rotulo(pAtalhos, "Frase", 8.5f, false, Cor.Sub, S(2), S(130), S(200), S(18)); Rotulo(pAtalhos, "Teclas", 8.5f, false, Cor.Sub, W - S(232), S(130), S(150), S(18));
+        Rotulo(pAtalhos, "Atalhos de voz", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pAtalhos, "Você inventa a frase e ele aperta as teclas. Exemplo: \"Ei Jarvis, abre o chat\" aperta Shift+Tab.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
+        var lista = new Cartao { Location = new Point(0, S(80)), Size = new Size(W, S(290)) }; pAtalhos.Controls.Add(lista); int xt = W - S(16) - S(38) - S(8) - S(210);
+        Rotulo(lista, "QUANDO EU FALAR", 8, true, Cor.Sub, S(18), S(14), S(300), S(18)); Rotulo(lista, "ELE APERTA", 8, true, Cor.Sub, xt, S(14), S(200), S(18));
+        var campo = Color.FromArgb(15, 15, 18);
         for (int i = 0; i < 5; i++)
         {
-            int y = S(150) + i * S(36);
-            var f = new TextBox { Location = new Point(0, y), Size = new Size(W - S(244), S(28)), Font = Desenho.Fonte(10, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
-            var t = new CapturaTecla { Location = new Point(W - S(232), y), Size = new Size(S(186), S(28)), Font = Desenho.Fonte(10, true), BackColor = Cor.Cartao, ForeColor = Cor.Ciano, BorderStyle = BorderStyle.FixedSingle };
-            var x = NovoBotao(pAtalhos, "✕", Botao.Estilo.Normal, W - S(38), y, S(38), S(28), 9);
-            pAtalhos.Controls.Add(f); pAtalhos.Controls.Add(t); aFrase.Add(f); aTecla.Add(t);
+            int y = S(42) + i * S(40);
+            var f = new TextBox { Location = new Point(S(18), y), Size = new Size(xt - S(18) - S(10), S(28)), Font = Desenho.Fonte(10.5f, false), BackColor = campo, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Frase " + (i + 1) };
+            var t = new CapturaTecla { Location = new Point(xt, y), Size = new Size(S(210), S(28)), Font = Desenho.Fonte(10.5f, true), BackColor = campo, ForeColor = Cor.Ciano, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Teclas " + (i + 1) };
+            var x = NovoBotao(lista, "✕", Botao.Estilo.Normal, W - S(16) - S(38), y, S(38), S(28), 9);
+            lista.Controls.Add(f); lista.Controls.Add(t); aFrase.Add(f); aTecla.Add(t);
             f.Leave += (s, e) => SalvaAtalhos(); t.Mudou += SalvaAtalhos;
             x.Click += (s, e) => { f.Text = ""; t.Combo = ""; SalvaAtalhos(); };
         }
-        // mutar a call: o Jarvis SEGURA esta tecla do "Ei Jarvis" até terminar de responder ("Pressionar para silenciar" do Discord)
-        Rotulo(pAtalhos, "Mutar a call enquanto fala com o Jarvis", 10, false, Cor.Texto, S(2), S(330), W, S(20));
-        Rotulo(pAtalhos, "No Discord, grave a mesma tecla em \"Ativar/desativar microfone\" (Alternar) ou \"Pressionar para silenciar\" (Segurar).", 8.5f, false, Cor.Sub, S(2), S(349), W, S(18));
-        tMudo = new CapturaTecla { Location = new Point(0, S(370)), Size = new Size(S(140), S(28)), Font = Desenho.Fonte(10, true), BackColor = Cor.Cartao, ForeColor = Cor.Ciano, BorderStyle = BorderStyle.FixedSingle };
-        pAtalhos.Controls.Add(tMudo); tMudo.Mudou += () => N.SalvarConfig("mutar_chamada_teclas", tMudo.Combo);
-        var bF13 = NovoBotao(pAtalhos, "Usar F13", Botao.Estilo.Normal, S(148), S(370), S(96), S(28), 9);
-        bF13.Click += (s, e) => { tMudo.Combo = "f13"; N.SalvarConfig("mutar_chamada_teclas", "f13"); };
-        bModo = NovoBotao(pAtalhos, "", Botao.Estilo.Normal, S(252), S(370), S(110), S(28), 9);
-        bModo.Click += (s, e) => { N.SalvarConfig("mutar_chamada_modo", ModoMudo() == "alternar" ? "segurar" : "alternar"); MostraModo(); };
-        var bTesta = NovoBotao(pAtalhos, "Apertar em 3 s", Botao.Estilo.Normal, S(370), S(370), W - S(370), S(28), 9);
-        bTesta.Click += (s, e) =>
-        {
-            if (tMudo.Combo.Length == 0) return; var c = tMudo.Combo; bTesta.Text = "Clique no campo do Discord…"; bTesta.Invalidate();
-            Task.Factory.StartNew(() => { Thread.Sleep(3000); N.ApertaTeclas(c); BeginInvoke((Action)(() => { bTesta.Text = "Apertar em 3 s"; bTesta.Invalidate(); })); });
-        };
-        bEmJogo = NovoBotao(pAtalhos, "", Botao.Estilo.Normal, W - S(160), S(408), S(160), S(28), 9);
-        Rotulo(pAtalhos, "Atalhos durante jogos", 10, false, Cor.Texto, S(2), S(404), W - S(170), S(20));
-        Rotulo(pAtalhos, "Tecla simulada em jogo pode ser notada pelo anti-cheat.", 8.5f, false, Cor.Sub, S(2), S(423), W - S(170), S(18));
-        bEmJogo.Click += (s, e) => { N.SalvarConfig("atalhos_em_jogo", !EmJogoLigado()); MostraEmJogo(); };
-        var voltar = NovoBotao(pAtalhos, "Voltar", Botao.Estilo.Normal, 0, S(452), W, S(30), 9.5f);
+        Rotulo(lista, "Pra marcar as teclas, clique no campo da direita e aperte a combinação. Mais de um jeito de falar? Separe com |", 8.5f, false, Cor.Sub, S(18), S(256), W - S(36), S(18));
+        var outros = new Cartao { Location = new Point(0, S(386)), Size = new Size(W, S(116)) }; pAtalhos.Controls.Add(outros);
+        Rotulo(outros, "Funcionar durante jogos", 10, false, Cor.Texto, S(18), S(16), W - S(200), S(19)); Rotulo(outros, "O anti-cheat pode notar tecla simulada. Na dúvida, desligue.", 8.5f, false, Cor.Sub, S(18), S(35), W - S(200), S(17));
+        cEmJogo = new Chave { Location = new Point(W - S(18) - S(42), S(22)), Size = new Size(S(42), S(24)), AccessibleDescription = "Atalhos de voz durante jogos" }; outros.Controls.Add(cEmJogo);
+        cEmJogo.Click += (s, e) => { N.SalvarConfig("atalhos_em_jogo", !EmJogoLigado()); MostraEmJogo(); };
+        Rotulo(outros, "Clipar, gravar e marcar", 10, false, Cor.Texto, S(18), S(65), W - S(200), S(19)); Rotulo(outros, "Já vêm prontos, não precisa cadastrar aqui", 8.5f, false, Cor.Sub, S(18), S(84), W - S(200), S(17));
+        var bClipes = NovoBotao(outros, "Abrir Clipes", Botao.Estilo.Normal, W - S(18) - S(120), S(70), S(120), S(30), 9); bClipes.Click += (s, e) => { SalvaAtalhos(); AbreClipes(); };
+        var voltar = NovoBotao(pAtalhos, "Voltar", Botao.Estilo.Normal, 0, S(518), S(150), S(34), 9.5f);
         voltar.Click += (s, e) => { SalvaAtalhos(); pAtalhos.Focus(); AbreConfig(); };
     }
 
+    // ---------- mutar a call: do "Ei Jarvis" até ele entender o pedido, o microfone do Discord fica mudo ----------
+    Panel pMudo; CapturaTecla tMudo; Botao bModo; Chave cMudo; Label lModo, lAcao;
+    string ModoMudo() { var v = Convert.ToString(N.ConfigEfetiva("mutar_chamada_modo") ?? ""); return v == "segurar" ? "segurar" : "alternar"; }
+    string TeclaMudo() { return Convert.ToString(N.ConfigEfetiva("mutar_chamada_teclas") ?? "").Trim(); }
+    /// Ligado = a pessoa quer (mutar_chamada) e existe uma tecla. Sem tecla, o Jarvis não tem o que apertar.
+    bool MudoLigado() { var v = N.ConfigEfetiva("mutar_chamada"); return TeclaMudo().Length > 0 && (!(v is bool) || (bool)v); }
+    void LigaMudo(bool v)
+    {
+        bool primeira = v && TeclaMudo().Length == 0; if (primeira) N.SalvarConfig("mutar_chamada_teclas", "f13");
+        N.SalvarConfig("mutar_chamada", v);
+        if (primeira) AbreMudo();  // primeira vez: falta gravar a mesma tecla no Discord, e a tela ensina
+    }
+
+    void MontaMudo()
+    {
+        pMudo = Pagina(); var W = pMudo.Width; int xd = W - S(18);
+        Rotulo(pMudo, "Mutar a call", 20, true, Cor.Texto, 0, 0, W, S(40));
+        Rotulo(pMudo, "Quando você fala \"Ei Jarvis\", ele muta o seu microfone no Discord e desmuta assim que entende o pedido.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
+        Func<int, int, string, string, Cartao> cartao = (y, alt, titulo, dica) =>
+        {
+            var c = new Cartao { Location = new Point(0, y), Size = new Size(W, alt) }; pMudo.Controls.Add(c);
+            Rotulo(c, titulo, 10.5f, true, Cor.Texto, S(18), S(15), W - S(330), S(21)); if (dica.Length > 0) Rotulo(c, dica, 9, false, Cor.Sub, S(18), S(37), W - S(330), S(36)); return c;
+        };
+        var c0 = cartao(S(80), S(70), "Mutar enquanto falo com o Jarvis", "O pessoal da call não escuta os seus pedidos");
+        cMudo = new Chave { Location = new Point(xd - S(42), S(23)), Size = new Size(S(42), S(24)), AccessibleDescription = "Mutar a call enquanto falo com o Jarvis" }; c0.Controls.Add(cMudo);
+        cMudo.Click += (s, e) => { LigaMudo(!MudoLigado()); MostraMudo(); };
+
+        var c1 = cartao(S(162), S(84), "1.  Escolha uma tecla", "Uma que você não usa. A F13 é a melhor: nem existe no teclado, então nada atrapalha.");
+        tMudo = new CapturaTecla { Location = new Point(xd - S(104) - S(8) - S(170), S(28)), Size = new Size(S(170), S(28)), Font = Desenho.Fonte(10.5f, true), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Ciano, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Tecla de mutar" };
+        c1.Controls.Add(tMudo); tMudo.Mudou += () => { N.SalvarConfig("mutar_chamada_teclas", tMudo.Combo); MostraMudo(); };
+        var bF13 = NovoBotao(c1, "Usar F13", Botao.Estilo.Normal, xd - S(104), S(27), S(104), S(30), 9);
+        bF13.Click += (s, e) => { N.SalvarConfig("mutar_chamada_teclas", "f13"); MostraMudo(); };
+
+        var c2 = cartao(S(258), S(136), "2.  Grave a mesma tecla no Discord", "");
+        lAcao = Rotulo(c2, "", 9.5f, false, Cor.Texto, S(18), S(41), W - S(240), S(84));
+        var bTesta = NovoBotao(c2, "Apertar em 3 s", Botao.Estilo.Principal, xd - S(190), S(50), S(190), S(36), 9.5f);
+        bTesta.Click += (s, e) =>
+        {
+            var c = TeclaMudo(); if (c.Length == 0) return; bTesta.Text = "Clique no campo do Discord…"; bTesta.Invalidate();
+            Task.Factory.StartNew(() => { Thread.Sleep(3000); N.ApertaTeclas(c); BeginInvoke((Action)(() => { bTesta.Text = "Apertar em 3 s"; bTesta.Invalidate(); })); });
+        };
+
+        var c3 = cartao(S(406), S(84), "Jeito de mutar", ""); lModo = Rotulo(c3, "", 9, false, Cor.Sub, S(18), S(37), W - S(240), S(36));
+        bModo = NovoBotao(c3, "", Botao.Estilo.Normal, xd - S(130), S(27), S(130), S(30), 9);
+        bModo.Click += (s, e) => { N.SalvarConfig("mutar_chamada_modo", ModoMudo() == "alternar" ? "segurar" : "alternar"); MostraMudo(); };
+        var voltar = NovoBotao(pMudo, "Voltar", Botao.Estilo.Normal, 0, S(506), S(150), S(34), 9.5f); voltar.Click += (s, e) => { pMudo.Focus(); AbreConfig(); };
+    }
+
+    void MostraMudo()
+    {
+        bool seg = ModoMudo() == "segurar"; cMudo.Ligado = MudoLigado(); tMudo.Combo = TeclaMudo();
+        bModo.Text = seg ? "Segurar" : "Alternar"; bModo.Invalidate();
+        lModo.Text = seg ? "Ele segura a tecla enquanto você fala e solta depois. Se trocar aqui, troque a ação no Discord também." : "Ele aperta uma vez pra mutar e outra pra voltar. É o mais simples. Se trocar aqui, troque a ação no Discord também.";
+        lAcao.Text = "No Discord: Configurações → Teclas de atalho → Adicionar.\nEm \"Ação\", escolha \"" + (seg ? "Pressionar para silenciar" : "Ativar/desativar microfone") + "\".\nClique em \"Apertar em 3 s\" aqui, depois em \"Gravar\" lá: o Jarvis aperta a tecla por você.";
+    }
+    void AbreMudo() { MostraMudo(); Mostra(pMudo); }
+
+    /// Só quem já cadastrou algum ainda vê a tela: pra clipe existe a aba Clipes.
+    static bool TemAtalhos() { var l = N.ConfigEfetiva("atalhos_voz") as System.Collections.IEnumerable; return l != null && l.Cast<object>().Any(); }
     bool EmJogoLigado() { var v = N.ConfigEfetiva("atalhos_em_jogo"); return !(v is bool) || (bool)v; }
-    void MostraEmJogo() { bEmJogo.Text = EmJogoLigado() ? "✓ Ligado" : "Desligado"; bEmJogo.Invalidate(); }
+    void MostraEmJogo() { cEmJogo.Ligado = EmJogoLigado(); }
 
     void SalvaAtalhos()
     {
@@ -1411,7 +1459,6 @@ partial class Janela : Form
             var d = item as IDictionary<string, object>; if (d == null || i >= aFrase.Count) continue;
             aFrase[i].Text = Convert.ToString(d.ContainsKey("frase") ? d["frase"] : ""); aTecla[i].Combo = Convert.ToString(d.ContainsKey("teclas") ? d["teclas"] : ""); i++;
         }
-        tMudo.Combo = Convert.ToString(N.ConfigEfetiva("mutar_chamada_teclas") ?? ""); MostraModo();
         MostraEmJogo(); Mostra(pAtalhos);
     }
 

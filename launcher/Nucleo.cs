@@ -486,7 +486,8 @@ static class N
         finally { PropVariantClear(ref v); Marshal.FinalReleaseComObject(o); }
     }
 
-    static void CriaAtalho(string arq, string alvo, string args)
+    /// true = criou ou mudou o atalho; false = já estava certo.
+    static bool CriaAtalho(string arq, string alvo, string args)
     {
         var tipo = Type.GetTypeFromProgID("WScript.Shell");
         dynamic sh = Activator.CreateInstance(tipo);
@@ -494,12 +495,13 @@ static class N
         EscreveIcone();
         var icone = (File.Exists(IconeArq) ? IconeArq : alvo) + ",0";
         if (File.Exists(arq) && string.Equals((string)l.TargetPath, alvo, StringComparison.OrdinalIgnoreCase) && (string)l.Arguments == args && string.Equals((string)l.IconLocation, icone, StringComparison.OrdinalIgnoreCase) && LeAppId(arq) == APP_ID)
-        { Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh); return; }  // já está certo: não mexe (regravar a cada atualização fazia a pesquisa do Iniciar guardar ícone em branco)
+        { Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh); return false; }  // já está certo: não mexe (regravar a cada atualização fazia a pesquisa do Iniciar guardar ícone em branco)
         l.TargetPath = alvo; l.Arguments = args; l.WorkingDirectory = Raiz; l.IconLocation = (File.Exists(IconeArq) ? IconeArq : alvo) + ",0";
         l.Description = args == "/abrir" ? "Acorda o Jarvis. Se ele já estiver acordado, abre o launcher." : "Abre o launcher: atualizar, calibrar a voz, IA e configurações.";
         l.Save();
         Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh);
         try { GravaAppId(arq, APP_ID); } catch (Exception e) { Log("AppUserModelID: " + e.Message); }
+        return true;
     }
 
     public static bool AtalhoNoIniciar() { return File.Exists(AtalhoMenu); }
@@ -507,13 +509,13 @@ static class N
     public static void DefineAtalhoIniciar(bool sim)
     {
         try { if (File.Exists(AtalhoAntigo)) File.Delete(AtalhoAntigo); } catch { }
-        if (sim) { CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); RenovaIcones(); }
+        if (sim) { if (CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir")) RenovaIcones(); }
         else try { if (File.Exists(AtalhoMenu)) File.Delete(AtalhoMenu); } catch { }
         SalvarConfig("atalho_iniciar", sim);
     }
     public static void DefineAtalhoArea(bool sim)
     {
-        if (sim) { CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); RenovaIcones(); } else try { if (File.Exists(AtalhoArea)) File.Delete(AtalhoArea); } catch { }
+        if (sim) { if (CriaAtalho(AtalhoArea, ExeInstalado, "/abrir")) RenovaIcones(); } else try { if (File.Exists(AtalhoArea)) File.Delete(AtalhoArea); } catch { }
         SalvarConfig("atalho_area", sim);
     }
     /// O Windows não deixa programa nenhum fixar no Iniciar (dá "acesso negado"). Abre a pasta com o atalho selecionado: botão direito > Fixar em Iniciar.
@@ -526,14 +528,15 @@ static class N
     static void Atalhos()
     {
         try { if (File.Exists(AtalhoAntigo)) File.Delete(AtalhoAntigo); } catch { }
-        try { AtalhosSemRenovar(); } finally { RenovaIcones(); }
+        if (AtalhosSemRenovar()) RenovaIcones();  // recarregar os ícones do Windows inteiro pesa no Explorer: só quando um atalho mudou de verdade (era a cada atualização)
     }
-    static void AtalhosSemRenovar()
+    static bool AtalhosSemRenovar()
     {
         bool iniciar = !(ConfigEfetiva("atalho_iniciar") is bool) || (bool)ConfigEfetiva("atalho_iniciar"), area = !(ConfigEfetiva("atalho_area") is bool) || (bool)ConfigEfetiva("atalho_area");
-        if (!iniciar || !area) { if (area) CriaAtalho(AtalhoArea, ExeInstalado, "/abrir"); if (iniciar) CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir"); return; }  // respeita o que a pessoa desligou nas Configurações
-        CriaAtalho(AtalhoArea, ExeInstalado, "/abrir");
-        CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir");
+        bool mudou = false;  // respeita o que a pessoa desligou nas Configurações
+        if (area) mudou |= CriaAtalho(AtalhoArea, ExeInstalado, "/abrir");
+        if (iniciar) mudou |= CriaAtalho(AtalhoMenu, ExeInstalado, "/abrir");
+        return mudou;
     }
 
     const string CHAVE_DESINSTALAR = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis";
