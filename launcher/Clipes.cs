@@ -210,7 +210,7 @@ partial class Janela
     {
         bool lig = N.ConfigEfetiva("clipe_so_o_favorito") is bool && (bool)N.ConfigEfetiva("clipe_so_o_favorito"); var outros = appsClipe.Where(a => a.Tem && a != fav).ToList();
         Rotulo(cOutros, "Desligar os atalhos dos outros", 11, true, Cor.Texto, S(16), S(12), W - S(100), S(24));
-        Rotulo(cOutros, "Pra não clipar dobrado quando dois programas usam a mesma tecla. Guardo como estava e devolvo quando você desligar a chave.", 9, false, Cor.Sub, S(16), S(37), W - S(100), S(20));
+        GanhaPerde(cOutros, "Não clipa dobrado quando dois programas usam a mesma tecla", "Só o seu preferido clipa por tecla. Desligou aqui, os outros voltam como estavam", S(16), S(37), W - S(100));
         chOutros = new Chave { Location = new Point(W - S(16) - S(42), S(18)), Size = new Size(S(42), S(24)), Ligado = lig, Enabled = !mexendoClipes && fav != null, AccessibleDescription = "Desligar os atalhos dos outros programas" }; cOutros.Controls.Add(chOutros);
         chOutros.Click += (s, e) =>
         {
@@ -221,7 +221,7 @@ partial class Janela
             }
             mexendoClipes = true; chOutros.Ligado = !lig; chOutros.Enabled = false; PerguntaClipes(lig ? "devolve" : "desliga");
         };
-        int y = S(66);
+        int y = S(80);
         foreach (var a in outros)
         {
             var x = a; cOutros.Controls.Add(new Panel { Location = new Point(S(16), y), Size = new Size(W - S(32), 1), BackColor = Color.FromArgb(34, 34, 40) }); Rotulo(cOutros, a.Nome, 9.8f, false, Cor.Texto, S(16), y + S(9), S(180), S(22));

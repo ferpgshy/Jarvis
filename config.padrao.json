@@ -20,6 +20,7 @@
   "modelo_local": "qwen3.5:4b",
   "minutos_ia_carregada": 30,
   "minutos_ia_na_ram": 2,
+  "ia_com_ram_sobrando": true,
   "processamento": "misto",
   "nome_usuario": "",
   "outra_ia": "placa",

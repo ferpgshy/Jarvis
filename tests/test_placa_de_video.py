@@ -92,6 +92,30 @@ class SaiDaPlacaComJogo(unittest.TestCase):
             finally: J.SAIR.clear()
         solta.assert_called()
 
+    def test_vigia_sem_jogo_so_olha_a_ram(self):
+        import jarvis as J
+        def roda(modo, fica):
+            n = []
+            def para(*a):
+                n.append(1)
+                if len(n) > 1: J.SAIR.set()
+            with mock.patch.dict(J.CFG, {"processamento": modo}), mock.patch.object(J.acoes, "em_jogo", return_value=False), mock.patch.object(placa, "jogo_aberto", return_value=None), \
+                 mock.patch.object(placa, "outra_ia", return_value=None), mock.patch.object(J.cerebro, "fica_de_proposito", return_value=fica), \
+                 mock.patch.object(J.cerebro, "soltar_placa", return_value=[]) as solta, mock.patch.object(J.time, "sleep", para):
+                try: J.vigia_placa()
+                finally: J.SAIR.clear()
+            return [c.kwargs for c in solta.call_args_list]
+        for modo in ("cpu", "misto"):
+            self.assertEqual(roda(modo, True), [], modo); self.assertIn({"so_ram": True}, roda(modo, False), modo)  # sobra RAM: deixa; faltou: tira só a da RAM
+        self.assertEqual(roda("gpu", False), [])
+
+    def test_ilha_avisa_a_espera(self):
+        import jarvis as J
+        for carregada, pc, quer in ((False, 10, ("Carregando a IA", "a primeira pergunta demora mais")), (False, 97, ("Carregando a IA", "PC no limite: pode demorar bastante")), (True, 97, ("Pensando", "PC no limite: pode demorar")), (True, 10, None)):
+            tela = mock.Mock()
+            with mock.patch.object(J, "ilha", tela, create=True), mock.patch.object(J.VIGIA, "pc", pc): J._avisa_ia(carregada)
+            self.assertEqual(tela.pensando.call_args and tela.pensando.call_args.args, quer)
+
     def test_voz_se_fecha_sozinha(self):
         """O processo da voz fecha a voz da placa sozinho com jogo aberto, sem ordem pelo canal das falas (era o que travava o Jarvis)."""
         import ouvir, threading

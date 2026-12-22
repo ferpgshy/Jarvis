@@ -428,7 +428,15 @@ def _vram_da_ia():
 
 def _situacao():
     import placa
-    return {"modo": placa.modo(CFG), "jogo": bool(acoes.em_jogo() or placa.jogo_aberto(CFG)), "vram": _vram_da_ia()}
+    return {"modo": placa.modo(CFG), "jogo": bool(acoes.em_jogo() or placa.jogo_aberto(CFG)), "vram": _vram_da_ia(), "ia_fica": cerebro.fica_de_proposito(CFG)}
+
+def _avisa_ia(carregada):
+    """O porquê da espera, na ilha, na hora: a primeira pergunta carrega a IA, e com o PC no talo tudo dela demora."""
+    if not ilha: return
+    cheio = VIGIA.pc >= 90
+    if not carregada: ilha.pensando("Carregando a IA", "PC no limite: pode demorar bastante" if cheio else "a primeira pergunta demora mais")
+    elif cheio: ilha.pensando("Pensando", "PC no limite: pode demorar")
+cerebro.AVISA[0] = _avisa_ia
 
 VIGIA = vigia.Vigia(lambda *a, **k: telemetria.sinal(*a, **k), norm, _situacao, vigia.Sessao(DADOS / "sessao.json"))
 ULT_LER, IA_INI = [0.0], [0.0]  # quando chegou o último áudio da fala; quando a IA começou a pensar
@@ -734,9 +742,10 @@ def vigia_placa(intervalo=10):
         time.sleep(intervalo)
         try:
             cfg = CFG
-            if placa.modo(cfg) != "misto": continue
-            motivo = acoes.em_jogo() and "jogo em tela cheia" or placa.jogo_aberto(cfg) or placa.outra_ia(cfg)
-            if not motivo: continue
+            modo = placa.modo(cfg); motivo = modo == "misto" and (acoes.em_jogo() and "jogo em tela cheia" or placa.jogo_aberto(cfg) or placa.outra_ia(cfg))
+            if not motivo:  # sem jogo, ou modo só CPU: a IA que ficou porque sobrava RAM sai se a RAM apertar
+                if modo != "gpu" and not cerebro.fica_de_proposito(cfg) and cerebro.soltar_placa(cfg, so_ram=True): print("[ram] tirei a IA da memória: a RAM apertou, ou você desligou essa opção (ela volta quando você perguntar algo)")
+                continue
             if cerebro.soltar_placa(cfg): print(f"[placa] {motivo if isinstance(motivo, str) else 'jogo'} aberto: tirei a IA da memória (ela volta quando você perguntar algo, pela CPU)")
             # a voz da placa se fecha sozinha, dentro do processo da voz (ouvir._vigia_placa)
         except Exception as e: print("[placa] vigia:", repr(e))
@@ -837,7 +846,7 @@ def _aplica_ilha(attr, valor):
 # o Jarvis lê estas da CFG a cada uso; as que têm função ainda avisam quem guardou o valor na abertura.
 AO_VIVO = {
     "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None, "telemetria_frases": None,
-    "outra_ia": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None, "cidade": None, "cidade_ponto": None,
+    "outra_ia": None, "ia_com_ram_sobrando": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None, "cidade": None, "cidade_ponto": None,
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
     "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),

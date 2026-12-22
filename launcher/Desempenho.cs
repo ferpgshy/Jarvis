@@ -24,7 +24,7 @@ class Amostra
     public Parte[] Partes; public Parte Total = new Parte();
     public DateTime? Inicio; public string Prioridade = "";
     public bool Nvidia; public double PlacaW, PlacaWTotal, PlacaUsoTotal; public long PlacaTotal;
-    public double LeBps, GravaBps;
+    public double LeBps, GravaBps, PcCpu; public long RamLivre;  // do PC inteiro, pros avisos
 }
 
 /// Mede os processos do Jarvis: o Python do runtime (núcleo e voz na placa) e o servidor de IA (Ollama/llama-server),
@@ -51,6 +51,18 @@ class Medidor
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetUtilizationRates(IntPtr d, out NvUso u);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetMemoryInfo(IntPtr d, out NvMem m);
     static IntPtr nv = IntPtr.Zero; static bool nvTentou;
+    [StructLayout(LayoutKind.Sequential)] struct MemPc { public uint tam, carga; public ulong total, livre, totalPag, livrePag, totalVirt, livreVirt, ext; }
+    [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemPc m);
+    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long ocioso, out long nucleo, out long usuario);
+    long ocAntes, totAntes; readonly Queue<double> pcs = new Queue<double>();
+    /// Processador do PC inteiro (média das últimas 3 leituras, pra não piscar o aviso) e a RAM livre.
+    void LePc(Amostra a)
+    {
+        var m = new MemPc { tam = (uint)Marshal.SizeOf(typeof(MemPc)) }; if (GlobalMemoryStatusEx(ref m)) a.RamLivre = (long)m.livre;
+        long o, k, u; if (!GetSystemTimes(out o, out k, out u)) return; long tot = k + u;  // o tempo de núcleo já inclui o ocioso
+        if (totAntes > 0 && tot > totAntes) { pcs.Enqueue(Math.Max(0, 100.0 * (1 - (double)(o - ocAntes) / (tot - totAntes)))); if (pcs.Count > 3) pcs.Dequeue(); }
+        ocAntes = o; totAntes = tot; a.PcCpu = pcs.Count > 0 ? pcs.Average() : 0;
+    }
 
     static int QualParte(string nome, string cmd)
     {
@@ -140,7 +152,7 @@ class Medidor
         a.Total.Cpu = Math.Min(100, a.Total.Cpu); a.Total.Gpu = Math.Min(100, a.Total.Gpu);
         if (dt > 0) { a.LeBps = a.Total.Le / dt; a.GravaBps = a.Total.Grava / dt; }
         LerPotencia(a);
-        return a;
+        LePc(a); return a;
     }
 
     static string Prioridade(ProcessPriorityClass c)
@@ -292,7 +304,8 @@ partial class Janela
 
     void MontaDesempenho()
     {
-        pDes = Pagina(); var W = pDes.Width;
+        pDes = Pagina(); var W = pDes.Width - S(22);  // a página rola: sobra a faixa da barra
+        pDes.AutoScroll = true; pDes.HandleCreated += (s, e) => TemaEscuro(pDes); if (pDes.IsHandleCreated) TemaEscuro(pDes);
         Rotulo(pDes, "Desempenho", 20, true, Cor.Texto, 0, 0, W, S(40));
         dAviso = Rotulo(pDes, "Quanto o Jarvis está usando do seu PC agora. Atualiza sozinho a cada 1,5 s.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
         // quatro números grandes, cada um com a linha do tempo
@@ -307,7 +320,7 @@ partial class Janela
             dGraf[i] = new Grafico { Location = new Point(S(12), S(82)), Size = new Size(tw - S(24), S(26)), AutoTeto = i == 1 }; c.Controls.Add(dGraf[i]);
         }
         // memórias e disco | armazenamento
-        int y = S(208), cw = (W - S(12)) / 2, ch = S(200);
+        int y = S(208) + MontaAvisos(S(208), W) + S(12), cw = (W - S(12)) / 2, ch = S(200);
         var cm = new Cartao { Location = new Point(0, y), Size = new Size(cw, ch) }; pDes.Controls.Add(cm);
         Rotulo(cm, "Memória e disco", 10, true, Cor.Texto, S(14), S(12), cw - S(28), S(20));
         string[] mem = { "RAM em uso", "Memória reservada", "Memória da placa (dedicada)", "Memória da placa (compartilhada)", "Disco: lendo", "Disco: gravando" };
@@ -341,8 +354,51 @@ partial class Janela
         tDes.Tick += (s, e) => { if (pDes.Visible) Mede(); else tDes.Stop(); };
     }
 
+    Label avAgora, avPonto, avPerde; Chave avRam;
+    const string IARAM_GANHA = "Por 15 min, a próxima pergunta não espera carregar";
+    static string IaRamPerde() { return "Segura uns " + (N.ModeloAtual() == N.MODELO_IA_GRANDE ? "6,5" : "3,5") + " GB. Só com 8 GB livres, e sai se faltar"; }
+    /// Avisos sobre a IA: o que esperar dela, com o estado deste PC agora. Devolve a altura do cartão.
+    int MontaAvisos(int y, int W)
+    {
+        int alt = S(262), m = S(18), cw = (W - 2 * m - S(28)) / 2;
+        var c = new Cartao { Location = new Point(0, y), Size = new Size(W, alt) }; pDes.Controls.Add(c);
+        Rotulo(c, "Avisos sobre a IA", 11, true, Cor.Texto, m, S(14), W - 2 * m, S(22));
+        avPonto = Rotulo(c, "●", 10, false, Cor.Sub, m, S(41), S(18), S(20));
+        avAgora = Rotulo(c, "Vendo como está o seu PC…", 9.5f, false, Cor.Texto, m + S(18), S(42), W - 2 * m - S(18), S(38));
+        string[,] av = {
+            { "A primeira pergunta demora mais", "Ela precisa carregar a IA: uns 5 a 7 s num PC rápido, e pode passar de 30 com o PC no limite. As perguntas seguintes saem mais rápido." },
+            { "Jogo pesado deixa a IA lenta", "Com jogo aberto (nos modos Misto e Só CPU) a IA usa o processador, e o jogo tem prioridade. Se ele usa tudo, ela espera a vez." },
+            { "Comando não espera a IA", "Abrir programa, volume, música, timer e clima respondem sem ela. Só pergunta, conversa e pedido fora do comum dependem da IA." },
+            { "IA pronta quando sobra RAM", "" } };
+        for (int i = 0; i < 4; i++)
+        {
+            int x = m + (i % 2) * (cw + S(28)), yy = S(92) + (i / 2) * S(82), lg = i == 3 ? cw - S(56) : cw;
+            Rotulo(c, av[i, 0], 10, true, Cor.Texto, x, yy, lg, S(20));
+            if (i != 3) { var l = Rotulo(c, "", 8.5f, false, Cor.Sub, x, yy + S(22), cw, S(54)); l.Text = Encaixa(av[i, 1], l); continue; }
+            avPerde = GanhaPerde(c, IARAM_GANHA, IaRamPerde(), x, yy + S(23), cw)[1];
+            avRam = new Chave { Location = new Point(x + cw - S(42), yy - S(1)), Size = new Size(S(42), S(24)), AccessibleDescription = av[i, 0] }; c.Controls.Add(avRam); avRam.BringToFront();
+            avRam.Click += (s, e) => { N.SalvarConfig("ia_com_ram_sobrando", !IaComRam()); avRam.Ligado = IaComRam(); };
+        }
+        return alt;
+    }
+    static bool IaComRam() { var v = N.ConfigEfetiva("ia_com_ram_sobrando"); return v == null || Convert.ToString(v).ToLower() == "true"; }
+
+    /// O aviso do momento (texto e cor). Só leitura, separado da tela pra dar pra conferir cada caso.
+    static Tuple<string, Color> AvisoAgora(bool vivo, bool iaLigada, double pc, long livre, long iaRam, long iaPlaca, bool deixa)
+    {
+        const long GB = 1024L * 1024 * 1024; string l = Medidor.Bytes(livre) + " de RAM livres";
+        bool naRam = iaRam > GB && iaPlaca < GB, na = naRam || iaPlaca >= GB;
+        if (!vivo) return Tuple.Create("O Jarvis está dormindo. Quando abrir, este aviso mostra se a IA está pronta ou se vai demorar.", Cor.Sub);
+        if (!iaLigada) return Tuple.Create("A IA está desligada: o Jarvis só atende comandos. Pra ligar, abra a página IA local.", Cor.Sub);
+        if (pc >= 90) return Tuple.Create("Seu processador está em " + Medidor.Pct(pc) + " agora: resposta da IA pode demorar bastante. Os comandos continuam funcionando.", Cor.Amarelo);
+        if (naRam && livre < 6e9) return Tuple.Create("Só " + l + ": a IA vai sair da memória logo, e a próxima pergunta carrega ela de novo.", Cor.Amarelo);
+        if (na) return Tuple.Create("A IA está pronta na memória " + (naRam ? "(" + Medidor.Bytes(iaRam) + " de RAM)" : "da placa (" + Medidor.Bytes(iaPlaca) + ")") + ": a próxima pergunta não espera carregar.", Cor.Verde);
+        return Tuple.Create("A IA não está na memória: a próxima pergunta vai demorar mais, porque carrega ela primeiro. " + l + (!deixa || livre < 11.5e9 ? "." : ", dá pra manter ela pronta depois."), Cor.Ciano);
+    }
+
     void AbreDesempenho()
     {
+        avRam.Ligado = IaComRam(); avPerde.Text = IaRamPerde();
         Mostra(pDes); foreach (var g in dGraf) g.Limpa(); Mede(); tDes.Start();
         if ((DateTime.Now - armazenamentoEm).TotalSeconds > 60) MedeArmazenamento();
     }
@@ -363,6 +419,8 @@ partial class Janela
     void MostraDesempenho(Amostra a)
     {
         var T = a.Total; bool vivo = T.Proc > 0;
+        var cer = Convert.ToString(N.ConfigEfetiva("cerebro")); var av = AvisoAgora(vivo, cer == "local" || cer == "claude" || (cer == "auto" && N.ModeloIAInstalado()), a.PcCpu, a.RamLivre, a.Partes[2].Ram, a.Partes[2].VramDed, IaComRam());
+        var avt = Encaixa(av.Item1, avAgora); if (avAgora.Text != avt) avAgora.Text = avt; avPonto.ForeColor = av.Item2;
         dAviso.Text = vivo ? "Quanto o Jarvis está usando do seu PC agora. Atualiza sozinho a cada 1,5 s." : "O Jarvis está dormindo: não está usando nada agora. Só o armazenamento continua ocupado.";
         dValor[0].Text = Medidor.Pct(T.Cpu); dSub[0].Text = "do processador (" + Environment.ProcessorCount + " núcleos)";
         dValor[1].Text = Medidor.Bytes(T.Ram); dSub[1].Text = Medidor.Bytes(T.Reservada) + " reservada";

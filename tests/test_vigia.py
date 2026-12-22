@@ -65,6 +65,9 @@ class Consumo(unittest.TestCase):
     def passa(s, seq, parado=600, **sit): v, l = V(**sit); v.ultimo = -parado; r = vigia.Recursos(8); v.recursos = r; [v.gasto(300.0 * i, p) for i, p in enumerate(seq, 1)]; return l
     def test_ram_alta_so_se_continuar(s):
         a, b = {"Jarvis": (1 * s.G, 0), "IA local": (4 * s.G, 0)}, {"Jarvis": (1 * s.G, 0)}; r = s.passa([a, a, a, a]); s.assertEqual([x[0] for x in r], ["RAM alta"]); s.assertIn("IA local", r[0][2]["causa"]); s.assertEqual(s.passa([a, a, b, a]), [])
+    def test_ia_na_ram_de_proposito_nao_e_problema(s):
+        a, b = {"Jarvis": (1 * s.G, 0), "IA local": (4 * s.G, 0)}, {"Jarvis": (5 * s.G, 0), "IA local": (4 * s.G, 0)}
+        s.assertEqual(s.passa([a, a, a, a], ia_fica=True), []); s.assertEqual([x[0] for x in s.passa([b, b, b, b], ia_fica=True)], ["RAM alta"])
     def test_processador_parado(s): r = s.passa([{"Jarvis": (1e8, 0)}, {"Jarvis": (1e8, 900)}, {"Jarvis": (1e8, 1800)}]); s.assertEqual([x[0] for x in r], ["Processador alto parado"]); s.assertEqual(s.passa([{"Jarvis": (1e8, 0)}, {"Jarvis": (1e8, 20)}, {"Jarvis": (1e8, 40)}]), [])
     def test_placa_com_jogo(s): p = {"Jarvis": (1e8, 0)}; s.assertEqual([x[0] for x in s.passa([p, p], jogo=True, vram=3.4)], ["Placa de vídeo ocupada sem dever"]); s.assertEqual(s.passa([p, p], jogo=False, vram=3.4), []); s.assertEqual(s.passa([p, p], jogo=True, vram=3.4, modo="gpu"), [])
     def test_vazando(s): s.assertEqual([x[0] for x in s.passa([{"Jarvis": (g * s.G, 0)} for g in (0.3, 0.4, 0.95)])], ["Memória vazando"])

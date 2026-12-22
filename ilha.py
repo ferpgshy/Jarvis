@@ -89,6 +89,9 @@ class Ilha:
     def ouvindo(s): s._poe("ouvindo", "")
     def nivel(s, v): s.nivel_mic = v
     def entendi(s, texto): s._poe("entendi", texto)
+    def pensando(s, titulo="Pensando", sub=""):
+        """A IA vai demorar e a pessoa merece saber por quê ("Carregando a IA" / "a primeira pergunta demora mais")."""
+        s._poe("pensando", (titulo, {"sub": sub}))
     def resposta(s, texto, icone=None, img=None, grande=None, capa=False):
         """icone: nome de COR_ICONE (desenhado); img: numpy RGBA (ícone real do app); grande: número em destaque ("24°")."""
         if texto: s._poe("resposta", (texto, {"icone": icone, "img": img, "grande": grande, "capa": capa}))
@@ -236,7 +239,7 @@ class Ilha:
             th2 = min(s._mede(s.dado, 10.5, False, lv)[1], th * 2)
             return MAXW, th2 + 38 * k, lv, 0
         if e == "pensando":
-            tw = s._mede("Pensando", 10.5, True)[0]; return 2 * P + 16 * k + V + tw, 36 * k, tw, 16 * k + V
+            sub = (s.extra or {}).get("sub"); tw = max(s._mede(s.dado or "Pensando", 10.5, True)[0], s._mede(sub, 8.5, False)[0] if sub else 0); return 2 * P + 16 * k + V + tw, (54 if sub else 36) * k, tw, 16 * k + V
         if e == "contagem" and (s.extra or {}).get("gravando"): import ilha_clipes; return (*ilha_clipes.tamanho(s), 0, 0)
         if e == "contagem" and (s.extra or {}).get("spike"): return 300 * k, 66 * k, 0, 0  # spike: tempo + frase em cima, barra dos últimos 12 s embaixo
         if e == "contagem":
@@ -282,7 +285,7 @@ class Ilha:
             if isinstance(dado, tuple): dado, s.extra = dado
             s.estado, s.dado, s.t0 = ev, dado, agora
             s.ate = (agora + (6 if dado else 2.5)) if ev == "online" else 0.0  # só a abertura some sozinha; o resto espera o "ocioso"
-        if s.estado == "entendi" and agora - s.t0 > 1.1: s.estado, s.t0 = "pensando", agora  # demorou: é a IA pensando
+        if s.estado == "entendi" and agora - s.t0 > 1.1: s.estado, s.t0, s.dado, s.extra = "pensando", agora, "Pensando", {}  # demorou: é a IA pensando
         if s.ate and agora >= s.ate: s.estado, s.ate = ("musica" if s.musica and s.musica_sempre else "oculto"), 0.0
         if not s.ate and s.estado not in ("oculto", "musica", "contagem") and agora - max(s.t0, getattr(s, "novidade", 0)) > s.LIMITE.get(s.estado, s.LIMITE_GERAL): print(f"[ilha] {s.estado} ficou preso: tirei da tela"); PRESO[0] and PRESO[0](s.estado); s.estado = "musica" if s.musica and s.musica_sempre else "oculto"
         if s.estado == "musica" and not s.musica: s.estado = "oculto"
@@ -546,7 +549,9 @@ class Ilha:
         elif e == "pensando":
             ang = t * 7; s._anel(esq + 8 * k, meio, 6.5 * k, 2.2 * k, (60, 42, 12)); s._anel(esq + 8 * k, meio, 6.5 * k, 2.2 * k, AMBAR, ang, ang + 1.9)
             brilho = 0.55 + 0.45 * math.sin(t * 4.5); cor = tuple(int(c * (0.6 + 0.4 * brilho)) for c in (255, 217, 160))
-            s._texto([("Pensando", tx0, 0, tx1, h, 10.5, True, cor, UMA | MEIO_V)])
+            sub = (s.extra or {}).get("sub")
+            s._texto([(s.dado or "Pensando", tx0, 0, tx1, h, 10.5, True, cor, UMA | MEIO_V)] if not sub else
+                     [(s.dado, tx0, meio - 20 * k, tx1, meio + 1 * k, 10.5, True, cor, UMA | MEIO_V), (sub, tx0, meio + 1 * k, tx1, meio + 19 * k, 8.5, False, CINZA, UMA | MEIO_V)])
         elif e == "ouvindo":
             raio = (5.5 + 1.8 * math.sin(t * 6)) * k; s._circ(x0 + 25 * k, meio, raio, CIANO)
             s._anel(x0 + 25 * k, meio, raio + (3 + 4 * ((t * 1.4) % 1)) * k, 1.4 * k, tuple(int(c * (1 - (t * 1.4) % 1)) for c in CIANO))  # onda saindo do ponto

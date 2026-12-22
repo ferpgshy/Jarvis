@@ -14,6 +14,7 @@ class Resp:
     def iter_lines(s): return [json.dumps({"message": {"content": "Eu iria de pizza."}, "done": True}).encode()]
 
 class JaLeu(unittest.TestCase):
+    def setUp(s): p = mock.patch.object(cerebro, "AVISA", [None]); p.start(); s.addCleanup(p.stop)  # na suíte inteira o jarvis.py já pôs o aviso de verdade
     def roda(s, pedido="me dá uma ideia de lanche", gpu=False, falha=False, wiki="Ouro: metal."):
         ped, ditos = [], []; cerebro.MEDIDA.clear()
         def post(url, **k):
@@ -32,6 +33,16 @@ class JaLeu(unittest.TestCase):
     def test_fato_le_junto_com_a_wikipedia(s): p, _ = s.roda("o que é ouro?"); s.assertEqual([x for x, _ in p], ["generate", "chat"]); s.assertIn("wiki", cerebro.MEDIDA)
     def test_na_placa_nao_precisa(s): p, _ = s.roda(gpu=True); s.assertEqual([x for x, _ in p], ["chat"]); s.assertEqual(cerebro.MEDIDA["onde"], "gpu")
     def test_preparo_falhou_responde_igual(s): _, d = s.roda(falha=True); s.assertEqual(d, ["Eu iria de pizza."])
+    def test_avisa_que_vai_carregar(s):
+        ps = lambda *n: mock.patch("requests.get", return_value=Resp({"models": [{"name": x} for x in n]})); av = []
+        with mock.patch.object(cerebro, "AVISA", [av.append]):
+            with ps(): s.roda()
+            with ps("m:latest"): s.roda("o que é ouro?")
+            with ps("outro"): s.roda(gpu=True)
+        s.assertEqual(av, [False, True])  # não estava, já estava, e na placa não precisa avisar
+    def test_aviso_quebrado_nao_atrapalha(s):
+        with mock.patch.object(cerebro, "AVISA", [mock.Mock(side_effect=ValueError)]), mock.patch("requests.get", return_value=Resp({"models": []})): p, d = s.roda()
+        s.assertEqual(d, ["Eu iria de pizza."]); s.assertEqual([x for x, _ in p], ["generate", "chat"])  # e a leitura adiantada continua
     def test_comando_tambem(s):
         ped = []
         def post(url, **k): ped.append(url.rsplit("/", 1)[1]); return Resp({"message": {"content": '{"acoes": [], "fala": "Oi."}'}})

@@ -91,9 +91,21 @@ def modelo(cfg):
     return cfg["modelo_local"]
 
 def fica(cfg):
-    """Quanto tempo a IA fica carregada depois de responder. Na placa livre, 30 min; na RAM (modo CPU, ou jogo aberto), só 2:
-    são uns 3,5 GB que fazem falta pro jogo."""
-    return f"{cfg.get('minutos_ia_carregada', 10)}m" if usa_gpu(cfg) else f"{cfg.get('minutos_ia_na_ram', 2)}m"
+    """Quanto tempo a IA fica carregada depois de responder. Na placa livre, 30 min. Na RAM (modo CPU, ou jogo aberto), 15 se sobra RAM
+    e a pessoa deixa; senão só 2, porque são uns 3,5 GB que fazem falta pro jogo."""
+    return f"{cfg.get('minutos_ia_carregada', 10)}m" if usa_gpu(cfg) else f"{minutos_na_ram(cfg, RAM_SOBRA)}m"
+
+# RAM sobrando (22/12/2026, o dono do Jarvis aprovou): a IA fica mais tempo e a próxima pergunta não espera carregar de novo.
+# Duas marcas pra não ficar tirando e pondo: só fica com 8 GB livres (já contando ela), e só sai se cair de 6.
+RAM_SOBRA, RAM_APERTO, MIN_SOBRANDO = 8.0, 6.0, 15
+def _ram_livre():
+    import psutil
+    return psutil.virtual_memory().available / 1e9
+def minutos_na_ram(cfg, minimo):
+    return MIN_SOBRANDO if (cfg or {}).get("ia_com_ram_sobrando", True) and _ram_livre() >= minimo else (cfg or {}).get("minutos_ia_na_ram", 2)
+def fica_de_proposito(cfg):
+    """A IA está na RAM porque sobra? (o vigia não acusa "RAM alta" por causa dela)"""
+    return minutos_na_ram(cfg, RAM_APERTO) == MIN_SOBRANDO
 
 def _ainda_fica(m):
     """Segundos que faltam pro Ollama descarregar este modelo sozinho (0 se não dá pra saber)."""
@@ -101,16 +113,17 @@ def _ainda_fica(m):
     x = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:\d\d)$", str(m.get("expires_at") or ""))
     return (datetime.datetime.fromisoformat(x.group(1) + x.group(2).replace("Z", "+00:00")) - datetime.datetime.now(datetime.timezone.utc)).total_seconds() if x else 0
 
-def soltar_placa(cfg=None):
+def soltar_placa(cfg=None, so_ram=False):
     """Jogo abriu: tira da memória a IA que o servidor do Jarvis deixou carregada (keep_alive 0 = descarrega já). Só mexe no servidor
-    do Jarvis (porta própria). Sai a que está na placa e a que ia ficar muito tempo na RAM; a que acabou de responder durante o jogo
-    fica os 2 min dela. Devolve os modelos que saíram. A próxima pergunta carrega de novo, já na CPU (opcoes -> num_gpu 0)."""
-    limite = (cfg or {}).get("minutos_ia_na_ram", 2) * 60 + 5
+    do Jarvis (porta própria). Sai a que está na placa e a que ia ficar na RAM mais do que pode agora (faltou RAM: só 2 min); a que acabou
+    de responder durante o jogo fica o tempo dela. so_ram: sem jogo, só confere a RAM e não mexe em quem está na placa. Devolve os modelos que saíram. A próxima pergunta carrega de novo, já na CPU (opcoes -> num_gpu 0)."""
+    limite = minutos_na_ram(cfg, RAM_APERTO) * 60 + 5
     try: carregados = requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", [])
     except Exception: return []
     saiu = []
     for m in carregados:
-        if (m.get("size_vram") or 0) > 0 or _ainda_fica(m) > limite:
+        na_placa = (m.get("size_vram") or 0) > 0
+        if (na_placa and not so_ram) or (not na_placa and _ainda_fica(m) > limite):
             try: requests.post(OLLAMA + "/api/generate", timeout=10, json={"model": m["name"], "keep_alive": 0}); saiu.append(m["name"])
             except Exception: pass
     return saiu
@@ -124,12 +137,20 @@ MEDIDA = {}  # do último pedido: onde a IA rodou ("gpu"/"cpu") e os segundos de
 _NOME_MEDIDA = {"carregar": "Carregar a IA", "ler": "Ler as instruções", "wiki": "Buscar na Wikipédia"}
 def medidas(): return {n: f"{MEDIDA[k]:.1f} s" for k, n in _NOME_MEDIDA.items() if MEDIDA.get(k, 0) >= 0.1}
 
+AVISA = [None]  # o jarvis.py põe aqui quem mostra na ilha "Carregando a IA": recebe se ela já estava na memória
+def _carregada(cfg):
+    return any(m.get("name", "").startswith(modelo(cfg)) for m in requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", []))
+
 def prepara(sistema, cfg):
     """Na CPU, faz a IA ler as instruções fixas UMA vez e guardar o ponto. Esse modelo só retoma a leitura de pontos guardados, e sem isto
     relia tudo a cada pergunta (medido com jogo aberto: 2,5 s; com o ponto guardado, 0,2 s; num PC no limite, muito mais). Já guardado, custa
     ~0,2 s. As instruções vão cruas e sem fechar: o que vem depois (nome da pessoa, texto da Wikipédia, a pergunta) continua dali."""
     MEDIDA["onde"] = "gpu" if usa_gpu(cfg) else "cpu"
     if MEDIDA["onde"] == "gpu": return  # na placa ler isso é instantâneo
+    if AVISA[0] and not MEDIDA.get("avisou"):  # uma vez por pedido; se o aviso falhar, a leitura adiantada segue
+        MEDIDA["avisou"] = 1
+        try: AVISA[0](_carregada(cfg))
+        except Exception as e: print("[cérebro] aviso:", repr(e)[:120])
     try:
         r = requests.post(OLLAMA + "/api/generate", timeout=170, json={"model": modelo(cfg), "stream": False, "raw": True, "prompt": "<|im_start|>system\n" + sistema.strip(),
             "keep_alive": fica(cfg), "options": opcoes(cfg, temperature=0, num_predict=1)}); r.raise_for_status(); d = r.json()

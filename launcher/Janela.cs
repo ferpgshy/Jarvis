@@ -478,6 +478,13 @@ partial class Janela : Form
         pai.Controls.Add(l); return l;
     }
 
+    /// Toda escolha do launcher diz o que a pessoa ganha e o que perde com ela ligada. Devolve os dois textos, pra trocar quando a escolha muda.
+    Label[] GanhaPerde(Control pai, string ganha, string perde, int x, int y, int w)
+    {
+        int lb = S(44); Rotulo(pai, "Ganha", 8.5f, true, Cor.Verde, x, y, lb, S(17)); Rotulo(pai, "Perde", 8.5f, true, Cor.Amarelo, x, y + S(17), lb, S(17));
+        return new[] { Rotulo(pai, ganha, 8.5f, false, Cor.Sub, x + lb, y, w - lb, S(17)), Rotulo(pai, perde, 8.5f, false, Cor.Sub, x + lb, y + S(17), w - lb, S(17)) };
+    }
+
     Botao NovoBotao(Control pai, string t, Botao.Estilo e, int x, int y, int w, int h, float tam)
     {
         var b = new Botao { Text = t, Tipo = e, Location = new Point(x, y), Size = new Size(w, h), Font = Desenho.Fonte(tam, e == Botao.Estilo.Principal) };
@@ -1108,7 +1115,7 @@ partial class Janela : Form
     {
         pIA = Pagina(); var W = pIA.Width;
         Rotulo(pIA, "IA local", 20, true, Cor.Texto, 0, 0, W, S(40));
-        Rotulo(pIA, "Parte do Jarvis: responde perguntas e pedidos fora do comum. Roda só no seu processador, sem placa de vídeo, e sem internet depois de instalada. Uns 4 GB, uma vez só.", 10, false, Cor.Sub, S(2), S(44), W, S(42));
+        Rotulo(pIA, "Parte do Jarvis: responde perguntas e pedidos fora do comum. Usa a placa de vídeo quando ela está livre, e senão o processador. Uns 4 GB, uma vez só. A primeira pergunta demora mais: veja os avisos em Desempenho.", 10, false, Cor.Sub, S(2), S(44), W, S(42));
         var card = new Cartao { Location = new Point(0, S(98)), Size = new Size(W, S(206)) }; pIA.Controls.Add(card);
         for (int i = 0; i < 4; i++) lEtapa[i] = Rotulo(card, "", 10.5f, false, Cor.Sub, S(22), S(18) + i * S(46), W - S(44), S(24));
         barraIA = new Barra { Location = new Point(S(56), S(18) + 2 * S(46) + S(27)), Size = new Size(W - S(78), S(6)), Visible = false }; card.Controls.Add(barraIA);
@@ -1268,15 +1275,19 @@ partial class Janela : Form
     // ---------- configurações (tudo vai pro dados/config.json; o Jarvis aberto percebe e reinicia sozinho) ----------
     Panel pConfig; readonly List<Action> atualizaConfig = new List<Action>(); List<string> mics;
 
+    const string MUDO_GANHA = "A call não ouve o que você pede pro Jarvis", MUDO_PERDE = "Enquanto você pede, a call não escuta nada de você";
     void MontaConfig()
     {
-        pConfig = Pagina(); var W = pConfig.Width; int col = (W - S(16)) / 2, h = S(43), dy = (h - S(38)) / 2, y = 0, cw = 0; Cartao card = null;
+        pConfig = Pagina(); var W = pConfig.Width - S(22);  // a página rola: sobra a faixa da barra
+        pConfig.AutoScroll = true; pConfig.HandleCreated += (s, e) => TemaEscuro(pConfig); if (pConfig.IsHandleCreated) TemaEscuro(pConfig);
+        int col = (W - S(16)) / 2, h = S(43), hg = S(74), dy = (h - S(38)) / 2, y = 0, cw = 0; Cartao card = null;  // hg: linha com Ganha e Perde
         Rotulo(pConfig, "Configurações", 20, true, Cor.Texto, 0, 0, S(300), S(40));
         var bDes = NovoBotao(pConfig, "Desinstalar…", Botao.Estilo.Perigo, W - S(130), S(4), S(130), S(32), 9); bDes.Click += (s, e) => { pConfig.Focus(); Mostra(pDesinstalar); };
         Func<string, bool> liga = k => { var v = N.ConfigEfetiva(k); return v is bool ? (bool)v : v != null && Convert.ToString(v).ToLower() == "true"; };
-        Action<string, int, int, int, int> grupo = (titulo, x, yy, w, linhas) =>
+        Rotulo(pConfig, "Embaixo de cada escolha: o que você ganha e o que perde com ela.", 9.5f, false, Cor.Sub, S(2), S(40), W, S(20));
+        Action<string, int, int, int, int> grupo = (titulo, x, yy, w, linhas) =>  // linhas: a altura das linhas somadas
         {
-            card = new Cartao { Location = new Point(x, yy), Size = new Size(w, S(38) + linhas * h + S(10)) }; pConfig.Controls.Add(card); cw = w; y = S(38);
+            card = new Cartao { Location = new Point(x, yy), Size = new Size(w, S(38) + linhas + S(10)) }; pConfig.Controls.Add(card); cw = w; y = S(38);
             Rotulo(card, titulo.ToUpper(), 8, true, Cor.Sub, S(18), S(14), w - S(36), S(18));
         };
         Action<string, string, int> rotulos = (texto, dica, larg) =>
@@ -1284,12 +1295,18 @@ partial class Janela : Form
             Rotulo(card, texto, 10, false, Cor.Texto, S(18), y + dy + S(1), larg, S(19));
             Rotulo(card, dica, 8.5f, false, Cor.Sub, S(18), y + dy + S(20), larg, S(17));
         };
-        Action<string, string, Func<bool>, Action<bool>> chave = (texto, dica, ler, gravar) =>
+        Action<string, string, string, Func<bool>, Action<bool>> chave = (texto, ganha, perde, ler, gravar) =>
         {
-            rotulos(texto, dica, cw - S(90));
-            var c = new Chave { Location = new Point(cw - S(18) - S(42), y + dy + S(7)), Size = new Size(S(42), S(24)), AccessibleDescription = texto }; card.Controls.Add(c);
+            Rotulo(card, texto, 10, false, Cor.Texto, S(18), y + S(4), cw - S(90), S(20)); GanhaPerde(card, ganha, perde, S(18), y + S(27), cw - S(36));
+            var c = new Chave { Location = new Point(cw - S(18) - S(42), y + S(1)), Size = new Size(S(42), S(24)), AccessibleDescription = texto }; card.Controls.Add(c);
             Action mostra = () => c.Ligado = ler();
-            c.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += h;
+            c.Click += (s, e) => { gravar(!ler()); mostra(); }; atualizaConfig.Add(mostra); y += hg;
+        };
+        Func<string, int, Func<string[]>, Botao> escolha = (texto, bw, gp) =>  // botão que alterna entre opções: o Ganha e o Perde são os da opção atual
+        {
+            Rotulo(card, texto, 10, false, Cor.Texto, S(18), y + S(4), cw - S(40) - bw, S(20)); var l = GanhaPerde(card, "", "", S(18), y + S(27), cw - S(36));
+            var b = NovoBotao(card, "", Botao.Estilo.Normal, cw - S(18) - bw, y - S(3), bw, S(28), 9); y += hg;
+            Action diz = () => { var t = gp(); l[0].Text = t[0]; l[1].Text = t[1]; }; b.TextChanged += (s, e) => diz(); atualizaConfig.Add(diz); return b;
         };
         Func<string, string, int, Botao> botao = (texto, dica, bw) =>
         {
@@ -1303,88 +1320,7 @@ partial class Janela : Form
             card.Controls.Add(t); y += h; return t;
         };
 
-        int alto1 = S(38) + 5 * h + S(10);  // 1ª linha de grupos: 5 linhas cada (cada ajuste na sua linha, sem botão em cima do texto)
-        grupo("Ilha", 0, S(56), col, 5);
-        chave("Ilha no topo da tela", "Mostra o que ouviu e respondeu", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
-        {   // tema da ilha: Escura, Clara, Automático (segue o tema do Windows)
-            var bTema = botao("Tema da ilha", "Ou igual ao tema do Windows", S(110));
-            string[] temas = { "escuro", "claro", "auto" }; string[] nomesT = { "Escura", "Clara", "Automático" };
-            Func<int> tema = () => { int i = Array.IndexOf(temas, Convert.ToString(N.ConfigEfetiva("tema_ilha") ?? "escuro").ToLower()); return i < 0 ? 0 : i; };
-            Action mostraTema = () => { bTema.Text = nomesT[tema()]; bTema.Invalidate(); };
-            bTema.Click += (s, e) => { N.SalvarConfig("tema_ilha", temas[(tema() + 1) % temas.Length]); mostraTema(); };
-            atualizaConfig.Add(mostraTema);
-        }
-        {   // tamanho da ilha: Pequena, Normal, Grande, Enorme
-            var bTam = botao("Tamanho da ilha", "Clique pra trocar", S(110));
-            string[] tams = { "pequena", "normal", "grande", "enorme" };
-            Func<int> tam = () => { int i = Array.IndexOf(tams, Convert.ToString(N.ConfigEfetiva("tamanho_ilha") ?? "normal").ToLower()); return i < 0 ? 1 : i; };
-            Action mostraTam = () => { var t = tams[tam()]; bTam.Text = char.ToUpper(t[0]) + t.Substring(1); bTam.Invalidate(); };
-            bTam.Click += (s, e) => { N.SalvarConfig("tamanho_ilha", tams[(tam() + 1) % tams.Length]); mostraTam(); };
-            atualizaConfig.Add(mostraTam);
-        }
-        chave("Por cima de jogos", "No jogo, use Tela cheia em janela (sem bordas)", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
-        chave("Música tocando", "Nome e capa quando ele está quieto", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
-
-        grupo("Comportamento", 0, S(56) + alto1 + S(16), col, 5);
-        chave("Abrir com o Windows", "Já começa ouvindo quando o PC liga", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
-        chave("Só a minha voz", "Outra pessoa não ativa ele", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
-        chave("Mutar a call enquanto falo", "O Discord não ouve o que você pede pro Jarvis", () => MudoLigado(), v => LigaMudo(v));
-        chave("Confirmar antes de desligar", "Desligar, reiniciar ou sair da conta", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
-        chave("Atualizar sozinho", "Em segundo plano, nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
-
-        int x2 = col + S(16);
-        grupo("Privacidade e IA", x2, S(56), col, 5);
-        chave("Ajudar a melhorar o Jarvis", "Problemas viram conserto sozinhos. Nunca a voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
-        {   // a IA: modelo (4b leve, padrão; 9b mais esperta) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
-            var bMod = botao("IA", "A Inteligente entende melhor", S(130));
-            var bProc = botao("Processamento", "Onde a IA roda", S(130));
-            string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
-            Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
-            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.ModeloAtual() == N.MODELO_IA_GRANDE ? "Inteligente (9b)" : "Rápida (4b)"; bMod.Invalidate(); };
-            Action prepara = () =>  // baixa o que falta (se falta) e apaga o que deixou de ser usado
-            {
-                if (ocupado || !N.Instalado()) return;
-                if (!N.ModeloIAInstalado()) { Mostra(pPrincipal); Roda("Preparando a IA", (msg, prog) => N.InstalarIA(msg, prog), null); return; }
-                System.Threading.Tasks.Task.Factory.StartNew(() =>
-                {
-                    var gb = N.LimparSobras();
-                    if (gb > 0.05) BeginInvoke((Action)(() => MessageBox.Show(this, string.Format("Apaguei o que não é mais usado. Liberei {0:0.0} GB.", gb), "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information)));
-                });
-            };
-            bProc.Click += (s2, e2) =>
-            {
-                var prox = modos[(atual() + 1) % modos.Length];
-                if (prox != "cpu" && !N.PlacaUsavel() && !(N.PlacaNvidia() && N.PlacaDeVideoGB() >= 3.5))
-                    MessageBox.Show(this, "Não achei uma placa NVIDIA com 4 GB ou mais. Nesse modo, a IA continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                N.SalvarConfig("processamento", prox); mostraProc(); prepara();
-            };
-            bMod.Click += (s2, e2) =>
-            {
-                var novo = N.ModeloAtual() == N.MODELO_IA_GRANDE ? N.MODELO_IA : N.MODELO_IA_GRANDE;
-                var texto = novo == N.MODELO_IA_GRANDE
-                    ? "Trocar pra IA Inteligente (9b)? Ela entende melhor, mas baixa 6,6 GB e, na CPU, responde bem mais devagar. A Rápida (4b) é apagada depois que a Inteligente estiver pronta."
-                    : "Voltar pra IA Rápida (4b)? Ela baixa 3,3 GB se precisar, e a Inteligente (9b) é apagada depois que a Rápida estiver pronta.";
-                if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                N.SalvarConfig("modelo_local", novo); mostraProc(); prepara();
-            };
-            atualizaConfig.Add(mostraProc);
-        }
-        Label lCidade;  // só mostra: quem acha e atualiza a cidade é o Jarvis (lugar.py)
-        { int lw = S(190); rotulos("Cidade do clima", "Automática, pela sua internet", cw - S(44) - lw); lCidade = Rotulo(card, "", 10, true, Cor.Texto, cw - S(18) - lw, y + dy + S(9), lw, S(20)); lCidade.TextAlign = ContentAlignment.TopRight; lCidade.AutoEllipsis = true; y += h; }
-        var tLimite = campo("Limite da IA por dia", "Chamadas no máximo", S(70));
-        tLimite.Leave += (s, e) => { int n; if (int.TryParse(tLimite.Text.Trim(), out n) && n >= 0 && n <= 10000) N.SalvarConfig("limite_chamadas_dia", n); else tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia")); };
-        tLimite.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
-        atualizaConfig.Add(() => { var cid = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); bool tem = cid != "" && Convert.ToString(N.ConfigEfetiva("cidade_ponto") ?? "") != ""; lCidade.Text = tem ? cid : "Procurando…"; lCidade.ForeColor = tem ? Cor.Texto : Cor.Sub; tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
-
-        grupo("Atalhos", x2, S(56) + alto1 + S(16), col, 5);
-        chave("No Menu Iniciar", "Pra abrir o launcher pelo Iniciar", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
-        chave("Na área de trabalho", "Um ícone do Jarvis na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
-        var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
-        var bTeclaMudo = botao("Tecla de mutar a call", "A mesma no Jarvis e no Discord", S(100)); bTeclaMudo.Click += (s, e) => { pConfig.Focus(); AbreMudo(); };
-        if (TemAtalhos()) { var bAtalhos = botao("Atalhos de voz antigos", "Os que você já cadastrou; clipe agora é na aba Clipes", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); }; }
-        atualizaConfig.Add(() => { var c = TeclaMudo(); bTeclaMudo.Text = c.Length == 0 ? "Escolher…" : c.Length <= 10 ? c.ToUpper() : "Mudar…"; bTeclaMudo.Invalidate(); });
-
-        grupo("Voz", 0, S(56) + alto1 + S(16) + S(38) + 5 * h + S(10) + S(16), W, 1);  // a voz é fixa (a que a pessoa criou): só microfone e volume
+        grupo("Voz", 0, S(72), W, h);  // a voz é fixa (a que a pessoa criou): só microfone e volume
         {   // microfone: caixa de seleção (Padrão do Windows + os microfones); volume da voz: controle deslizante (5% a 100%)
             rotulos("Microfone e volume", "Qual ele escuta e a altura da voz", S(200));
             int xVol = W - S(18) - S(300);
@@ -1415,6 +1351,92 @@ partial class Janela : Form
             };
             atualizaConfig.Add(mostraMic); y += h;
         }
+
+        int y1 = S(72) + S(48) + h + S(16), alto1 = Math.Max(5 * hg, 4 * hg + 2 * h), y2 = y1 + S(48) + alto1 + S(16);
+        grupo("Ilha", 0, y1, col, alto1);
+        chave("Ilha no topo da tela", "Você vê o que ele ouviu, a resposta e os timers", "Um pedacinho do topo da tela enquanto ela aparece", () => liga("ilha"), v => N.SalvarConfig("ilha", v));
+        {   // tema da ilha: Escura, Clara, Automático (segue o tema do Windows)
+            string[] temas = { "escuro", "claro", "auto" }; string[] nomesT = { "Escura", "Clara", "Automático" };
+            Func<int> tema = () => { int i = Array.IndexOf(temas, Convert.ToString(N.ConfigEfetiva("tema_ilha") ?? "escuro").ToLower()); return i < 0 ? 0 : i; };
+            var gT = new[] { new[] { "Discreta, boa pra jogo e pra noite", "Destoa se o seu Windows é claro" }, new[] { "Combina com o Windows claro", "Chama mais atenção à noite e no jogo" }, new[] { "Acompanha o tema do Windows sozinha", "Ela muda de cor quando o Windows muda" } };
+            var bTema = escolha("Tema da ilha", S(110), () => gT[tema()]);
+            Action mostraTema = () => { bTema.Text = nomesT[tema()]; bTema.Invalidate(); };
+            bTema.Click += (s, e) => { N.SalvarConfig("tema_ilha", temas[(tema() + 1) % temas.Length]); mostraTema(); };
+            atualizaConfig.Add(mostraTema);
+        }
+        {   // tamanho da ilha: Pequena, Normal, Grande, Enorme
+            string[] tams = { "pequena", "normal", "grande", "enorme" };
+            Func<int> tam = () => { int i = Array.IndexOf(tams, Convert.ToString(N.ConfigEfetiva("tamanho_ilha") ?? "normal").ToLower()); return i < 0 ? 1 : i; };
+            var gS = new[] { new[] { "Cobre o mínimo da tela", "Letra pequena, mais difícil de ler" }, new[] { "Dá pra ler bem sem ocupar muito", "Em tela 4K pode parecer pequena" }, new[] { "Fácil de ler de longe ou em 4K", "Cobre mais do topo da tela" }, new[] { "Dá pra ler do outro lado do quarto", "Cobre bastante do topo da tela" } };
+            var bTam = escolha("Tamanho da ilha", S(110), () => gS[tam()]);
+            Action mostraTam = () => { var t = tams[tam()]; bTam.Text = char.ToUpper(t[0]) + t.Substring(1); bTam.Invalidate(); };
+            bTam.Click += (s, e) => { N.SalvarConfig("tamanho_ilha", tams[(tam() + 1) % tams.Length]); mostraTam(); };
+            atualizaConfig.Add(mostraTam);
+        }
+        chave("Por cima de jogos", "As respostas aparecem sem sair do jogo", "Cobre um pedaço do topo. Só em janela sem bordas", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
+        chave("Música tocando", "Nome e capa da música sempre à vista", "A ilha fica na tela enquanto a música toca", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
+
+        grupo("Comportamento", 0, y2, col, 5 * hg);
+        chave("Abrir com o Windows", "Já ouve \"Ei Jarvis\" assim que o PC liga", "Usa memória o tempo todo (veja em Desempenho)", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
+        chave("Só a minha voz", "Outra pessoa ou um vídeo não acordam ele", "Só você usa. Rouco ou em outro microfone, pode falhar", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
+        chave("Mutar a call enquanto falo", MUDO_GANHA, MUDO_PERDE, () => MudoLigado(), v => LigaMudo(v));
+        chave("Confirmar antes de desligar", "O PC não desliga nem reinicia por engano", "Você precisa responder \"sim\" toda vez", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
+        chave("Atualizar sozinho", "Consertos e novidades chegam sem você fazer nada", "Ele reinicia sozinho pra atualizar. Nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
+
+        int x2 = col + S(16);
+        grupo("Privacidade e IA", x2, y1, col, alto1);
+        chave("Ajudar a melhorar o Jarvis", "Problema no seu PC vira conserto sem você contar", "Envia o erro e dados técnicos do PC. Nunca a sua voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
+        {   // a IA: modelo (4b leve, padrão; 9b mais esperta) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
+            var bMod = escolha("IA", S(130), () => N.ModeloAtual() == N.MODELO_IA_GRANDE ? new[] { "Entende melhor os pedidos complicados", "Bem mais lenta sem a placa, e baixa 6,6 GB" } : new[] { "Responde mais rápido e usa menos memória", "Entende menos os pedidos complicados" });
+            string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
+            Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
+            var gP = new[] { new[] { "A placa de vídeo fica livre o tempo todo", "IA e voz mais lentas, e pesam no processador" }, new[] { "Rápido com a placa livre, e no jogo a placa é do jogo", "Com jogo aberto, a IA responde mais devagar" }, new[] { "IA e voz rápidas até no meio do jogo", "Ocupa a memória da placa e pode baixar o FPS" } };
+            var bProc = escolha("Processamento", S(130), () => gP[atual()]);
+            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.ModeloAtual() == N.MODELO_IA_GRANDE ? "Inteligente (9b)" : "Rápida (4b)"; bMod.Invalidate(); };
+            Action prepara = () =>  // baixa o que falta (se falta) e apaga o que deixou de ser usado
+            {
+                if (ocupado || !N.Instalado()) return;
+                if (!N.ModeloIAInstalado()) { Mostra(pPrincipal); Roda("Preparando a IA", (msg, prog) => N.InstalarIA(msg, prog), null); return; }
+                System.Threading.Tasks.Task.Factory.StartNew(() =>
+                {
+                    var gb = N.LimparSobras();
+                    if (gb > 0.05) BeginInvoke((Action)(() => MessageBox.Show(this, string.Format("Apaguei o que não é mais usado. Liberei {0:0.0} GB.", gb), "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+                });
+            };
+            bProc.Click += (s2, e2) =>
+            {
+                var prox = modos[(atual() + 1) % modos.Length];
+                if (prox != "cpu" && !N.PlacaUsavel() && !(N.PlacaNvidia() && N.PlacaDeVideoGB() >= 3.5))
+                    MessageBox.Show(this, "Não achei uma placa NVIDIA com 4 GB ou mais. Nesse modo, a IA continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                N.SalvarConfig("processamento", prox); mostraProc(); prepara();
+            };
+            bMod.Click += (s2, e2) =>
+            {
+                var novo = N.ModeloAtual() == N.MODELO_IA_GRANDE ? N.MODELO_IA : N.MODELO_IA_GRANDE;
+                var texto = novo == N.MODELO_IA_GRANDE
+                    ? "Trocar pra IA Inteligente (9b)? Ela entende melhor, mas baixa 6,6 GB e, na CPU, responde bem mais devagar. A Rápida (4b) é apagada depois que a Inteligente estiver pronta."
+                    : "Voltar pra IA Rápida (4b)? Ela baixa 3,3 GB se precisar, e a Inteligente (9b) é apagada depois que a Rápida estiver pronta.";
+                if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                N.SalvarConfig("modelo_local", novo); mostraProc(); prepara();
+            };
+            atualizaConfig.Add(mostraProc);
+        }
+        chave("IA pronta quando sobra RAM", IARAM_GANHA, IaRamPerde(), () => IaComRam(), v => N.SalvarConfig("ia_com_ram_sobrando", v));
+        Label lCidade;  // só mostra: quem acha e atualiza a cidade é o Jarvis (lugar.py)
+        { int lw = S(170); rotulos("Cidade do clima", "Previsão até depois de amanhã", cw - S(44) - lw); lCidade = Rotulo(card, "", 10, true, Cor.Texto, cw - S(18) - lw, y + dy + S(9), lw, S(20)); lCidade.TextAlign = ContentAlignment.TopRight; lCidade.AutoEllipsis = true; y += h; }
+        var tLimite = campo("Limite da IA por dia", "Chamadas no máximo", S(70));
+        tLimite.Leave += (s, e) => { int n; if (int.TryParse(tLimite.Text.Trim(), out n) && n >= 0 && n <= 10000) N.SalvarConfig("limite_chamadas_dia", n); else tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia")); };
+        tLimite.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
+        atualizaConfig.Add(() => { var cid = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); bool tem = cid != "" && Convert.ToString(N.ConfigEfetiva("cidade_ponto") ?? "") != ""; lCidade.Text = tem ? cid : "Procurando…"; lCidade.ForeColor = tem ? Cor.Texto : Cor.Sub; tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
+
+        grupo("Atalhos", x2, y2, col, 5 * hg);
+        chave("No Menu Iniciar", "Você acha o launcher pesquisando no Iniciar", "Nada: é só um atalho", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
+        chave("Na área de trabalho", "Abre o launcher com dois cliques", "Um ícone a mais na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
+        var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
+        var bTeclaMudo = botao("Tecla de mutar a call", "A mesma no Jarvis e no Discord", S(100)); bTeclaMudo.Click += (s, e) => { pConfig.Focus(); AbreMudo(); };
+        if (TemAtalhos()) { var bAtalhos = botao("Atalhos de voz antigos", "Os que você já cadastrou; clipe agora é na aba Clipes", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); }; }
+        atualizaConfig.Add(() => { var c = TeclaMudo(); bTeclaMudo.Text = c.Length == 0 ? "Escolher…" : c.Length <= 10 ? c.ToUpper() : "Mudar…"; bTeclaMudo.Invalidate(); });
+
     }
 
     void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); }
@@ -1491,18 +1513,18 @@ partial class Janela : Form
             x.Click += (s, e) => { f.Text = ""; t.Combo = ""; SalvaAtalhos(); };
         }
         Rotulo(lista, "Pra marcar as teclas, clique no campo da direita e aperte a combinação. Mais de um jeito de falar? Separe com |", 8.5f, false, Cor.Sub, S(18), S(256), W - S(36), S(18));
-        var outros = new Cartao { Location = new Point(0, S(386)), Size = new Size(W, S(116)) }; pAtalhos.Controls.Add(outros);
-        Rotulo(outros, "Funcionar durante jogos", 10, false, Cor.Texto, S(18), S(16), W - S(200), S(19)); Rotulo(outros, "O anti-cheat pode notar tecla simulada. Na dúvida, desligue.", 8.5f, false, Cor.Sub, S(18), S(35), W - S(200), S(17));
+        var outros = new Cartao { Location = new Point(0, S(386)), Size = new Size(W, S(133)) }; pAtalhos.Controls.Add(outros);
+        Rotulo(outros, "Funcionar durante jogos", 10, false, Cor.Texto, S(18), S(16), W - S(200), S(19)); GanhaPerde(outros, "Os seus atalhos de voz funcionam no meio da partida", "O anti-cheat pode notar tecla simulada. Na dúvida, desligue", S(18), S(36), W - S(120));
         cEmJogo = new Chave { Location = new Point(W - S(18) - S(42), S(22)), Size = new Size(S(42), S(24)), AccessibleDescription = "Atalhos de voz durante jogos" }; outros.Controls.Add(cEmJogo);
         cEmJogo.Click += (s, e) => { N.SalvarConfig("atalhos_em_jogo", !EmJogoLigado()); MostraEmJogo(); };
-        Rotulo(outros, "Clipar, gravar e marcar", 10, false, Cor.Texto, S(18), S(65), W - S(200), S(19)); Rotulo(outros, "Já vêm prontos, não precisa cadastrar aqui", 8.5f, false, Cor.Sub, S(18), S(84), W - S(200), S(17));
-        var bClipes = NovoBotao(outros, "Abrir Clipes", Botao.Estilo.Normal, W - S(18) - S(120), S(70), S(120), S(30), 9); bClipes.Click += (s, e) => { SalvaAtalhos(); AbreClipes(); };
-        var voltar = NovoBotao(pAtalhos, "Voltar", Botao.Estilo.Normal, 0, S(518), S(150), S(34), 9.5f);
+        Rotulo(outros, "Clipar, gravar e marcar", 10, false, Cor.Texto, S(18), S(82), W - S(200), S(19)); Rotulo(outros, "Já vêm prontos, não precisa cadastrar aqui", 8.5f, false, Cor.Sub, S(18), S(101), W - S(200), S(17));
+        var bClipes = NovoBotao(outros, "Abrir Clipes", Botao.Estilo.Normal, W - S(18) - S(120), S(87), S(120), S(30), 9); bClipes.Click += (s, e) => { SalvaAtalhos(); AbreClipes(); };
+        var voltar = NovoBotao(pAtalhos, "Voltar", Botao.Estilo.Normal, 0, S(535), S(150), S(34), 9.5f);
         voltar.Click += (s, e) => { SalvaAtalhos(); pAtalhos.Focus(); AbreConfig(); };
     }
 
     // ---------- mutar a call: do "Ei Jarvis" até ele entender o pedido, o microfone do Discord fica mudo ----------
-    Panel pMudo; CapturaTecla tMudo; Botao bModo; Chave cMudo; Label lModo, lAcao;
+    Panel pMudo; CapturaTecla tMudo; Botao bModo; Chave cMudo; Label lAcao; Label[] lModos;
     string ModoMudo() { var v = Convert.ToString(N.ConfigEfetiva("mutar_chamada_modo") ?? ""); return v == "segurar" ? "segurar" : "alternar"; }
     string TeclaMudo() { return Convert.ToString(N.ConfigEfetiva("mutar_chamada_teclas") ?? "").Trim(); }
     /// Ligado = a pessoa quer (mutar_chamada) e existe uma tecla. Sem tecla, o Jarvis não tem o que apertar.
@@ -1524,7 +1546,7 @@ partial class Janela : Form
             var c = new Cartao { Location = new Point(0, y), Size = new Size(W, alt) }; pMudo.Controls.Add(c);
             Rotulo(c, titulo, 10.5f, true, Cor.Texto, S(18), S(15), W - S(330), S(21)); if (dica.Length > 0) Rotulo(c, dica, 9, false, Cor.Sub, S(18), S(37), W - S(330), S(36)); return c;
         };
-        var c0 = cartao(S(80), S(70), "Mutar enquanto falo com o Jarvis", "O pessoal da call não escuta os seus pedidos");
+        var c0 = cartao(S(74), S(80), "Mutar enquanto falo com o Jarvis", ""); GanhaPerde(c0, MUDO_GANHA, MUDO_PERDE, S(18), S(38), W - S(120));
         cMudo = new Chave { Location = new Point(xd - S(42), S(23)), Size = new Size(S(42), S(24)), AccessibleDescription = "Mutar a call enquanto falo com o Jarvis" }; c0.Controls.Add(cMudo);
         cMudo.Click += (s, e) => { LigaMudo(!MudoLigado()); MostraMudo(); };
 
@@ -1543,7 +1565,7 @@ partial class Janela : Form
             Task.Factory.StartNew(() => { Thread.Sleep(3000); N.ApertaTeclas(c); BeginInvoke((Action)(() => { bTesta.Text = "Apertar em 3 s"; bTesta.Invalidate(); })); });
         };
 
-        var c3 = cartao(S(406), S(84), "Jeito de mutar", ""); lModo = Rotulo(c3, "", 9, false, Cor.Sub, S(18), S(37), W - S(240), S(36));
+        var c3 = cartao(S(406), S(84), "Jeito de mutar", ""); lModos = GanhaPerde(c3, "", "", S(18), S(39), W - S(240));
         bModo = NovoBotao(c3, "", Botao.Estilo.Normal, xd - S(130), S(27), S(130), S(30), 9);
         bModo.Click += (s, e) => { N.SalvarConfig("mutar_chamada_modo", ModoMudo() == "alternar" ? "segurar" : "alternar"); MostraMudo(); };
         var voltar = NovoBotao(pMudo, "Voltar", Botao.Estilo.Normal, 0, S(506), S(150), S(34), 9.5f); voltar.Click += (s, e) => { pMudo.Focus(); AbreConfig(); };
@@ -1553,7 +1575,8 @@ partial class Janela : Form
     {
         bool seg = ModoMudo() == "segurar"; cMudo.Ligado = MudoLigado(); tMudo.Combo = TeclaMudo();
         bModo.Text = seg ? "Segurar" : "Alternar"; bModo.Invalidate();
-        lModo.Text = seg ? "Ele segura a tecla enquanto você fala e solta depois. Se trocar aqui, troque a ação no Discord também." : "Ele aperta uma vez pra mutar e outra pra voltar. É o mais simples. Se trocar aqui, troque a ação no Discord também.";
+        lModos[0].Text = seg ? "Soltou a tecla, você volta pra call sempre. Nunca fica mudo sem querer" : "É o mais simples: um toque muta, outro volta";
+        lModos[1].Text = seg ? "Precisa de outra ação no Discord: troque lá também" : "Se um toque se perder, você fica mudo na call. Trocou aqui, troque no Discord também";
         lAcao.Text = "No Discord: Configurações → Teclas de atalho → Adicionar.\nEm \"Ação\", escolha \"" + (seg ? "Pressionar para silenciar" : "Ativar/desativar microfone") + "\".\nClique em \"Apertar em 3 s\" aqui, depois em \"Gravar\" lá: o Jarvis aperta a tecla por você.";
     }
     void AbreMudo() { MostraMudo(); Mostra(pMudo); }
@@ -1592,32 +1615,32 @@ partial class Janela : Form
     {
         pJogos = Pagina(); var W = pJogos.Width;
         Rotulo(pJogos, "Jogos", 20, true, Cor.Texto, 0, 0, W, S(40));
-        Rotulo(pJogos, "Com um destes jogos aberto, o modo Misto deixa a placa de vídeo inteira pro jogo e o Jarvis usa só a CPU.", 10, false, Cor.Sub, S(2), S(44), W, S(24));
-        var topo = new Cartao { Location = new Point(0, S(80)), Size = new Size(W, S(104)) }; pJogos.Controls.Add(topo);
+        GanhaPerde(pJogos, "Com um jogo ligado aqui aberto, a placa de vídeo fica inteira pra ele (modo Misto)", "Enquanto ele está aberto, a IA e a voz do Jarvis usam o processador e respondem mais devagar", S(2), S(40), W);
+        var topo = new Cartao { Location = new Point(0, S(80)), Size = new Size(W, S(122)) }; pJogos.Controls.Add(topo);
         lJogosModo = Rotulo(topo, "", 9.5f, false, Cor.Texto, S(16), S(10), W - S(220), S(40));
         var bModo = NovoBotao(topo, "Mudar o processamento", Botao.Estilo.Normal, W - S(196), S(14), S(180), S(32), 9); bModo.Click += (s, e) => AbreConfig();
         // outras IAs (Claude, ChatGPT, Gemini, LM Studio...) abertas: a pessoa escolhe se o Jarvis larga a placa ou segue nela
         Rotulo(topo, "Outras IAs abertas liberam a placa", 10, false, Cor.Texto, S(16), S(58), W - S(120), S(19));
-        Rotulo(topo, "Claude, ChatGPT, Gemini, Copilot, LM Studio e parecidas: com elas abertas, o Jarvis usa só a CPU", 8.5f, false, Cor.Sub, S(16), S(77), W - S(120), S(17));
+        GanhaPerde(topo, "Claude, ChatGPT, Gemini, LM Studio e parecidas ficam com a placa inteira", "Com uma delas aberta, o Jarvis usa só o processador e responde mais devagar", S(16), S(79), W - S(120));
         var cIA = new Chave { Location = new Point(W - S(16) - S(42), S(64)), Size = new Size(S(42), S(24)), AccessibleDescription = "Outras IAs abertas liberam a placa" }; topo.Controls.Add(cIA);
         Func<bool> iaCpu = () => Convert.ToString(N.ConfigEfetiva("outra_ia") ?? "placa").ToLower() == "cpu";
         cIA.Ligado = iaCpu(); cIA.Click += (s, e) => { N.SalvarConfig("outra_ia", iaCpu() ? "placa" : "cpu"); cIA.Ligado = iaCpu(); };
         // adicionar: procurar sozinho, escolher no Explorer ou colar o caminho
-        bProcJogos = NovoBotao(pJogos, "Procurar jogos", Botao.Estilo.Principal, 0, S(198), S(150), S(36), 9.5f); bProcJogos.Click += (s, e) => ProcuraJogos();
-        var bExp = NovoBotao(pJogos, "Escolher no Explorer…", Botao.Estilo.Normal, S(160), S(198), S(180), S(36), 9.5f);
+        bProcJogos = NovoBotao(pJogos, "Procurar jogos", Botao.Estilo.Principal, 0, S(216), S(150), S(36), 9.5f); bProcJogos.Click += (s, e) => ProcuraJogos();
+        var bExp = NovoBotao(pJogos, "Escolher no Explorer…", Botao.Estilo.Normal, S(160), S(216), S(180), S(36), 9.5f);
         bExp.Click += (s, e) =>
         {
             using (var d = new OpenFileDialog { Title = "Escolha o .exe do jogo", Filter = "Jogo (*.exe)|*.exe", CheckFileExists = true })
                 if (d.ShowDialog(this) == DialogResult.OK) AdicionaJogo(d.FileName);
         };
-        tCaminho = new TextBox { Location = new Point(S(352), S(202)), Size = new Size(W - S(352) - S(112), S(28)), Font = Desenho.Fonte(10f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
+        tCaminho = new TextBox { Location = new Point(S(352), S(220)), Size = new Size(W - S(352) - S(112), S(28)), Font = Desenho.Fonte(10f, false), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
         pJogos.Controls.Add(tCaminho);
-        var bAdd = NovoBotao(pJogos, "Adicionar", Botao.Estilo.Normal, W - S(102), S(198), S(102), S(36), 9.5f);
+        var bAdd = NovoBotao(pJogos, "Adicionar", Botao.Estilo.Normal, W - S(102), S(216), S(102), S(36), 9.5f);
         bAdd.Click += (s, e) => AdicionaJogo(tCaminho.Text);
         tCaminho.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AdicionaJogo(tCaminho.Text); } };
-        Rotulo(pJogos, "ou cole o caminho do jogo (.exe ou pasta) e clique em Adicionar", 8.5f, false, Cor.Sub, S(352), S(234), W - S(352), S(18));
-        lJogosConta = Rotulo(pJogos, "", 9, true, Cor.Sub, S(2), S(258), W, S(20));
-        var caixa = new Cartao { Location = new Point(0, S(282)), Size = new Size(W, pJogos.Height - S(282)) }; pJogos.Controls.Add(caixa);
+        Rotulo(pJogos, "ou cole o caminho do jogo (.exe ou pasta) e clique em Adicionar", 8.5f, false, Cor.Sub, S(352), S(252), W - S(352), S(18));
+        lJogosConta = Rotulo(pJogos, "", 9, true, Cor.Sub, S(2), S(276), W, S(20));
+        var caixa = new Cartao { Location = new Point(0, S(300)), Size = new Size(W, pJogos.Height - S(300)) }; pJogos.Controls.Add(caixa);
         pLista = new Panel { Location = new Point(S(6), S(6)), Size = new Size(W - S(12), caixa.Height - S(12)), BackColor = Cor.Cartao, AutoScroll = true }; caixa.Controls.Add(pLista);
         pLista.HandleCreated += (s, e) => TemaEscuro(pLista); if (pLista.IsHandleCreated) TemaEscuro(pLista);
     }

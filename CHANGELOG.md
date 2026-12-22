@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 2.4.2
+- Cada escolha do launcher agora mostra o que você ganha e o que perde com ela: todos os liga/desliga e também tema, tamanho da ilha, IA, processamento e jeito de mutar.
+- IA pronta quando sobra RAM (novo liga/desliga, vem ligado): no processador, a IA fica 15 minutos na memória depois da última pergunta, e a próxima não espera carregar. Segura uns 3,5 GB, só com 8 GB livres ou mais, e sai sozinha se a RAM apertar. Desligado, sai em 2 minutos, como antes.
+- Desempenho ganhou os "Avisos sobre a IA": diz ao vivo se ela está pronta, se vai precisar carregar ou se o seu processador está no limite, e o que esperar em cada caso.
+- Na ilha, quando a resposta vai demorar, aparece o porquê: "Carregando a IA, a primeira pergunta demora mais" ou "PC no limite".
+- As telas Configurações e Desempenho agora rolam.
+
 ## 2.4.1
 - Clima: a cidade pode vir em qualquer lugar da frase ("Em Curitiba, como tá o clima?"). Antes só funcionava no fim, e o resto do pedido virava nome de cidade e dava erro.
 - Clima: "depois de amanhã" e dia da semana ("vai chover na sexta?") agora mostram o dia certo, até onde a previsão alcança. Cidade que não existe ou site fora do ar têm resposta clara em vez de erro.

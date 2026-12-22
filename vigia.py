@@ -88,9 +88,9 @@ class Recursos:
     """RAM, processador e placa do Jarvis inteiro. `le()` devolve {parte: (bytes, segundos de CPU)}; tudo mais é conta, testável sem processo nenhum."""
     RAM, VAZA, CPU = 4.0, 0.5, 20  # GB no total; GB a mais só no processo principal; % do PC inteiro sem ninguém pedir nada
     def __init__(s, nucleos): s.n = max(1, nucleos); s.antes = None; s.base = None; s.alta = s.quente = s.placa = 0
-    def passa(s, partes, t, parado, jogo, vram, modo):
-        """parado: segundos desde o último pedido. vram: GB da placa com a IA do Jarvis. Devolve a lista de (nome, detalhe, causa, números)."""
-        r = []; tot = sum(b for b, _ in partes.values()) / 1e9; cada = " · ".join(f"{k} {b / 1e9:.1f} GB" for k, (b, _) in sorted(partes.items(), key=lambda x: -x[1][0])); maior = max(partes, key=lambda k: partes[k][0]) if partes else "?"
+    def passa(s, partes, t, parado, jogo, vram, modo, ia_fica=False):
+        """parado: segundos desde o último pedido. vram: GB da placa com a IA do Jarvis. ia_fica: a IA está na RAM de propósito (sobra RAM). Devolve a lista de (nome, detalhe, causa, números)."""
+        r = []; tot = sum(b for k, (b, _) in partes.items() if not (ia_fica and k == "IA local")) / 1e9; cada = " · ".join(f"{k} {b / 1e9:.1f} GB" for k, (b, _) in sorted(partes.items(), key=lambda x: -x[1][0])); maior = max(partes, key=lambda k: partes[k][0]) if partes else "?"
         s.alta = s.alta + 1 if tot > s.RAM else 0
         if s.alta == 3: r.append(("RAM alta", f"mais de {s.RAM:.0f} GB por 10 minutos, {'com' if jogo else 'sem'} jogo", f"quem mais segura é: {maior}", {"RAM": f"{tot:.1f} GB", "Por parte": cada, "Modo": modo}))
         eu = partes.get("Jarvis", (0, 0))[0] / 1e9
@@ -220,7 +220,7 @@ class Vigia:
     def gasto(s, agora=None, partes=None):
         """RAM, processador e placa (a cada 5 min)."""
         agora = agora or time.time(); sit = s.situacao()
-        for nome, det, causa, nums in s.recursos.passa(partes or s.le(), agora, agora - s.ultimo, sit.get("jogo", False), sit.get("vram", 0.0), sit.get("modo", "misto")): s.sinal(nome, det, area="consumo", causa=causa, numeros=nums)
+        for nome, det, causa, nums in s.recursos.passa(partes or s.le(), agora, agora - s.ultimo, sit.get("jogo", False), sit.get("vram", 0.0), sit.get("modo", "misto"), sit.get("ia_fica", False)): s.sinal(nome, det, area="consumo", causa=causa, numeros=nums)
     def roda(s, sair):
         n = 0
         while not sair.wait(s.A_CADA):
