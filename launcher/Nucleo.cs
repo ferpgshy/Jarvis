@@ -304,11 +304,13 @@ static class N
         return true;
     }
 
+    [DllImport("user32")] static extern bool AllowSetForegroundWindow(int pid);
     /// Abre a janela do chat no Jarvis que está rodando. false: ele não está rodando (ou é uma versão sem chat).
     public static bool AbrirChat()
     {
         EventWaitHandle ev;
         if (!EventWaitHandle.TryOpenExisting("Local\\JarvisChat", out ev)) return false;
+        AllowSetForegroundWindow(-1);  // o clique foi aqui, mas quem abre é o Jarvis: sem isto a janela podia nascer atrás do launcher
         using (ev) ev.Set();
         return true;
     }
@@ -708,6 +710,8 @@ static class N
     }
 
     // ---------- o launcher se atualiza ----------
+    /// O chat é este mesmo programa em outro processo: atualizar ou abrir o launcher não mexe na janela dele.
+    public static bool EhChat(Process p) { return p.MainWindowTitle.StartsWith("Chat do Jarvis") || p.MainWindowTitle.StartsWith("Chat rápido"); }
     /// Atualização em segundo plano: fecha as JANELAS de launcher abertas (versão velha na tela, que ainda gravaria config com regras antigas).
     /// Pede pra fechar normalmente; só força se não fechar em 3 s. Processo de launcher sem janela não é tocado.
     public static bool FecharLaunchersAbertos()
@@ -717,7 +721,7 @@ static class N
         {
             try
             {
-                if (p.Id == eu.Id || p.MainWindowHandle == IntPtr.Zero) continue;
+                if (p.Id == eu.Id || p.MainWindowHandle == IntPtr.Zero || EhChat(p)) continue;
                 Log("fechando o launcher aberto (pid " + p.Id + ") pra atualizar"); p.CloseMainWindow(); fechou = true;
                 if (!p.WaitForExit(3000)) { p.Kill(); p.WaitForExit(2000); }
             }

@@ -152,7 +152,7 @@ def janela(mostra=False):
     u.GetWindowTextW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]; u.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
     def ve(h, _):
         t, c = ctypes.create_unicode_buffer(80), ctypes.create_unicode_buffer(40); u.GetWindowTextW(h, t, 80); u.GetClassNameW(h, c, 40)
-        if u.IsWindowVisible(h) and t.value.startswith("Chat do Jarvis") and c.value.startswith("Chrome_WidgetWin"): achou.append(h)
+        if u.IsWindowVisible(h) and t.value.startswith("Chat do Jarvis") and c.value.startswith(("WindowsForms10.Window", "Chrome_WidgetWin")): achou.append(h)
         return True
     u.EnumWindows(P(ve), 0)
     if achou and mostra: u.ShowWindow(W.HWND(achou[0]), 9) if u.IsIconic(W.HWND(achou[0])) else None; u.SetForegroundWindow(W.HWND(achou[0]))
@@ -162,6 +162,21 @@ def abrir(ir=""):
     """Abre a janela do chat (ou traz a que já está aberta), indo direto pra uma conversa se pedirem."""
     ligar(); chat.disco()
     if janela(True): _E["abrir"] = ir or None; return "Abrindo o chat."
+    lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or chat._PASTA[0].parent.parent / "Jarvis-Launcher.exe")
+    if not lanc.exists(): return _pelo_edge(ir)
+    try: p = subprocess.Popen([str(lanc), "/chat"], cwd=str(lanc.parent), env={**os.environ, "JARVIS_CHAT": endereco(ir), "JARVIS_CHAT_PASTA": str(chat._PASTA[0])}, creationflags=0x00000008 | 0x00000200, close_fds=True)  # o convite vai pela variável de ambiente: não aparece na lista de tarefas
+    except OSError as e: print("[chat] janela:", repr(e)); return _pelo_edge(ir)
+    threading.Thread(target=_vigia, args=(p, ir), daemon=True).start(); return "Abrindo o chat."
+
+def _vigia(p, ir):
+    """A janela própria não conseguiu abrir (PC sem WebView2): abre a do Edge. Conseguiu: some o perfil da janela antiga, que chegava a centenas de MB."""
+    try: r = p.wait(20)
+    except subprocess.TimeoutExpired: r = None
+    if r in (2, 3): print("[chat] sem a janela própria neste PC: abri pelo Edge"); _pelo_edge(ir)
+    elif r is None: shutil.rmtree(chat._PASTA[0] / "janela", ignore_errors=True)
+
+def _pelo_edge(ir=""):
+    """O jeito antigo: uma janela do Edge sem abas."""
     exe = _edge(); url = endereco(ir)
     if not exe: webbrowser.open(url); return "Abrindo o chat no navegador."
     perfil = chat._PASTA[0] / "janela"  # perfil separado: a janela do chat não enxerga os sites nem as contas do seu navegador
@@ -327,7 +342,16 @@ def _cartao(d):
 
 @rota(POSTS, "conversa/muda")
 def _c_muda(d):
-    b, i, _ = _id(d["id"]); b.muda_conversa(i, nome=d.get("nome"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual")
+    b, i, _ = _id(d["id"]); b.muda_conversa(i, nome=d.get("nome"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual", **{k: d[k] for k in ("fixada", "arquivada", "nao_lida") if isinstance(d.get(k), bool)})
+@rota(POSTS, "conversa/duplica")
+def _c_duplica(d):
+    n = chat.disco().duplica_conversa(int(d["id"]))
+    if not n: raise Erro("Essa conversa não existe mais.", 404)
+    return {"id": n}
+@rota(POSTS, "cola")
+def _cola(d):
+    """O "Colar" do botão direito: só no clique da pessoa, e só texto."""
+    import acoes; return {"texto": (acoes.colado() or "")[:20_000]}
 @rota(POSTS, "conversa/apaga")
 def _c_apaga(d): b, i, _ = _id(d["id"]); b.apaga_conversa(i)
 @rota(POSTS, "temp/some")

@@ -12,12 +12,13 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`371E02871FD9B8BDDD725169BDDD9CF383003D11644045FF59272487CA55D033` (versão 2.4.7)<!--/sha-->
+<!--sha-->`D2E9BAC871AFC9FD151A00946791B42B2ECFC029F8A6FBF2A8F25FE80817D0F2` (versão 2.4.8)<!--/sha-->
 
 ## Chat com IA no seu PC
 
 Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu computador. Fale "abre o chat", clique no ícone perto do relógio, no botão **Chat** do launcher, ou aperte **Ctrl+Alt+J** pra janelinha rápida ([ver no site](https://ei-jarvis.vercel.app/recursos/chat/)).
 
+- **Janela própria**: sem barra do Windows, com o menu do Jarvis no botão direito (fixar, mudar o nome, mover, duplicar, arquivar, apagar). Usa o WebView2 que já vem com o Windows; sem ele, abre pelo Edge.
 - **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa (Wikipédia, Wikidata, Stack Overflow, MDN), confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
 - **Conversas, projetos, arquivos e memória**: PDF, Word, Excel, texto, código e imagem. A memória só guarda o que você mandar ou confirmar, e dá pra ler, mudar e apagar.
 - **Agentes**: Pesquisador, Professor, Ajudante do dia, **Navegador** (o seu Chrome ou Edge, por uma extensão que vem junto, [passo a passo](https://ei-jarvis.vercel.app/ajuda/#chrome)) e **Copiloto** (clica e escreve nos programas do Windows; o Esc para tudo). Eles mostram cada passo e pedem antes de mexer. Senha, cartão, documento, banco, terminal e segurança do Windows eles não tocam.

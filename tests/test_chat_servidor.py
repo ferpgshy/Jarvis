@@ -26,6 +26,43 @@ class Porta(unittest.TestCase):
         r, d = self.pede("POST" if corpo is not None else "GET", "/api/" + rota, corpo); self.assertEqual(r.status, 200, d); return json.loads(d)
     def manda(self, **k): r, d = self.pede("POST", "/api/manda", k); self.assertEqual(r.status, 200, d); ls = [json.loads(x) for x in d.splitlines()]; return ls[0]["id"], ls[-1]["m"]
 
+    # ---------- o menu do botão direito ----------
+    def test_fixar_arquivar_e_nao_lida(self):
+        b = chat.disco(); a, c = b.nova_conversa("Antiga"), b.nova_conversa("Nova"); lista = lambda: [(x["nome"], x["fixada"], x["arquivada"], x["nao_lida"]) for x in self.api("tudo")["conversas"]]
+        self.api("conversa/muda", {"id": a, "fixada": True}); self.assertEqual(lista()[0], ("Antiga", 1, 0, 0)); self.api("conversa/muda", {"id": a, "nao_lida": True}); self.assertEqual(lista()[0][3], 1)
+        self.api("conversa/muda", {"id": a, "arquivada": True}); self.assertIn(("Antiga", 0, 1, 1), lista()); self.api("conversa/muda", {"id": a, "nome": "Velha", "fixada": "sim"}); self.assertIn(("Velha", 0, 1, 1), lista())
+        b.nova_mensagem(a, "eu", "voltei"); self.assertIn(("Velha", 0, 0, 1), lista())  # falou nela: volta pra lista
+    def test_arquivada_nao_conta_no_projeto(self):
+        b = chat.disco(); p = b.novo_projeto("Obra"); c = b.nova_conversa("Tijolo", p); self.assertEqual(self.api("tudo")["projetos"][0]["n"], 1); self.api("conversa/muda", {"id": c, "arquivada": True}); self.assertEqual(self.api("tudo")["projetos"][0]["n"], 0)
+    def test_duplicar(self):
+        b = chat.disco(); c = b.nova_conversa("Conversa"); arq = b.novo_arquivo("nota.txt", "TXT", "", "conteúdo raro", conversa=c)
+        cs_ = [{"tipo": "confirma", "estado": "aberto", "titulo": "Desligar"}, {"tipo": "confirma", "estado": "feito", "titulo": "x"}, {"tipo": "feito", "titulo": "Lembrete", "desfaz": {"relogio": [1]}}, {"tipo": "memoria", "estado": "guardada", "memoria": 9, "texto": "y"}]
+        b.nova_mensagem(c, "eu", "lê isso", json.dumps({"arquivos": [arq]})); b.nova_mensagem(c, "jarvis", "li abacaxi", json.dumps({"cartoes": cs_})); n = self.api("conversa/duplica", {"id": c})["id"]
+        d = self.api(f"conversa?id={n}"); self.assertEqual(d["nome"], "Conversa (cópia)"); self.assertEqual([m["texto"] for m in d["mensagens"]], ["lê isso", "li abacaxi"]); self.assertEqual(d["mensagens"][0]["extra"]["arquivos"], [d["arquivos"][0]["id"]]); self.assertNotEqual(d["arquivos"][0]["id"], arq)
+        self.assertEqual(d["mensagens"][1]["extra"]["cartoes"], [{"tipo": "confirma", "estado": "feito", "titulo": "x"}, {"tipo": "feito", "titulo": "Lembrete"}])  # nada que ainda agisse
+        self.api("conversa/apaga", {"id": n}); self.assertEqual(len(self.api(f"conversa?id={c}")["arquivos"]), 1); self.assertEqual(len(self.api("busca?q=abacaxi")["achados"]), 1); self.assertEqual(self.pede("POST", "/api/conversa/duplica", {"id": 999})[0].status, 404)
+    def test_banco_de_versao_velha_ganha_as_colunas(self):
+        import conversas, sqlite3; f = self.p / "velho.db"; k = sqlite3.connect(f); k.execute("create table conversas(id integer primary key, nome text not null, projeto integer, voz integer not null default 0, batizada integer not null default 0, criada real not null, mexida real not null)"); k.execute("insert into conversas values(1,'Antes',null,0,0,1,1)"); k.commit(); k.close()
+        for _ in range(2): b = conversas.Banco(f); self.assertEqual([(x["nome"], x["fixada"], x["arquivada"], x["nao_lida"], x["agente"]) for x in b.conversas()], [("Antes", 0, 0, 0, None)]); b.fecha()
+    def test_colar_so_texto(self):
+        import acoes
+        for tem, q in (("oi\nvocê", "oi\nvocê"), (None, "")):
+            with mock.patch.object(acoes, "colado", lambda: tem): self.assertEqual(self.api("cola", {})["texto"], q)
+        self.assertEqual(self.pede("POST", "/api/cola", {}, cookie=False)[0].status, 403); self.assertEqual(self.pede("POST", "/api/cola", {}, Origin="https://malvado.com")[0].status, 403)
+
+    # ---------- a janela ----------
+    def test_janela_propria_e_o_plano_b(self):
+        """Com o launcher do lado, a janela é a do Jarvis. Sem WebView2 (código 3) ou sem launcher, abre a do Edge."""
+        import os, subprocess
+        for tem, cod, edge in ((True, None, 0), (True, 3, 1), (True, 0, 0), (False, None, 1)):
+            lanc = self.p / "Jarvis-Launcher.exe"; lanc.write_bytes(b"x") if tem else lanc.unlink(missing_ok=True); velho = chat._PASTA[0] / "janela"; velho.mkdir(parents=True, exist_ok=True); proc = mock.Mock()
+            proc.wait.side_effect = subprocess.TimeoutExpired("x", 20) if cod is None else None; proc.wait.return_value = cod
+            with mock.patch.dict(os.environ, {"JARVIS_LAUNCHER": str(lanc)}), mock.patch.object(cs, "janela", return_value=0), mock.patch.object(cs, "_pelo_edge") as e, mock.patch.object(cs.subprocess, "Popen", return_value=proc) as po:
+                cs.abrir("c1"); fim = time.time() + 2
+                while time.time() < fim and (e.call_count < edge or (tem and cod is None and velho.exists())): time.sleep(0.02)
+                self.assertEqual(e.call_count, edge, (tem, cod)); self.assertEqual(po.call_count, int(tem)); self.assertEqual(velho.exists(), not (tem and cod is None))
+                if tem: self.assertEqual(po.call_args[0][0][1:], ["/chat"]); self.assertIn("ir=c1", po.call_args[1]["env"]["JARVIS_CHAT"]); self.assertEqual(po.call_args[1]["env"]["JARVIS_CHAT_PASTA"], str(chat._PASTA[0]))
+
     # ---------- quem fica de fora ----------
     def test_sem_convite_nao_entra(self):
         for rota in ("/", "/chat.js", "/api/tudo", "/api/conversa?id=1", "/api/pulso"): self.assertEqual(self.pede("GET", rota, cookie=False)[0].status, 403, rota)

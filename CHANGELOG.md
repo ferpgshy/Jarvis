@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 2.4.8
+- Chat: janela própria do Jarvis, sem a barra do Windows e sem a cor de destaque em volta. Abre no meio da tela e depois lembra onde você deixou.
+- Chat: o botão direito numa conversa abre o menu do Jarvis, com Fixar, Marcar como não lida, Mudar o nome, Mover, Duplicar, Arquivar e Apagar. Os três pontinhos fazem o mesmo, e cada item tem a sua tecla.
+- Chat: botão direito também nos projetos, nas mensagens e no campo de escrever (recortar, copiar e colar). O menu do navegador não aparece mais.
+- Chat: conversas fixadas ficam em cima e as arquivadas ficam no fim da lista. Escreveu numa arquivada, ela volta.
+- Chat: a janela nova apaga os arquivos do Edge que a antiga deixava no PC, que passavam de 400 MB.
+- PC sem o WebView2 do Windows: o chat continua abrindo pelo Edge, como antes.
+
 ## 2.4.7
 - Chat: se o Jarvis atualizar ou reiniciar com a janela do chat aberta, ela volta a responder sozinha. Antes ficava sem resposta até você abrir o chat de novo.
 - Copiloto: na hora de pedir permissão, o texto que vai ser trocado aparece com as linhas separadas.

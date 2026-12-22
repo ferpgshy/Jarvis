@@ -58,7 +58,9 @@ class Banco:
         self.c.execute("pragma secure_delete=on")  # apagou, some do arquivo de verdade (não fica o texto velho no espaço livre)
         if self.onde: self.c.execute("pragma journal_mode=wal")
         self.c.executescript(TABELAS)
-        if "agente" not in {x[1] for x in self.c.execute("pragma table_info(conversas)")}: self.c.execute("alter table conversas add column agente integer")  # banco de antes dos agentes
+        tem = {x[1] for x in self.c.execute("pragma table_info(conversas)")}  # banco de uma versão mais velha: ganha as colunas que faltam
+        for col, tipo in (("agente", "integer"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0")):
+            if col not in tem: self.c.execute(f"alter table conversas add column {col} {tipo}")
         for t in ("busca", "pedacos"):
             try: self.c.execute(f"insert into {t}({t}, rank) values('secure-delete', 1)")
             except sqlite3.Error: pass  # SQLite antigo
@@ -83,7 +85,7 @@ class Banco:
                 except sqlite3.Error: pass
 
     # ---------- projetos ----------
-    def projetos(self): return self._le("select p.*, (select count(*) from conversas c where c.projeto=p.id) n from projetos p order by p.criado")
+    def projetos(self): return self._le("select p.*, (select count(*) from conversas c where c.projeto=p.id and not c.arquivada) n from projetos p order by p.criado")
     def projeto(self, id): r = self._le("select * from projetos where id=?", id); return r[0] if r else None
     def novo_projeto(self, nome, cor=""):
         cor = cor if cor in CORES else CORES[len(self.projetos()) % len(CORES)]
@@ -103,15 +105,31 @@ class Banco:
 
     # ---------- conversas ----------
     def conversas(self, projeto="todas", limite=400):
-        if projeto == "todas": return self._le("select * from conversas order by mexida desc limit ?", limite)
-        return self._le("select * from conversas where projeto is ? order by mexida desc limit ?", projeto, limite)
+        if projeto == "todas": return self._le("select * from conversas order by fixada desc, mexida desc limit ?", limite)
+        return self._le("select * from conversas where projeto is ? order by fixada desc, mexida desc limit ?", projeto, limite)
     def conversa(self, id): r = self._le("select * from conversas where id=?", id); return r[0] if r else None
     def nova_conversa(self, nome="Conversa nova", projeto=None, voz=False):
         t = time.time(); return self._faz("insert into conversas(nome,projeto,voz,criada,mexida) values(?,?,?,?,?)", nome[:90], projeto, int(voz), t, t).lastrowid
-    def muda_conversa(self, id, nome=None, projeto="igual", batizada=None):
+    def muda_conversa(self, id, nome=None, projeto="igual", batizada=None, fixada=None, arquivada=None, nao_lida=None):
         if nome is not None and nome.strip(): self._faz("update conversas set nome=? where id=?", nome.strip()[:90], id)
         if projeto != "igual": self._faz("update conversas set projeto=? where id=?", projeto if projeto and self.projeto(projeto) else None, id)
         if batizada is not None: self._faz("update conversas set batizada=? where id=?", int(batizada), id)
+        if fixada is not None: self._faz("update conversas set fixada=? where id=?", int(bool(fixada)), id)
+        if arquivada is not None: self._faz("update conversas set arquivada=?, fixada=case when ? then 0 else fixada end where id=?", int(bool(arquivada)), int(bool(arquivada)), id)
+        if nao_lida is not None: self._faz("update conversas set nao_lida=? where id=?", int(bool(nao_lida)), id)
+    def duplica_conversa(self, id):
+        """Uma cópia pra seguir por outro caminho, com as mensagens e os arquivos. Botão que ainda ia fazer (ou desfazer) alguma coisa não vai junto: ele só pode valer uma vez."""
+        with self.trava:
+            c = self.conversa(id)
+            if not c: return None
+            novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"])); self._faz("update conversas set agente=?, batizada=1 where id=?", c["agente"], novo); troca = {}
+            for a in self._le("select id, nome, tipo, detalhe, texto, imagem from arquivos where conversa=? and projeto is null", id): troca[a["id"]] = self.novo_arquivo(a["nome"], a["tipo"], a["detalhe"], a["texto"], a["imagem"], conversa=novo)
+            for m in self.mensagens(id):
+                ex = json.loads(m["extra"] or "{}")
+                if ex.get("arquivos"): ex["arquivos"] = [troca.get(a, a) for a in ex["arquivos"]]
+                if ex.get("cartoes"): ex["cartoes"] = [{k: v for k, v in x.items() if k != "desfaz"} for x in ex["cartoes"] if x.get("tipo") == "feito" or (x.get("tipo") == "confirma" and x.get("estado") != "aberto")]
+                self.nova_mensagem(novo, m["papel"], m["texto"], json.dumps(ex, ensure_ascii=False))
+            return novo
     def apaga_conversa(self, id):
         with self.trava:
             for a in self._le("select id from arquivos where conversa=? and projeto is null", id): self.apaga_arquivo(a["id"])
@@ -143,7 +161,7 @@ class Banco:
         with self.trava:
             t = time.time(); m = self._faz("insert into mensagens(conversa,papel,texto,extra,quando) values(?,?,?,?,?)", conversa, papel, texto, extra, t).lastrowid
             if texto.strip(): self._faz("insert into busca(texto,conversa,mensagem) values(?,?,?)", texto, conversa, m)
-            self._faz("update conversas set mexida=? where id=?", t, conversa); return m
+            self._faz("update conversas set mexida=?, arquivada=0 where id=?", t, conversa); return m  # falou numa arquivada: ela volta pra lista
     def muda_mensagem(self, id, extra): self._faz("update mensagens set extra=? where id=?", extra, id)
     def apaga_mensagem(self, id):
         self._faz("delete from busca where mensagem=?", id); self._faz("delete from mensagens where id=?", id)

@@ -1,4 +1,6 @@
 [
+ {"versao": "2.4.8", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O botão direito no chat abria o menu do navegador", "agora": "Abre o menu do Jarvis: fixar, mudar o nome, mover, duplicar, arquivar e apagar."},
+ {"versao": "2.4.8", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A janela do chat tinha uma borda que não combinava", "agora": "O chat tem janela própria, com os botões e as cores do Jarvis."},
  {"versao": "2.4.6", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O Copiloto clicava no menu em vez de escrever no programa", "agora": "Ele escreve direto no campo e mostra o texto antes de mexer."},
  {"versao": "2.4.6", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Pergunta com várias partes voltava incompleta sem avisar", "agora": "Ele tenta a parte que faltou e diz quando não achou fonte."},
  {"versao": "2.4.2", "contado": "21/12/2026", "resolvido": "22/12/2026", "era": "A IA demorava pra responder e a pessoa não sabia por quê", "agora": "A ilha e o launcher dizem o motivo, e com RAM sobrando ela já fica pronta."},
