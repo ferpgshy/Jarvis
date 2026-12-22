@@ -23,7 +23,7 @@ if($('passo-inicio')){
 
 if($('conta')){
  const NOME={discord:'Discord',google:'Google',email:'e-mail'},mostra=u=>{$('ola').textContent=u.nome;$('nome').value=u.nome;
-  $('resumo').textContent=[u.email,'entra com '+u.meios.map(m=>NOME[m]).join(' e '),'desde '+new Date(u.criada).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');$('abrindo').hidden=true;$('tudo').hidden=false};
+  $('resumo').textContent=[u.email,'entra com '+u.meios.map(m=>NOME[m]).join(' e '),'desde '+new Date(u.criada).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');$('abrindo').hidden=true;$('cara').hidden=$('tudo').hidden=false};
  pede('eu').then(mostra).catch(e=>{if(e.status===401)location.replace('/entrar/');else $('abrindo').textContent=diz(e.erro)});
  $('f-nome').onsubmit=e=>{e.preventDefault();com(e.target.querySelector('button'),$('v-nome'),async()=>{mostra(await pede('nome',{nome:$('nome').value}));$('v-nome').className='volta ok';$('v-nome').textContent='Salvo.'})};
  const sai=(b,acao,corpo={})=>com(b,$('v-dados'),async()=>{await pede(acao,corpo);location.replace(acao==='sair'?'/':'/entrar/')});

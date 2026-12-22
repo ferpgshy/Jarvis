@@ -52,9 +52,10 @@
 .barra .pilula{position:absolute;left:0;top:0;width:var(--pw,0);height:var(--ph,36px);transform:translate(var(--px,0),var(--py,0));opacity:var(--po,0);background:color-mix(in srgb,var(--ac) 26%,#000);border-radius:12px;transition:transform .35s cubic-bezier(.2,1.1,.3,1),width .35s cubic-bezier(.2,1.1,.3,1),opacity .2s,background .5s}
 .barra.aberta .links{max-width:var(--lw,960px);opacity:1}.barra:not(.pronta) *{transition:none!important}
 .barra .baixar{margin-left:4px;background:var(--ac);color:#04161a;font-weight:650;font-size:14.5px;text-decoration:none;padding:8px 16px;border-radius:13px;transition:background .5s,filter .2s}.barra .baixar:hover{filter:brightness(1.12)}
+.barra .entrar{padding:8px 12px;font-size:14.5px;font-weight:600;color:#f5f5f7;text-decoration:none;white-space:nowrap;border-radius:12px;transition:background .2s}.barra .entrar:hover{background:#26262c}
 .barra .fio{position:absolute;left:22px;right:22px;bottom:0;height:2px;border-radius:2px;background:var(--ac);transform:scaleX(var(--pr,0));transform-origin:left;transition:background .5s}
 .barra a:focus-visible,.barra button:focus-visible{outline:2px solid var(--ac);outline-offset:-2px;border-radius:12px}
-@media(min-width:1330px){.barra.aberta .aqui{width:0;padding:0;visibility:hidden}}
+@media(min-width:1330px){.barra.aberta .aqui{width:0;padding:0;visibility:hidden}}@media(min-width:1330px) and (max-width:1399px){.barra .links a{padding:7px 10px}}
 @media(max-width:1329px){.barra{flex-wrap:wrap;height:auto;min-height:54px;gap:0 4px;padding:6px 8px 6px 18px}.barra .baixar{margin-left:8px}.barra .links{order:5;flex:0 0 0;width:0;max-width:none;max-height:0;display:grid;grid-template-columns:1fr 1fr;visibility:hidden;transition:max-height .4s cubic-bezier(.2,.85,.25,1),opacity .25s}
  .barra.aberta{width:min(430px,calc(100vw - 40px));justify-content:space-between}.barra.aberta .links{flex-basis:100%;max-width:none;max-height:70vh;visibility:visible;padding:6px 0 12px}.barra .links a{padding:11px 13px;font-size:16px}.barra.aberta .aqui svg{transform:rotate(180deg)}}
 /* textos: nada de palavra sozinha nem aspas quebradas no meio */

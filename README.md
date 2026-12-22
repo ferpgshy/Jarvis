@@ -4,7 +4,7 @@ Assistente de voz em português que controla o seu PC. Fale **"Ei Jarvis"** (ou 
 
 ### [⬇ Baixar o Jarvis para Windows](https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe)
 
-Um arquivo só, o `Jarvis-Launcher.exe`. Dois cliques e ele instala, atualiza e abre o Jarvis numa janela própria, sem tela preta e sem pedir administrador. Site com tudo que ele faz: **https://ei-jarvis.vercel.app**
+Um arquivo só, o `Jarvis-Launcher.exe`. Dois cliques e ele instala, atualiza e abre o Jarvis numa janela própria, sem tela preta e sem pedir administrador. Site com tudo que ele faz: **https://ei-jarvis.vercel.app**. Dá pra [entrar com o Discord](https://ei-jarvis.vercel.app/entrar/) no site, sem senha; a conta é opcional e o Jarvis funciona igual sem ela
 
 ## Windows avisou que o arquivo não é reconhecido?
 
