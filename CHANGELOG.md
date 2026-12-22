@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 2.5.0
+- Clicar no Jarvis bem na hora de uma atualização em segundo plano não fazia nada, e ninguém sabia por quê. Agora ele espera a atualização terminar e abre.
+
 ## 2.4.9
 - Consertado o aviso falso de "Memória vazando": o Jarvis somava a memória da janela do chat e dos programas que ele abre (Spotify, navegador, jogo) como se fosse dele.
 - Os avisos de RAM e de processador alto também pararam de contar esses programas.

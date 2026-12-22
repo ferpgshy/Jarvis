@@ -1804,17 +1804,24 @@ static class Programa
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { N.Log("ERRO fatal: " + e.ExceptionObject); System.Threading.Thread.Sleep(2500); };  // dá tempo de mandar
         if (args.Contains("/rapido")) { try { Rapido.Abre(); } catch (Exception e) { N.Log("chat rápido: " + e); } return; }  // a janelinha do chat: outro processo, não disputa com o launcher aberto
         if (args.Contains("/chat")) { int s = 3; try { s = JanelaChat.Abre(); } catch (Exception e) { N.Log("janela do chat: " + e); } Environment.ExitCode = s; return; }  // a janela do chat: outro processo também. 3 = não deu, o Jarvis abre pelo Edge
-        bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);
         bool soPrint = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_PRINT") == "1";  // teste de tela (área de trabalho escondida): não mexe no launcher aberto
+        bool criado; var unico = new Mutex(true, Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_UNICO") ?? (soPrint ? "Local\\JarvisLauncherPrint" + Process.GetCurrentProcess().Id : "Local\\JarvisLauncher"), out criado);  // o teste de tela não ocupa o lugar do launcher de verdade
         if (!criado && args.Contains("/reaberto"))  // reiniciando depois de atualizar: espera a janela antiga fechar e assume o lugar dela
         {
             try { criado = unico.WaitOne(20000); } catch (AbandonedMutexException) { criado = true; }
         }
         if (!criado && !soPrint && !args.Contains("/atualizar") && !args.Contains("/silencioso"))  // só um launcher por vez: traz pra frente o que já está aberto
         {
-            var eu = Process.GetCurrentProcess();
-            foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero && !N.EhChat(p)) { ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
-            return;
+            // sem janela pra mostrar, quem ocupa é uma atualização em segundo plano: espera ela acabar e segue. Antes desistia calado: a pessoa clicava e não acontecia nada
+            var eu = Process.GetCurrentProcess(); var ate = DateTime.UtcNow.AddMinutes(5); bool avisou = false;
+            while (!criado)
+            {
+                bool achou = false;
+                foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero && !N.EhChat(p)) { achou = true; ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
+                if (achou || DateTime.UtcNow > ate) return;
+                if (!avisou) { avisou = true; N.Log("esperando a atualização em segundo plano terminar pra abrir"); }
+                try { criado = unico.WaitOne(300); } catch (AbandonedMutexException) { criado = true; }
+            }
         }
         N.Log("launcher " + VERSAO + " aberto com: " + string.Join(" ", args) + " | em " + Application.ExecutablePath);
 
