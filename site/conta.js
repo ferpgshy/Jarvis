@@ -1,7 +1,7 @@
 /* Telas da conta: /entrar e /conta. Quem decide tudo é o servidor (api/conta); aqui só mostra e pergunta. */
 (()=>{
 const $=i=>document.getElementById(i),API='/api/conta/';
-const MSG={cancelou:'Você cancelou no meio. Sem problema, é só tentar de novo.',expirou:'Demorou um pouco e a tentativa venceu. Tenta de novo.',muitas:'Foram tentativas demais. Espera uma hora e tenta de novo.',desligado:'Esse jeito de entrar não está funcionando agora.',email:'Esse e-mail tá incompleto. Confere e tenta de novo.',envio:'Não deu pra mandar o e-mail agora. Tenta daqui a pouco.',codigo:'Código errado. Confere os 6 números.',nome:'Escreve um nome.',falhou:'Não deu agora. Tenta de novo daqui a pouco.'};
+const MSG={cancelou:'Você cancelou no meio. Sem problema, é só tentar de novo.',expirou:'Demorou um pouco e a tentativa venceu. Tenta de novo.',muitas:'Foram tentativas demais. Espera uma hora e tenta de novo.',desligado:'Esse jeito de entrar não está funcionando agora.',email:'Esse e-mail tá incompleto. Confere e tenta de novo.',envio:'Não deu pra mandar o e-mail agora. Tenta daqui a pouco.',codigo:'Código errado. Confere os 6 números.',nome:'Escreve um nome.','codigo-pc':'Esse código não vale. Confere no launcher: são 6 letras e números, e ele vence em 10 minutos.','muitos-pcs':'Já são 10 PCs ligados. Desligue um pra ligar outro.',falhou:'Não deu agora. Tenta de novo daqui a pouco.'};
 /* só um aviso neste navegador, pra barra das outras páginas dizer "Minha conta"; quem confere de verdade é o servidor */
 const lembra=v=>{try{v?localStorage.setItem('jarvis-conta','1'):localStorage.removeItem('jarvis-conta')}catch{}};
 const diz=e=>MSG[Object.hasOwn(MSG,e)?e:'falhou'];
@@ -25,9 +25,16 @@ if($('passo-inicio')){
 
 if($('conta')){
  const NOME={discord:'Discord',google:'Google',email:'e-mail'},mostra=u=>{$('ola').textContent=u.nome;$('nome').value=u.nome;
-  $('resumo').textContent=[u.email,'entra com '+u.meios.map(m=>NOME[m]).join(' e '),'desde '+new Date(u.criada).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');$('abrindo').hidden=true;$('cara').hidden=$('tudo').hidden=false};
+  $('resumo').textContent=[u.email,'entra com '+u.meios.map(m=>NOME[m]).join(' e '),'desde '+new Date(u.criada).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ');$('abrindo').hidden=true;$('cara').hidden=$('tudo').hidden=false;if(location.hash==='#pc'){$('pc').scrollIntoView();$('cod-pc').focus({preventScroll:true})}};
  pede('eu').then(mostra).catch(e=>{if(e.status===401)location.replace('/entrar/');else $('abrindo').textContent=diz(e.erro)});
  $('f-nome').onsubmit=e=>{e.preventDefault();com(e.target.querySelector('button'),$('v-nome'),async()=>{mostra(await pede('nome',{nome:$('nome').value}));$('v-nome').className='volta ok';$('v-nome').textContent='Salvo.'})};
+ /* os PCs ligados: a pessoa digita o código do launcher, vê de que PC ele é e só então confirma */
+ const pcs=l=>{$('sem-pc').hidden=l.length>0;$('pcs').replaceChildren(...l.map(p=>{const d=document.createElement('div'),x=document.createElement('div'),n=document.createElement('b'),q=document.createElement('span'),b=document.createElement('button');d.className='item';n.textContent=p.nome;q.textContent='Ligado desde '+new Date(p.desde).toLocaleDateString('pt-BR');
+  b.type='button';b.className='bt quieto';b.textContent='Desligar';b.setAttribute('aria-label','Desligar '+p.nome);b.onclick=()=>com(b,$('v-pc'),async()=>{pcs(await pede('pc-tira',{id:p.id}));$('v-pc').className='volta ok';$('v-pc').textContent='Desligado. O Jarvis desse PC continua funcionando, só sem a conta.'});x.append(n,q);d.append(x,b);return d}))};
+ const lePcs=()=>pede('pcs').then(pcs).catch(()=>{});lePcs();const pergunta=v=>{$('certeza-pc').hidden=!v;$('novo-pc').hidden=v};let cod='';
+ $('f-pc').onsubmit=e=>{e.preventDefault();cod=$('cod-pc').value;com(e.target.querySelector('button'),$('v-pc'),async()=>{$('nome-pc').textContent=(await pede('pc-ver',{codigo:cod})).pc;pergunta(true);$('pc-sim').focus()})};
+ $('pc-nao').onclick=()=>{pergunta(false);$('cod-pc').value='';$('cod-pc').focus()};
+ $('pc-sim').onclick=e=>com(e.target,$('v-pc'),async()=>{try{pcs(await pede('pc-ligar',{codigo:cod}))}finally{pergunta(false)}$('cod-pc').value='';$('v-pc').className='volta ok';$('v-pc').textContent='Pronto, PC ligado. O launcher percebe sozinho em alguns segundos.'});
  const sai=(b,acao,corpo={})=>com(b,$('v-dados'),async()=>{await pede(acao,corpo);lembra(false);location.replace(acao==='sair'?'/':'/entrar/')});
  $('sair').onclick=e=>sai(e.target,'sair');$('sair-tudo').onclick=e=>sai(e.target,'sair-tudo');
  const abre=v=>{$('certeza').hidden=!v;$('apagar').setAttribute('aria-expanded',v)};

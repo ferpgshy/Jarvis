@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.4.3
+- Launcher: tela Conta. Liga este PC à sua conta do site com um código de 6 letras e números, sem digitar senha no launcher. É opcional: o Jarvis funciona igual sem ela.
+- Site: em Minha conta, a lista dos seus PCs. Antes de ligar, ele mostra o nome do PC pra você confirmar, e dá pra desligar qualquer um de lá.
+- O que o PC guarda da conta fica cifrado pelo Windows e só serve pra mostrar o seu nome e desligar esse PC. "Sair de tudo" e "Apagar a conta" desligam os PCs também.
+
 ## 2.4.2
 - Cada escolha do launcher agora mostra o que você ganha e o que perde com ela: todos os liga/desliga e também tema, tamanho da ilha, IA, processamento e jeito de mutar.
 - IA pronta quando sobra RAM (novo liga/desliga, vem ligado): no processador, a IA fica 15 minutos na memória depois da última pergunta, e a próxima não espera carregar. Segura uns 3,5 GB, só com 8 GB livres ou mais, e sai sozinha se a RAM apertar. Desligado, sai em 2 minutos, como antes.

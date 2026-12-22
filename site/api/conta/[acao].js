@@ -10,6 +10,7 @@ const { upstash, passou, deQuem } = require("../_banco.js");
 
 const SITE = "https://ei-jarvis.vercel.app";
 const DIAS = 30, SESSAO = DIAS * 86400, IDA = 600, CODIGO = 600, TENTATIVAS = 5;
+const PC_ESPERA = 600, PC_VALE = 365 * 86400, PCS = 10, LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";  // sem I, L, O, 0 e 1: não confunde ao copiar da tela
 const C_SESSAO = "__Host-jv", C_IDA = "__Host-jv-ida";
 const MEIOS = {
   discord: {
@@ -88,6 +89,27 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
     await db("DEL", `c:us:${id}`, ...l.map((s) => `c:s:${s}`));
   }
 
+  // ---- PC ligado: o launcher mostra um código curto, a pessoa digita na conta dela e confirma. O launcher guarda só um segredo que não abre a conta:
+  // com ele dá pra ver o nome e o e-mail e desligar o próprio PC, mais nada. No banco fica embaralhado.
+  const leCodigo = (t) => { const c = String(t == null ? "" : t).toUpperCase().replace(/[^A-Z0-9]/g, ""); return c.length === 6 && [...c].every((x) => LETRAS.includes(x)) ? c : ""; };
+  const lePC = async (s) => { const t = s && await db("GET", `c:pc:${s}`); return t ? JSON.parse(t) : null; };
+  async function pcsDe(id) {
+    const l = [];
+    for (const s of (await db("SMEMBERS", `c:up:${id}`)) || []) { const p = await lePC(s); if (p && p.u === id) l.push({ ...p, s }); else await db("SREM", `c:up:${id}`, s); }
+    return l.sort((a, b) => (a.desde < b.desde ? -1 : 1));
+  }
+  const mostraPC = (p) => ({ id: p.id, nome: p.nome, desde: p.desde });
+  async function tiraPC(id, s) { await db("DEL", `c:pc:${s}`); await db("SREM", `c:up:${id}`, s); }
+  async function tiraPCs(id) { const l = (await db("SMEMBERS", `c:up:${id}`)) || []; await db("DEL", `c:up:${id}`, ...l.map((s) => `c:pc:${s}`)); }
+  async function esperando(req, u, texto) {  // o PC que mostrou este código e ainda não foi ligado
+    await limite(`pc:${u.id}`, 20, 3600); await limite(`pcip:${ip(req)}`, 40, 3600);
+    const c = leCodigo(texto); if (!c) throw new Recusa(400, "codigo-pc");
+    const k = `c:p:${selo("pc", c)}`, s = await db("GET", k), p = await lePC(s);
+    if (!p || p.u) throw new Recusa(400, "codigo-pc");
+    return { k, s, p };
+  }
+  function segredoPC(req) { const m = /^Bearer ([\w-]{43})$/.exec(String(req.headers.authorization || "")); if (!m) throw new Recusa(401, "entre"); return sha(m[1]); }
+
   // ---- o que dá pra pedir
   const vai = (res, url, cookies) => { if (cookies) res.setHeader("Set-Cookie", cookies); res.setHeader("Location", url); res.status(302).end(); };
   const GET = {
@@ -106,11 +128,12 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
     },
 
     async eu(req, res) { res.status(200).json(publico((await dentro(req)).u)); },
+    async pcs(req, res) { res.status(200).json((await pcsDe((await dentro(req)).u.id)).map(mostraPC)); },
 
     async dados(req, res) {
       const { u } = await dentro(req), l = (await db("SMEMBERS", `c:us:${u.id}`)) || [];
       res.setHeader("Content-Disposition", 'attachment; filename="minha-conta-jarvis.json"');
-      res.status(200).json({ ...publico(u), codigo_da_conta: u.id, navegadores_que_entraram_nos_ultimos_30_dias: l.length });
+      res.status(200).json({ ...publico(u), codigo_da_conta: u.id, pcs_ligados: (await pcsDe(u.id)).map(mostraPC), navegadores_que_entraram_nos_ultimos_30_dias: l.length });
     },
   };
 
@@ -174,30 +197,66 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
       if (!await db("SET", `c:u:${u.id}`, JSON.stringify(u), "XX")) throw new Recusa(401, "entre");  // apagada em outra aba nesse instante: não volta
       res.status(200).json(publico(u));
     },
+    async "pc-ver"(req, res, c) { const { u } = await dentro(req); res.status(200).json({ pc: (await esperando(req, u, c.codigo)).p.nome }); },
+    async "pc-ligar"(req, res, c) {
+      const { u } = await dentro(req), { k, s, p } = await esperando(req, u, c.codigo);
+      if ((await pcsDe(u.id)).length >= PCS) throw new Recusa(409, "muitos-pcs");
+      if (!await db("DEL", k)) throw new Recusa(400, "codigo-pc");  // dois cliques, ou duas pessoas com o mesmo código: só uma liga
+      if (!await db("SET", `c:pc:${s}`, JSON.stringify({ u: u.id, id: solto(9), nome: p.nome, desde: new Date().toISOString() }), "EX", PC_VALE, "XX")) throw new Recusa(400, "codigo-pc");
+      await db("SADD", `c:up:${u.id}`, s);
+      res.status(200).json((await pcsDe(u.id)).map(mostraPC));
+    },
+    async "pc-tira"(req, res, c) {
+      const { u } = await dentro(req), l = await pcsDe(u.id), p = l.find((x) => x.id === c.id); if (p) await tiraPC(u.id, p.s);
+      res.status(200).json(l.filter((x) => x !== p).map(mostraPC));
+    },
     async sair(req, res) {
       try { const { u, s } = await dentro(req); await db("DEL", `c:s:${s}`); await db("SREM", `c:us:${u.id}`, s); } catch (e) { if (!(e instanceof Recusa)) throw e; }
       res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
     },
     async "sair-tudo"(req, res) {
-      const { u } = await dentro(req); await fechaTudo(u.id);
+      const { u } = await dentro(req); await fechaTudo(u.id); await tiraPCs(u.id);
       res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
     },
     async apagar(req, res, c) {
       const { u } = await dentro(req); if (c.certeza !== "apagar") throw new Recusa(400, "certeza");
-      await fechaTudo(u.id);
+      await fechaTudo(u.id); await tiraPCs(u.id);
       await db("DEL", `c:u:${u.id}`, ...u.meios.map((m) => m.chave), ...(u.email ? [`c:e:${sha(u.email)}`] : []));
       res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
     },
   };
 
+  // só pro launcher: navegador sempre diz de que site veio num POST, e aqui isso é recusado
+  const LAUNCHER = {
+    async "pc-novo"(req, res, c) {
+      await limite(`pcn:${ip(req)}`, 20, 3600);
+      const nome = limpaNome(c.nome) || "PC", t = solto(), s = sha(t);
+      for (let i = 0; i < 5; i++) {
+        const cod = Array.from({ length: 6 }, () => LETRAS[randomInt(0, LETRAS.length)]).join("");
+        if (!await db("SET", `c:p:${selo("pc", cod)}`, s, "EX", PC_ESPERA, "NX")) continue;
+        await db("SET", `c:pc:${s}`, JSON.stringify({ nome }), "EX", PC_ESPERA);
+        return res.status(200).json({ codigo: cod, segredo: t, vale: PC_ESPERA });
+      }
+      throw new Recusa(502, "falhou");
+    },
+    async "pc-estado"(req, res) {
+      const s = segredoPC(req), p = await lePC(s); if (!p) throw new Recusa(401, "entre");
+      if (!p.u) return res.status(200).json({ estado: "espera" });
+      const u = await leConta(p.u); if (!u) { await tiraPC(p.u, s); throw new Recusa(401, "entre"); }
+      await db("EXPIRE", `c:pc:${s}`, PC_VALE);
+      res.status(200).json({ estado: "ligado", ...publico(u), pc: p.nome, desde: p.desde });
+    },
+    async "pc-desliga"(req, res) { const s = segredoPC(req), p = await lePC(s); if (p) await tiraPC(p.u || "", s); res.status(200).json({ ok: 1 }); },
+  };
+
   return async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store"); res.setHeader("Referrer-Policy", "no-referrer");
-    const acao = String((req.query || {}).acao || ""), mapa = req.method === "POST" ? POST : req.method === "GET" ? GET : {};
+    const acao = String((req.query || {}).acao || ""), launcher = req.method === "POST" && Object.hasOwn(LAUNCHER, acao), mapa = launcher ? LAUNCHER : req.method === "POST" ? POST : req.method === "GET" ? GET : {};
     try {
       if (!Object.hasOwn(mapa, acao)) throw new Recusa(404, "nada");
       if (!db && acao !== "meios" && acao !== "ir") throw new Recusa(503, "desligado");
       if (req.method === "GET") return await mapa[acao](req, res);
-      if (req.headers.origin !== site) throw new Recusa(403, "origem");  // outro site não mexe na conta de quem está dentro
+      if (launcher ? req.headers.origin : req.headers.origin !== site) throw new Recusa(403, "origem");  // outro site não mexe na conta de quem está dentro
       if (!/^application\/json\b/i.test(String(req.headers["content-type"] || ""))) throw new Recusa(415, "formato");
       let c = req.body; if (typeof c === "string") { try { c = JSON.parse(c); } catch { c = null; } }
       if (!c || typeof c !== "object" || JSON.stringify(c).length > 2000) throw new Recusa(400, "formato");

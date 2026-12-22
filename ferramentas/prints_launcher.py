@@ -21,9 +21,9 @@ def main():
     for a in ("medal", "nvidia", "amd", "xbox", "steam"): Image.open(SITE / "ilha" / f"clipe-{a}.webp").convert("RGBA").save(raiz / "dados" / "icones_clipe" / f"{a}.png")
     (raiz / "dados" / "config.json").write_text(json.dumps({"voz_na_placa": False, "processamento": "misto", "nome_usuario": "Ana", "cerebro": "local", "discord_client_id": "123456789012345678", "spotify_client_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90", "clipe_app": "medal", "cidade": "Curitiba", "cidade_ponto": "-25.43,-49.27"}), "utf-8")
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(RAIZ / "ferramentas" / "prints_launcher.ps1"), "-Raiz", str(raiz), "-Saida", str(out), "-Versao", v, "-Projeto", str(RAIZ)], check=True, capture_output=True)
-    falta = [p for p in ("inicio", "conexoes", "discord", "clipes", "config", "spotify", "ar") if not (out / f"{p}.png").exists()]
+    falta = [p for p in ("inicio", "conexoes", "discord", "clipes", "config", "spotify", "ar", "conta") if not (out / f"{p}.png").exists()]
     if falta: sys.exit("faltou print de: " + ", ".join(falta))
-    for p, n in (("inicio", "launcher"), ("conexoes", "launcher-conexoes"), ("discord", "launcher-discord"), ("clipes", "launcher-clipes"), ("config", "launcher-config")): Image.open(out / f"{p}.png").convert("RGB").save(SITE / f"{n}.webp", quality=90, method=6)
+    for p, n in (("inicio", "launcher"), ("conexoes", "launcher-conexoes"), ("discord", "launcher-discord"), ("clipes", "launcher-clipes"), ("conta", "launcher-conta"), ("config", "launcher-config")): Image.open(out / f"{p}.png").convert("RGB").save(SITE / f"{n}.webp", quality=90, method=6)
     marca(out / "discord.png", "discord/6", (216, 40, 1160, 640), [(1, (241, 481, 963, 526), (600, 585)), (2, (962, 478, 1134, 530), (1060, 585))])
     marca(out / "spotify.png", "spotify/6", (216, 60, 1160, 560), [(1, (241, 253, 1135, 296), (690, 350)), (2, (241, 427, 1135, 493), (950, 382))])
     marca(out / "ar.png", "lg/5", (216, 40, 1160, 560), [(1, (241, 281, 1135, 321), (690, 375)), (2, (241, 431, 1135, 493), (950, 375))])

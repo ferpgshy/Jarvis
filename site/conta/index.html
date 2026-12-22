@@ -19,10 +19,19 @@
       <p class="volta" id="v-nome" role="status"></p>
     </section>
 
+    <section id="pc"><h2>Seus PCs</h2>
+      <p id="sem-pc">Nenhum PC ligado ainda. No launcher, abra Conta e clique em Ligar a uma conta: aparece um código pra digitar aqui.</p>
+      <div id="pcs"></div>
+      <div class="item" id="novo-pc"><div><b>Ligar um PC</b><span>O código que aparece no launcher, em Conta.</span></div>
+        <form id="f-pc" novalidate><input class="campo cod" id="cod-pc" aria-label="Código do launcher" placeholder="ABC 234" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="bt quieto" type="submit">Continuar</button></form></div>
+      <div class="certeza calma" id="certeza-pc" hidden><p><b>Ligar o PC <span id="nome-pc"></span>?</b> Só confirme se esse código está na tela do seu computador. Quem ligar um PC vê o nome e o e-mail da sua conta.</p><div class="linha"><button type="button" class="bt" id="pc-sim">É o meu, ligar</button><button type="button" class="bt quieto" id="pc-nao">Não é meu</button></div></div>
+      <p class="volta" id="v-pc" role="status"></p>
+    </section>
+
     <section><h2>Seus dados</h2>
-      <p>A conta guarda o seu nome, o seu e-mail, por onde você entrou e quando ela foi criada. Mais nada.</p>
+      <p>A conta guarda o seu nome, o seu e-mail, por onde você entrou, quando ela foi criada e os PCs ligados. Mais nada.</p>
       <div class="item"><div><b>Baixar tudo</b><span>Um arquivo com o que a conta tem sobre você.</span></div><a class="bt quieto" href="/api/conta/dados" download>Baixar meus dados</a></div>
-      <div class="item"><div><b>Sair de todo lugar</b><span>Fecha a conta em todos os navegadores em que você entrou.</span></div><button type="button" class="bt quieto" id="sair-tudo">Sair de tudo</button></div>
+      <div class="item"><div><b>Sair de todo lugar</b><span>Fecha a conta em todos os navegadores e desliga todos os PCs.</span></div><button type="button" class="bt quieto" id="sair-tudo">Sair de tudo</button></div>
       <div class="item"><div><b>Apagar a conta</b><span>Some da internet na hora. O Jarvis do seu PC fica como está.</span></div><button type="button" class="bt perigo" id="apagar" aria-expanded="false" aria-controls="certeza">Apagar minha conta</button></div>
       <div class="certeza" id="certeza" hidden><p><b>Apagar mesmo?</b> Não dá pra desfazer. Se quiser, baixe os seus dados antes.</p><div class="linha"><button type="button" class="bt perigo" id="apagar-sim">Apagar de vez</button><button type="button" class="bt quieto" id="apagar-nao">Deixa pra lá</button></div></div>
       <p class="volta" id="v-dados" role="alert"></p>

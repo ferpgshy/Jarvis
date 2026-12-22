@@ -442,7 +442,7 @@ partial class Janela : Form
         Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
         ClientSize = new Size(S(1160), S(800)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaMudo(); MontaRelato(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaDesinstalar();
+        MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaMudo(); MontaRelato(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaConta(); MontaDesinstalar();
         Mostra(pPrincipal);
         Shown += (s, e) => Inicia();
     }
@@ -511,12 +511,12 @@ partial class Janela : Form
 
     void Mostra(Panel p)
     {
-        if (pPrincipal != null && pPrincipal.Name.Length == 0) foreach (var par in new Dictionary<string, Panel> { { "Início", pPrincipal }, { "Calibrar", pCalibrar }, { "Spotify", pSpotify }, { "Discord", pDiscord }, { "IA local", pIA }, { "Configurações", pConfig }, { "Ar", pAr }, { "Atalhos", pAtalhos }, { "Mutar a call", pMudo }, { "Contar um problema", pRelato }, { "Conexões", pConexoes }, { "Núcleo", pNucleo }, { "Clipes", pClipes }, { "Jogos", pJogos }, { "Desempenho", pDes } }) if (par.Value != null) par.Value.Name = par.Key;
-        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes }) if (x != null) x.Visible = x == p;
+        if (pPrincipal != null && pPrincipal.Name.Length == 0) foreach (var par in new Dictionary<string, Panel> { { "Início", pPrincipal }, { "Calibrar", pCalibrar }, { "Spotify", pSpotify }, { "Discord", pDiscord }, { "IA local", pIA }, { "Configurações", pConfig }, { "Ar", pAr }, { "Atalhos", pAtalhos }, { "Mutar a call", pMudo }, { "Contar um problema", pRelato }, { "Conexões", pConexoes }, { "Núcleo", pNucleo }, { "Clipes", pClipes }, { "Jogos", pJogos }, { "Desempenho", pDes }, { "Conta", pConta } }) if (par.Value != null) par.Value.Name = par.Key;
+        foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes, pConta }) if (x != null) x.Visible = x == p;
         if (navInicio == null) return;
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo || p == pRelato; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
-        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pMudo || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes;
-        foreach (var n in new[] { navInicio, navIA, navCon, navClipes, navJogos, navDes, navCfg }) n.Invalidate();
+        navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pMudo || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes; navConta.Selecionado = p == pConta;
+        foreach (var n in new[] { navInicio, navIA, navCon, navClipes, navJogos, navDes, navConta, navCfg }) n.Invalidate();
         if (p == pPrincipal && !ocupado && N.Instalado()) { AtualizaChecklist(); AtualizaHero(); }  // voltou pro Início: a lista mostra o que acabou de ser feito (antes só reabrindo o launcher)
     }
 
@@ -538,7 +538,8 @@ partial class Janela : Form
         navClipes = nav("Clipes", "\uE714", 3, () => AbreClipes());
         navJogos = nav("Jogos", "\uE7FC", 4, () => AbreJogos());
         navDes = nav("Desempenho", "\uE9D9", 5, () => AbreDesempenho());
-        navCfg = nav("Configurações", "", 6, () => AbreConfig());
+        navConta = nav("Conta", "\uE77B", 6, () => AbreConta());
+        navCfg = nav("Configurações", "", 7, () => AbreConfig());
         cVersao = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(cVersao); var ver = cVersao;
         lVerDica = Rotulo(ver, "", 8.5f, false, Cor.Sub, S(14), S(49), S(168), S(18));
         lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
@@ -553,7 +554,7 @@ partial class Janela : Form
             while (!IsDisposed)
             {
                 var ok = new ManualResetEvent(false); var cro = Stopwatch.StartNew();
-                try { BeginInvoke((Action)(() => { try { telaAgora = new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pConexoes, pNucleo, pClipes, pJogos, pDes }.Where(x => x != null && x.Visible).Select(x => x.Name).FirstOrDefault() ?? "?"; ok.Set(); } catch { } })); } catch { return; }
+                try { BeginInvoke((Action)(() => { try { telaAgora = new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pConexoes, pNucleo, pClipes, pJogos, pDes, pConta }.Where(x => x != null && x.Visible).Select(x => x.Name).FirstOrDefault() ?? "?"; ok.Set(); } catch { } })); } catch { return; }
                 if (!ok.WaitOne(6000)) { N.Log("a janela parou de responder em: " + telaAgora); N.Sinal("Launcher travou", telaAgora, "travou", "a janela ficou sem responder", new Dictionary<string, object> { { "Parado há mais de", "6 s" }, { "Fazendo", ocupado ? "instalando ou atualizando" : "parado" } }); ok.WaitOne(120000); }
                 Thread.Sleep(3000);
             }
@@ -774,7 +775,7 @@ partial class Janela : Form
 
     void Extras(bool instalado)
     {
-        foreach (var n in new[] { navIA, navCon, navJogos, navDes, navCfg }) n.Enabled = instalado && !ocupado;
+        foreach (var n in new[] { navIA, navCon, navJogos, navDes, navConta, navCfg }) n.Enabled = instalado && !ocupado;
         bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = cNome.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
         novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Width = lista ? S(434) : pPrincipal.Width; cFala.Visible = lista; novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();
@@ -870,6 +871,7 @@ partial class Janela : Form
         else if (args.Contains("/ia") && N.Instalado()) AbreIA();
         else if (args.Contains("/config") && N.Instalado()) AbreConfig();
         else if (args.Contains("/jogos") && N.Instalado()) AbreJogos();
+        else if (args.Contains("/conta") && N.Instalado()) AbreConta();
         else if (args.Contains("/clipes") && N.Instalado()) AbreClipes();
         else if (args.Contains("/desempenho") && N.Instalado()) AbreDesempenho();
         else if (args.Contains("/discord") && N.Instalado()) AbreDiscord();
