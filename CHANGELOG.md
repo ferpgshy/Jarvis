@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 2.4.6
+- Copiloto: "no Bloco de notas, troca o texto por: ..." agora sai direto, em cerca de 1 segundo depois que você deixa. Antes ele podia se perder nos menus e não escrever nada.
+- Copiloto: "escreve" soma no que já está lá, e só "troca" ou "apaga" tira o que tinha. Nos dois casos ele mostra o texto antes.
+- Copiloto: texto com mais de uma linha era escrito e ele dizia que não. Corrigido. E quando os passos acabam antes do fim, ele avisa que não terminou.
+- Chat: pergunta com várias partes não sai mais pela metade calada. A parte que faltou ganha outra tentativa, e se não achar, ele diz qual ficou sem fonte.
+- Agente Pesquisador: mais rápido, e lê primeiro a página do assunto certo.
+- Chat: a hora aparece escrita direito, "São 17h06".
+
 ## 2.4.5
 - Chat: conversa por escrito com a IA do seu PC, com conversas, projetos, arquivos e memória. Fale "abre o chat", use o ícone perto do relógio, o botão Chat do launcher ou Ctrl+Alt+J pra janelinha rápida.
 - Regra de fábrica no chat: pergunta de fato ele pesquisa, confere frase por frase e mostra a fonte. O que não está na fonte ele corta, e quando não acha, diz que não achou.

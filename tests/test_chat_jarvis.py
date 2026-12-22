@@ -18,6 +18,9 @@ OUTROS = ("abre o chat do Discord|abre o ChatGPT|abre o chat gpt|abre o chat da 
 def _cmd(f): r = interpretar(f, None); return r[0][1].get("cmd") if r and r[0][0] == "chat" else None
 
 class Falas(unittest.TestCase):
+    def test_hora_escrita(self):
+        with mock.patch.object(cj, "datetime") as d:
+            for h, m, s in ((17, 6, "São 17h06."), (1, 0, "É 1h00."), (0, 5, "São 0h05.")): d.datetime.now.return_value = mock.Mock(hour=h, minute=m); self.assertEqual(cj.executa("hora", {})["texto"], s)
     def test_dezenas_de_jeitos(self):
         for cmd, fs in (("abrir", ABRIR), ("rapido", RAPIDO), ("memoria", MEMORIA), ("fechar", FECHAR)):
             for f in fs:

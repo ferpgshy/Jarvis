@@ -4,11 +4,12 @@ from unittest import mock
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
 import acoes, caixa, chat, copiloto as pc
 
+_POE = pc.poe_valor  # o de verdade, antes de os testes trocarem
 class El:
     def __init__(s, nome, senha=False): s.CurrentName, s.CurrentIsOffscreen, s.CurrentIsPassword = nome, False, senha
 class Copiloto(unittest.TestCase):
     def setUp(self):
-        self.jan = [(1, "Bloco da Ana", "notepad.exe"), (2, "Chat do Jarvis", "msedge.exe"), (3, "PowerShell", "WindowsTerminal.exe"), (4, "Executar", "explorer.exe"), (5, "Cofre", "KeePassXC.exe"), (6, "Arena", "arena.exe"), (7, "Música", "Spotify.exe")]
+        self.jan = [(1, "Bloco da Ana", "notepad.exe"), (2, "Chat do Jarvis", "msedge.exe"), (3, "PowerShell", "WindowsTerminal.exe"), (4, "Executar", "explorer.exe"), (5, "Cofre", "KeePassXC.exe"), (6, "Arena", "arena.exe"), (7, "Música", "Spotify.exe"), (8, "PopupHost", "notepad.exe")]
         self.its = [("botao", "Somar", ""), ("botao", "Excluir tudo", ""), ("campo", "Recado", ""), ("protegido", "Senha", ""), ("campo", "Nota", "texto antigo")]; self.cliques, self.escritos, self.teclas, self.perg = [], [], [], []; self.resp = "sim"; self.jogo = False; self.aceita = True; self.frente = 1; self.esc = False
         u = mock.Mock(); u.IsIconic.return_value = 0; u.GetForegroundWindow.side_effect = lambda: self.frente; u.GetAsyncKeyState.side_effect = lambda k: 0x8000 if self.esc else 0
         foco = mock.Mock(); foco.GetFocusedElement.return_value = El("x"); self.foco = foco
@@ -26,13 +27,35 @@ class Copiloto(unittest.TestCase):
 
     def test_so_aparece_o_que_pode(self):
         r = self.usa("pc_janelas")[1]; self.assertIn("Bloco da Ana", r); self.assertIn("Música", r)
-        for x in ("Chat do Jarvis", "PowerShell", "Executar", "Cofre", "Arena"): self.assertNotIn(x, r)
+        for x in ("Chat do Jarvis", "PowerShell", "Executar", "Cofre", "Arena", "PopupHost"): self.assertNotIn(x, r)
         for p in ("cmd.exe", "pwsh.exe", "python.exe", "regedit.exe", "Taskmgr.exe", "SecHealthUI.exe", "consent.exe", "1Password.exe", "Bitwarden.exe", "chrome.exe", "brave.exe", "Jarvis-Launcher.exe", "JarvisVoz.exe", "Code.exe", "Cursor.exe", "DuckDuckGo.exe", "browser.exe", "comet.exe", "thorium.exe", "terminal64.exe", "AnyDesk.exe", "mstsc.exe", "BancoXyz.exe"): self.assertTrue(pc.proibida("x", p), p)
         for p in ("notepad.exe", "WINWORD.EXE", "EXCEL.EXE", "Discord.exe", "Spotify.exe", "explorer.exe", "CalculatorApp.exe", "steam.exe", "Photoshop.exe", "obs64.exe", "Notion.exe"): self.assertFalse(pc.proibida("x", p), p)
     def test_clicar_pergunta(self):
         self.assertFalse(self.usa("pc_clicar", numero=1)[0]); self.entra(); self.assertEqual(len(self.perg), 1); self.assertTrue(self.usa("pc_clicar", numero=1)[0]); self.assertEqual(self.cliques, ["Somar"]); self.assertFalse(self.perg[-1]["libera"])  # botão pergunta toda vez, com qualquer nome
-        self.assertFalse(self.usa("pc_clicar", numero=1)[0])  # mudou: tem que olhar de novo
+        self.its[0] = ("botao", "Outro", ""); self.els["Somar"].CurrentName = "Outro"; self.assertFalse(self.usa("pc_clicar", numero=1)[0]); self.assertEqual(self.cliques, ["Somar"])  # mudou depois da última olhada: tem que olhar de novo
         self.usa("pc_olhar"); self.resp = "nao"; self.assertEqual(self.usa("pc_clicar", numero=2)[2], "recusado"); self.assertEqual(self.cliques, ["Somar"])
+    def test_ja_mostra_como_ficou(self):
+        """Escolher, clicar e escrever já devolvem a janela: sem isso os passos acabavam antes da tarefa."""
+        self.usa("pc_janelas"); r = self.usa("pc_usar_janela", numero=1)[1]; self.assertIn("PRA ESCREVER, com pc_escrever:\n3. campo: Recado", r); self.assertLess(r.index("Recado"), r.index("Somar")); self.assertIn("PRA CLICAR, com pc_clicar:\n1. botao: Somar", r); self.assertNotIn("Senha", r)
+        for nome, a in (("pc_clicar", {"numero": 1}), ("pc_escrever", {"numero": 3, "texto": "oi"})): self.its.append(("botao", "Novo " + nome, "")); ok, r, _ = self.usa(nome, **a); self.assertTrue(ok); self.assertIn("Como ficou:", r); self.assertIn("Novo " + nome, r)
+    def test_clicar_em_campo_ensina_a_escrever(self):
+        self.entra(); n = len(self.perg); ok, r, _ = self.usa("pc_clicar", numero=3); self.assertFalse(ok); self.assertIn("pc_escrever com numero 3", r); self.assertEqual(len(self.perg), n)  # nem pergunta: não ia dar em nada
+    def test_jeitos_de_pedir_pra_escrever(self):
+        soma = ("escreve no bloco de notas: {}", "no bloco de notas escreve: {}", "No Bloco de notas, escreva: {}", "digita no bloco de notas: {}", "digite isso no bloco de notas: {}", "coloca no bloco de notas: {}", "bota no bloco de notas: {}", "bote aí no bloco de notas: {}", "põe no bloco de notas: {}", "poe no bloco de notas: {}",
+                "ponha no bloco de notas: {}", "anota no bloco de notas: {}", "anote no bloco de notas aberto: {}", "adiciona no bloco de notas: {}", "adicione a linha no bloco de notas: {}", "acrescenta no bloco de notas: {}", "insere no bloco de notas: {}", "inclui no bloco de notas: {}", "Jarvis, escreve pra mim no bloco de notas: {}", "pode escrever no bloco de notas: {}?"[:-1],
+                "quero que você escreva no bloco de notas: {}", "tem como escrever no bloco de notas: {}", "escreve “{}” no bloco de notas", "escreve \"{}\" no bloco de notas", "no bloco de notas, digita “{}”", "coloca \"{}\" no bloco de notas pra mim", "cola no bloco de notas: {}", "preenche o bloco de notas com: {}", "escreve no bloco de notas:\n{}", "escreve no bloco de notas: “{}”", "vai lá no bloco de notas e escreve: {}")
+        troca = ("No Bloco de notas que está aberto, troca o texto por: {}", "troque o texto do bloco de notas por: {}", "substitui o texto do bloco de notas por: {}", "substitua tudo no bloco de notas por \"{}\"", "muda o texto do bloco de notas pra: {}", "mude o que está no bloco de notas para “{}”", "altera o texto do bloco de notas para: {}", "apaga tudo no bloco de notas e escreve: {}", "limpa o bloco de notas e escreve: {}", "escreve no bloco de notas no lugar do que tem lá: {}", "troca tudo do bloco de notas por “{}”")
+        for lista, t in ((soma, False), (troca, True)):
+            for f in lista: r = pc.quer_escrever(f.format("Oi, Ana: tudo bem?")); self.assertIsNotNone(r, f); self.assertEqual(r[1:], ("Oi, Ana: tudo bem?", t), f); self.assertIn("bloco de notas", r[0], f)
+        for f in ("clica em Novo no bloco de notas e escreve: oi", "abre o bloco de notas e escreve: oi", "escreve no bloco de notas: ", "escreve um poema no bloco de notas", "resume o bloco de notas", "o que está escrito no bloco de notas?", "escreve “a” e depois “b” no bloco de notas", "escreve “oi” no bloco de notas e salva", "corrige o texto do bloco de notas: tem erro", "copia do bloco de notas: a primeira linha", "Lista: arroz e feijão", "traduz pro inglês no bloco de notas: oi", "fecha o bloco de notas"): self.assertIsNone(pc.quer_escrever(f), f)
+    def test_janela_e_campo_pelo_nome(self):
+        self.usa("pc_janelas"); j = lambda t: pc.janela_do(t, self.ctx); self.assertEqual(j("escreve no bloco da ana"), 1); self.assertEqual(j("pausa a música"), 2); self.assertIsNone(j("faz isso pra mim")); self.assertIsNone(j("o bloco e a música")); self.assertIsNone(j("escreve no powershell"))
+        self.usa("pc_usar_janela", numero=1); c = lambda t: (pc.campo_do(t, self.ctx) or {}).get("nome"); self.assertEqual(c("escreve no recado"), "Recado"); self.assertEqual(c("na nota escreve"), "Nota"); self.assertIsNone(c("escreve no bloco"))  # dois campos e não disse qual: é com a IA
+    def test_quebra_de_linha_do_programa(self):
+        """O Bloco de notas devolve \\r: ele escrevia e falava que não tinha mexido."""
+        for volta, ok in (("um\rdois", True), ("um\r\ndois\r", True), ("um dois", False), ("um", False)):
+            p = mock.Mock(CurrentIsReadOnly=False, CurrentValue=volta)
+            with mock.patch.object(pc, "_padrao", lambda e, n, nome: p): self.assertEqual(_POE(None, "um\ndois"), ok, volta)
     def test_liberar_nao_vale_pro_perigoso(self):
         self.resp = "tarefa"; self.its[0] = ("aba", "Somar", ""); self.entra()
         for _ in range(3): self.usa("pc_clicar", numero=1); self.usa("pc_olhar")

@@ -235,6 +235,39 @@ def serve(pergunta, frase):
     return not sa(_curta(RESPONDE, f"PERGUNTA: {pergunta[:300]}\nRESPOSTA: {frase[:500]}", 4)).startswith("nao")
 
 
+_PARTE = re.compile(r"(?:\s*[,;?]\s*(?:e\s+)?|\s+e\s+)(?=(?:(?:em|de|por|com|pra|para) )?(?:quem|quando|qual|quais|quant[oa]s?|que|onde|como)\b)", re.I)
+def partes(pergunta):
+    """"Quem fundou Brasília, quando foi inaugurada e quem projetou a catedral?" -> as três perguntas que estão ali. Pergunta de uma coisa só: []"""
+    ps = [p.strip(" ,;.?!\n") for p in _PARTE.split(pergunta)]; ps = [p for p in ps if p]
+    return ps if 2 <= len(ps) <= 5 and len(pergunta) <= 400 else []
+RESPONDEU = "Leia o TEXTO e a PERGUNTA. Responda SIM se o TEXTO dá a resposta da PERGUNTA. Responda NAO se o TEXTO não traz essa informação. Responda só SIM ou NAO."  # medido com 15 casos: 15 certos; pedindo pra conferir "a PARTE da PERGUNTA INTEIRA", 11
+def faltou(pergunta, texto):
+    """As partes da pergunta que a resposta deixou de fora. Frase cortada na conferência some calada, e a pessoa ficava sem saber."""
+    limpo = re.sub(r"\s*\[\d+\]", "", texto); t = sa(limpo); fora = []
+    for p in partes(pergunta):
+        if re.search(r"\bquando\b|\bque (?:ano|dia|data|seculo)\b", sa(p)) and not re.search(r"\d|\bseculo\b", t): fora.append(p); continue
+        if sa(_curta(RESPONDEU, f'TEXTO: {limpo[:1500]}\nPERGUNTA: {p}? (ela veio dentro de: "{pergunta[:300]}")', 4)).startswith("nao"): fora.append(p)
+    return fora
+def completa(cru, juntos, livre, emite, r, lugar, busca=None):
+    """Cada parte que ficou sem resposta ganha uma tentativa só dela. Não deu: diz que não achou, em vez de pular."""
+    if not r["extra"].get("conferida"): return
+    sem = []
+    for p in faltou(cru, r["texto"]):
+        if PARAR.is_set(): return
+        emite({"t": "etapa", "x": "Vendo o que faltou"}); r2 = {"texto": "", "extra": {}}; alvo = fontes.raizes(p); js = sorted(juntos, key=lambda j: -len(fontes.raizes(j["titulo"] + " " + j["trecho"]) & alvo) - len(fontes.raizes(j["titulo"]) & alvo))
+        def tenta(js):
+            ms = [{"role": "system", "content": SIS_FATO + "\n\n" + fontes.para_ia(js)}, {"role": "user", "content": f"A pergunta inteira era: {cru[:300]}\nResponda agora só esta parte, em uma frase: {p}?"}]
+            return _com_fonte(p, ms, js, livre + " " + cru, "fato", "rapido", lambda d: None, lambda: None, r2, lugar, True, False)
+        ok = bool(js) and tenta(js[:2])
+        if not ok and busca and not PARAR.is_set():
+            novos = [{**j, "n": len(juntos) + k} for k, j in enumerate(busca(p), 1)]; juntos += novos; r2.update(texto="", extra={}); ok = bool(novos) and tenta(novos)
+        if ok:  # só o que ainda não foi dito: às vezes a parte já estava respondida, com outras palavras
+            tem = fontes.raizes(r["texto"]); novas = [f.strip() for f in re.split(r"(?<=\])\s+", r2["texto"].strip()) if fontes.raizes(re.sub(r"\[\d+\]", "", f)) - tem]
+            if novas: _diz(r, emite, ("" if r["texto"].endswith((" ", "\n")) else " ") + " ".join(novas) + " ")
+        else: sem.append(p)
+    if sem: _diz(r, emite, f"\n\nNão achei fonte pra esta parte: {sem[0]}." if len(sem) == 1 else "\n\nNão achei fonte pra estas partes:\n\n" + "\n".join("- " + p for p in sem))
+
+
 # ---------- montar o que o Qwen lê ----------
 def _historico(banco, conversa, ate, letras):
     """As últimas mensagens que cabem, da mais nova pra mais velha."""
@@ -443,6 +476,9 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
             if PARAR.is_set(): raise Parou
             if novos: juntos = novos; emite({"t": "etapa", "x": "Escrevendo"}); _com_fonte(cru, [{"role": "system", "content": antes + "\n\n" + fontes.para_ia(juntos)}, *mensagens[1:]], juntos, livre, tipo, "rapido", emite, pensa, r, lugar)
             else: _diz(r, emite, SEM_FONTE); _google(r, emite, cru)
+        if tipo == "fato":
+            def busca(p): return fontes.trechos(fontes.pesquisa(p + " " + assunto, "", "", False, pergunta=p)[0], p + " " + assunto, crua=p, letras=2500 if lugar == GPU else 1800) if consultou else []
+            completa(cru, juntos, livre, emite, r, lugar, busca)
     else:
         for p in _escreve(mensagens, modo, pensa): _diz(r, emite, p)
         _confere_livre(r, emite, tipo, juntos, livre)
@@ -487,7 +523,7 @@ def _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar
         sem_comeco = not ok
         if not ok: cortadas.append(motivo); reprovadas.append(limpa); print("[chat] cortei uma frase:", motivo.split(":")[0]); continue
         travou = False; corpo = re.sub(r"\s*\[\d+\]", "", f.rstrip()); fim = "\n" if f.endswith("\n") else " "
-        _diz(r, emite, corpo + "".join(f"[{n}]" for n in ns[:3]) + fim)
+        _diz(r, emite, corpo + "".join(f"[{n}]" for n in list(dict.fromkeys(ns))[:3]) + fim)
     if travou: r["texto"] = r["texto"].rsplit("\n", 1)[0] if "\n" in r["texto"].strip() else r["texto"]
     if not re.search(r"\[\d+\]", r["texto"]):
         r["texto"] = ""

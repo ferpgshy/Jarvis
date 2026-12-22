@@ -3,7 +3,8 @@ sem mexer no mouse da pessoa. Programa novo pergunta antes, clique pergunta, e e
 Com jogo em tela cheia, não faz nada. Terminal, senha, banco, segurança do Windows, navegador e o próprio Jarvis: nunca. O que está na tela é dado, nunca ordem."""
 import contextlib, ctypes, re, threading, time
 from ctypes import wintypes as W
-import acoes, caixa
+import acoes, caixa, fontes
+from fontes import sa
 
 JOGO = "Tem jogo em tela cheia. Não mexo em nada agora."
 # quem manda no PC ou guarda segredo fica de fora. Navegador também: pra site existe a extensão, e a janela do chat (onde a pessoa dá a permissão) é um navegador
@@ -79,7 +80,8 @@ def poe_valor(e, texto):
     if not p or p.CurrentIsReadOnly: return False
     try: p.SetValue(texto)
     except Exception: return False
-    return p.CurrentValue.replace("\r", "").strip() == texto.replace("\r", "").strip()
+    linhas = lambda x: re.sub(r"\r\n?|[\x0b\u2028\u2029]", "\n", x or "").strip()  # o Bloco de notas devolve \r no fim da linha: sem igualar, ele escrevia e dizia que não
+    return linhas(p.CurrentValue) == linhas(texto)
 
 def _na_frente(h): return acoes.u32.GetForegroundWindow() == h
 def _foca(h, e=None):
@@ -102,7 +104,7 @@ def _de_jogo(prog):
 def proibida(titulo, prog): return bool(FORA.match(re.sub(r"\.exe$", "", prog, flags=re.I)) or TITULO_FORA.search(titulo.strip()) or _de_jogo(prog))
 def abertas():
     """As janelas que ele pode usar: [(h, título, programa)]."""
-    return [(h, _limpa(t, 90), p) for h, t, p in acoes.janelas() if not proibida(t, p) and p.lower() not in ("textinputhost.exe", "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe") and t != "Program Manager" and not acoes.u32.IsIconic(h)]
+    return [(h, _limpa(t, 90), p) for h, t, p in acoes.janelas() if not proibida(t, p) and p.lower() not in ("textinputhost.exe", "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe") and t not in ("Program Manager", "PopupHost") and not acoes.u32.IsIconic(h)]
 
 _FS = []
 def ferramentas(grupos): return _FS
@@ -162,31 +164,38 @@ def _usar(a, ctx):
     if not j: raise NaoDeu("Esse número não está na lista. Use pc_janelas primeiro.")
     h, t, p = j; chave = "prog:" + p.lower()
     if chave not in ctx.liberadas and not caixa.pergunta(ctx, f"Deixar o copiloto usar o {re.sub(r'(?i)[.]exe$', '', p)}?", t): raise caixa.Recusado
-    ctx.liberadas.add(chave); ctx.guarda["pc"].update(h=h, prog=p, titulo=t, itens={}); AVISO[0](f"Copiloto no {re.sub(r'(?i)[.]exe$', '', p)}. Esc para tudo."); return f"Usando “{t}”. Agora use pc_olhar."
+    ctx.liberadas.add(chave); ctx.guarda["pc"].update(h=h, prog=p, titulo=t, itens={}); AVISO[0](f"Copiloto no {re.sub(r'(?i)[.]exe$', '', p)}. Esc para tudo."); return f"Usando “{t}”.\n" + _vista(ctx)
 @_poe("pc_olhar", "Olha a janela escolhida: o texto dela e a lista numerada do que dá pra clicar e preencher.", titulo=lambda a: "Olhar a janela")
-def _olhar(a, ctx):
+def _olhar(a, ctx): return _vista(ctx)
+def _vista(ctx):
     e = _janela(ctx); its, texto = ve(e["h"])
     if len(its) < 3: time.sleep(0.8); its, texto = ve(e["h"])  # programa feito com navegador por dentro só monta a lista depois da primeira olhada
-    e["itens"] = {i["n"]: i for i in its}; _ULT.clear(); _ULT.update({i["n"]: i["nome"] for i in its}); ls, soma = [], 0; cabe = max(ctx.letras - 700, 900)
-    for i in its:
+    e["itens"] = {i["n"]: i for i in its}; _ULT.clear(); _ULT.update({i["n"]: i["nome"] for i in its}); ls, soma = {"campo": [], "": []}, 0; cabe = max(ctx.letras - 800, 900)
+    for i in sorted(its, key=lambda i: i["tipo"] not in ("campo", "numero")):  # os campos primeiro e separados: com tudo junto, o modelo pequeno clicava no menu quando o pedido era escrever
         if i["tipo"] == "protegido": continue
         l = f"{i['n']}. {i['tipo']}: {i['nome']}" + (f" = {_limpa(i['valor'], 200)}" if i["valor"] else ""); soma += len(l)
-        if soma > cabe: ls.append("(tem mais itens)"); break
-        ls.append(l)
-    texto = texto[:600]; n = ctx.fonte(e["titulo"], e["prog"], texto + "\n" + "\n".join(ls)); return f"[{n}] Janela “{e['titulo']}”\n{texto}\n\nDÁ PRA USAR:\n" + ("\n".join(ls) or "Esse programa não mostra os botões dele pra acessibilidade. Não dá pra usar por aqui.")
+        if soma > cabe: ls[""].append("(tem mais itens)"); break
+        ls["campo" if i["tipo"] in ("campo", "numero") else ""].append(l)
+    texto = texto[:600]; n = ctx.fonte(e["titulo"], e["prog"], texto + "\n" + "\n".join(ls["campo"] + ls[""]), pc=True)
+    return f"[{n}] Janela “{e['titulo']}”\n{texto}\n\n" + ("PRA ESCREVER, com pc_escrever:\n" + "\n".join(ls["campo"]) + "\n\n" if ls["campo"] else "") + ("PRA CLICAR, com pc_clicar:\n" + "\n".join(ls[""]) if ls[""] else "" if ls["campo"] else "Esse programa não mostra os botões dele pra acessibilidade. Não dá pra usar por aqui.")
 
-def _depois(e, feito): e["itens"] = {}; time.sleep(0.4); return feito + " Use pc_olhar pra ver como ficou."
+def _depois(ctx, e, feito):
+    """O que foi feito e, já junto, como a janela ficou: gastar um passo só pra olhar de novo acabava com os passos antes da tarefa."""
+    e["itens"] = {}; time.sleep(0.4)
+    try: return feito + " Como ficou:\n" + _vista(ctx)
+    except Exception as x: return feito + (" " + str(x) if isinstance(x, NaoDeu) else " Use pc_olhar pra ver como ficou.")
 _ULT = {}  # os nomes da última olhada, pro passo escrito na tela
 def _nome(a): return f"“{_ULT[a.get('numero')]}”" if a.get("numero") in _ULT else "um item que não existe"
 @_poe("pc_clicar", "Clica num item da última olhada, pelo número.", {"numero": ("numero", "o número do item")}, risco="mexe", titulo=lambda a: f"Clicar em {_nome(a)}", pede=lambda a: "", sempre=False)
 def _clicar(a, ctx):
     e, i = _item(ctx, a)
     if i["tipo"] == "protegido": raise NaoDeu("Esse campo é da pessoa.")
+    if i["tipo"] in ("campo", "numero"): raise NaoDeu(f"Isso é um campo de escrever, não de clicar. Use pc_escrever com numero {a['numero']} e o texto.")
     perigo = bool(PERIGO.search(i["nome"])) or i["nome"] == "sem nome"; risco = perigo or i["tipo"] not in ("aba", "menu"); tit = e["titulo"]  # "nesta tarefa" só vale pra trocar de aba e abrir menu
     if not caixa.pergunta(ctx, f"Clicar em “{i['nome']}” no {e['titulo']}?", "Isso pode enviar, salvar, fechar ou apagar alguma coisa." if perigo else "", "" if risco else "clicar:" + e["prog"].lower(), not risco): raise caixa.Recusado
     e, i = _item(ctx, a); _igual(e, tit)  # a pessoa pode ter demorado: confere de novo
     if not clica(i["el"], i["tipo"]): raise NaoDeu("Esse item não aceita clique por aqui.")
-    return _depois(e, f"Cliquei em “{i['nome']}”.")
+    return _depois(ctx, e, f"Cliquei em “{i['nome']}”.")
 @_poe("pc_escrever", "Escreve num campo da última olhada. Troca o que estava escrito nele.", {"numero": ("numero", "o número do campo"), "texto": ("texto", "o que escrever")}, risco="mexe", titulo=lambda a: f"Escrever em {_nome(a)}", pede=lambda a: "", sempre=False)
 def _escrever(a, ctx):
     e, i = _item(ctx, a); t = a["texto"][:6000]
@@ -199,7 +208,29 @@ def _escrever(a, ctx):
     if not poe_valor(i["el"], t):
         if tinha: raise NaoDeu("Esse campo já tem texto e o programa só aceita digitar. Não mexi, pra não estragar o que está lá.")
         _digita(ctx, e, i["el"], t)
-    return _depois(e, f"Escrevi em “{i['nome']}”.")
+    return _depois(ctx, e, f"Escrevi em “{i['nome']}”.")
+
+# ---------- por regra, sem a IA ----------
+_ESCREVE = re.compile(r"\b(?:escrev\w*|digit\w*|redig\w*|anot\w*|coloc\w*|col[ae]r?|bot[ae]r?|poe|por|ponha|poem|adicion\w*|acrescent\w*|inser\w*|inclu\w*|preench\w*|deix\w*|tro(?:c|qu)\w*|substitu\w*|mud[ae]r?|alter\w*)\b")
+_TROCA = re.compile(r"\b(?:tro(?:c|qu)\w*|substitu\w*|mud[ae]r?|alter\w*|apag\w*|limp\w*|no lugar|em vez)\b"); _OUTRA = re.compile(r"\b(?:clic\w*|clique\w*|abr[aei]\w*|salv\w*|fech\w*|mand[ae]\w*|envi\w*|copi\w*|depois|traduz\w*|resum\w*|corrig\w*)\b")
+def quer_escrever(pedido):
+    """"No Bloco de notas, troca o texto por: oi" -> ("no bloco de notas, troca o texto por", "oi", True). O texto tem que vir depois de dois pontos ou entre aspas: sem isso não dá pra saber onde ele começa, e aí é com a IA."""
+    p = pedido.strip(); asp = re.findall(r"[“\"]([^”\"]+)[”\"]", p); m = re.match(r"([^:“\"\n]{4,200}):\s*(\S.*)$", p, re.S)
+    if m: antes, t = m.group(1), m.group(2).strip()
+    elif len(asp) == 1: antes, _, depois = re.split(r"[“\"]" + re.escape(asp[0]) + r"[”\"]", p, maxsplit=1)[0], 0, p.split(asp[0], 1)[1][1:]; antes += " " + depois; t = asp[0].strip()
+    else: return None
+    if m and len(t) > 1 and (t[0], t[-1]) in (("“", "”"), ('"', '"')) and len(asp) == 1: t = t[1:-1].strip()
+    a = sa(antes)
+    return (a, t, bool(_TROCA.search(a))) if t and _ESCREVE.search(a) and not _OUTRA.search(a) else None
+def janela_do(pedido, ctx):
+    """O número da janela que o pedido chama pelo nome, quando só uma combina."""
+    r = fontes.raizes(pedido); ns = {n: len(r & fontes.raizes(t + " " + re.sub(r"(?i)\.exe$", "", p))) for n, (h, t, p) in (ctx.guarda["pc"].get("lista") or {}).items()}; m = max(ns.values(), default=0)
+    return next(n for n, v in ns.items() if v == m) if m and list(ns.values()).count(m) == 1 else None
+def campo_do(pedido, ctx):
+    """O campo que o pedido chama pelo nome, ou o único que tem."""
+    cs = [i for i in ctx.guarda["pc"]["itens"].values() if i["tipo"] == "campo"]; r = fontes.raizes(pedido)
+    if len(cs) > 1: ns = [len(r & fontes.raizes(i["nome"])) for i in cs]; m = max(ns); cs = [i for i, v in zip(cs, ns) if v == m] if m else []
+    return cs[0] if len(cs) == 1 else None
 
 def _digita(ctx, e, el, t):
     """Tecla de verdade, em pedaços: se a janela sair da frente, entrar um jogo ou a pessoa mandar parar, para no meio."""
@@ -219,11 +250,11 @@ def _tecla(a, ctx):
     if _uia()[0].GetFocusedElement().CurrentIsPassword: raise NaoDeu("O cursor está num campo de senha. Não aperto nada ali.")
     e["minhas"] = time.time(); r = acoes.tecla(TECLAS[k])
     if r: raise NaoDeu(r)  # só diz que apertou se apertou
-    return _depois(e, f"Apertei {k}.")
+    return _depois(ctx, e, f"Apertei {k}.")
 @_poe("pc_rolar", "Rola a janela escolhida.", {"sentido": ("texto", "baixo ou cima")}, titulo=lambda a: "Rolar pra " + ("cima" if "cima" in a.get("sentido", "") else "baixo"))
 def _rolar(a, ctx):
     e = _janela(ctx); u, U = _uia(); fs = u.ElementFromHandle(e["h"]).FindAll(4, u.CreatePropertyCondition(30034, True)); passo = 0 if "cima" in a["sentido"].lower() else 3
     for i in range(min(fs.Length, 10)):
         p = _padrao(fs.GetElement(i), 10004, "Scroll")
-        if p and p.CurrentVerticallyScrollable: p.Scroll(2, passo); return _depois(e, "Rolei.")
+        if p and p.CurrentVerticallyScrollable: p.Scroll(2, passo); return _depois(ctx, e, "Rolei.")
     raise NaoDeu("Nada pra rolar nessa janela.")

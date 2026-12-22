@@ -112,7 +112,7 @@ def detalhe(a, ja=""):
 def _pesquisar(a, ctx):
     q = a["pergunta"][:200]; fs, deu = fontes.pesquisa(q, "", "", bool(fontes.CODIGO.search(fontes.sa(q))), lambda t: ctx.emite({"t": "etapa", "x": t}), pergunta=q)
     if not fs: return "Não achei nada sobre isso." if deu else "As fontes não responderam agora."
-    js = [j for j in fontes.trechos(fs, q, letras=ctx.letras) if j["trecho"].strip()]
+    js = [j for j in fontes.trechos(fs, q, letras=ctx.letras, crua=q, assunto=fs[0]["titulo"]) if j["trecho"].strip()]  # a primeira página é a que tem o nome do que foi perguntado: sem dizer isso, "Brasília" tomava o lugar de "Catedral de Brasília"
     if not js: return "Achei páginas, mas nenhuma fala disso."
     return "\n\n".join(f"[{ctx.fonte(j['titulo'], j['site'], j['trecho'], j['url'], lingua=j.get('lingua', 'pt'))}] {j['titulo']}\n{j['trecho']}" for j in js[:4])
 

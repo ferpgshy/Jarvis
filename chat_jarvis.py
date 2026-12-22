@@ -1,6 +1,6 @@
 """A ponte entre o Jarvis e o chat: abrir por voz, bandeja, launcher e atalho; o que o chat pede pra fazer no PC (sempre por regra, com desfazer);
 o microfone da janela; e o chat rápido com o texto marcado. As regras de fala são leves: o motor do chat só carrega quando alguém usa."""
-import ctypes, os, pathlib, re, subprocess, threading, time
+import ctypes, datetime, os, pathlib, re, subprocess, threading, time
 
 # ---------- o que a pessoa fala ----------
 _ANTES = r"(?:(?:ai|agora|entao|por favor|pode|poderia|consegue|da pra|voce pode|me|por gentileza|ja)\s+)*"
@@ -62,6 +62,7 @@ def executa(acao, args, confirmado=False):
     if acao == "_desfaz": return {"ok": _desfaz(args)}
     if acao == "chat": return {"texto": "Você já tá nele." if args.get("cmd") in ("abrir", "rapido") else "Tá no botão Memória, aí do lado." if args.get("cmd") == "memoria" else "É só fechar a janela."}
     if acao == "responder": return {"texto": args.get("texto", "")}
+    if acao == "hora": a = datetime.datetime.now(); return {"texto": f"{'É' if a.hour == 1 else 'São'} {a.hour}h{a.minute:02d}."}  # escrito, "17 e 06" fica estranho
     if acao not in acoes.FUNCOES: return {"texto": "Isso só dá pra pedir por voz."}
     p = acoes.pergunta_antes(acao, args, do_cerebro=True)
     if p and not confirmado: return {"pergunta": p}

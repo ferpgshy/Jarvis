@@ -17,7 +17,7 @@ DE_FABRICA = [
     {"chave": "navegador", "nome": "Navegador", "descricao": "Usa o seu Chrome: abre página, lê, clica e preenche, pedindo permissão.", "metodo": "agir", "ferramentas": ["navegador", "pesquisa", "conta"], "cor": "#ff9f5a",
      "instrucoes": "Você usa o Chrome da pessoa. Sempre leia a página antes de clicar, e leia de novo depois de cada clique. Use só os números dos elementos que apareceram na última leitura. Nunca preencha senha, cartão nem documento."},
     {"chave": "copiloto", "nome": "Copiloto", "descricao": "Mexe nos programas do PC por você: clica, escreve e abre, com você vendo e podendo parar.", "metodo": "agir", "ferramentas": ["pc", "jarvis", "conta"], "cor": "#ff7ab8",
-     "instrucoes": "Você mexe nos programas do PC da pessoa. Sempre olhe a janela antes de clicar, e olhe de novo depois. Use só os números dos elementos da última olhada. Um passo por vez, devagar e com cuidado."},
+     "instrucoes": "Você mexe nos programas do PC da pessoa. Sempre olhe a janela antes de clicar, e olhe de novo depois. Use só os números dos elementos da última olhada. Pra escrever, trocar ou apagar texto, use pc_escrever no campo: não passe pelo menu. Um passo por vez, devagar e com cuidado."},
 ]
 PASSOS = {"cpu": 7, "gpu": 14}
 SIS = ("Você é o agente {nome} do Jarvis, trabalhando dentro do PC da pessoa. {instrucoes}\n"
@@ -52,7 +52,7 @@ def _corta(ms, letras):
 
 class Tarefa:
     def __init__(s, ag, pedido, ctx, base="", hist=(), lugar="cpu"):
-        s.ag, s.pedido, s.ctx, s.lugar = ag, pedido, ctx, lugar; s.fs = caixa.escolhe(caixa.todas(ag["ferramentas"]), pedido); s.passos, s.usadas = [], {}; s.resta = PASSOS.get(lugar, 7)
+        s.ag, s.pedido, s.ctx, s.lugar = ag, pedido, ctx, lugar; s.fs = caixa.escolhe(caixa.todas(ag["ferramentas"]), pedido); s.passos, s.usadas = [], {}; s.acabou = False; s.resta = PASSOS.get(lugar, 7)
         s.ms = [{"role": "system", "content": SIS.format(nome=ag["nome"], instrucoes=ag["instrucoes"]) + base}, *hist, {"role": "user", "content": pedido}]
         s.letras = 9000 if lugar == "cpu" else 20000
     def passo(s, titulo, estado="fazendo", det=""):
@@ -65,11 +65,13 @@ class Tarefa:
         repetiu = 0; recusas = 0
         for _ in range(limite):
             if s.ctx.parou(): raise chat.Parou
-            if s.resta <= 0: break
+            if s.resta <= 0: s.acabou = True; break
             s.ctx.emite({"t": "etapa", "x": "Pensando no próximo passo"}); t, cs, m = _chama(_corta(ms, s.letras), s.fs); ms.append(m)
             if not cs: return t
+            mudou = False
             for nome, args in cs[:3]:
                 if s.ctx.parou(): raise chat.Parou
+                if mudou: ms.append({"role": "tool", "tool_name": nome or "?", "content": "Não fiz: a janela mudou com o passo anterior e os números são outros. Use a lista nova."}); continue
                 f = s.fs.get(nome); s.resta -= 1
                 if not f: ms.append({"role": "tool", "tool_name": nome or "?", "content": f"Erro: a ferramenta {nome} não existe. As que existem: {', '.join(s.fs)}."}); repetiu += 1; continue
                 chave = nome + json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)
@@ -77,11 +79,33 @@ class Tarefa:
                 
                 try: limpos = caixa.arruma(f, args)
                 except ValueError: limpos = args if isinstance(args, dict) else {}
-                tit = f.titulo(limpos)[:160]; i = s.passo(tit); ok, r, est = caixa.usa(f, args, s.ctx, tit); mexeu = est == "feito" and f.risco != "le"
-                det = "" if mexeu and f.grupo in ("navegador", "pc") else r if est != "feito" or mexeu else re.sub(r"\s+", " ", r)[:200]; s.acaba(i, est, re.sub(r"\s*(?:Agora )?\b[Uu]se (?:pc|nav)_\w+[^.]*\.", "", det).strip())  # o recado de qual ferramenta usar é pra IA
-                recusas += est == "recusado"; s.usadas[chave] = r; ms.append({"role": "tool", "tool_name": nome, "content": f"<resultado>\n{r}\n</resultado>"})
+                tit = f.titulo(limpos)[:160]; i = s.passo(tit); s.passos[i]["m"] = f.risco != "le"; ok, r, est = caixa.usa(f, args, s.ctx, tit); mexeu = est == "feito" and f.risco != "le"
+                det = "" if mexeu and f.grupo in ("navegador", "pc") else r if est != "feito" or mexeu else re.sub(r"\s+", " ", r.split("\n")[0] if f.grupo == "pc" and nome != "pc_janelas" else r)[:200]; s.acaba(i, est, re.sub(r"\s*(?:Agora )?\b[Uu]se (?:pc|nav)_\w+[^.]*\.", "", det).strip())  # o recado de qual ferramenta usar é pra IA
+                recusas += est == "recusado"; s.usadas[chave] = r; ms.append({"role": "tool", "tool_name": nome, "content": f"<resultado>\n{r}\n</resultado>"}); mudou = f.grupo in ("pc", "navegador") and (mexeu or nome == "pc_usar_janela")
             if repetiu >= 3 or recusas >= 2: break
+        else: s.acabou = True
         return ""
+
+    def direto(s, nome, **a):
+        """Usa uma ferramenta que já se sabe qual é, sem perguntar pra IA."""
+        f = s.fs[nome]; tit = f.titulo(a)[:160]; i = s.passo(tit); s.passos[i]["m"] = f.risco != "le"; ok, r, est = caixa.usa(f, a, s.ctx, tit); s.acaba(i, est, "" if ok and f.risco != "le" else r.split("\n")[0] if f.grupo == "pc" else re.sub(r"\s+", " ", r)[:200]); return r, est
+
+    def por_regra(s):
+        """O que dá pra saber sem a IA: qual programa a pessoa disse, e o texto que ela mandou escrever. -> (terminou?, a janela já escolhida)"""
+        import copiloto as pc; usa = s.direto
+        if s.ctx.guarda.get("pc") is None: return False, ""
+        quer = pc.quer_escrever(s.pedido); onde = quer[0] if quer else s.pedido; n = pc.janela_do(onde, s.ctx)
+        if not n or "pc_usar_janela" not in s.fs: return False, ""
+        ja, est = usa("pc_usar_janela", numero=n)
+        if est == "recusado": return True, ""
+        c = pc.campo_do(onde, s.ctx) if quer and est == "feito" else None
+        if not c or "pc_escrever" not in s.fs: return False, ja if est == "feito" else ""
+        tinha = pc._tem_agora(c["el"], c["valor"].strip()); t = quer[1]
+        if tinha and not quer[2]:
+            if len(tinha) > 5000: return False, ja  # texto comprido: a leitura para em 6000 letras, e juntar perderia o resto
+            t = re.sub(r"\r\n?", "\n", tinha) + "\n" + t  # "escreve" soma no que já está lá; só "troca" apaga
+        if len(t) > 6000: return False, ja
+        usa("pc_escrever", numero=c["n"], texto=t); return True, ""
 
     def roda(s):
         import chat
@@ -94,8 +118,16 @@ class Tarefa:
             except (AttributeError, ValueError, KeyError, TypeError): plano = []
             plano = plano or [s.pedido]; s.acaba(i, "feito", " · ".join(plano)); cada = max(2, s.resta // len(plano))
             for p in plano:  # cada passo começa limpo: modelo pequeno se perde em conversa comprida
+                if s.ctx.parou(): raise chat.Parou
+                q = re.match(r"(?i)pesquis\w+\s*:\s*(.{4,})", p)
+                if q and "pesquisar" in s.fs: s.direto("pesquisar", pergunta=q.group(1).strip()); s.resta -= 1; continue  # o plano já disse o que pesquisar
                 ms = [s.ms[0], {"role": "user", "content": f"Pedido todo: {s.pedido}\nFaça agora só este passo: {p}\nQuando terminar este passo, diga em uma frase o que descobriu."}]; s.volta(ms, cada)
-            return ""
+            s.acabou = s.resta <= 0; return ""
+        if "pc_janelas" in s.fs:  # o copiloto sempre começa por aí: já entra pronto, sem gastar passo nem uma volta da IA
+            f = s.fs["pc_janelas"]; i = s.passo(f.titulo({})); _, r, est = caixa.usa(f, {}, s.ctx); s.acaba(i, est, re.sub(r"\s+", " ", r)[:200]); s.usadas["pc_janelas{}"] = r
+            acabou, ja = s.por_regra()
+            if acabou: return ""
+            s.ms[-1] = {"role": "user", "content": f"{s.pedido}\n\nO que pc_janelas mostrou agora:\n<resultado>\n{r}\n</resultado>\n" + (f"A janela certa já está escolhida:\n<resultado>\n{ja}\n</resultado>\nFaça o pedido nela, com os números dessa lista." if ja else "Comece por pc_usar_janela com o número certo.")}
         return s.volta(s.ms, s.resta)
 
 def critica(pedido, texto):
@@ -115,7 +147,9 @@ def roda(ag, pedido, ctx, r, emite, base="", hist=(), lugar="cpu", modo="rapido"
         for f in ctx.guarda.get("fim", []): f()  # solta o navegador, tira o aviso da tela
     livre = livre + " " + pedido + " " + ag["instrucoes"]
     feitos = [p for p in t.passos if p["e"] == "feito" and p["x"] in ctx.feitos]; nao = [p for p in t.passos if p["e"] in ("erro", "recusado")]
-    if any(not j.get("conta") for j in ctx.juntos):  # tem fonte: a resposta sai pelo mesmo funil do chat, frase por frase conferida
+    nao = [p for p in nao if p["e"] == "recusado" or p.get("m")] or ([] if feitos else nao)  # tropeço no caminho (olhou antes de escolher a janela) não é coisa que a pessoa pediu
+    so_mexeu = bool(feitos) and all(j.get("pc") for j in ctx.juntos) and not re.search(r"\?|\b(?:le|leia|ler|resum\w*|qual|quais|quanto|quantos|o que|me (?:diz|fala|conta))\b", fontes.sa(pedido))  # pedido de fazer, não de saber: o relato basta
+    if any(not j.get("conta") for j in ctx.juntos) and not so_mexeu:  # tem fonte: a resposta sai pelo mesmo funil do chat, frase por frase conferida
         def escreve(mais=""):
             cabe = 5000 if lugar == "cpu" else 13000; js, soma = [], 0
             for j in sorted(ctx.juntos, key=lambda j: -len(fontes.raizes(j["trecho"]) & fontes.raizes(pedido))):
@@ -131,24 +165,27 @@ def roda(ag, pedido, ctx, r, emite, base="", hist=(), lugar="cpu", modo="rapido"
             if falta and not ctx.parou():
                 antes, extra = r["texto"], dict(r["extra"]); r["texto"] = ""; r["extra"].pop("cortadas", None); emite({"t": "limpa"}); emite({"t": "etapa", "x": "Corrigindo"}); escreve(" Na primeira versão faltou: " + falta)
                 if not r["extra"].get("conferida") or len(r["texto"]) < len(antes) * 0.4: r["extra"].update(extra); r["texto"] = ""; emite({"t": "limpa"}); chat._diz(r, emite, antes)
+        if not ctx.feitos and any(p["x"].startswith("Pesquisar") for p in t.passos): chat.completa(pedido, ctx.juntos, livre, emite, r, lugar)
+        if (feitos or nao) and r["texto"].strip() == chat.SEM_FONTE: r["texto"] = ""; emite({"t": "limpa"})  # "não achei fonte" não responde quem pediu pra mexer num programa
         citadas = {int(n) for n in re.findall(r"\[(\d+)\]", r["texto"])}
         r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "arquivo", "detalhe")} | {"trecho": j["trecho"][:700]} for j in ctx.juntos if j["n"] in citadas][:12]
-        if ctx.feitos or any(p["e"] == "recusado" for p in nao): chat._diz(r, emite, "\n\n" + _relato(feitos, nao))
+        if ctx.feitos or any(p["e"] == "recusado" for p in nao) or not r["texto"].strip(): chat._diz(r, emite, ("\n\n" if r["texto"].strip() else "") + _relato(feitos, nao, t.acabou))
         return
     # sem fonte: ou foi ação, ou conversa. O que ele diz que fez só vale se bater com o que as ferramentas confirmaram
     tudo = livre + " " + " ".join(p["x"] + " " + p["d"] for p in t.passos); teste = {"texto": rascunho, "extra": {}}
     if rascunho: chat._confere_livre(teste, emite, "feito" if feitos else "papo", [], tudo)
     contas = [p for p in t.passos if p["e"] == "feito" and p not in feitos and p["x"].startswith("Calcular ")]
     if rascunho and not nao and "aviso" not in teste["extra"]: chat._diz(r, emite, rascunho)
-    elif feitos or nao or contas: chat._diz(r, emite, _relato(feitos + contas, nao))
+    elif feitos or nao or contas: chat._diz(r, emite, _relato(feitos + contas, nao, t.acabou))
     elif rascunho: chat._diz(r, emite, rascunho); r["extra"]["aviso"] = teste["extra"]["aviso"]
     else: chat._diz(r, emite, "Parei sem conseguir terminar. Tenta pedir uma parte por vez.")
 
-def _relato(feitos, nao):
+def _relato(feitos, nao, acabou=False):
     """O que aconteceu de verdade, tirado das ferramentas e não da IA."""
     s = []
     if feitos: s.append("Fiz:\n\n" + "\n".join(f"- {p['x']}" + (f": {p['d']}" if p["d"] else "") for p in feitos))
     rec = [p for p in nao if p["e"] == "recusado"]; er = [p for p in nao if p["e"] == "erro"]
-    if rec: s.append("Não fiz, porque você não deixou:\n\n" + "\n".join(f"- {p['x']}" for p in rec))
-    if er: s.append("Não consegui:\n\n" + "\n".join(f"- {p['x']}: {p['d']}" for p in er))
+    if rec: s.append("Não fiz, porque você não deixou:\n\n" + "\n".join(dict.fromkeys(f"- {p['x']}" for p in rec)))
+    if er: s.append("Não consegui:\n\n" + "\n".join(dict.fromkeys(f"- {p['x']}: {p['d']}" for p in er)))
+    if acabou: s.append("Parei antes de terminar: usei todos os passos que tenho por pedido. Confere o que ficou e me pede só o que faltou.")
     return "\n\n".join(s)

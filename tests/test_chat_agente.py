@@ -29,6 +29,54 @@ class Base(unittest.TestCase):
         return chat.responde(self.b, c, texto, emite=emite, ag=ag, pode=pode), vistos
 
 
+class Partes(Base):
+    def test_separa(self):
+        for t, n in (("Quem fundou Brasília, quando foi inaugurada e quem projetou a catedral?", 3), ("Quem escreveu Dom Casmurro e em que ano saiu?", 2), ("Qual a capital da França e quantas pessoas moram lá?", 2), ("Onde fica o Everest? Qual a altura dele?", 2), ("quem inventou o avião e onde foi o primeiro voo", 2), ("como funciona o motor e por que esquenta", 2),
+                     ("Qual a altura do Everest?", 0), ("qual a diferença entre vírus e bactéria?", 0), ("o que é o que é", 0), ("Quem foram Romeu e Julieta?", 0), ("fala do Rio e de São Paulo", 0)): self.assertEqual(len(chat.partes(t)), n, t)
+    def test_parte_que_faltou_ganha_outra_chance(self):
+        self.q.parte = lambda u: "NAO" if "PERGUNTA: em que país" in u else "SIM"; self.q.fala = lambda d: "Fica na fronteira do Nepal com a China [1]." if "só esta parte" in d["messages"][-1]["content"] else "O Everest tem 8849 metros de altura [1]."
+        r, _ = self.faz("Qual a altura do Everest e em que país ele fica?"); self.assertIn("8849", r["texto"]); self.assertIn("Nepal", r["texto"]); self.assertNotIn("Não achei fonte", r["texto"])
+    def test_parte_ja_respondida_nao_repete(self):
+        self.q.parte = "NAO"; self.q.fala = "O Everest tem 8849 metros de altura [1]."
+        r, _ = self.faz("Qual a altura do Everest e quantos metros ele tem?"); self.assertEqual(r["texto"].count("8849"), 1); self.assertNotIn("Não achei fonte", r["texto"])
+    def test_parte_sem_fonte_e_avisada(self):
+        """O bug: a frase caía na conferência e a resposta saía pela metade, calada."""
+        self.q.parte = lambda u: "NAO" if "PERGUNTA: quem subiu" in u else "SIM"; self.q.fala = lambda d: "NAO ACHEI" if "só esta parte" in d["messages"][-1]["content"] else "O Everest tem 8849 metros de altura [1]."
+        r, _ = self.faz("Qual a altura do Everest e quem subiu primeiro?"); self.assertIn("8849", r["texto"]); self.assertIn("Não achei fonte pra esta parte: quem subiu primeiro.", r["texto"])
+        self.fila = [chama("pesquisar", pergunta="altura do everest"), {"content": "ok"}]; self.q.plano = '{"passos": ["ver a altura"]}'
+        r, _ = self.faz("Qual a altura do Everest e quem subiu primeiro?", self.ag("pesquisador")); self.assertIn("8849", r["texto"]); self.assertIn("Não achei fonte pra esta parte: quem subiu primeiro.", r["texto"])
+    def test_a_pagina_do_nome_vem_antes(self):
+        """"Quem projetou a Catedral de Brasília": a página da cidade é maior e tomava a vaga da catedral."""
+        cidade = {"titulo": "Brasília", "site": "Wikipédia", "url": "b", "lingua": "pt", "texto": "\n".join(["Brasília é a capital do Brasil. " * 12] * 9)}; cat = {"titulo": "Catedral Metropolitana de Brasília", "site": "Wikipédia", "url": "c", "lingua": "pt", "texto": "A Catedral foi projetada por Oscar Niemeyer."}
+        with mock.patch.object(fontes, "pesquisa", lambda *a, **k: ([cat, cidade], True)): ok, r, _ = caixa.usa(caixa.FERRAMENTAS["pesquisar"], {"pergunta": "Quem projetou a Catedral de Brasília?"}, caixa.Ctx(letras=700)); self.assertIn("Niemeyer", r)
+
+class Mexer(Base):
+    """O copiloto do começo ao fim, com um programa de mentira."""
+    def setUp(self):
+        super().setUp(); import acoes, copiloto as pc; self.pc = pc; self.escrito = []; u = mock.Mock(); u.IsIconic.return_value = 0; u.GetAsyncKeyState.return_value = 0
+        class El: CurrentName = "Editor"; CurrentIsOffscreen = False; CurrentIsPassword = False
+        its = lambda h, maximo=70: ([{"n": 1, "tipo": "menu", "nome": "Arquivo", "valor": "", "el": mock.Mock(CurrentName="Arquivo", CurrentIsOffscreen=False)}, {"n": 2, "tipo": "campo", "nome": "Editor", "valor": "", "el": El}], "")
+        for p in (mock.patch.object(acoes, "janelas", lambda: [(1, "nota.txt - Bloco de notas", "Notepad.exe")]), mock.patch.object(acoes, "u32", u), mock.patch.object(pc, "ve", its), mock.patch.object(pc, "_de_jogo", lambda p: False), mock.patch.object(pc, "clica", lambda e, t: True), mock.patch.object(pc, "_tem_agora", lambda el, t: t),
+                  mock.patch.object(pc, "poe_valor", lambda e, t: self.escrito.append(t) or True), mock.patch.object(pc.time, "sleep", lambda s: None), mock.patch.dict(chat.GANCHO, {"jogo": lambda: False})): p.start(); self.addCleanup(p.stop)
+    def test_pedido_claro_sai_por_regra(self):
+        """Sem a IA: ela é pequena, saía rolando a janela e acabava os passos."""
+        self.fila = [{"content": "a IA não devia ser chamada"}]
+        r, v = self.faz("No bloco de notas que está aberto, troca o texto por: oi", self.ag("copiloto")); self.assertEqual(self.escrito, ["oi"]); self.assertEqual(len(self.fila), 1); self.assertIn("Fiz:", r["texto"]); self.assertEqual(len([x for x in v if x["t"] == "pede"]), 2)  # o programa e o texto
+        r, v = self.faz("escreve no bloco de notas: oi", self.ag("copiloto"), "nao"); self.assertEqual(self.escrito, ["oi"]); self.assertEqual(len(self.fila), 1); self.assertIn("você não deixou", r["texto"])
+    def test_escreve_soma_e_troca_apaga(self):
+        with mock.patch.object(self.pc, "_tem_agora", lambda el, t: "linha 1"):
+            self.faz("escreve no bloco de notas: linha 2", self.ag("copiloto")); self.assertEqual(self.escrito, ["linha 1\nlinha 2"]); self.faz("troca o texto do bloco de notas por: só isso", self.ag("copiloto")); self.assertEqual(self.escrito[-1], "só isso")
+        with mock.patch.object(self.pc, "_tem_agora", lambda el, t: "x" * 5500): self.escrito.clear(); self.fila = [{"content": "ok"}]; self.faz("escreve no bloco de notas: fim", self.ag("copiloto")); self.assertEqual(self.escrito, [])  # não corta texto comprido
+    def test_escreve_em_dois_passos(self):
+        self.fila = [chama("pc_usar_janela", numero=1), chama("pc_escrever", numero=2, texto="oi"), {"content": "Pronto."}]
+        r, _ = self.faz("escreve um oi lá pra mim", self.ag("copiloto")); self.assertEqual(self.escrito, ["oi"]); self.assertIn("Pronto", r["texto"]); self.assertNotIn("não vou chutar", r["texto"]); self.assertNotIn("Parei antes", r["texto"]); self.assertEqual(r["extra"]["passos"][0]["x"], "Ver quais programas estão abertos")
+    def test_dois_pedidos_de_uma_vez(self):
+        dois = {"tool_calls": chama("pc_clicar", numero=1)["tool_calls"] + chama("pc_escrever", numero=2, texto="oi")["tool_calls"]}
+        self.fila = [dois, {"content": "ok"}]; self.faz("no bloco de notas escreve oi", self.ag("copiloto")); self.assertEqual(self.escrito, [])  # o segundo usava número da lista velha
+    def test_nao_terminou_diz_que_nao_terminou(self):
+        self.fila = [chama("pc_clicar", numero=1)] * 9
+        r, _ = self.faz("no bloco de notas escreve oi", self.ag("copiloto")); self.assertIn("Parei antes de terminar", r["texto"]); self.assertNotIn("não vou chutar", r["texto"])
+
 class Agentes(Base):
     def test_react_pesquisa_e_responde_com_fonte(self):
         self.fila = [chama("pesquisar", pergunta="altura do monte everest"), {"content": "O Everest tem 8849 metros."}]
@@ -39,6 +87,9 @@ class Agentes(Base):
         self.q.plano = '{"passos": ["ver a altura", "ver o país"]}'; self.fila = [chama("pesquisar", pergunta="altura do everest"), {"content": "ok"}, chama("pesquisar", pergunta="onde fica o everest"), {"content": "ok"}]
         r, _ = self.faz("fala do everest", self.ag("pesquisador")); xs = [p["x"] for p in r["extra"]["passos"]]
         self.assertEqual(xs[0], "Montando o plano"); self.assertEqual(len(xs), 3); self.assertIn("ver o país", r["extra"]["passos"][0]["d"])
+    def test_plano_que_ja_diz_a_pesquisa(self):
+        self.q.plano = '{"passos": ["pesquisar: altura do Everest", "pesquisar: país do Everest"]}'; self.fila = [{"content": "a IA não devia ser chamada"}]
+        r, _ = self.faz("fala do everest", self.ag("pesquisador")); self.assertEqual([p["x"] for p in r["extra"]["passos"]], ["Montando o plano", "Pesquisar: altura do Everest", "Pesquisar: país do Everest"]); self.assertEqual(len(self.fila), 1); self.assertIn("8849", r["texto"])
     def test_revisar_critica_e_nao_piora(self):
         self.fila = [chama("pesquisar", pergunta="everest"), {"content": "ok"}]; self.q.critica = "Faltou o país."
         r, _ = self.faz("explica o everest", self.ag("estudos")); self.assertEqual(r["extra"]["passos"][-1]["x"], "Revisando a resposta"); self.assertIn("8849", r["texto"]); self.assertTrue(any("faltou: Faltou o país" in p["messages"][0]["content"] for p in self.q.pedidos))
