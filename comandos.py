@@ -255,9 +255,9 @@ def um(t):
     m = re.search(rf"(?:vento|ventilacao|velocidade)\s+(?:d{AR}\s+)?(?:no|na|em|pra|para)?\s*(alt\w*|maxim\w*|medi\w*|baix\w*|minim\w*|automatic\w*|auto)$", t)
     if m and (re.search(r"\bar\b", t) or t.startswith(("vento", "ventilacao"))):
         return ("ar", {"cmd": "vento", "valor": next(v for k, v in (("alt|max", "HIGH"), ("medi", "MID"), ("baix|min", "LOW"), ("auto", "AUTO")) if re.match(k, m.group(1)))})
-    if f(rf"(?:como (?:ta|esta)|qual (?:e |a )?(?:a )?temperatura d|ta ligado)\s*{AR}", t) or f(rf"{AR}\s+(?:ta|esta)\s+ligado", t): return ("ar", {"cmd": "status"})
+    if f(rf"(?:como (?:ta|esta)|qual (?:e |a )?(?:a )?temperatura d|ta ligado)\s*{AR}", t) or f(rf"{AR}\s+(?:ta|esta)\s+ligado", t) or _AR_LIGADO.search(t): return ("ar", {"cmd": "status"})
     # sistema
-    if f(r"esquece(?: isso| tudo| o que eu (?:falei|disse|pedi))?|deixa (?:pra la|quieto|isso|isso pra la)|nada(?: nao)?|nao precisa(?: mais)?|para de falar|cala a boca|calado|fica quieto|silencio|chega|para com isso|"
+    if f(r"esquece(?: isso| tudo| o que eu (?:falei|disse|pedi))?|deixa (?:pra la|quieto|isso|isso pra la)|(?:(?:dai|ai|eu|e|eh|ah|oh|hum|ta|entao|mas|nao|era|foi|olha|po|mano|cara|oi|jarvis)\s+){0,3}nada(?:\s+(?:nao|nada|mesmo|demais|disso|ai|mano|cara|jarvis)){0,3}|nao precisa(?: mais)?|para de falar|cala a boca|calado|fica quieto|silencio|chega|para com isso|"
          r"cancela (?:isso|tudo|o que (?:voce )?(?:ta|esta) fazendo)|para (?:o que (?:voce )?(?:ta|esta) fazendo|isso)|nao quero mais|ignora(?: isso)?|deixa pra la entao|esquece entao|"
          r"(?:nao )?(?:faz|faca|fazer) nada(?: nao)?|(?:nao )?(?:era|e|foi) com (?:voce|vc)|(?:nao )?(?:to |estou )?falando com (?:voce|vc)|nao te chamei|(?:foi )?(?:sem querer|engano)|"
          r"te chamei (?:sem querer|errado)|(?:pode )?voltar a dormir|volta a dormir|nao e nada|nada nao jarvis|(?:que |nao )?nao|nao quero que (?:voce|vc) (?:faca|faz|fazer) nada", t):
@@ -279,13 +279,10 @@ def um(t):
     if re.search(r"^que dia (?:e|eh) hoje|^qual (?:a|e a) data", t): return ("data", {})
     if re.search(r"(?:temperatura|uso) d\w+ (?:gpu|placa|cpu|processador|ram|memoria|pc)|como (?:ta|esta) o pc|status do pc", t): return ("status_pc", {})
     if re.search(r"quant[oa]s? .*(?:token|chamada|gast)", t): return ("gasto", {})
-    if re.search(r"previs\w* do tempo|\bclima\b|guarda.?chuva|\bvent(?:o|ando|ar)\b|\bumidade\b|\bcasaco\b|(?:a )?(?:maxima|minima) (?:d[eo] |pra |para )?(?:hoje|amanha)|\b(?:vai|ta|esta|vai ter|pode) (?:chover|chovendo|chuva)|^chov\w*|\bchov(?:er|endo|eu)\b|\b(?:d[oe]|o|pro|pelo) tempo\b|(?:temperatura|quantos graus)(?! d\w* (?:gpu|placa|cpu|processador|pc))|"
-                 r"\b(?:frio|calor|guarda.?chuva|umidade|garoa|tempestade|sol)\b.*\b(?:vai|ta|esta|faz|fazendo|hoje|amanha|la fora|precis\w*)\b|\b(?:vai|ta|esta) (?:fazer |fazendo )?(?:frio|calor|sol|so)\b(?=.*\b(?:hoje|amanha|agora|la fora)\b|$)|vai (?:esquentar|esfriar|esf\w*ar)\b", t) \
+    if re.search(r"previs\w* do tempo|\bclima\b|guarda.?chuva|\bvent(?:o|ando|ar)\b|\bumidade\b|\bcasaco\b|(?:a )?(?:maxima|minima) (?:d[eo] |pra |para )?(?:hoje|amanha)|\b(?:vai|ta|esta|vai ter|pode) (?:chover|chovendo|chuva)|^chov\w*|\bchov(?:e|er|endo|eu)\b|\b(?:d[oe]|o|pro|pelo) tempo\b|(?:temperatura|quantos graus)(?! d\w* (?:gpu|placa|cpu|processador|pc))|"
+                 r"\b(?:frio|calor|guarda.?chuva|umidade|garoa|tempestade|sol)\b.*\b(?:vai|ta|esta|faz|fazendo|hoje|amanha|la fora|precis\w*)\b|\b(?:vai|ta|esta) (?:fazer |fazendo )?(?:frio|calor|sol|so)\b(?=.*\b(?:hoje|amanha|agora|la fora)\b|$)|\b(?:ta|esta) (?:muito |um )?(?:frio|calor) (?:(?:aqui|la|ai) )?(?:em|n[oa] (?!quarto|sala|jogo|cozinha|escritorio|banheiro|pc\b|call))\b|vai (?:esquentar|esfriar|esf\w*ar)\b", t) \
        and not re.search(r"\bar\s*-?\s*condicionado\b|\btemperatura d[oa] ar\b|\b(?:quanto|qual o) tempo\b|\btempo (?:de|que|pra|para) (?:jogo|falta|leva|demora)|timer|lembr|\b(?:musicas?|playlist|som|sons)\b|^(?:toc|toque|coloc|bot|poe|quero ouvir|reproduz)", t):
-        sem_dia = re.sub(r"(?: (?:neste|nesse|este|esse|no|de|pro|para o|pra) fim de semana| (?:essa|nessa|esta|nesta) semana| semana que vem| (?:agora )?a (?:tarde|noite)| de manha| hoje| amanha| agora)+$", "", t)
-        m = re.search(r"\b(?:em|de|para|pra|no|na) (?!(?:hoje|amanha|agora|tempo|mim|voce|nos|a gente|aqui|ca|casa|minha cidade|la fora|fora|ar|sol|frio|calor|chuva|guarda chuva|guarda-chuva|fim de semana|semana)\b)([a-z][a-z ]+?)$", sem_dia)
-        cid = re.sub(r"^(?:(?:hoje|amanha|agora|essa|esta|de|a|noite|tarde|manha|madrugada|la|ali|aqui|em|no|na)\s+)+", "", m.group(1)).strip() if m else ""  # "hoje de noite lá na praia do sul"
-        return ("clima", {"quando": "amanha" if "amanha" in t else "hoje", "cidade": cid})
+        return ("clima", {"quando": dia_do_clima(t), "cidade": cidade_do_clima(t)})
     # YouTube: abrir o vídeo direto (antes da música, senão "toca X no youtube" vira Spotify)
     m = f(r"(toc\w*|toque|rod\w*|coloc\w*|bot\w*|poe|abr\w*|assist\w*|(?:eu )?quero (?:ver|assistir)|mostr\w*|pass\w*|reproduz\w*|play|da play|ve|ver)\b(.*?) ?\b(?:n[oa]|pelo) youtube\b(.*)", t)
     if m:  # junta o que vem antes e depois de "no youtube": "coloca um video pra mim no youtube sobre X", "roda no youtube X", "coloca o video X no youtube"
@@ -442,6 +439,10 @@ def atalho_de_voz(texto, atalhos, jogo=False):
     return ("atalho", {"teclas": a["teclas"], "nome": clipe.NOME[acao], **({"clipe": acao} if a.get("clipe") else {})}) if a else None
 
 _CONVERSA = r"(?:mas|e|ele|ela|eles|elas|a gente|nos|tipo|entao|ai|pois|porque|pq|sei la|nossa|caramba|caraca|cara|mano|kkk+|ha(?:ha)+|rs+|ne|ta|tá|vai|vamo|bora|aquele|aquela|isso|esse|essa|eu (?!quero|queria|preciso|gostaria))\b"
+# "meu ar-condicionado está ligado?", "vê se o ar do quarto tá desligado", "deixei o ar ligado?": é pergunta pro ar, não pra IA
+_ARC = r"ar(?:\s*-?\s*condicionado)?(?:\s+(?:d[aeo]\s+|la\s+(?:d[aeo]|em)\s+)?(?:quarto|sala|casa|escritorio|cozinha|lg|aqui))?"
+_AR_LIGADO = re.compile(rf"(?:^|(?<!livre )(?<!no )(?<!ao ))\b{_ARC}\s+(?:ja\s+|ainda\s+)?(?:ta|esta|tava|ficou|continua|segue)\s+(?:ja\s+|ainda\s+)?(?:(?:ligad|desligad)o(?:\s+ou\s+(?:nao|desligado|ligado))?|funcionando)(?:\s+(?:ai|agora|ainda|mesmo|ne|jarvis|por favor|no momento|la em casa))*$|"
+                        rf"\b(?:ta|esta|ficou|continua)\s+(?:ligado|desligado)\s+(?:o|meu)\s+{_ARC}$|\b(?:deixei|esqueci|larguei)\s+(?:o|meu)\s+{_ARC}\s+ligado$")
 def fragmento(texto):
     """Pedaço curto sem pedido nem pergunta ("meu Deus.", "seis vezes.", "Fiz. Cal"): não vale chamar a IA (ela inventava assunto)."""
     t = norm(texto)
@@ -483,6 +484,37 @@ def _recomecou(texto, correcoes):
 def _outro_verbo(p):
     """"desconecte", "pode desconectar", "quero que você desconecte": tenta de novo com "desconecta"."""
     b = verbos.base(p); return um(b) if b else None
+
+# ---------- clima: a cidade pode vir em qualquer lugar da frase ----------
+_SEMANA = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
+_DIA_FALADO = re.compile(rf"\b(?:na|no|pra|para|pro|de|do|da|ate|ness[ea]|nest[ea]|ess[ea]|est[ea]|proxim[oa]|e)\s+(?:proxim[oa]\s+)?({'|'.join(_SEMANA)})(?:\s*-?\s*feira)?\b(?! d[aeo]s? (?!manha|tarde|noite))")
+def dia_do_clima(t):
+    """"hoje", "amanha", "depois" (de amanhã) ou o dia da semana ("sexta")."""
+    if re.search(r"\bdepois de amanha\b", t): return "depois"
+    if "amanha" in t: return "amanha"
+    m = _DIA_FALADO.search(t); return m.group(1) if m else "hoje"
+
+_LIGA = r"(?:em|no|na|nos|nas|pra|para|pro|de|do|da)"
+# palavra que com certeza não faz parte do nome da cidade: o nome acaba antes dela ("em curitiba | como ta o clima")
+_ACABA = (r"(?:qual|quais|como|que|quant\w+|quando|sera|vai|vao|vou|ta|to|tao|esta|estou|tava|estava|tem|e|eh|ou|se|faz|fazendo|fica|pode|precis\w+|quer\w*|me|eu|a gente|a (?:tarde|noite)|"
+          r"clima|tempo|previs\w+|temperatura|maxima|minima|chuva|chov\w+|frio|calor|sol|vento|ventando|umidade|graus|hoje|amanha|agora|depois|ness[ea]|nest[ea]|ess[ea]|est[ea]|semana|fim de semana|"
+          r"em|no|na|nos|nas|pra|para|pro|la|ali|aqui|ai|por favor|jarvis|mano|cara|ne|hein|entao|tambem|de (?:manha|tarde|noite|madrugada|novo)|(?:o|a) (?:clima|tempo|previs\w+|temperatura))")
+_TRECHO = re.compile(rf"\b{_LIGA}\s+((?:(?!{_ACABA}\b)[a-z][a-z'-]*(?:\s+|$))+)")
+_SOLTA = re.compile(rf"(?:^|\b(?:o|a)\s+)(?:clima|previsao do tempo|temperatura)\s+(?!{_LIGA}\b)((?:(?!{_ACABA}\b)[a-z][a-z'-]*(?:\s+|$))+)$")  # "clima curitiba"
+_MINHA = re.compile(r"^(?:(?:a|o|as|os)\s+)?(?:(?:minha|meu|nossa|nosso)\s+(?:area|regiao|cidade|bairro|rua|casa|zona|lado|estado|praia|pais|predio|apartamento|sitio|terra)|(?:cidade|municipio)\s+d[eoa]|cidade|regiao\s+d[eoa])\b\s*")
+_NAO_CIDADE = re.compile(r"(?:(?:um|uma|uns|umas|hora|horario|meio|inicio|comeco) .*|tempo|mim|voce|vc|nos|gente|ca|casa|fora|ar|guarda|guarda-chuva|casaco|blusa|jaqueta|dia|dias|noite|tarde|manha|madrugada|praia|rua|centro|trabalho|servico|escola|faculdade|academia|parque|estrada|"
+                         r"pc|computador|tela|google|internet|momento|geral|final|fim|mes|ano|verao|inverno|outono|primavera|natal agora|previsao|janela|carro|moto|bike|lugar|mundo|resto|proxim[oa]s?|hora|horas|mais|menos|"
+                         r"verdade|novo|repente|vez|certeza|atual|bom|boa|ruim|feio|bonito|seco|umido|louco|doido|maluco|estranho|minha|meu|nossa|nosso|semana|" + "|".join(_SEMANA) + r")(?:\s+(?:feira|que vem|todo|toda|inteir[oa]|atual|mesmo))?")
+_VERBO_NO_FIM = re.compile(r"(?!gaspar\b|itamar\b)\w{2,}(?:ar|er|ir)\b")
+def cidade_do_clima(t):
+    """A cidade que a pessoa falou, em qualquer lugar da frase; "" = a cidade dela. Nunca devolve pedaço do pedido
+    ("na minha área, vila das flores. qual o clima?" procurava a cidade "minha area vila das flores qual o clima")."""
+    achou = ""; m = _SOLTA.search(t)
+    for x in [*_TRECHO.finditer(t), *([m] if m else [])]:
+        c = _MINHA.sub("", x.group(1).strip()).strip()
+        if not c or _NAO_CIDADE.fullmatch(c) or _VERBO_NO_FIM.match(c) or len(c.split()) > 6: continue
+        achou = c  # fala de duas: vale a última
+    return achou
 
 def interpretar(texto, correcoes=None):
     r = _recomecou(texto, correcoes) or _interpretar(texto, correcoes)

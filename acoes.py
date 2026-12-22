@@ -432,16 +432,29 @@ CLIMA_PT = {"haze": "névoa seca", "mist": "névoa", "fog": "neblina", "smoke": 
             "partly cloudy": "parcialmente nublado", "cloudy": "nublado", "overcast": "encoberto", "light rain": "chuva fraca", "rain": "chuva", "heavy rain": "chuva forte",
             "light drizzle": "garoa", "drizzle": "garoa", "patchy rain nearby": "chuva isolada por perto", "patchy rain possible": "possibilidade de chuva isolada",
             "thundery outbreaks possible": "possibilidade de trovoadas", "thunderstorm": "tempestade", "light rain shower": "pancada de chuva fraca"}
+DIAS_CLIMA = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
 def clima(quando="hoje", cidade=""):
     """Previsão pelo wttr.in (grátis, sem chave). Sem cidade na frase, usa a que o lugar.py achou."""
     import requests
     c = cidade or CFG.get("cidade", "")
     busca = c if cidade else CFG.get("cidade_ponto") or c  # o ponto no mapa não confunde cidades de mesmo nome
-    d = requests.get("https://wttr.in/" + urllib.parse.quote(busca, safe=",") + "?format=j1&lang=pt", timeout=8).json()
-    dia = d["weather"][1 if quando == "amanha" else 0]; chuva = max(int(h["chanceofrain"]) for h in dia["hourly"])
+    d = None
+    for vez in range(2):  # o site falha à toa de vez em quando: tenta mais uma
+        try:
+            r = requests.get("https://wttr.in/" + urllib.parse.quote(busca, safe=",") + "?format=j1&lang=pt", timeout=8)
+            try: d = r.json(); d["weather"][0], d["current_condition"][0]; break
+            except ValueError:  # cidade que ele não conhece volta como texto puro ("location not found"), não como JSON
+                if cidade and "not found" in r.text[:200].lower(): return f"Não achei a cidade {cidade} no clima. Fala de novo só o nome dela."
+                raise
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e: print("[clima]", type(e).__name__); d = None; vez or time.sleep(0.6)
+    if d is None: return "Não consegui ver o clima agora. O site da previsão não respondeu."
+    i = {"hoje": 0, "amanha": 1, "depois": 2}.get(quando)
+    if i is None: i = (DIAS_CLIMA.index(quando) - datetime.date.today().weekday()) % 7 if quando in DIAS_CLIMA else 0
+    if i >= len(d["weather"]): return "Só consigo ver o clima até depois de amanhã."
+    dia = d["weather"][i]; chuva = max(int(h["chanceofrain"]) for h in dia["hourly"])
     onde = f" em {c}" if c else ""
     chuva_txt = f", com {chuva} por cento de chance de chuva" if chuva >= 20 else ", sem chuva prevista"
-    if quando == "amanha": return f"Amanhã{onde}: máxima de {dia['maxtempC']} e mínima de {dia['mintempC']} graus{chuva_txt}."
+    if i: return f"{('Amanhã', 'Depois de amanhã')[i - 1]}{onde}: máxima de {dia['maxtempC']} e mínima de {dia['mintempC']} graus{chuva_txt}."
     a = d["current_condition"][0]; desc = (a.get("lang_pt") or a["weatherDesc"])[0]["value"].strip().lower()
     desc = CLIMA_PT.get(desc, desc)  # o wttr.in às vezes não traduz
     return f"Agora{onde} faz {a['temp_C']} graus, {desc}. Hoje máxima de {dia['maxtempC']} e mínima de {dia['mintempC']}{chuva_txt}."

@@ -120,6 +120,22 @@ def opcoes(cfg, **o):
     base = {"num_ctx": 4096} if usa_gpu(cfg) else {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096}
     return {**base, **o}
 
+MEDIDA = {}  # do último pedido: onde a IA rodou ("gpu"/"cpu") e os segundos de carregar, ler as instruções e buscar na Wikipédia
+_NOME_MEDIDA = {"carregar": "Carregar a IA", "ler": "Ler as instruções", "wiki": "Buscar na Wikipédia"}
+def medidas(): return {n: f"{MEDIDA[k]:.1f} s" for k, n in _NOME_MEDIDA.items() if MEDIDA.get(k, 0) >= 0.1}
+
+def prepara(sistema, cfg):
+    """Na CPU, faz a IA ler as instruções fixas UMA vez e guardar o ponto. Esse modelo só retoma a leitura de pontos guardados, e sem isto
+    relia tudo a cada pergunta (medido com jogo aberto: 2,5 s; com o ponto guardado, 0,2 s; num PC no limite, muito mais). Já guardado, custa
+    ~0,2 s. As instruções vão cruas e sem fechar: o que vem depois (nome da pessoa, texto da Wikipédia, a pergunta) continua dali."""
+    MEDIDA["onde"] = "gpu" if usa_gpu(cfg) else "cpu"
+    if MEDIDA["onde"] == "gpu": return  # na placa ler isso é instantâneo
+    try:
+        r = requests.post(OLLAMA + "/api/generate", timeout=170, json={"model": modelo(cfg), "stream": False, "raw": True, "prompt": "<|im_start|>system\n" + sistema.strip(),
+            "keep_alive": fica(cfg), "options": opcoes(cfg, temperature=0, num_predict=1)}); r.raise_for_status(); d = r.json()
+        MEDIDA.update(carregar=d.get("load_duration", 0) / 1e9, ler=d.get("prompt_eval_duration", 0) / 1e9)
+    except Exception as e: print("[cérebro] preparo:", type(e).__name__)  # sem o ponto guardado, a pergunta funciona igual, só mais devagar
+
 def _subir_ollama(cfg=None):
     """Sobe o servidor como filho do Jarvis: herda a prioridade abaixo do normal. Sem a opção da placa de vídeo, não enxerga
     GPU nenhuma (zero VRAM). Se a opção mudou com o servidor do Jarvis no ar, ele é reiniciado do jeito certo."""
@@ -193,6 +209,7 @@ def local(conversa, nivel, cfg, ao_acao=None, ao_fala=None):
     if not _subir_ollama(cfg): return {"fala": "Não consegui ligar a IA local. Vê se o Ollama está instalado.", "acoes": [], "continuar": False, "nivel": nivel}
     import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
     try:
+        prepara(SISTEMA, cfg)
         if ao_acao:
             buf, feitas, falou = "", 0, False
             with requests.post(OLLAMA + "/api/chat", timeout=180, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "format": "json", "keep_alive": fica(cfg),
@@ -363,6 +380,7 @@ def _conversa(pedido, cfg, falar, valido):
     sem_acento = "".join(c for c in __import__("unicodedata").normalize("NFD", pedido.lower()) if c.isascii())
     if DADO_VIVO.search(sem_acento): _oferece(pedido, falar); return
     import nome_usuario
+    pronto = None  # a leitura das instruções já em andamento
     sistema = CONVERSA_SIS + ("\n" + nome_usuario.instrucao(cfg) if nome_usuario.nome(cfg) else "")
     sa = re.sub(r"[^\w\s]", " ", sem_acento).strip()
     escolha = bool(re.search(r"\w \bou\b \w", sa))  # "pizza ou hambúrguer?": uma frase de gosto e pronto (o resto virava característica inventada)
@@ -372,7 +390,8 @@ def _conversa(pedido, cfg, falar, valido):
         if not texto: falar("Agora não consegui buscar uma curiosidade de verdade. Tenta de novo daqui a pouco."); return
         sistema += "\n\nConte UMA curiosidade tirada SÓ deste texto (da Wikipédia), começando por \"Sabia que\". Nada de fora dele.\n\n" + texto[:2500]
     elif FATO.match(sa) and not _NAO_FATO.search(sa):
-        texto = wiki(pedido)
+        pronto = threading.Thread(target=prepara, args=(CONVERSA_SIS, cfg), daemon=True); pronto.start()  # a IA já vai lendo enquanto a Wikipédia responde
+        t0 = time.time(); texto = wiki(pedido); MEDIDA["wiki"] = time.time() - t0
         if not texto: _oferece(pedido, falar, "Não sei essa com certeza."); return
         sistema += ("\n\nPra esta pergunta, use SÓ o texto abaixo (da Wikipédia). Se ele não responde exatamente o que foi perguntado, "
                     "ou fala de outra pessoa ou coisa, responda só \"Não sei essa com certeza.\". Responda só o que foi perguntado, com as palavras do texto, sem comparar nem acrescentar nada.\n\n" + texto[:3000])
@@ -381,6 +400,9 @@ def _conversa(pedido, cfg, falar, valido):
     def gera():
         buf = ""
         try:
+            if pronto: pronto.join()
+            else: prepara(CONVERSA_SIS, cfg)
+            if parar.is_set(): return
             with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "keep_alive": fica(cfg),
                     "options": opcoes(cfg, temperature=0.2, num_predict=160), "messages": [{"role": "system", "content": sistema}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
                 r.raise_for_status()
@@ -454,7 +476,7 @@ DISSE_QUE_MANDOU = re.compile(r"(?i)\b(?:mandei|enviei|avisei|encaminhei|repasse
 NAO_MANDEI = "Não mandei nada. Fala assim: manda no Discord pro João que eu tô chegando."
 def pensar(pedido, nivel, cfg, executar, falar, valido=lambda: True):
     """Responde e guarda a troca na memória do bate-papo (a próxima pergunta entende "e ele?", "e o outro?")."""
-    _papo_vivo(); ditos = []
+    _papo_vivo(); MEDIDA.clear(); ditos = []
     def fala(t):
         if t and DISSE_QUE_MANDOU.search(t):  # a IA nunca manda mensagem (executar barra): dizer que mandou é sempre mentira
             print("[cérebro] cortei (disse que mandou):", t); t = NAO_MANDEI

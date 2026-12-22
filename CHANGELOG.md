@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 2.4.1
+- Clima: a cidade pode vir em qualquer lugar da frase ("Em Curitiba, como tá o clima?"). Antes só funcionava no fim, e o resto do pedido virava nome de cidade e dava erro.
+- Clima: "depois de amanhã" e dia da semana ("vai chover na sexta?") agora mostram o dia certo, até onde a previsão alcança. Cidade que não existe ou site fora do ar têm resposta clara em vez de erro.
+- IA no processador: ela não relê mais as instruções a cada pergunta. As perguntas seguidas respondem mais rápido (1,5 s a menos no PC de teste, com jogo aberto). A primeira, que precisa carregar a IA, continua com quase o mesmo tempo.
+- "Meu ar-condicionado tá ligado?" e "ah, nada" são resolvidos na hora, sem passar pela IA.
+- Quando uma resposta demora, o aviso automático (de quem autorizou) diz quanto foi carregar a IA e quanto foi ler as instruções, e se ela rodou mesmo na placa ou no processador.
+
 ## 2.4.0
 - Microfone que cai (fone desconectado, driver travado, PC voltando da suspensão): o Jarvis percebe em 3 s e reabre sozinho. Antes ele ficava surdo até alguém reiniciar.
 - Se o microfone some no meio de um pedido, ele não trava mais esperando som: encerra o pedido e volta a ouvir.

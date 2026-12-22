@@ -1,4 +1,6 @@
 [
+ {"versao": "2.4.1", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Pedir o clima falando a cidade no começo da frase dava erro", "agora": "A cidade pode vir em qualquer lugar da frase."},
+ {"versao": "2.4.1", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Pergunta seguida de outra demorava sem placa de vídeo livre", "agora": "A IA não relê mais as instruções a cada pergunta."},
  {"versao": "2.4.0", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O microfone caía e o Jarvis ficava surdo até reiniciar", "agora": "Ele percebe em 3 s e reabre o microfone sozinho."},
  {"versao": "2.4.0", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Ligar o modo spike no meio da partida demorava 8 s", "agora": "As falas do spike já ficam prontas antes do jogo."},
  {"versao": "2.3.8", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O botão de procurar atualização parecia não fazer nada", "agora": "Só aparece botão quando tem versão nova, e o clique instala."},

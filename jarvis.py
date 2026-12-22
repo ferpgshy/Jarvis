@@ -93,7 +93,7 @@ def _cartao(acao, args, r, antes):
 
 def _icone_clima(texto):
     """Ícone e número do clima. "Sem chuva prevista" e chance baixa não são chuva; amanhã mostra a máxima."""
-    t = re.sub(r"sem chuva\w*|\bcom ([1-4]?\d) por cento de chance de chuva", " ", norm(texto)); m = re.search(r"maxima de (\d+)", t) if t.startswith("amanha") else re.search(r"(\d+) graus", t)
+    t = re.sub(r"sem chuva\w*|\bcom ([1-4]?\d) por cento de chance de chuva", " ", norm(texto)); m = re.search(r"maxima de (\d+)", t) if t.startswith(("amanha", "depois de amanha")) else re.search(r"(\d+) graus", t)
     ic = "tempestade" if re.search(r"trovo|tempestade", t) else "chuva" if re.search(r"chuv|garoa|chuvisco", t) else "sol_nuvem" if "parcial" in t else "nuvem" if re.search(r"nublad|encoberto|nuvens|nevoa|neblina", t) else "sol"
     return {"icone": ic, "grande": f"{m.group(1)}°" if m else None}
 
@@ -214,7 +214,7 @@ def falar(t):
     import numpy as np
     with trava:  # gera a frase seguinte enquanto a atual toca: a fala começa logo, sem esperar o texto todo
         frases = [f for f in re.split(r"(?<=[.!?…])\s+", t.strip()) if f] or [t]
-        t_voz = time.time(); prox = voz.audio(frases[0]); VIGIA.pedido.soma("voz", time.time() - t_voz); VIGIA.respondeu("gpu" if cerebro._SRV_GPU[0] else "cpu"); FALANDO.set()
+        t_voz = time.time(); prox = voz.audio(frases[0]); VIGIA.pedido.soma("voz", time.time() - t_voz); VIGIA.respondeu(cerebro.MEDIDA.get("onde", "cpu"), cerebro.medidas()); FALANDO.set()
         try:
           for i in range(len(frases)):
               a, prox = prox, None

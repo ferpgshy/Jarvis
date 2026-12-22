@@ -182,11 +182,12 @@ class Vigia:
         i = s.insat.passa(frase, cmds, s.norm, time.time())
         if i: s.sinal("Precisou pedir duas vezes" if i[0] == "repetiu" else "Desfez logo depois de pedir", f"ação: {i[1]}", area="insatisfeito", causa="provavelmente não saiu como a pessoa queria", frase=frase)
     @_seguro
-    def respondeu(s, onde_ia="cpu"):
+    def respondeu(s, onde_ia="cpu", partes=None):
+        """partes: onde a IA gastou o tempo dela ({"Carregar a IA": "2.1 s"...}), pra issue dizer o que atacar."""
         r = s.pedido.fecha(); s.fazendo = ""
         if not r or r[0] < LENTO: return
         k, porque = causa_lenta(r[0], r[1], s.pc, s.meu, onde_ia); sit = s.situacao()
-        s.sinal("Resposta demorou", f"culpa: {'PC no limite' if k == 'pc' else FASES.get(k, 'várias partes')}", area="lento", causa=porque, numeros={"Total": f"{r[0]:.1f} s", **{FASES[a][0].upper() + FASES[a][1:]: f"{v:.1f} s" for a, v in r[1].items() if v >= 0.1}, "Processador do PC": f"{s.pc:.0f}%", "Só do Jarvis": f"{s.meu:.0f}%", "Pedido": s.pedido.acao, "Modo": sit.get("modo", "?"), "Jogo aberto": "sim" if sit.get("jogo") else "não"})
+        s.sinal("Resposta demorou", f"culpa: {'PC no limite' if k == 'pc' else FASES.get(k, 'várias partes')}", area="lento", causa=porque, numeros={"Total": f"{r[0]:.1f} s", **{FASES[a][0].upper() + FASES[a][1:]: f"{v:.1f} s" for a, v in r[1].items() if v >= 0.1}, **((partes or {}) if r[1].get("ia") else {}), "Processador do PC": f"{s.pc:.0f}%", "Só do Jarvis": f"{s.meu:.0f}%", "Pedido": s.pedido.acao, "Modo": sit.get("modo", "?"), "Jogo aberto": "sim" if sit.get("jogo") else "não"})
     @_seguro
     def nao_ouviu(s):
         if s.nada.soma(time.time()): s.sinal("Acordou e não ouviu nada", "3 vezes em 5 minutos", area="microfone", causa="microfone baixo, longe, ou ele acordou à toa")
