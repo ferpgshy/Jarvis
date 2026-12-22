@@ -18,6 +18,16 @@ OUTROS = ("abre o chat do Discord|abre o ChatGPT|abre o chat gpt|abre o chat da 
 def _cmd(f): r = interpretar(f, None); return r[0][1].get("cmd") if r and r[0][0] == "chat" else None
 
 class Falas(unittest.TestCase):
+    def test_volta_com_a_janela_aberta(self):
+        """Atualizou com o chat aberto: a janela ficava falando sozinha."""
+        import pathlib, chat_servidor as cs, time
+        for aberta, ja_usou, n in ((5, True, 1), (0, True, 0), (5, False, 0)):
+            d = pathlib.Path(tempfile.mkdtemp()); (d / "chat").mkdir()
+            if ja_usou: (d / "chat" / "porta.json").write_text("{}")
+            with mock.patch.object(cs, "janela", return_value=aberta), mock.patch.object(cs, "ligar") as l, mock.patch.object(chat, "iniciar"), mock.patch.dict(chat.GANCHO), mock.patch.dict(cj._E), mock.patch.object(cj, "CFG", {}), mock.patch.object(cerebro, "AO_LEMBRAR", [None]):
+                cj.ligar({}, d, lambda: False, None); fim = time.time() + 1
+                while time.time() < fim and l.call_count < max(n, 1): time.sleep(0.02)
+                self.assertEqual(l.call_count, n, (aberta, ja_usou))
     def test_hora_escrita(self):
         with mock.patch.object(cj, "datetime") as d:
             for h, m, s in ((17, 6, "São 17h06."), (1, 0, "É 1h00."), (0, 5, "São 0h05.")): d.datetime.now.return_value = mock.Mock(hour=h, minute=m); self.assertEqual(cj.executa("hora", {})["texto"], s)

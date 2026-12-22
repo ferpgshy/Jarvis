@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.4.7
+- Chat: se o Jarvis atualizar ou reiniciar com a janela do chat aberta, ela volta a responder sozinha. Antes ficava sem resposta até você abrir o chat de novo.
+- Copiloto: na hora de pedir permissão, o texto que vai ser trocado aparece com as linhas separadas.
+
 ## 2.4.6
 - Copiloto: "no Bloco de notas, troca o texto por: ..." agora sai direto, em cerca de 1 segundo depois que você deixa. Antes ele podia se perder nos menus e não escrever nada.
 - Copiloto: "escreve" soma no que já está lá, e só "troca" ou "apaga" tira o que tinha. Nos dois casos ele mostra o texto antes.

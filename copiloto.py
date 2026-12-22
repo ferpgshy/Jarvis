@@ -202,7 +202,7 @@ def _escrever(a, ctx):
     if i["tipo"] not in ("campo", "numero", "lista"): raise NaoDeu("Esse campo é protegido, só a pessoa preenche." if i["tipo"] == "protegido" else "Isso não é um campo de escrever.")
     if SEGREDO.search(t): raise NaoDeu("Isso parece CPF ou cartão. Essa parte é a pessoa que preenche.")
     tinha = _tem_agora(i["el"], i["valor"].strip()); tit = e["titulo"]
-    if not caixa.pergunta(ctx, f"Escrever em “{i['nome']}” no {e['titulo']}?", t + (f"\n\nVai trocar o que já está escrito lá: {tinha[:6000]}" if tinha else "")): raise caixa.Recusado
+    if not caixa.pergunta(ctx, f"Escrever em “{i['nome']}” no {e['titulo']}?", t + ("\n\nVai trocar o que já está escrito lá:\n" + re.sub(r"\r\n?", "\n", tinha[:6000]) if tinha else "")): raise caixa.Recusado
     e, i = _item(ctx, a); _igual(e, tit)
     if _tem_agora(i["el"], tinha) != tinha: e["itens"] = {}; raise NaoDeu("O campo mudou enquanto você decidia, então não mexi. Use pc_olhar de novo.")
     if not poe_valor(i["el"], t):

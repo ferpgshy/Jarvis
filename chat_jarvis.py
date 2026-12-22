@@ -167,6 +167,10 @@ def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None):
     if (dados / "chat" / "chrome.json").exists():  # a pessoa ligou o Chrome: a extensão reconecta sozinha
         import navegador
         threading.Thread(target=_seguro, args=(navegador.ligar,), daemon=True).start()
+    def volta():
+        import chat_servidor
+        if chat_servidor.janela(): chat_servidor.ligar()
+    if (dados / "chat" / "porta.json").exists(): threading.Thread(target=_seguro, args=(volta,), daemon=True).start()  # o Jarvis atualizou ou reiniciou com o chat aberto: a janela volta a responder sozinha
     if avisa: import copiloto; copiloto.AVISO[0] = avisa  # a ilha mostra quando ele está mexendo no PC
 
 def ouve_o_launcher(evento):
