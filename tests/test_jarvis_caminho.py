@@ -117,6 +117,11 @@ class ModoConversa(unittest.TestCase):
         atendidas, faladas = self._roda(["e você, torce pra qual time?", "e qual o melhor jogador?", "valeu"])
         self.assertEqual(atendidas, [("e você, torce pra qual time?", True), ("e qual o melhor jogador?", True)])
         self.assertEqual(len(faladas), 1)  # a despedida curta
+    def test_nada_encerra_calado(self):
+        """"Nada" no meio do papo: ele respondia "Falou! Qualquer coisa, me chama."."""
+        for f in ("Nada.", "nada não", "pra nada.", "Você nada.", "deixa pra lá", "chega", "esquece", "não falei com você"):
+            with unittest.mock.patch.object(J, "executar") as ex: atendidas, faladas = self._roda([f, "isso não devia ser ouvido"])
+            self.assertEqual((atendidas, faladas), ([], []), f); ex.assert_called_once_with("parar", {})
     def test_quieto_encerra(self):
         atendidas, _ = self._roda(["me conta uma curiosidade", ""])
         self.assertEqual(len(atendidas), 1)

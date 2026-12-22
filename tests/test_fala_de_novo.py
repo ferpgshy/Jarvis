@@ -63,7 +63,9 @@ class FalaDeNovo(unittest.TestCase):
     def test_insiste_no_maximo_duas_vezes(s):
         d, f, n = s.conversa("meu Deus.", ["seis vezes.", "ah tá.", "abre o Discord"]); s.assertEqual(d, ["Não entendi. Fala de novo?", "Não entendi. Fala de novo?", "Não peguei. Me chama de novo quando quiser."]); s.assertEqual((f, n), ([], 2))
     def test_ficou_quieto(s): d, f, n = s.conversa("meu Deus.", [""]); s.assertEqual((len(d), f, n), (1, [], 1))
-    def test_desistiu(s): d, f, n = s.conversa("meu Deus.", ["nada, valeu"]); s.assertEqual((d[-1], f, n), ("Beleza.", [], 1))
+    def test_desistiu(s): d, f, n = s.conversa("meu Deus.", ["valeu, tchau"]); s.assertEqual((d[-1], f, n), ("Beleza.", [], 1))
+    def test_nada_e_nao_respondeu(s):
+        for r in ("Nada.", "pra nada", "você nada", "nada não", "deixa quieto", "esquece"): d, f, n = s.conversa("meu Deus.", [r]); s.assertEqual((d, f, n), (["Não entendi. Fala de novo?"], [("parar", {})], 1), r)
     def test_comando_normal_nao_abre_o_microfone(s): d, f, n = s.conversa("aumenta o volume", ["x"]); s.assertEqual((f[0][0], n), ("volume", 0))
     def test_abrir_o_que(s):
         def ex(a, g, quieto=False): J.falar("Abrir o quê? Fala o nome.") if g.get("nome") in ("o programa", "programa", "") else feito.append((a, g))

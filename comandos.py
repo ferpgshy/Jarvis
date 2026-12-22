@@ -6,6 +6,11 @@ NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
        "oitenta":80,"noventa":90,"cem":100,"meia":30}
 
+# "nada" dito de qualquer jeito é pra ele ficar quieto. O ouvido às vezes põe uma palavra a mais ("pra nada", "você nada") e a IA respondia inventando assunto
+NADA = (r"(?!(?:por|pra|para|o) que\b)(?:(?:dai|ai|eu|e|eh|ah|oh|hum|ta|to|tava|entao|mas|nao|era|foi|olha|po|opa|ih|ei|ops|mano|cara|vei|oi|jarvis|pra|para|por|de|ne|na verdade|verdade|disse|falei|falo|digo|falando|dizendo|pedi|pedindo|quero|queria|quis|preciso|"
+        r"precisa|precisava|precisando|chamei|so|ja|que|isso|mais|agora|hoje|por enquanto)\s+){0,6}(?:nada|na da)(?:\s+(?:nao|nada|mesmo|demais|disso|ai|agora|hoje|por enquanto|ta|po|mano|cara|vei|velho|parceiro|jarvis|com voce|com vc|pra voce|pra vc|de voce)){0,4}|(?:(?:e|ah|jarvis)\s+)?(?:voce|vc) nada(?: nao)?")
+NAO_E_COM_ELE = (r"(?:(?:eu|jarvis|mano|cara|ah|oi)\s+){0,2}nao (?:te chamei|(?:falei|disse|chamei|e|era|foi|(?:to|tava|estou|estava) falando) (?:nada )?(?:com |pra |para )?(?:voce|vc|contigo|ti|ninguem))(?: nao| jarvis| mano| cara){0,2}|"
+                 r"(?:eu )?(?:to|tava|estou|estava) falando (?:sozinh[oa]|com (?:outr[oa](?: pessoa)?|alguem|el[ea]s?|(?:o |a )?(?:meu|minha|um|uma) \w+))")
 def norm(t):
     t = unicodedata.normalize("NFD", t.lower())
     t = "".join(c for c in t if unicodedata.category(c) != "Mn")
@@ -257,7 +262,8 @@ def um(t):
         return ("ar", {"cmd": "vento", "valor": next(v for k, v in (("alt|max", "HIGH"), ("medi", "MID"), ("baix|min", "LOW"), ("auto", "AUTO")) if re.match(k, m.group(1)))})
     if f(rf"(?:como (?:ta|esta)|qual (?:e |a )?(?:a )?temperatura d|ta ligado)\s*{AR}", t) or f(rf"{AR}\s+(?:ta|esta)\s+ligado", t) or _AR_LIGADO.search(t): return ("ar", {"cmd": "status"})
     # sistema
-    if f(r"esquece(?: isso| tudo| o que eu (?:falei|disse|pedi))?|deixa (?:pra la|quieto|isso|isso pra la)|(?:(?:dai|ai|eu|e|eh|ah|oh|hum|ta|entao|mas|nao|era|foi|olha|po|mano|cara|oi|jarvis)\s+){0,3}nada(?:\s+(?:nao|nada|mesmo|demais|disso|ai|mano|cara|jarvis)){0,3}|nao precisa(?: mais)?|para de falar|cala a boca|calado|fica quieto|silencio|chega|para com isso|"
+    if f(NADA, t) or f(NAO_E_COM_ELE, t): return ("parar", {})
+    if f(r"esquece(?: isso| tudo| o que eu (?:falei|disse|pedi))?|deix[ae](?: (?:pra la|quieto|queto|baixo|isso|isso pra la|isso quieto|vai|ai|assim|assim mesmo))?|nao precisa(?: mais)?|para de falar|cala a boca|calado|fica quieto|silencio|chega|para com isso|"
          r"cancela (?:isso|tudo|o que (?:voce )?(?:ta|esta) fazendo)|para (?:o que (?:voce )?(?:ta|esta) fazendo|isso)|nao quero mais|ignora(?: isso)?|deixa pra la entao|esquece entao|"
          r"(?:nao )?(?:faz|faca|fazer) nada(?: nao)?|(?:nao )?(?:era|e|foi) com (?:voce|vc)|(?:nao )?(?:to |estou )?falando com (?:voce|vc)|nao te chamei|(?:foi )?(?:sem querer|engano)|"
          r"te chamei (?:sem querer|errado)|(?:pode )?voltar a dormir|volta a dormir|nao e nada|nada nao jarvis|(?:que |nao )?nao|nao quero que (?:voce|vc) (?:faca|faz|fazer) nada", t):

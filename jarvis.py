@@ -610,6 +610,7 @@ def _papo():
                 if sem_resposta >= 2: break
                 continue
         print("Você:", f); sem_resposta = 0
+        if cerebro.OFERTA.get("busca") is None and interpretar(f, CFG["correcoes_de_fala"]) == [("parar", {})]: cerebro.esquece(); executar("parar", {}); break  # "nada", "deixa quieto", "chega": encerra calado
         if encerra_papo(f): cerebro.esquece(); falar(nome_usuario.na_frase("Falou! Qualquer coisa, me chama.", nome_usuario.vez(CFG))); break  # encerrou: a próxima conversa começa do zero
         if interpretar(f, CFG["correcoes_de_fala"]): atender(f, papo=True); break  # pediu um comando: faz e sai do papo
         atender(f, papo=True)
@@ -640,6 +641,7 @@ def atender(frase, papo=False):
     while not papo and not TEXTO and PERGUNTOU[0] and TENTATIVA[0] < 3 and _valido() and not SAIR.is_set():
         q, PERGUNTOU[0] = PERGUNTOU[0], ""; TENTATIVA[0] += 1; f = _ouve_resposta()
         if not f or not _valido(): return
+        if cerebro.OFERTA.get("busca") is None and interpretar(f, CFG["correcoes_de_fala"]) == [("parar", {})]: executar("parar", {}); return  # desistiu: não responde nada
         if encerra_papo(f) and cerebro.OFERTA.get("busca") is None: falar("Beleza."); return
         if q.startswith("Abrir o quê") and not interpretar(f, CFG["correcoes_de_fala"]): f = "abre " + f
         _atende(f, papo)

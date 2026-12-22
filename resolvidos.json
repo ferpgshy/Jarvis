@@ -1,4 +1,5 @@
 [
+ {"versao": "2.5.1", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A pessoa dizia \"nada\" e o Jarvis respondia mesmo assim", "agora": "\"Nada\", \"pra nada\", \"deixa\" e parecidos fazem ele ficar quieto na hora."},
  {"versao": "2.5.0", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Às vezes clicar pra abrir o Jarvis não fazia nada", "agora": "Se ele estiver se atualizando, espera terminar e abre."},
  {"versao": "2.4.9", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O Jarvis avisava que a memória dele só crescia", "agora": "Era a memória da janela do chat e de programas que ele abriu. Agora cada um conta a sua."},
  {"versao": "2.4.8", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O botão direito no chat abria o menu do navegador", "agora": "Abre o menu do Jarvis: fixar, mudar o nome, mover, duplicar, arquivar e apagar."},

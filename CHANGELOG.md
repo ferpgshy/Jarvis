@@ -1,5 +1,9 @@
 # Novidades do Jarvis
 
+## 2.5.1
+- Falou "nada", ele fica quieto. "Pra nada", "você nada", "não quero nada", "deixa" e "não falei com você" também calam, em vez de a IA puxar assunto.
+- "Nada", "chega" e "deixa pra lá" no meio da conversa encerram sem ele se despedir. "Valeu" e "tchau" continuam com a despedida curta.
+
 ## 2.5.0
 - Clicar no Jarvis bem na hora de uma atualização em segundo plano não fazia nada, e ninguém sabia por quê. Agora ele espera a atualização terminar e abre.
 
