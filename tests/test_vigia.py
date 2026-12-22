@@ -70,6 +70,20 @@ class Consumo(unittest.TestCase):
         s.assertEqual(s.passa([a, a, a, a], ia_fica=True), []); s.assertEqual([x[0] for x in s.passa([b, b, b, b], ia_fica=True)], ["RAM alta"])
     def test_processador_parado(s): r = s.passa([{"Jarvis": (1e8, 0)}, {"Jarvis": (1e8, 900)}, {"Jarvis": (1e8, 1800)}]); s.assertEqual([x[0] for x in r], ["Processador alto parado"]); s.assertEqual(s.passa([{"Jarvis": (1e8, 0)}, {"Jarvis": (1e8, 20)}, {"Jarvis": (1e8, 40)}]), [])
     def test_placa_com_jogo(s): p = {"Jarvis": (1e8, 0)}; s.assertEqual([x[0] for x in s.passa([p, p], jogo=True, vram=3.4)], ["Placa de vídeo ocupada sem dever"]); s.assertEqual(s.passa([p, p], jogo=False, vram=3.4), []); s.assertEqual(s.passa([p, p], jogo=True, vram=3.4, modo="gpu"), [])
+    def test_programa_que_ele_abriu_nao_e_ele(s):
+        """O Edge do chat, o Spotify e o jogo abertos pelo Jarvis entravam na conta dele e viravam "Memória vazando" (0,18 -> 0,82 GB, sem vazamento nenhum)."""
+        import psutil
+        P = lambda pid, pai, nome, cmd="", mb=100: mock.Mock(pid=pid, **{"ppid.return_value": pai, "name.return_value": nome, "cmdline.return_value": cmd.split(), "memory_info.return_value": mock.Mock(rss=mb * 10**6), "cpu_times.return_value": mock.Mock(user=1.0, system=0.0)})
+        eu = P(1, 0, "pythonw.exe", "jarvis.py", 150); fs = [P(2, 1, "pythonw.exe", "-c from multiprocessing.spawn import spawn_main", 800), P(3, 1, "python.exe", "app/voz_placa.py", 500), P(4, 1, "ollama.exe", "serve"), P(5, 4, "ollama_llama_server.exe", "", 3000), P(6, 4, "conhost.exe", "", 10),
+            P(7, 1, "Jarvis-Launcher.exe", "Jarvis-Launcher.exe /chat", 40), P(8, 7, "msedgewebview2.exe", "", 200), P(9, 8, "msedgewebview2.exe", "", 300), P(10, 1, "msedge.exe", "--app=http://127.0.0.1:5/entrar", 100), P(11, 10, "msedge.exe", "--type=renderer", 200),
+            P(12, 1, "Spotify.exe", "", 900), P(13, 12, "Spotify.exe", "", 900), P(14, 1, "arena.exe", "", 9000), P(15, 14, "python.exe", "mod.py", 700), P(16, 1, "msedge.exe", "--single-argument https://www.google.com", 700), P(17, 1, "Jarvis-Launcher.exe", "/atualizar", 40), P(18, 1, "python.exe", "leitura.py pdf", 60), P(19, 1, "node.exe", "servidor.js", 70), P(20, 19, "node.exe", "", 30)]
+        eu.children.return_value = fs
+        with mock.patch.object(psutil, "Process", lambda *a: eu), mock.patch.dict(vigia.MEUS, {19: "ferramentas do chat"}): r = {k: round(b / 1e6) for k, (b, _) in vigia.le_processos().items()}
+        s.assertEqual(r, {"Jarvis": 150, "ouvido e voz leve": 800, "voz da placa": 500, "IA local": 3110, "janela do chat": 840, "ajudantes": 60, "ferramentas do chat": 100})
+    def test_abrir_programa_de_verdade_nao_conta(s):
+        p = subprocess.Popen(["ping", "-n", "20", "127.0.0.1"], stdout=subprocess.DEVNULL, creationflags=0x08000000)
+        try: time.sleep(0.3); s.assertEqual(set(vigia.le_processos()) - {"ajudantes"}, {"Jarvis"})
+        finally: p.kill(); p.wait()
     def test_vazando(s): s.assertEqual([x[0] for x in s.passa([{"Jarvis": (g * s.G, 0)} for g in (0.3, 0.4, 0.95)])], ["Memória vazando"])
 
 class Travou(unittest.TestCase):

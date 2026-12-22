@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -32,7 +33,7 @@ class Amostra
 /// (os mesmos do Gerenciador de Tarefas); potência da placa pela NVIDIA (NVML). Só lê: não muda nada em processo nenhum.
 class Medidor
 {
-    static readonly string[] NOMES = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)" };
+    static readonly string[] NOMES = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)", "Janela do chat" };
     readonly Dictionary<int, TimeSpan> cpuAntes = new Dictionary<int, TimeSpan>();
     readonly Dictionary<int, ulong[]> ioAntes = new Dictionary<int, ulong[]>();
     Dictionary<string, CounterSample> gpuAntes = new Dictionary<string, CounterSample>();
@@ -68,10 +69,13 @@ class Medidor
     {
         nome = nome.ToLowerInvariant();
         if (nome.StartsWith("ollama") || nome.StartsWith("llama-server")) return 2;
+        if ((nome == "jarvis-launcher.exe" && Regex.IsMatch(cmd, @"/(chat|rapido)\b", RegexOptions.IgnoreCase)) || (nome == "msedge.exe" && cmd.IndexOf("--app=http://127.0.0.1", StringComparison.OrdinalIgnoreCase) >= 0)) return 3;
+        if (!nome.StartsWith("python")) return -1;
         return cmd.IndexOf("voz_placa", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0;
     }
 
-    /// pid -> parte (0 núcleo, 1 voz na placa, 2 IA). Filhos herdam a parte do pai (o servidor de IA é sempre "IA").
+    /// pid -> parte (0 núcleo, 1 voz na placa, 2 IA, 3 janela do chat). Quem nasce da IA ou da janela do chat segue o pai. Programa que o
+    /// Jarvis só abriu (Spotify, navegador, jogo) fica de fora: a memória é dele. Mesma regra do vigia.py.
     public static Dictionary<int, int> Processos(out int raiz)
     {
         var r = new Dictionary<int, int>(); raiz = 0;
@@ -97,7 +101,7 @@ class Medidor
         while (fila.Count > 0)
         {
             int p = fila.Dequeue(); List<int> l; if (!filhos.TryGetValue(p, out l)) continue;
-            foreach (var f in l) if (!r.ContainsKey(f)) { var i = info[f]; r[f] = QualParte(i[0], i[2]) == 2 ? 2 : r[p]; fila.Enqueue(f); }
+            foreach (var f in l) if (!r.ContainsKey(f)) { var i = info[f]; int q = r[p] >= 2 ? r[p] : QualParte(i[0], i[2]); if (q < 0) continue; r[f] = q; fila.Enqueue(f); }
         }
         return r;
     }
@@ -300,7 +304,7 @@ partial class Janela
     readonly Medidor medidor = new Medidor(); bool medindo; DateTime armazenamentoEm = DateTime.MinValue;
     Label[] dValor = new Label[4], dSub = new Label[4]; Grafico[] dGraf = new Grafico[4];
     Label[] memVal = new Label[6], armVal = new Label[6], armNome = new Label[6]; Label armTotal, dRodape, dAviso;
-    Label[,] parteVal = new Label[3, 4];
+    Label[,] parteVal = new Label[4, 4];
 
     void MontaDesempenho()
     {
@@ -339,18 +343,18 @@ partial class Janela
         }
         // por parte
         y += ch + S(12);
-        var cp = new Cartao { Location = new Point(0, y), Size = new Size(W, S(128)) }; pDes.Controls.Add(cp);
+        var cp = new Cartao { Location = new Point(0, y), Size = new Size(W, S(154)) }; pDes.Controls.Add(cp);
         string[] col = { "Processador", "RAM", "Placa", "Memória da placa" };
         int c0 = W - S(4 * 118) - S(14);
         Rotulo(cp, "Por parte", 10, true, Cor.Texto, S(14), S(12), S(200), S(20));
         for (int j = 0; j < 4; j++) { var l = Rotulo(cp, col[j], 8.5f, false, Cor.Sub, c0 + j * S(118), S(14), S(112), S(18)); l.TextAlign = ContentAlignment.MiddleRight; }
-        string[] partes = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)" };
-        for (int i = 0; i < 3; i++)
+        string[] partes = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)", "Janela do chat" };
+        for (int i = 0; i < 4; i++)
         {
             Rotulo(cp, partes[i], 9, false, Cor.Sub, S(14), S(44) + i * S(26), c0 - S(20), S(20));
             for (int j = 0; j < 4; j++) { parteVal[i, j] = Rotulo(cp, "—", 9, true, Cor.Texto, c0 + j * S(118), S(44) + i * S(26), S(112), S(20)); parteVal[i, j].TextAlign = ContentAlignment.MiddleRight; }
         }
-        dRodape = Rotulo(pDes, "", 8.5f, false, Cor.Sub, S(2), y + S(136), W, S(18));
+        dRodape = Rotulo(pDes, "", 8.5f, false, Cor.Sub, S(2), y + S(162), W, S(18));
         tDes.Tick += (s, e) => { if (pDes.Visible) Mede(); else tDes.Stop(); };
     }
 
@@ -432,7 +436,7 @@ partial class Janela
         long[] m = { T.Ram, T.Reservada, T.VramDed, T.VramComp };
         for (int i = 0; i < 4; i++) memVal[i].Text = Medidor.Bytes(m[i]);
         memVal[4].Text = Medidor.Taxa(a.LeBps); memVal[5].Text = Medidor.Taxa(a.GravaBps);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             var p = a.Partes[i]; bool tem = p.Proc > 0;
             parteVal[i, 0].Text = tem ? Medidor.Pct(p.Cpu) : "parada agora"; parteVal[i, 1].Text = tem ? Medidor.Bytes(p.Ram) : "—";

@@ -4,7 +4,7 @@ rodar, menos a que só lê e a pessoa liberou. Senha e token ficam cifrados pela
 import base64, ctypes, hashlib, json, os, pathlib, re, shutil, subprocess, threading, time, urllib.parse
 from ctypes import wintypes
 import requests
-import caixa
+import caixa, vigia
 
 VERSAO = "2025-06-18"; ESPERA_LIGAR, ESPERA_USO, OCIOSO = 60, 120, 600; MAX_RESPOSTA, MAX_FERRAMENTAS = 4_000_000, 80
 _T = threading.RLock(); _VIVOS = {}; _ERROS = {}  # nome -> Ligacao; nome -> por que não ligou
@@ -121,7 +121,7 @@ class _Programa:
         if exe.lower().endswith((".cmd", ".bat")) and any(re.search(r'[&|<>^%!"\r\n]', a) for a in cfg["args"]): raise NaoDeu("Tem um símbolo nos argumentos que o Windows trataria como outro comando. Tira & | < > ^ % ! e aspas.")
         guarda = ("SYSTEMROOT", "WINDIR", "PATH", "PATHEXT", "COMSPEC", "TEMP", "TMP", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "SYSTEMDRIVE", "USERNAME", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE")
         env = {k: v for k, v in os.environ.items() if k.upper() in guarda} | {k: abre_segredo(v) for k, v in cfg.get("env", {}).items()}  # nada do Jarvis (token, convite) vai pro servidor
-        s.p = subprocess.Popen([exe, *cfg["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=str(pathlib.Path.home()), creationflags=0x08000000 | 0x00004000)
+        s.p = subprocess.Popen([exe, *cfg["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=str(pathlib.Path.home()), creationflags=0x08000000 | 0x00004000); vigia.MEUS[s.p.pid] = "ferramentas do chat"
         s.espera, s.erro, s.t = {}, b"", threading.Lock(); threading.Thread(target=s._ouve, daemon=True).start(); threading.Thread(target=s._le_erro, daemon=True).start()
     def vivo(s): return s.p.poll() is None
     def _le_erro(s):
@@ -154,6 +154,7 @@ class _Programa:
         if e[1] is None: raise NaoDeu("O servidor fechou sozinho." + (" Ele disse: " + _limpa(s.erro.decode("utf-8", "replace")[-300:], 300) if s.erro else ""))
         return e[1]
     def fecha(s):
+        vigia.MEUS.pop(s.p.pid, None)
         try:
             import psutil
             filhos = psutil.Process(s.p.pid).children(recursive=True)

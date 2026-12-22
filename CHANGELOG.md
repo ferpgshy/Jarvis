@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.4.9
+- Consertado o aviso falso de "Memória vazando": o Jarvis somava a memória da janela do chat e dos programas que ele abre (Spotify, navegador, jogo) como se fosse dele.
+- Os avisos de RAM e de processador alto também pararam de contar esses programas.
+- Aba Desempenho: a janela do chat ganhou linha própria em "Por parte", e programa que o Jarvis só abriu não entra mais na conta.
+
 ## 2.4.8
 - Chat: janela própria do Jarvis, sem a barra do Windows e sem a cor de destaque em volta. Abre no meio da tela e depois lembra onde você deixou.
 - Chat: o botão direito numa conversa abre o menu do Jarvis, com Fixar, Marcar como não lida, Mudar o nome, Mover, Duplicar, Arquivar e Apagar. Os três pontinhos fazem o mesmo, e cada item tem a sua tecla.

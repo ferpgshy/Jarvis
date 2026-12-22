@@ -414,12 +414,7 @@ def _contexto_tecnico():
 
 def _ram_gb():
     """RAM do Jarvis inteiro (ele, o ouvido, a voz e a IA que ele abriu)."""
-    import psutil
-    eu = psutil.Process(); tot = 0
-    for p in [eu, *eu.children(recursive=True)]:
-        try: tot += p.memory_info().rss
-        except psutil.Error: pass
-    return tot / 1e9
+    return sum(b for b, _ in vigia.le_processos().values()) / 1e9
 
 def _vram_da_ia():
     """GB da placa ocupados pela IA que o Jarvis abriu."""

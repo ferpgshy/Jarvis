@@ -76,13 +76,16 @@ def causa_lenta(total, fases, pc, meu, onde_ia="cpu"):
     return k, f"{FASES[k]}{onde} ({fases[k]:.1f} s de {total:.1f} s)"
 
 # ---------- recursos ----------
-def parte(nome, cmd):
-    """De quem é este processo: o próprio Jarvis, o ouvido e a voz leve, a voz da placa ou a IA."""
+MEUS = {}  # pid -> parte, de quem o Jarvis liga e não dá pra reconhecer pelo nome (as ferramentas do chat)
+def parte(nome, cmd, pai="Jarvis"):
+    """De quem é este processo filho. None: é um programa que o Jarvis só abriu (Spotify, navegador, jogo) e a memória é dele, não do Jarvis.
+    Sem isto, abrir o chat ou um jogo por voz virava "Memória vazando" e "RAM alta". Quem nasce da janela do chat, da IA ou de um programa de fora segue o pai."""
     n, c = (nome or "").lower(), (cmd or "").lower()
+    if pai in (None, "IA local", "janela do chat", "ferramentas do chat"): return pai
     if "ollama" in n or "llama" in n: return "IA local"
-    if "voz_placa" in c: return "voz da placa"
-    if "spawn_main" in c or "multiprocessing" in c: return "ouvido e voz leve"
-    return "Jarvis"
+    if (n == "jarvis-launcher.exe" and re.search(r"/(?:chat|rapido)\b", c)) or (n == "msedge.exe" and "--app=http://127.0.0.1" in c): return "janela do chat"
+    if not n.startswith("python"): return None
+    return "voz da placa" if "voz_placa" in c else "ouvido e voz leve" if "spawn_main" in c or "multiprocessing" in c else "ajudantes"
 
 class Recursos:
     """RAM, processador e placa do Jarvis inteiro. `le()` devolve {parte: (bytes, segundos de CPU)}; tudo mais é conta, testável sem processo nenhum."""
@@ -151,11 +154,14 @@ class Sessao:
 
 # ---------- quem junta tudo ----------
 def le_processos():
-    """{parte: (bytes, segundos de CPU)} do Jarvis inteiro."""
+    """{parte: (bytes, segundos de CPU)} do Jarvis inteiro. "Jarvis" é só o processo principal: é nele que se procura vazamento."""
     import psutil
-    r = {}; eu = psutil.Process()
-    for p in [eu, *eu.children(recursive=True)]:
-        try: k = "Jarvis" if p.pid == eu.pid else parte(p.name(), " ".join(p.cmdline())); t = p.cpu_times(); b, c = r.get(k, (0, 0.0)); r[k] = (b + p.memory_info().rss, c + t.user + t.system)
+    r = {}; eu = psutil.Process(); de = {eu.pid: "Jarvis"}
+    for p in [eu, *eu.children(recursive=True)]:  # o pai sempre vem antes do filho
+        try:
+            if p.pid != eu.pid: de[p.pid] = MEUS.get(p.pid) or parte(p.name(), " ".join(p.cmdline()), de.get(p.ppid()))
+            k = de[p.pid]
+            if k: t = p.cpu_times(); b, c = r.get(k, (0, 0.0)); r[k] = (b + p.memory_info().rss, c + t.user + t.system)
         except psutil.Error: pass
     return r
 
