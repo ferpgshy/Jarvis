@@ -786,7 +786,7 @@ partial class Janela : Form
     void Inicia()
     {
         var aux = Application.ExecutablePath + ".old"; try { if (File.Exists(aux)) File.Delete(aux); } catch { }
-        Extras(N.Instalado()); lStatus.Text = "Conferindo se há versão nova…";
+        Extras(N.Instalado()); lStatus.Text = "Conferindo se há versão nova…"; tGuarda.Start();
         Task.Factory.StartNew(() =>
         {
             var v = N.VersaoMaisNova();
@@ -1593,16 +1593,17 @@ partial class Janela : Form
         var lista = new List<Dictionary<string, object>>();
         for (int i = 0; i < aFrase.Count; i++)
             if (aFrase[i].Text.Trim().Length > 0 && aTecla[i].Combo.Length > 0) lista.Add(new Dictionary<string, object> { { "frase", aFrase[i].Text.Trim() }, { "teclas", aTecla[i].Combo } });
-        N.SalvarConfig("atalhos_voz", lista);
+        N.SalvarConfig("atalhos_voz", lista.Concat(atalhosFora).ToList());
     }
+    readonly List<Dictionary<string, object>> atalhosFora = new List<Dictionary<string, object>>();  // a tela mostra 5; os outros (trazidos da conta) continuam valendo
 
     void AbreAtalhos()
     {
         var lido = N.ConfigEfetiva("atalhos_voz") as System.Collections.IEnumerable; int i = 0;
-        foreach (var f in aFrase) f.Text = ""; foreach (var t in aTecla) t.Combo = "";
+        foreach (var f in aFrase) f.Text = ""; foreach (var t in aTecla) t.Combo = ""; atalhosFora.Clear();
         if (lido != null) foreach (var item in lido)
         {
-            var d = item as IDictionary<string, object>; if (d == null || i >= aFrase.Count) continue;
+            var d = item as IDictionary<string, object>; if (d == null) continue; if (i >= aFrase.Count) { atalhosFora.Add(new Dictionary<string, object>(d)); continue; }
             aFrase[i].Text = Convert.ToString(d.ContainsKey("frase") ? d["frase"] : ""); aTecla[i].Combo = Convert.ToString(d.ContainsKey("teclas") ? d["teclas"] : ""); i++;
         }
         MostraEmJogo(); Mostra(pAtalhos);
@@ -1797,6 +1798,7 @@ static class Programa
         if (args.Contains("/silencioso"))
         {
             if (!N.Instalado()) return;
+            try { Dictionary<string, Guardado.Situacao> s; if (Guardado.Algum()) Guardado.EmDia(out s); } catch (Exception e) { N.Log("conta: " + e.GetType().Name); }  // o que mudou por voz (anotações) vai pra conta de quem ligou
             try
             {
                 var v = N.VersaoMaisNova();

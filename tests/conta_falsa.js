@@ -47,7 +47,7 @@ function provedores() {
 module.exports = { memoria, provedores, ENV };
 
 if (require.main === module) {
-  const PORTA = 8140, site = `http://localhost:${PORTA}`, raiz = path.join(__dirname, "..", "site"), P = provedores(), B = memoria();
+  const PORTA = Number(process.argv[3]) || 8140, site = `http://localhost:${PORTA}`, raiz = path.join(__dirname, "..", "site"), P = provedores(), B = memoria();
   const so = process.argv[2], env = so === "vazio" ? {} : so === "sem-email" ? { ...ENV, CONTA_EMAIL_CHAVE: "" } : ENV;
   const h = monta({ env, banco: so === "vazio" ? undefined : B.db, fetcher: P.fetcher, site });
   const TIPO = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".wav": "audio/wav" };

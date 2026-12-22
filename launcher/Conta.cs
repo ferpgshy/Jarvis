@@ -1,5 +1,5 @@
 // Jarvis-Launcher: tela Conta. Liga este PC à conta do site sem senha: aqui aparece um código, a pessoa digita no site e confirma.
-// O launcher guarda só um segredo deste PC (cifrado pelo Windows): com ele dá pra ver o nome e o e-mail da conta e desligar o próprio PC, mais nada.
+// O launcher guarda só um segredo deste PC (cifrado pelo Windows): com ele dá pra ver o nome e o e-mail da conta, ler e gravar as configurações guardadas (Guardado.cs) e desligar o próprio PC, mais nada.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -37,6 +37,8 @@ static class ContaPC
             if (File.Exists(Arq)) File.Replace(novo, Arq, null); else File.Move(novo, Arq);
         }
     }
+    /// Muda o arquivo só se ele ainda for desta ligação: uma resposta atrasada não traz de volta uma conta que a pessoa já desligou.
+    public static bool Muda(string segredo, Action<Dictionary<string, object>> f) { lock (trava) { var d = Le(); if (d == null || segredo.Length == 0 || Texto(d, "segredo") != segredo) return false; f(d); Guarda(d); return true; } }
     public static void Esquece() { lock (trava) try { File.Delete(Arq); } catch (Exception e) { N.Log("conta: " + e.Message); } }
 
     public static string Texto(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) ? Convert.ToString(v) : ""; }
@@ -76,7 +78,7 @@ class Inicial : Control
 
 partial class Janela
 {
-    Panel pConta; NavItem navConta; Cartao cSemConta, cCodigo, cComConta; Inicial cara;
+    Panel pConta; NavItem navConta; Cartao cSemConta, cCodigo, cComConta, cGanha, cFica; Inicial cara;
     Label lCod, lCodTempo, lContaNome, lContaEmail, lContaPc, lContaAviso; Botao bLigaConta, bCodCopia, bSaiConta;
     readonly System.Windows.Forms.Timer tConta = new System.Windows.Forms.Timer { Interval = 1000 }; bool pedindoConta; int segConta, vezConta;  // vezConta: resposta velha não mexe na tela nova
 
@@ -107,27 +109,28 @@ partial class Janela
         }
         var abre = NovoBotao(cCodigo, "Abrir o site", Botao.Estilo.Principal, meio, S(152), S(190), S(44), 10.5f); abre.Click += (s, e) => AbreSite("/conta/#pc");
 
-        cComConta = cartao();
-        cara = new Inicial { Location = new Point(S(24), S(30)), Size = new Size(S(92), S(92)), Font = Desenho.Fonte(30, true) }; cComConta.Controls.Add(cara);
-        lContaNome = Rotulo(cComConta, "", 18, true, Cor.Texto, S(138), S(28), W - S(162), S(38)); lContaNome.UseMnemonic = false;
-        lContaEmail = Rotulo(cComConta, "", 10.5f, false, Cor.Sub, S(138), S(68), W - S(162), S(24)); lContaEmail.UseMnemonic = false;
-        lContaPc = Rotulo(cComConta, "", 10.5f, false, Cor.Verde, S(138), S(96), W - S(162), S(24)); lContaPc.UseMnemonic = false;
-        var ver = NovoBotao(cComConta, "Abrir minha conta", Botao.Estilo.Normal, S(24), S(154), S(180), S(38), 9.5f); ver.Click += (s, e) => AbreSite("/conta/");
-        bSaiConta = NovoBotao(cComConta, "Desligar este PC", Botao.Estilo.Perigo, S(214), S(154), S(180), S(38), 9.5f); bSaiConta.Click += (s, e) => DesligaConta();
+        cComConta = cartao(); cComConta.Height = S(134);
+        cara = new Inicial { Location = new Point(S(24), S(21)), Size = new Size(S(92), S(92)), Font = Desenho.Fonte(30, true) }; cComConta.Controls.Add(cara);
+        lContaNome = Rotulo(cComConta, "", 18, true, Cor.Texto, S(138), S(19), W - S(360), S(38)); lContaNome.UseMnemonic = false;
+        lContaEmail = Rotulo(cComConta, "", 10.5f, false, Cor.Sub, S(138), S(59), W - S(360), S(24)); lContaEmail.UseMnemonic = false;
+        lContaPc = Rotulo(cComConta, "", 10.5f, false, Cor.Verde, S(138), S(86), W - S(360), S(24)); lContaPc.UseMnemonic = false;
+        var ver = NovoBotao(cComConta, "Abrir minha conta", Botao.Estilo.Normal, W - S(204), S(24), S(180), S(38), 9.5f); ver.Click += (s, e) => AbreSite("/conta/");
+        bSaiConta = NovoBotao(cComConta, "Desligar este PC", Botao.Estilo.Perigo, W - S(204), S(72), S(180), S(38), 9.5f); bSaiConta.Click += (s, e) => DesligaConta();
 
         lContaAviso = Rotulo(pConta, "", 10, false, Cor.Amarelo, S(2), S(308), W, S(24));
 
         // o que muda ligando, e o que nunca sai do PC
+        MontaGuardado(S(256), pConta.Height - S(256));
         int cw = (W - S(12)) / 2, y = S(342), h = S(226);
-        var a = new Cartao { Location = new Point(0, y), Size = new Size(cw, h) }; pConta.Controls.Add(a);
+        var a = cGanha = new Cartao { Location = new Point(0, y), Size = new Size(cw, h) }; pConta.Controls.Add(a);
         Rotulo(a, "O que muda ligando", 12, true, Cor.Texto, S(20), S(16), cw - S(40), S(26));
         Rotulo(a, "Ganha", 9.5f, true, Cor.Verde, S(20), S(54), S(60), S(20));
-        Rotulo(a, "Este PC aparece na sua conta do site, e dá pra desligar ele de lá, de qualquer lugar.", 10, false, Cor.Sub, S(84), S(53), cw - S(104), S(62));
+        Rotulo(a, "Você escolhe o que acompanha a conta, e num PC novo é só trazer. Também dá pra ver e desligar os seus PCs pelo site.", 10, false, Cor.Sub, S(84), S(53), cw - S(104), S(62));
         Rotulo(a, "Perde", 9.5f, true, Cor.Amarelo, S(20), S(126), S(60), S(20));
         var pc = Rotulo(a, "Nada do que ele faz. O nome deste PC (" + ContaPC.NomePC + ") fica guardado na conta.", 10, false, Cor.Sub, S(84), S(125), cw - S(104), S(62)); pc.UseMnemonic = false;
-        var b = new Cartao { Location = new Point(cw + S(12), y), Size = new Size(cw, h) }; pConta.Controls.Add(b);
+        var b = cFica = new Cartao { Location = new Point(cw + S(12), y), Size = new Size(cw, h) }; pConta.Controls.Add(b);
         Rotulo(b, "Continua só neste PC", 12, true, Cor.Texto, S(20), S(16), cw - S(40), S(26));
-        string[] fica = { "O áudio da sua voz e a calibragem", "O que você fala com o Jarvis", "As chaves do Spotify, do Discord e do ar", "As suas configurações" };
+        string[] fica = { "O áudio da sua voz e a calibragem", "O que você fala com o Jarvis", "As chaves do Spotify, do Discord e do ar", "As configurações, até você ligar o que quer guardar" };
         for (int i = 0; i < fica.Length; i++) { b.Controls.Add(new Marca { Location = new Point(S(20), S(56) + i * S(38)), Size = new Size(S(24), S(24)) }); Rotulo(b, fica[i], 10.5f, false, Cor.Texto, S(56), S(57) + i * S(38), cw - S(76), S(24)); }
 
         tConta.Tick += (s, e) => BateConta();
@@ -142,7 +145,7 @@ partial class Janela
     void MostraConta()
     {
         var d = ContaPC.Le(); var cod = ContaPC.Texto(d, "codigo"); bool espera = cod.Length == 6, com = d != null && !espera;
-        cSemConta.Visible = d == null; cCodigo.Visible = espera; cComConta.Visible = com; tConta.Enabled = espera; segConta = 0;
+        cSemConta.Visible = d == null; cCodigo.Visible = espera; cComConta.Visible = cGuarda.Visible = com; cGanha.Visible = cFica.Visible = !com; lContaAviso.Top = com ? S(226) : S(308); if (!com) sitG = null; MostraGuardado(); tConta.Enabled = espera; segConta = 0;
         if (espera) { lCod.Text = cod.Substring(0, 3) + " " + cod.Substring(3); bCodCopia.Text = "Copiar código"; MostraTempo(d); }
         if (!com) return;
         var nome = ContaPC.Texto(d, "nome"); lContaNome.Text = nome; cara.Text = nome.Length == 0 ? "" : System.Globalization.StringInfo.GetNextTextElement(nome).ToUpper(); cara.Invalidate();
@@ -194,8 +197,8 @@ partial class Janela
                 pedindoConta = false; if (vez != vezConta) return;
                 if (ligado)
                 {
-                    v.Remove("estado"); v["segredo"] = segredo; try { ContaPC.Guarda(v); } catch (Exception e) { N.Log("ERRO conta: não guardei: " + e); AvisaConta("O Windows não deixou guardar a conta neste PC.", false); return; }
-                    MostraConta(); AvisaConta(espera ? "Pronto, este PC está ligado à sua conta." : "", true);
+                    v.Remove("estado"); v["segredo"] = segredo; try { if (!ContaPC.Muda(segredo, a => { object g; bool tem = a.TryGetValue("grupos", out g); a.Clear(); foreach (var x in v) a[x.Key] = x.Value; if (tem) a["grupos"] = g; })) return; } catch (Exception e) { N.Log("ERRO conta: não guardei: " + e); AvisaConta("O Windows não deixou guardar a conta neste PC.", false); return; }
+                    MostraConta(); AvisaConta(espera ? "Pronto, este PC está ligado à sua conta." : "", true); MexeGuardado(null, null);
                 }
                 else if (r == 401 || (espera && falta == 0 && r == 200)) { ContaPC.Esquece(); MostraConta(); AvisaConta(espera ? "O código venceu. Peça outro." : "Este PC foi desligado da conta pelo site.", false); }
                 else if (espera && falta == 0) { ContaPC.Esquece(); MostraConta(); AvisaConta("O código venceu sem resposta do site. Peça outro.", false); }
@@ -211,5 +214,5 @@ partial class Janela
         var segredo = ContaPC.Texto(ContaPC.Le(), "segredo"); vezConta++; ContaPC.Esquece(); MostraConta(); AvisaConta(pronto, true); if (segredo.Length == 0) return; int vez = vezConta;
         Task.Factory.StartNew(() => { Dictionary<string, object> v; int r = ContaPC.Pede("pc-desliga", segredo, null, out v); if (r != 200 && pronto.Length > 0) NaTela(() => { if (vez == vezConta) AvisaConta("Desligado aqui, mas não consegui avisar o site. Tire este PC também em Minha conta.", false); }); });
     }
-    void DesligaConta() { SoltaConta("Este PC foi desligado da conta. O Jarvis continua igual."); }
+    void DesligaConta() { SoltaConta("Este PC foi desligado da conta. O Jarvis continua igual, e o que já estava na conta continua lá."); }
 }

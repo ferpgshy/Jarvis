@@ -107,7 +107,7 @@ test("apagar leva tudo, e entrar de novo começa do zero", async () => {
 });
 test("baixar os dados não entrega nada de dentro do banco", async () => {
   const M = mundo(), n = M.navegador(); await n.entra("discord"); const r = await n.get("dados"); A.match(r.h["Content-Disposition"], /attachment/);
-  A.deepEqual(Object.keys(r.j), ["nome", "email", "criada", "meios", "codigo_da_conta", "pcs_ligados", "navegadores_que_entraram_nos_ultimos_30_dias"]); A.ok(!JSON.stringify(r.j).includes("c:i:")); A.equal(r.h["Cache-Control"], "no-store");
+  A.deepEqual(Object.keys(r.j), ["nome", "email", "criada", "meios", "codigo_da_conta", "pcs_ligados", "navegadores_que_entraram_nos_ultimos_30_dias", "configuracoes_guardadas"]); A.ok(!JSON.stringify(r.j).includes("c:i:")); A.equal(r.h["Cache-Control"], "no-store");
 });
 test("sem as variáveis, a tela sabe e nada quebra", async () => {
   const r = { h: {}, status(s) { r.s = s; return r; }, json(j) { r.j = j; }, end() {}, setHeader(n, v) { r.h[n] = v; } }, h = monta({ env: {} }), p = (metodo, acao, q) => h({ method: metodo, query: { acao, ...q }, headers: { origin: SITE, "content-type": "application/json" }, body: {} }, r);
@@ -202,4 +202,34 @@ test("PC: sair de tudo e apagar a conta desligam os PCs e não deixam sobra", as
   const M = mundo(), n = M.navegador(), L = launcher(M); await n.entra("discord"); let p = await liga(n, L); await n.post("sair", {}); A.equal((await L.pede("pc-estado", {}, p.segredo)).j.estado, "ligado");
   await n.entra("discord"); await n.post("sair-tudo", {}); A.equal((await L.pede("pc-estado", {}, p.segredo)).s, 401); await n.entra("discord"); p = await liga(n, L); await n.post("apagar", { certeza: "apagar" }); A.equal((await L.pede("pc-estado", {}, p.segredo)).s, 401);
   A.deepEqual([...M.B.m.keys()].filter((k) => !k.startsWith("c:l:")), []);
+});
+
+// ---- configurações que acompanham a conta
+const BOM = { falas: { apelidos: { zap: "WhatsApp" }, correcoes: { "diabo 4": "diablo 4" }, sites: { arena: "https://exemplo.com" }, atalhos: [{ frase: "abre o chat", teclas: "shift+tab" }], em_jogo: true }, jogos: { lista: [{ nome: "Arena", ativo: true }] }, aparencia: { tema: "claro", tamanho: "grande", ilha: true, musica: false, em_jogo: true }, notas: { notas: [{ texto: "Comprar ração", quando: "2026-12-22T10:00" }] } };
+const dois = async () => { const M = mundo(), n = M.navegador(), L = launcher(M); await n.entra("discord"); const a = (await liga(n, L, "PC-ANA")).segredo, b = (await liga(n, L, "PC-SALA")).segredo; return { M, n, L, a, b, guarda: (s, grupo, dados, base = "") => L.pede("pc-guarda", { grupo, dados, base }, s) }; };
+
+test("configurações: um PC guarda, o outro lê igual, o site vê o resumo e apaga", async () => {
+  const { n, L, a, b, guarda } = await dois(); for (const g of Object.keys(BOM)) A.equal((await guarda(a, g, BOM[g])).s, 200, g);
+  const r = (await L.pede("pc-guardado", {}, b)).j.grupos; for (const g of Object.keys(BOM)) { A.deepEqual(r[g].dados, BOM[g]); A.equal(r[g].pc, "PC-ANA"); }
+  A.deepEqual((await n.get("guardado")).j.map((x) => [x.grupo, x.itens]), [["falas", 4], ["jogos", 1], ["aparencia", 5], ["notas", 1]]); A.deepEqual((await n.get("dados")).j.configuracoes_guardadas.notas.dados, BOM.notas);
+  A.deepEqual((await n.post("guardado-apaga", { grupo: "notas" })).j.map((x) => x.grupo), ["falas", "jogos", "aparencia"]); A.equal((await L.pede("pc-guardado", {}, b)).j.grupos.notas, undefined);
+});
+test("configurações: um PC não passa por cima do que o outro gravou", async () => {
+  const { a, b, L, guarda } = await dois(), v = (await guarda(a, "aparencia", BOM.aparencia)).j.rev; const outro = { ...BOM.aparencia, tema: "escuro" };
+  for (const base of ["", "inventada", null]) A.equal((await guarda(b, "aparencia", outro, base)).j.erro, "mudou"); const w = (await guarda(b, "aparencia", outro, v)).j.rev; A.notEqual(w, v); A.equal((await guarda(a, "aparencia", BOM.aparencia, v)).s, 409);
+  const r = await Promise.all([a, b].map((s) => guarda(s, "aparencia", BOM.aparencia, w))); A.deepEqual(r.map((x) => x.s).sort(), [200, 409]); A.equal((await L.pede("pc-guardado", {}, a)).j.grupos.aparencia.dados.tema, "claro");
+});
+test("configurações: só entra o que é do formato", async () => {
+  const { a, guarda, M } = await dois(), f = (x) => ({ ...BOM.falas, ...x }), muda = (g, d, s, m) => guarda(a, g, d).then((r) => A.equal(r.s, s, m || JSON.stringify(d).slice(0, 80)));
+  for (const s of ["javascript:alert(1)", "file:///c:/x", "calc.exe", "ms-settings:", ""]) await muda("falas", f({ sites: { x: s } }), 400); for (const x of [{ apelidos: [] }, { apelidos: { a: 1 } }, { atalhos: {} }, { atalhos: [1] }, { atalhos: [{ frase: "x" }] }, { em_jogo: "sim" }]) await muda("falas", f(x), 400);
+  await muda("aparencia", { ...BOM.aparencia, tema: "rosa" }, 400); await muda("jogos", { lista: [{ nome: "x", ativo: 1 }] }, 400); for (const g of ["voz", "constructor", "__proto__", "toString", ["falas"], null]) await muda(g, BOM.falas, 400, String(g)); for (const d of [null, [], "x", 5]) await muda("notas", d, 400);
+  await muda("notas", { notas: Array(501).fill(BOM.notas.notas[0]) }, 413); await muda("notas", { notas: [{ texto: "x".repeat(1001), quando: "x" }] }, 413); A.ok(![...M.B.m.keys()].some((k) => k.startsWith("c:g:") || k.startsWith("c:gl:")));
+  await guarda(a, "falas", { ...BOM.falas, token: "segredo", atalhos: [{ frase: "a\u0000b", teclas: "f8", extra: 1 }] }); const x = JSON.stringify([...M.B.m].filter(([k]) => k.startsWith("c:g:"))); A.ok(!/token|extra|u0000/.test(x));
+});
+test("configurações: sem PC ligado, com PC desligado ou de outra conta, nada feito; apagar a conta leva tudo", async () => {
+  const { M, n, L, a, b, guarda } = await dois(), espera = (await L.pede("pc-novo", {})).j.segredo; for (const s of [undefined, "x".repeat(43), espera]) { A.equal((await guarda(s, "falas", BOM.falas)).s, 401); A.equal((await L.pede("pc-guardado", {}, s)).s, 401); }
+  await guarda(a, "falas", BOM.falas); await guarda(a, "notas", BOM.notas); M.P.est.pessoa.google = { sub: "333", given_name: "Bia", email: "bia@exemplo.com", email_verified: true }; const o = M.navegador(); await o.entra("google"); const c = (await liga(o, L)).segredo;
+  A.deepEqual((await o.get("guardado")).j, []); A.deepEqual((await L.pede("pc-guardado", {}, c)).j, { grupos: {} }); await o.post("guardado-apaga", { grupo: "falas" }); A.equal((await n.get("guardado")).j.length, 2); A.equal((await M.navegador().get("guardado")).s, 401); A.equal((await n.pede("POST", "guardado-apaga", { corpo: { grupo: "falas" }, origem: "https://mau.example" })).s, 403); for (const g of ["x", "__proto__", null]) A.equal((await n.post("guardado-apaga", { grupo: g })).s, 400);
+  for (const x of ["pc-guarda", "pc-guardado"]) A.equal((await n.post(x, { grupo: "falas", dados: BOM.falas })).s, 403); await L.pede("pc-desliga", {}, b); A.equal((await L.pede("pc-guardado", {}, b)).s, 401); await o.post("apagar", { certeza: "apagar" });
+  await n.post("apagar", { certeza: "apagar" }); A.deepEqual([...M.B.m.keys()].filter((k) => !/^c:(l:|p:|pc:)/.test(k)), []); A.equal((await guarda(a, "falas", BOM.falas)).s, 401);
 });

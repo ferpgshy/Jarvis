@@ -378,6 +378,10 @@ static class N
     public static object ConfigEfetiva(string chave)
     {
         var u = LerConfig(); if (u.ContainsKey(chave)) return u[chave];
+        return ConfigPadrao(chave);
+    }
+    public static object ConfigPadrao(string chave)
+    {
         try
         {
             var p = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(App, "config.padrao.json"), Encoding.UTF8));
@@ -386,14 +390,21 @@ static class N
         catch { return null; }
     }
 
-    public static void SalvarConfig(string chave, object valor)
+    static readonly object travaConfig = new object(); public static Action<ICollection<string>> ConfigMudou;  // a tela Conta quer saber
+    public static void SalvarConfig(string chave, object valor) { SalvarConfigs(new Dictionary<string, object> { { chave, valor } }); }
+    public static void SalvarConfigs(Dictionary<string, object> novos)
     {
-        Directory.CreateDirectory(Dados);
-        var c = LerConfig(); var js = new JavaScriptSerializer();
-        if (c.ContainsKey(chave) && js.Serialize(c[chave]) == js.Serialize(valor)) return;  // igual: não regrava (cada gravação faz o Jarvis conferir a config)
-        c[chave] = valor;
-        File.WriteAllText(Path.Combine(Dados, "config.json"), new JavaScriptSerializer().Serialize(c), new UTF8Encoding(false));
-        Log("config: " + chave + " = " + valor);
+        lock (travaConfig)
+        {
+            Directory.CreateDirectory(Dados);
+            var c = LerConfig(); var js = new JavaScriptSerializer();
+            foreach (var k in novos.Keys.ToList()) if (c.ContainsKey(k) && js.Serialize(c[k]) == js.Serialize(novos[k])) novos.Remove(k);  // igual: não regrava (cada gravação faz o Jarvis conferir a config)
+            if (novos.Count == 0) return;
+            foreach (var x in novos) c[x.Key] = x.Value;
+            File.WriteAllText(Path.Combine(Dados, "config.json"), new JavaScriptSerializer().Serialize(c), new UTF8Encoding(false));
+            foreach (var x in novos) Log("config: " + x.Key + " = " + x.Value);
+        }
+        if (ConfigMudou != null) ConfigMudou(novos.Keys);
     }
 
     // ---------- instalar / atualizar ----------

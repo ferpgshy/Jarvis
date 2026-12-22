@@ -1,5 +1,11 @@
 # Novidades do Jarvis
 
+## 2.4.4
+- Conta: as suas configurações podem acompanhar você. Apelidos e atalhos de voz, jogos, aparência da ilha e anotações, cada um com a sua chave. Vem tudo desligado.
+- PC novo: ligue à conta e clique em Trazer. Ele soma com o que já existe no PC, sem apagar nada seu.
+- Dois PCs diferentes: o Jarvis não escolhe sozinho. Ele mostra de qual PC veio e você decide entre Trazer e Ficar com o daqui.
+- Site: em Minha conta dá pra ver o que está guardado e apagar cada parte. Voz, conversas e chaves nunca vão pra conta, e dos jogos vai só o nome.
+
 ## 2.4.3
 - Launcher: tela Conta. Liga este PC à sua conta do site com um código de 6 letras e números, sem digitar senha no launcher. É opcional: o Jarvis funciona igual sem ela.
 - Site: em Minha conta, a lista dos seus PCs. Antes de ligar, ele mostra o nome do PC pra você confirmar, e dá pra desligar qualquer um de lá.

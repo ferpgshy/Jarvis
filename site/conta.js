@@ -35,6 +35,12 @@ if($('conta')){
  $('f-pc').onsubmit=e=>{e.preventDefault();cod=$('cod-pc').value;com(e.target.querySelector('button'),$('v-pc'),async()=>{$('nome-pc').textContent=(await pede('pc-ver',{codigo:cod})).pc;pergunta(true);$('pc-sim').focus()})};
  $('pc-nao').onclick=()=>{pergunta(false);$('cod-pc').value='';$('cod-pc').focus()};
  $('pc-sim').onclick=e=>com(e.target,$('v-pc'),async()=>{try{pcs(await pede('pc-ligar',{codigo:cod}))}finally{pergunta(false)}$('cod-pc').value='';$('v-pc').className='volta ok';$('v-pc').textContent='Pronto, PC ligado. O launcher percebe sozinho em alguns segundos.'});
+ /* o que os PCs guardaram: aqui só vê e apaga, quem grava é o launcher */
+ const GR={falas:['Apelidos e atalhos de voz','item','itens'],jogos:['Jogos','jogo','jogos'],aparencia:['Aparência','escolha','escolhas'],notas:['Anotações','anotação','anotações']};
+ const guardado=l=>$('guardado').replaceChildren(...Object.keys(GR).map(g=>{const p=l.find(x=>x.grupo===g),d=document.createElement('div'),x=document.createElement('div'),n=document.createElement('b'),q=document.createElement('span'),b=document.createElement('button');d.className='item';n.textContent=GR[g][0];
+  q.textContent=p?`${p.itens} ${GR[g][p.itens===1?1:2]} · veio de ${p.pc} em ${new Date(p.quando).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Nada guardado.';x.append(n,q);d.append(x);
+  if(p){b.type='button';b.className='bt quieto';b.textContent='Apagar da conta';b.setAttribute('aria-label','Apagar da conta: '+GR[g][0]);b.onclick=()=>com(b,$('v-guardado'),async()=>{guardado(await pede('guardado-apaga',{grupo:g}));$('v-guardado').className='volta ok';$('v-guardado').textContent='Apagado da conta. O que está nos seus PCs continua lá.'});d.append(b)}return d}));
+ pede('guardado').then(guardado).catch(()=>{$('v-guardado').textContent='Não deu pra ver as configurações guardadas agora.'});
  const sai=(b,acao,corpo={})=>com(b,$('v-dados'),async()=>{await pede(acao,corpo);lembra(false);location.replace(acao==='sair'?'/':'/entrar/')});
  $('sair').onclick=e=>sai(e.target,'sair');$('sair-tudo').onclick=e=>sai(e.target,'sair-tudo');
  const abre=v=>{$('certeza').hidden=!v;$('apagar').setAttribute('aria-expanded',v)};

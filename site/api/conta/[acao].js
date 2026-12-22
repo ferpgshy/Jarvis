@@ -28,6 +28,21 @@ const solto = (n = 32) => randomBytes(n).toString("base64url");
 const igual = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return timingSafeEqual(x, y); };
 const limpaNome = (t) => String(t == null ? "" : t).normalize("NFC").replace(/[\p{C}<>]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
 const limpaEmail = (t) => { const e = String(t == null ? "" : t).trim().toLowerCase(); return e.length <= 254 && /^[^\s@<>"',;:\\()[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(e) ? e : ""; };
+
+// Configurações que acompanham a conta: só estes quatro grupos, neste formato. O que fugir dele é recusado inteiro.
+const ruim = (erro = "formato", status = 400) => { throw new Recusa(status, erro); };
+const texto = (t, max) => { if (typeof t !== "string") ruim(); const x = t.replace(/\p{C}/gu, "").trim(); if (!x) ruim(); if (x.length > max) ruim("grande", 413); return x; };
+const lista = (l, max, f) => { if (!Array.isArray(l)) ruim(); if (l.length > max) ruim("grande", 413); return l.map((x) => (x && typeof x === "object" ? f(x) : ruim())); };
+const pares = (o, max, tam, ok = () => true) => { if (!o || typeof o !== "object" || Array.isArray(o)) ruim(); const l = Object.entries(o); if (l.length > max) ruim("grande", 413); return Object.fromEntries(l.map(([k, x]) => { const y = texto(x, tam); if (!ok(y)) ruim(); return [texto(k, 80), y]; })); };
+const ehSite = (t) => { try { return ["http:", "https:"].includes(new URL(t).protocol); } catch { return false; } };
+const sim = (b) => (typeof b === "boolean" ? b : ruim()), um = (t, de) => (de.includes(t) ? t : ruim());
+const GRUPOS = {
+  falas: (d) => ({ apelidos: pares(d.apelidos, 300, 120), correcoes: pares(d.correcoes, 300, 120), sites: pares(d.sites, 300, 500, ehSite), atalhos: lista(d.atalhos, 50, (a) => ({ frase: texto(a.frase, 300), teclas: texto(a.teclas, 60) })), em_jogo: sim(d.em_jogo) }),
+  jogos: (d) => ({ lista: lista(d.lista, 500, (j) => ({ nome: texto(j.nome, 120), ativo: sim(j.ativo) })) }),
+  aparencia: (d) => ({ tema: um(d.tema, ["escuro", "claro", "auto"]), tamanho: um(d.tamanho, ["pequena", "normal", "grande", "enorme"]), ilha: sim(d.ilha), musica: sim(d.musica), em_jogo: sim(d.em_jogo) }),
+  notas: (d) => ({ notas: lista(d.notas, 500, (n) => ({ texto: texto(n.texto, 1000), quando: texto(n.quando, 32) })) }),
+};
+const quantos = { falas: (d) => Object.keys(d.apelidos).length + Object.keys(d.correcoes).length + Object.keys(d.sites).length + d.atalhos.length, jogos: (d) => d.lista.length, aparencia: () => 5, notas: (d) => d.notas.length };
 class Recusa extends Error { constructor(status, erro) { super(erro); this.status = status; this.erro = erro; } }
 
 function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios = MEIOS } = {}) {
@@ -90,7 +105,7 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
   }
 
   // ---- PC ligado: o launcher mostra um código curto, a pessoa digita na conta dela e confirma. O launcher guarda só um segredo que não abre a conta:
-  // com ele dá pra ver o nome e o e-mail e desligar o próprio PC, mais nada. No banco fica embaralhado.
+  // com ele dá pra ver o nome e o e-mail, ler e gravar as configurações guardadas e desligar o próprio PC, mais nada. No banco fica embaralhado.
   const leCodigo = (t) => { const c = String(t == null ? "" : t).toUpperCase().replace(/[^A-Z0-9]/g, ""); return c.length === 6 && [...c].every((x) => LETRAS.includes(x)) ? c : ""; };
   const lePC = async (s) => { const t = s && await db("GET", `c:pc:${s}`); return t ? JSON.parse(t) : null; };
   async function pcsDe(id) {
@@ -109,6 +124,15 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
     return { k, s, p };
   }
   function segredoPC(req) { const m = /^Bearer ([\w-]{43})$/.exec(String(req.headers.authorization || "")); if (!m) throw new Recusa(401, "entre"); return sha(m[1]); }
+
+  // ---- configurações guardadas. O site só vê e apaga; quem grava é o launcher de um PC ligado
+  const leGrupo = async (id, g) => { const t = await db("GET", `c:g:${id}:${g}`); return t ? JSON.parse(t) : null; };
+  async function guardado(id) { const r = {}; for (const g of Object.keys(GRUPOS)) { const x = await leGrupo(id, g); if (x) r[g] = x; } return r; }
+  const resumo = (r) => Object.entries(r).map(([grupo, x]) => ({ grupo, pc: x.pc, quando: x.quando, itens: quantos[grupo](x.dados) }));
+  async function doPC(req) {
+    const p = await lePC(segredoPC(req)), u = p && p.u ? await leConta(p.u) : null; if (!u) throw new Recusa(401, "entre");
+    await limite(`g:${u.id}`, 600, 3600); return { p, u };
+  }
 
   // ---- o que dá pra pedir
   const vai = (res, url, cookies) => { if (cookies) res.setHeader("Set-Cookie", cookies); res.setHeader("Location", url); res.status(302).end(); };
@@ -129,11 +153,12 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
 
     async eu(req, res) { res.status(200).json(publico((await dentro(req)).u)); },
     async pcs(req, res) { res.status(200).json((await pcsDe((await dentro(req)).u.id)).map(mostraPC)); },
+    async guardado(req, res) { res.status(200).json(resumo(await guardado((await dentro(req)).u.id))); },
 
     async dados(req, res) {
       const { u } = await dentro(req), l = (await db("SMEMBERS", `c:us:${u.id}`)) || [];
       res.setHeader("Content-Disposition", 'attachment; filename="minha-conta-jarvis.json"');
-      res.status(200).json({ ...publico(u), codigo_da_conta: u.id, pcs_ligados: (await pcsDe(u.id)).map(mostraPC), navegadores_que_entraram_nos_ultimos_30_dias: l.length });
+      res.status(200).json({ ...publico(u), codigo_da_conta: u.id, pcs_ligados: (await pcsDe(u.id)).map(mostraPC), navegadores_que_entraram_nos_ultimos_30_dias: l.length, configuracoes_guardadas: Object.fromEntries(Object.entries(await guardado(u.id)).map(([g, x]) => [g, { pc: x.pc, quando: x.quando, dados: x.dados }])) });
     },
   };
 
@@ -210,6 +235,10 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
       const { u } = await dentro(req), l = await pcsDe(u.id), p = l.find((x) => x.id === c.id); if (p) await tiraPC(u.id, p.s);
       res.status(200).json(l.filter((x) => x !== p).map(mostraPC));
     },
+    async "guardado-apaga"(req, res, c) {
+      const { u } = await dentro(req); if (typeof c.grupo !== "string" || !Object.hasOwn(GRUPOS, c.grupo)) throw new Recusa(400, "formato");
+      await db("DEL", `c:g:${u.id}:${c.grupo}`); res.status(200).json(resumo(await guardado(u.id)));
+    },
     async sair(req, res) {
       try { const { u, s } = await dentro(req); await db("DEL", `c:s:${s}`); await db("SREM", `c:us:${u.id}`, s); } catch (e) { if (!(e instanceof Recusa)) throw e; }
       res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
@@ -221,7 +250,7 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
     async apagar(req, res, c) {
       const { u } = await dentro(req); if (c.certeza !== "apagar") throw new Recusa(400, "certeza");
       await fechaTudo(u.id); await tiraPCs(u.id);
-      await db("DEL", `c:u:${u.id}`, ...u.meios.map((m) => m.chave), ...(u.email ? [`c:e:${sha(u.email)}`] : []));
+      await db("DEL", `c:u:${u.id}`, ...u.meios.map((m) => m.chave), ...(u.email ? [`c:e:${sha(u.email)}`] : []), ...Object.keys(GRUPOS).map((g) => `c:g:${u.id}:${g}`));
       res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
     },
   };
@@ -246,6 +275,19 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
       await db("EXPIRE", `c:pc:${s}`, PC_VALE);
       res.status(200).json({ estado: "ligado", ...publico(u), pc: p.nome, desde: p.desde });
     },
+    async "pc-guardado"(req, res) { res.status(200).json({ grupos: await guardado((await doPC(req)).u.id) }); },
+    // base = a versão que este PC conhece. Se outro PC gravou depois, recusa: ninguém passa por cima sem a pessoa escolher
+    async "pc-guarda"(req, res, c) {
+      const { u, p } = await doPC(req); if (typeof c.grupo !== "string" || !Object.hasOwn(GRUPOS, c.grupo) || !c.dados || typeof c.dados !== "object") throw new Recusa(400, "formato");
+      const dados = GRUPOS[c.grupo](c.dados), k = `c:g:${u.id}:${c.grupo}`, trava = `c:gl:${u.id}`;
+      if (!await db("SET", trava, 1, "EX", 10, "NX")) throw new Recusa(409, "ocupado");
+      try {
+        const agora = await leGrupo(u.id, c.grupo); if ((agora ? agora.rev : "") !== String(c.base || "")) throw new Recusa(409, "mudou");
+        const x = { rev: solto(9), pc: p.nome, quando: new Date().toISOString(), dados }; await db("SET", k, JSON.stringify(x));
+        if (!await leConta(u.id)) { await db("DEL", k); throw new Recusa(401, "entre"); }  // a conta foi apagada nesse instante: não deixa sobra
+        res.status(200).json({ rev: x.rev, quando: x.quando });
+      } finally { await db("DEL", trava); }
+    },
     async "pc-desliga"(req, res) { const s = segredoPC(req), p = await lePC(s); if (p) await tiraPC(p.u || "", s); res.status(200).json({ ok: 1 }); },
   };
 
@@ -259,7 +301,7 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
       if (launcher ? req.headers.origin : req.headers.origin !== site) throw new Recusa(403, "origem");  // outro site não mexe na conta de quem está dentro
       if (!/^application\/json\b/i.test(String(req.headers["content-type"] || ""))) throw new Recusa(415, "formato");
       let c = req.body; if (typeof c === "string") { try { c = JSON.parse(c); } catch { c = null; } }
-      if (!c || typeof c !== "object" || JSON.stringify(c).length > 2000) throw new Recusa(400, "formato");
+      if (!c || typeof c !== "object" || JSON.stringify(c).length > (launcher && acao === "pc-guarda" ? 200000 : 2000)) throw new Recusa(400, "formato");
       await mapa[acao](req, res, c);
     } catch (e) {
       if (!(e instanceof Recusa)) console.error("conta:", acao, e.message);
