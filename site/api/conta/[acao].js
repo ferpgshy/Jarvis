@@ -1,0 +1,224 @@
+// Conta do Jarvis: entrar com Discord, Google ou código no e-mail, e cuidar da própria conta. Tudo opcional: baixar e usar o Jarvis não precisa de conta.
+// Sem senha e sem guardar token do Discord ou do Google: eles só dizem quem é a pessoa, uma vez, e o acesso é jogado fora.
+// Variáveis na Vercel (o que faltar só some da tela de entrar):
+//   KV_REST_API_URL e KV_REST_API_TOKEN: o banco (Upstash Redis, criado em Storage)
+//   DISCORD_LOGIN_ID e DISCORD_LOGIN_SEGREDO · GOOGLE_LOGIN_ID e GOOGLE_LOGIN_SEGREDO
+//   CONTA_EMAIL_CHAVE e CONTA_EMAIL_DE: Resend, com domínio próprio verificado
+// Cada pedaço é testado em tests/conta.test.js.
+const { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } = require("node:crypto");
+
+const SITE = "https://ei-jarvis.vercel.app";
+const DIAS = 30, SESSAO = DIAS * 86400, IDA = 600, CODIGO = 600, TENTATIVAS = 5;
+const C_SESSAO = "__Host-jv", C_IDA = "__Host-jv-ida";
+const MEIOS = {
+  discord: {
+    ir: "https://discord.com/oauth2/authorize", troca: "https://discord.com/api/oauth2/token", quem: "https://discord.com/api/users/@me", escopo: "identify email",
+    le: (u) => ({ sub: u.id, email: u.email, certo: u.verified === true, nome: u.global_name || u.username }),
+  },
+  google: {
+    ir: "https://accounts.google.com/o/oauth2/v2/auth", troca: "https://oauth2.googleapis.com/token", quem: "https://openidconnect.googleapis.com/v1/userinfo", escopo: "openid email profile",
+    le: (u) => ({ sub: u.sub, email: u.email, certo: u.email_verified === true, nome: u.given_name || u.name }),
+  },
+};
+
+const sha = (t) => createHash("sha256").update(String(t)).digest("hex");
+const solto = (n = 32) => randomBytes(n).toString("base64url");
+const igual = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return timingSafeEqual(x, y); };
+const limpaNome = (t) => String(t == null ? "" : t).normalize("NFC").replace(/[\p{C}<>]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
+const limpaEmail = (t) => { const e = String(t == null ? "" : t).trim().toLowerCase(); return e.length <= 254 && /^[^\s@<>"',;:\\()[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(e) ? e : ""; };
+class Recusa extends Error { constructor(status, erro) { super(erro); this.status = status; this.erro = erro; } }
+
+// banco: um comando do Redis por vez, pela API REST do Upstash
+function upstash(url, token, fetcher) {
+  return async (...comando) => {
+    const r = await fetcher(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(comando) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(`banco ${comando[0]}: ${r.status} ${String(j.error || "").slice(0, 120)}`);
+    return j.result;
+  };
+}
+
+function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios = MEIOS } = {}) {
+  const v = (n) => String(env[n] || "").trim();  // valor colado com espaço ou quebra de linha
+  const db = banco || (v("KV_REST_API_URL") && v("KV_REST_API_TOKEN") ? upstash(v("KV_REST_API_URL"), v("KV_REST_API_TOKEN"), fetcher) : null);
+  const chaves = { discord: [v("DISCORD_LOGIN_ID"), v("DISCORD_LOGIN_SEGREDO")], google: [v("GOOGLE_LOGIN_ID"), v("GOOGLE_LOGIN_SEGREDO")] };
+  const ligado = { discord: !!db && chaves.discord.every(Boolean), google: !!db && chaves.google.every(Boolean), email: !!db && !!v("CONTA_EMAIL_CHAVE") && !!v("CONTA_EMAIL_DE") };
+  const voltaDe = (com) => `${site}/api/conta/volta-${com}`;
+  // o código de 6 números é curto: no banco só fica embaralhado com um segredo que não está lá
+  const selo = (email, cod) => createHmac("sha256", v("KV_REST_API_TOKEN") || "local").update(`${email}\n${cod}`).digest("hex");
+
+  const cookie = (nome, valor, seg) => `${nome}=${valor}; Path=/; Max-Age=${seg}; HttpOnly; Secure; SameSite=Lax`;
+  const leCookie = (req, nome) => { for (const p of String(req.headers.cookie || "").split(";")) { const i = p.indexOf("="); if (i > 0 && p.slice(0, i).trim() === nome) return p.slice(i + 1).trim(); } return ""; };
+  const ip = (req) => sha(String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "?").slice(0, 24);
+
+  async function limite(chave, max, seg) {
+    await db("SET", `c:l:${chave}`, 0, "EX", seg, "NX");
+    if (await db("INCR", `c:l:${chave}`) > max) throw new Recusa(429, "muitas");
+  }
+
+  // ---- quem é
+  const leConta = async (id) => { const t = id && await db("GET", `c:u:${id}`); return t ? JSON.parse(t) : null; };
+  const guarda = (u) => db("SET", `c:u:${u.id}`, JSON.stringify(u));
+
+  async function achaOuCria(meio, { sub, email, certo, nome }) {
+    if (!sub) throw new Recusa(502, "falhou");
+    const chave = `c:i:${meio}:${sha(sub)}`, e = certo ? limpaEmail(email) : "";  // e-mail não confirmado não junta contas nem entra na conta
+    let u = await leConta(await db("GET", chave));
+    if (u) return u;
+    if (e) u = await leConta(await db("GET", `c:e:${sha(e)}`));
+    if (!u) {
+      u = { id: solto(12), nome: limpaNome(nome) || "Você", email: e, criada: new Date().toISOString(), meios: [] };
+      if (e && !await db("SET", `c:e:${sha(e)}`, u.id, "NX")) {  // duas abas ao mesmo tempo, ou sobra de conta apagada
+        const outra = await leConta(await db("GET", `c:e:${sha(e)}`));
+        if (outra) u = outra; else await db("SET", `c:e:${sha(e)}`, u.id);
+      }
+    }
+    if (!u.meios.some((m) => m.meio === meio)) u.meios.push({ meio, chave });
+    await guarda(u);
+    await db("SET", chave, u.id);
+    return u;
+  }
+
+  async function abre(u) {
+    const t = solto();
+    await db("SET", `c:s:${sha(t)}`, u.id, "EX", SESSAO);
+    await db("SADD", `c:us:${u.id}`, sha(t));
+    await db("EXPIRE", `c:us:${u.id}`, SESSAO);
+    return cookie(C_SESSAO, t, SESSAO);
+  }
+  async function dentro(req) {
+    const t = leCookie(req, C_SESSAO);
+    const u = db && /^[\w-]{43}$/.test(t) ? await leConta(await db("GET", `c:s:${sha(t)}`)) : null;
+    if (!u) throw new Recusa(401, "entre");
+    return { u, s: sha(t) };
+  }
+  const publico = (u) => ({ nome: u.nome, email: u.email, criada: u.criada, meios: u.meios.map((m) => m.meio) });
+  async function fechaTudo(id) {
+    const l = (await db("SMEMBERS", `c:us:${id}`)) || [];
+    await db("DEL", `c:us:${id}`, ...l.map((s) => `c:s:${s}`));
+  }
+
+  // ---- o que dá pra pedir
+  const vai = (res, url, cookies) => { if (cookies) res.setHeader("Set-Cookie", cookies); res.setHeader("Location", url); res.status(302).end(); };
+  const GET = {
+    async meios(req, res) { res.status(200).json(ligado); },
+
+    async ir(req, res) {
+      const com = String(req.query.com || "");
+      if (!Object.hasOwn(meios, com) || !ligado[com]) return vai(res, `${site}/entrar/?erro=desligado`);
+      await limite(`ir:${ip(req)}`, 60, 3600);
+      const state = solto(), prova = solto(48), q = new URLSearchParams({
+        client_id: chaves[com][0], redirect_uri: voltaDe(com), response_type: "code", scope: meios[com].escopo, state,
+        code_challenge: createHash("sha256").update(prova).digest("base64url"), code_challenge_method: "S256",
+      });
+      if (com === "google") q.set("prompt", "select_account");
+      vai(res, `${meios[com].ir}?${q}`, cookie(C_IDA, `${com}.${state}.${prova}`, IDA));
+    },
+
+    async eu(req, res) { res.status(200).json(publico((await dentro(req)).u)); },
+
+    async dados(req, res) {
+      const { u } = await dentro(req), l = (await db("SMEMBERS", `c:us:${u.id}`)) || [];
+      res.setHeader("Content-Disposition", 'attachment; filename="minha-conta-jarvis.json"');
+      res.status(200).json({ ...publico(u), codigo_da_conta: u.id, navegadores_que_entraram_nos_ultimos_30_dias: l.length });
+    },
+  };
+
+  async function volta(com, req, res) {
+    const fim = cookie(C_IDA, "", 0), erro = (q) => vai(res, `${site}/entrar/?erro=${q}`, fim);
+    if (!ligado[com]) return erro("desligado");
+    const [id, seg] = chaves[com], [de, state, prova] = leCookie(req, C_IDA).split("."), q = req.query;
+    if (de !== com || !state || !prova || typeof q.state !== "string" || !igual(q.state, state)) return erro("expirou");
+    if (q.error || typeof q.code !== "string" || !q.code) return erro(q.error === "access_denied" ? "cancelou" : "falhou");
+    try {
+      await limite(`volta:${ip(req)}`, 60, 3600);
+      const t = await fetcher(meios[com].troca, {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+        body: new URLSearchParams({ grant_type: "authorization_code", code: q.code, redirect_uri: voltaDe(com), client_id: id, client_secret: seg, code_verifier: prova }).toString(),
+      });
+      const tj = await t.json().catch(() => ({}));
+      if (!t.ok || !tj.access_token) throw new Error(`${com} troca: ${t.status} ${String(tj.error || "").slice(0, 60)}`);
+      const p = await fetcher(meios[com].quem, { headers: { Authorization: `Bearer ${tj.access_token}` } });
+      if (!p.ok) throw new Error(`${com} perfil: ${p.status}`);
+      const u = await achaOuCria(com, meios[com].le(await p.json()));
+      vai(res, `${site}/conta/`, [fim, await abre(u)]);
+    } catch (e) { if (e instanceof Recusa && e.status === 429) return erro("muitas"); console.error("conta:", e.message); erro("falhou"); }
+  }
+  GET["volta-discord"] = (a, b) => volta("discord", a, b);
+  GET["volta-google"] = (a, b) => volta("google", a, b);
+
+  const POST = {
+    // a resposta é a mesma pra e-mail com ou sem conta: não dá pra descobrir quem usa o Jarvis
+    async codigo(req, res, c) {
+      if (!ligado.email) throw new Recusa(404, "desligado");
+      const e = limpaEmail(c.email); if (!e) throw new Recusa(400, "email");
+      await limite(`cip:${ip(req)}`, 20, 3600); await limite(`ce:${sha(e)}`, 5, 3600);
+      const cod = String(randomInt(0, 1e6)).padStart(6, "0");
+      await db("SET", `c:k:${sha(e)}`, selo(e, cod), "EX", CODIGO); await db("DEL", `c:kt:${sha(e)}`);
+      const r = await fetcher("https://api.resend.com/emails", {
+        method: "POST", headers: { Authorization: `Bearer ${v("CONTA_EMAIL_CHAVE")}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: v("CONTA_EMAIL_DE"), to: [e], subject: `${cod} é o seu código do Jarvis`, text: `Seu código pra entrar no Jarvis: ${cod}\n\nEle vale por 10 minutos e só uma vez. Não passe pra ninguém.\nSe não foi você que pediu, ignore este e-mail.` }),
+      });
+      if (!r.ok) { await db("DEL", `c:k:${sha(e)}`); console.error("conta: e-mail", r.status); throw new Recusa(502, "envio"); }
+      res.status(200).json({ ok: 1 });
+    },
+
+    async confere(req, res, c) {
+      if (!ligado.email) throw new Recusa(404, "desligado");
+      const e = limpaEmail(c.email), cod = String(c.codigo || "").replace(/\D/g, "");
+      if (!e || cod.length !== 6) throw new Recusa(400, "codigo");
+      const k = `c:k:${sha(e)}`, kt = `c:kt:${sha(e)}`;
+      await db("SET", kt, 0, "EX", CODIGO, "NX");
+      if (await db("INCR", kt) > TENTATIVAS) { await db("DEL", k); throw new Recusa(429, "expirou"); }
+      const certo = await db("GET", k);
+      if (!certo) throw new Recusa(400, "expirou");
+      if (!igual(certo, selo(e, cod))) throw new Recusa(400, "codigo");
+      if (!await db("DEL", k)) throw new Recusa(400, "expirou");  // vale uma vez só, mesmo com dois pedidos juntos
+      const u = await achaOuCria("email", { sub: e, email: e, certo: true, nome: e.split("@")[0] });
+      res.setHeader("Set-Cookie", await abre(u)); res.status(200).json({ ok: 1 });
+    },
+
+    async nome(req, res, c) {
+      const { u } = await dentro(req), n = limpaNome(c.nome); if (!n) throw new Recusa(400, "nome");
+      u.nome = n; await guarda(u); res.status(200).json(publico(u));
+    },
+    async sair(req, res) {
+      try { const { u, s } = await dentro(req); await db("DEL", `c:s:${s}`); await db("SREM", `c:us:${u.id}`, s); } catch (e) { if (!(e instanceof Recusa)) throw e; }
+      res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
+    },
+    async "sair-tudo"(req, res) {
+      const { u } = await dentro(req); await fechaTudo(u.id);
+      res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
+    },
+    async apagar(req, res, c) {
+      const { u } = await dentro(req); if (c.certeza !== "apagar") throw new Recusa(400, "certeza");
+      await fechaTudo(u.id);
+      await db("DEL", `c:u:${u.id}`, ...u.meios.map((m) => m.chave), ...(u.email ? [`c:e:${sha(u.email)}`] : []));
+      res.setHeader("Set-Cookie", cookie(C_SESSAO, "", 0)); res.status(200).json({ ok: 1 });
+    },
+  };
+
+  return async function handler(req, res) {
+    res.setHeader("Cache-Control", "no-store"); res.setHeader("Referrer-Policy", "no-referrer");
+    const acao = String((req.query || {}).acao || ""), mapa = req.method === "POST" ? POST : req.method === "GET" ? GET : {};
+    try {
+      if (!Object.hasOwn(mapa, acao)) throw new Recusa(404, "nada");
+      if (!db && acao !== "meios" && acao !== "ir") throw new Recusa(503, "desligado");
+      if (req.method === "GET") return await mapa[acao](req, res);
+      if (req.headers.origin !== site) throw new Recusa(403, "origem");  // outro site não mexe na conta de quem está dentro
+      if (!/^application\/json\b/i.test(String(req.headers["content-type"] || ""))) throw new Recusa(415, "formato");
+      let c = req.body; if (typeof c === "string") { try { c = JSON.parse(c); } catch { c = null; } }
+      if (!c || typeof c !== "object" || JSON.stringify(c).length > 2000) throw new Recusa(400, "formato");
+      await mapa[acao](req, res, c);
+    } catch (e) {
+      if (!(e instanceof Recusa)) console.error("conta:", acao, e.message);
+      if (req.method === "GET" && acao === "ir") return vai(res, `${site}/entrar/?erro=${e instanceof Recusa ? e.erro : "falhou"}`);
+      res.status(e instanceof Recusa ? e.status : 502).json({ erro: e instanceof Recusa ? e.erro : "falhou" });
+    }
+  };
+}
+
+let pronto;
+module.exports = (req, res) => (pronto = pronto || monta())(req, res);
+module.exports.monta = monta;
+module.exports.MEIOS = MEIOS;

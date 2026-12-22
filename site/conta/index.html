@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><meta name="theme-color" content="#000000">
+<title>Minha conta · Jarvis</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/conta.css">
+</head>
+<body>
+<nav class="topo-c" aria-label="Principal"><a class="marca" href="/"><i class="orb"></i>Jarvis</a><button type="button" class="bt quieto" id="sair">Sair</button></nav>
+<main class="folha" id="conta">
+  <p id="abrindo" role="status">Abrindo a sua conta…</p>
+  <div id="tudo" hidden>
+    <h1>Fala, <span id="ola"></span>.</h1>
+    <p class="sob" id="resumo"></p>
+
+    <section><h2>Você</h2>
+      <div class="item"><div><b>Nome</b><span>Como você aparece aqui.</span></div>
+        <form id="f-nome" novalidate><label for="nome" hidden>Nome</label><input class="campo" id="nome" aria-label="Nome" maxlength="40" autocomplete="nickname"><button class="bt quieto" type="submit">Salvar</button></form></div>
+      <p class="volta" id="v-nome" role="status"></p>
+    </section>
+
+    <section><h2>Seus dados</h2>
+      <p>A conta guarda o seu nome, o seu e-mail, por onde você entrou e quando ela foi criada. Mais nada.</p>
+      <div class="item"><div><b>Baixar tudo</b><span>Um arquivo com o que a conta tem sobre você.</span></div><a class="bt quieto" href="/api/conta/dados" download>Baixar meus dados</a></div>
+      <div class="item"><div><b>Sair de todo lugar</b><span>Fecha a conta em todos os navegadores em que você entrou.</span></div><button type="button" class="bt quieto" id="sair-tudo">Sair de tudo</button></div>
+      <div class="item"><div><b>Apagar a conta</b><span>Some da internet na hora. O Jarvis do seu PC fica como está.</span></div><button type="button" class="bt perigo" id="apagar" aria-expanded="false" aria-controls="certeza">Apagar minha conta</button></div>
+      <div class="certeza" id="certeza" hidden><p><b>Apagar mesmo?</b> Não dá pra desfazer. Se quiser, baixe os seus dados antes.</p><div class="linha"><button type="button" class="bt perigo" id="apagar-sim">Apagar de vez</button><button type="button" class="bt quieto" id="apagar-nao">Deixa pra lá</button></div></div>
+      <p class="volta" id="v-dados" role="alert"></p>
+    </section>
+  </div>
+</main>
+<script src="/conta.js"></script>
+</body>
+</html>
