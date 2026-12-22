@@ -70,4 +70,12 @@ class Servidor(unittest.TestCase):
     def test_limite_por_dia(s):
         import datetime; agora = datetime.datetime.now(datetime.timezone.utc).isoformat(); i = {"created_at": agora, "title": "x", "body": "instalação 00000000", "number": 1, "state": "open", "comments": 0}
         s.assertEqual(s.roda({"tipo": "relato", "texto": "mais um problema"}, [i] * 8), {"cheio": True}); s.assertEqual(len(s.roda({"tipo": "relato", "texto": "mais um problema"}, [{**i, "body": "instalação 11111111"}] * 8)), 1); s.assertEqual(s.roda({"tipo": "relato", "texto": "mais um problema"}, [{**i, "body": "outra"}] * 60), {"cheio": True})
+class ContaQueTrava(unittest.TestCase):
+    def test_demora_ou_e_grande(s):
+        import conta, time
+        for e in ("comb(1000000,500000)", "perm(5000000,4000000)", "permutacao(3000000)"): t = time.time(); s.assertIn("grande demais", conta.resolve(e), e); s.assertLess(time.time() - t, 1, e)
+        with unittest.mock.patch.object(conta.time, "perf_counter", side_effect=iter(range(0, 10**9, 1)).__next__): s.assertIn("demora demais", conta.resolve("integra(integra(x,0,1),0,1)"))
+        for e, r in (("comb(10,3)", "120"), ("comb(3,5)", "0"), ("perm(5,2)", "20"), ("permutacao(5)", "120"), ("integra(x,0,4)", "8"), ("soma(n,1,10)", "55"), ("integra(x**2, x, 0, 3)", "9")): s.assertEqual(conta.resolve(e), r, e)
+        s.assertIn("Não consegui", conta.resolve("integra(x)"))
+
 if __name__ == "__main__": unittest.main()

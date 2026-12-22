@@ -1,0 +1,100 @@
+"""A porta do chat: quem não é a janela do Jarvis não entra, e a janela consegue fazer tudo. Sem internet e sem modelo."""
+import http.client, json, pathlib, shutil, sys, tempfile, time, unittest
+from unittest import mock
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
+import cerebro, chat, chat_servidor as cs, fontes
+from ollama_falso import Falso
+
+
+class Porta(unittest.TestCase):
+    def setUp(self):
+        self.p = pathlib.Path(tempfile.mkdtemp()); self.q = Falso("Beleza."); self.salvo = {}; self.links = []; self.feito = []
+        self.ps = [mock.patch.object(cerebro, "OLLAMA", self.q.url), mock.patch.object(cerebro, "_subir_ollama", lambda c=None: True), mock.patch.object(cerebro, "_rebaixar", lambda p: None), mock.patch.object(cerebro, "usa_gpu", lambda c: True), mock.patch.object(chat, "_PASTA", [self.p]), mock.patch.object(chat, "DISCO", [None]), mock.patch.object(chat, "TEMP", [None]),
+                   mock.patch.object(chat, "CFG", {"cerebro": "local", "modelo_local": "qwen3.5:4b"}), mock.patch.dict(chat.GANCHO, {"executa": self.executa, "ouve": lambda: "falei isso"}), mock.patch.object(cs.caminhos, "salvar_config", lambda **k: self.salvo.update(k)), mock.patch.object(cs.webbrowser, "open", self.links.append),
+                   mock.patch.object(fontes, "pesquisa_mais", lambda *a, **k: []), mock.patch.object(fontes, "pesquisa", lambda *a, **k: ([], True)), mock.patch.dict(cs._E, {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "pulsos": 0.0})]
+        [p.start() for p in self.ps]; self.porta = cs.ligar(); self.cookie = None; r, _ = self.pede("GET", cs.endereco().split(str(self.porta), 1)[1]); self.assertEqual(r.status, 303); self.cookie = r.getheader("Set-Cookie").split(";")[0]; self.bruto = r.getheader("Set-Cookie")
+    def tearDown(self):
+        cs.desligar(); [b[0].fecha() for b in (chat.DISCO, chat.TEMP) if b[0]]; [p.stop() for p in self.ps]; self.q.fecha(); shutil.rmtree(self.p, ignore_errors=True)
+    def executa(self, a, g, ok):
+        self.feito.append((a, g, ok)); return {"ok": True} if a == "_desfaz" else {"pergunta": "Desligar, confirma?"} if not ok and a == "desligar" else {"cartao": {"titulo": "Lembrete", "detalhe": "Amanhã", "desfaz": {"relogio": [7]}}} if a == "relogio" else {"texto": "Desligando."}
+    def pede(self, metodo, rota, corpo=None, cookie=True, **cab):
+        c = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=10); h = {"X-Jarvis": "1"} if metodo == "POST" else {}
+        if cookie and self.cookie: h["Cookie"] = self.cookie
+        h.update({k.replace("_", "-"): v for k, v in cab.items()}); h = {k: v for k, v in h.items() if v is not None}
+        c.request(metodo, rota, corpo if isinstance(corpo, (bytes, type(None))) else json.dumps(corpo), h); r = c.getresponse(); d = r.read(); c.close(); return r, d
+    def api(self, rota, corpo=None):
+        r, d = self.pede("POST" if corpo is not None else "GET", "/api/" + rota, corpo); self.assertEqual(r.status, 200, d); return json.loads(d)
+    def manda(self, **k): r, d = self.pede("POST", "/api/manda", k); self.assertEqual(r.status, 200, d); ls = [json.loads(x) for x in d.splitlines()]; return ls[0]["id"], ls[-1]["m"]
+
+    # ---------- quem fica de fora ----------
+    def test_sem_convite_nao_entra(self):
+        for rota in ("/", "/chat.js", "/api/tudo", "/api/conversa?id=1", "/api/pulso"): self.assertEqual(self.pede("GET", rota, cookie=False)[0].status, 403, rota)
+        self.assertEqual(self.pede("POST", "/api/projeto/novo", {"nome": "x"}, cookie=False)[0].status, 403); self.assertEqual(self.pede("GET", "/api/tudo", cookie=False, Cookie="jarvis_chat=ção".encode().decode("latin1"))[0].status, 403)
+    def test_convite_vale_uma_vez_e_vence(self):
+        e = cs.endereco().split(str(self.porta), 1)[1]; self.assertEqual(self.pede("GET", e, cookie=False)[0].status, 303); self.assertEqual(self.pede("GET", e, cookie=False)[0].status, 403)
+        e = cs.endereco().split(str(self.porta), 1)[1]; cs._E["bilhetes"] = {k: time.time() - 1 for k in cs._E["bilhetes"]}; self.assertEqual(self.pede("GET", e, cookie=False)[0].status, 403); self.assertEqual(self.pede("GET", "/entrar", cookie=False)[0].status, 403)
+        self.assertIn("HttpOnly", self.bruto); self.assertIn("SameSite=Strict", self.bruto)
+    def test_site_aberto_no_navegador_nao_consegue_nada(self):
+        for cab in ({"Origin": "https://malvado.com"}, {"Origin": "null"}, {"Sec_Fetch_Site": "cross-site"}, {"Host": "malvado.com"}, {"Host": f"localhost:{self.porta}"}, {"X_Jarvis": None}):
+            self.assertEqual(self.pede("POST", "/api/projeto/novo", {"nome": "x"}, **cab)[0].status, 403, cab)
+        for cab in ({"Host": f"malvado.com:{self.porta}"}, {"Origin": "https://malvado.com"}, {"Sec_Fetch_Site": "same-site"}): self.assertEqual(self.pede("GET", "/api/tudo", **cab)[0].status, 403, cab)
+        self.assertEqual(self.api("tudo")["projetos"], [])
+    def test_nao_sai_da_pasta(self):
+        for rota in ("/../chat.py", "/..%2fchat.py", "/chat.py", "/porta.json", "/chat.db", "//etc/passwd", "/icone.svg/..", "/api/nada", "/%00"): self.assertIn(self.pede("GET", rota)[0].status, (400, 404), rota)
+    def test_cabecalhos(self):
+        r, d = self.pede("GET", "/"); self.assertIn("default-src 'none'", r.getheader("Content-Security-Policy")); self.assertNotIn("unsafe", r.getheader("Content-Security-Policy")); self.assertEqual(r.getheader("X-Frame-Options"), "DENY"); self.assertNotIn("Python", str(r.getheaders())); self.assertIsNone(r.getheader("Access-Control-Allow-Origin"))
+        js = "".join(a.read_text("utf-8") for a in cs.AQUI.glob("*.js"))
+        for ruim in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"): self.assertNotIn(ruim, js)
+        self.assertNotRegex((cs.AQUI / "index.html").read_text("utf-8"), r"https?://|style=|onclick=")
+    def test_pedido_torto_nao_derruba(self):
+        for rota, corpo in (("manda", b"{"), ("manda", b"[]"), ("manda", {"texto": ""}), ("manda", {"texto": "oi", "conversa": 999}), ("manda", {"texto": "oi", "conversa": "abc"}), ("cartao", {}), ("cartao", {"mensagem": 9, "i": 0, "faz": "sim"}), ("projeto/muda", {}), ("ajuste", {"chave": "acoes_perigosas", "valor": True}), ("link", {"url": "file:///c:/windows/system32/calc.exe"}), ("link", {"url": "javascript:alert(1)"}), ("memoria/nova", {"texto": "minha senha é 123"})):
+            self.assertIn(self.pede("POST", "/api/" + rota, corpo)[0].status, (400, 404), (rota, corpo))
+        self.assertEqual(self.links, []); self.assertEqual(self.salvo, {}); self.assertEqual(self.pede("POST", "/api/manda", None, Content_Length="99999999")[0].status, 413)
+    def test_agente_skill_e_mcp(self):
+        import mcp_cliente as mcp
+        d = self.api("ferramentas"); self.assertGreaterEqual(len(d["skills"]), 6); a = self.api("agente/grava", {"nome": "Meu", "instrucoes": "faz", "ferramentas": ["conta", "nao_existe", "mcp:nada"], "metodo": "hacker"})["id"]; x = next(y for y in self.api("ferramentas")["agentes"] if y["id"] == a); self.assertEqual((x["ferramentas"], x["metodo"]), (["conta"], "agir"))
+        for rota, corpo in (("agente/grava", {"nome": "x"}), ("agente/grava", {"nome": "x", "instrucoes": "y", "ferramentas": []}), ("agente/apaga", {"id": 1}), ("decide", {"id": "x", "r": "sim"}), ("skill/muda", {"id": "../x"}), ("skill/apaga", {"id": "email-direto"}), ("skill/grava", {"nome": "x"}), ("mcp/le", {"texto": "oi"}), ("mcp/poe", {"nome": "t", "servidor": {"command": "calc"}, "visto": "outro"}), ("mcp/muda", {"nome": "t"})): self.assertIn(self.pede("POST", "/api/" + rota, corpo)[0].status, (400, 404, 422), rota)
+        self.assertEqual(mcp.servidores(), {}); self.api("agente/apaga", {"id": a}); r, d = self.pede("POST", "/api/skill/importa?nome=x.md", "---\nname: nova\ndescription: teste\n---\noi".encode()); self.assertEqual(json.loads(d)["id"], "nova"); self.api("skill/muda", {"id": "nova", "ligada": False}); self.assertNotIn("nova", [s["id"] for s in self.api("tudo")["skills"]]); self.api("skill/apaga", {"id": "nova"})
+        s = self.api("mcp/le", {"texto": json.dumps({"mcpServers": {"t": {"command": sys.executable, "args": [str(pathlib.Path(__file__).parent / "mcp_falso.py")], "env": {"MINHA_CHAVE": "zzz"}}}})})["servidores"][0]; self.assertEqual(mcp.servidores(), {}); self.assertEqual(self.api("mcp/poe", {"nome": "t", "servidor": s["servidor"], "visto": s["comando"]}), {"n": 5, "erro": ""})
+        r, d = self.pede("GET", "/api/ferramentas"); self.assertNotIn(b"zzz", d); self.assertNotIn(b"dpapi", d); self.api("mcp/tira", {"nome": "t"}); self.assertEqual(self.api("ferramentas")["mcp"], [])
+    def test_permissao_no_meio_da_tarefa(self):
+        """A janela recebe a pergunta, responde por outra porta, e só aí a ação roda. Sem dizer que é a janela, nem pergunta."""
+        ag = next(a for a in self.api("tudo")["agentes"] if a["chave"] == "ajudante")["id"]; pedido = lambda **k: {"texto": "resolve minhas coisas de amanhã por favor", "agente": ag, **k}; ch = {"tool_calls": [{"function": {"name": "pedir_ao_jarvis", "arguments": {"comando": "me lembra amanhã às 9 de ligar pro banco"}}}]}
+        def ferr(d): return ch if d["messages"][-1]["role"] == "user" else {"content": "Marquei."}
+        self.q.ferramenta = ferr; self.manda(**pedido()); self.assertEqual(self.feito, [])
+        c = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=10); c.request("POST", "/api/manda", json.dumps(pedido(janela=True)), {"X-Jarvis": "1", "Cookie": self.cookie}); r = c.getresponse(); m = None
+        for l in r:
+            d = json.loads(l)
+            if d["t"] == "pede": self.assertEqual(self.feito, []); self.api("decide", {"id": d["id"], "r": "sim"})
+            if d["t"] == "fim": m = d["m"]
+        c.close(); self.assertEqual(len(self.feito), 1); self.assertEqual(m["extra"]["fez"], 1)
+    def test_so_escuta_neste_pc(self): self.assertEqual(cs._E["srv"].server_address[0], "127.0.0.1")
+
+    # ---------- o que a janela faz ----------
+    def test_conversa_inteira(self):
+        i, m = self.manda(texto="eu vou viajar"); self.assertEqual(m["texto"], "Beleza."); d = self.api(f"conversa?id={i}"); self.assertEqual([x["papel"] for x in d["mensagens"]], ["eu", "jarvis"]); self.assertEqual(self.api("tudo")["conversas"][0]["nome"], "Eu vou viajar")
+        p = self.api("projeto/novo", {"nome": "Viagem"})["id"]; self.api("conversa/muda", {"id": i, "nome": "Férias", "projeto": str(p)}); d = self.api(f"projeto?id={p}"); self.assertEqual(d["conversas"][0]["nome"], "Férias"); self.assertEqual(self.api("busca?q=viaj")["achados"][0]["id"], i)
+        r, d = self.pede("POST", "/api/refaz", {"conversa": i}); self.assertEqual(r.status, 200); self.assertEqual(len(self.api(f"conversa?id={i}")["mensagens"]), 2); self.api("conversa/apaga", {"id": i}); self.assertEqual(self.pede("GET", f"/api/conversa?id={i}")[0].status, 404)
+    def test_botao_perigoso_so_roda_no_clique_e_uma_vez(self):
+        i, m = self.manda(texto="desliga o pc"); self.assertEqual([f[2] for f in self.feito], [False]); c = {"mensagem": m["id"], "i": 0, "faz": "sim", "acao": "esvaziar_lixeira", "args": {"x": 1}}; self.assertEqual(self.api("cartao", c)["c"]["estado"], "feito"); self.api("cartao", c); self.assertEqual([(f[0], f[2]) for f in self.feito], [("desligar", False), ("desligar", True)])
+        self.assertEqual(self.pede("POST", "/api/refaz", {"conversa": i})[0].status, 400)
+    def test_desfazer_e_memoria(self):
+        _, m = self.manda(texto="me lembra amanhã às 9 de pagar a luz"); self.assertEqual(self.api("cartao", {"mensagem": m["id"], "i": 0, "faz": "desfaz"})["c"]["estado"], "desfeito"); self.assertEqual(self.feito[-1][:2], ("_desfaz", {"relogio": [7]}))
+        _, m = self.manda(texto="eu detesto fila"); self.assertEqual(self.api("memorias")["memorias"], []); c = {"mensagem": m["id"], "i": 0}; self.api("cartao", {**c, "faz": "sim"}); self.assertEqual(len(self.api("memorias")["memorias"]), 1); self.api("cartao", {**c, "faz": "desfaz"}); self.assertEqual(self.api("memorias")["memorias"], [])
+    def test_temporaria_nao_deixa_rastro(self):
+        i, m = self.manda(texto="eu detesto abobrinhasecreta", temp=True); self.assertTrue(str(i).startswith("t")); self.assertEqual(m["extra"].get("cartoes"), None); self.assertEqual(self.api("tudo")["conversas"], []); self.assertEqual(self.api(f"conversa?id={i}")["mensagens"][0]["papel"], "eu"); self.api("temp/some", {}); self.assertEqual(self.pede("GET", f"/api/conversa?id={i}")[0].status, 404)
+        for f in self.p.iterdir(): self.assertNotIn(b"abobrinhasecreta", f.read_bytes()) if f.is_file() else None
+    def test_arquivos(self):
+        r, d = self.pede("POST", "/api/arquivo/novo?nome=a.txt", b"conteudo legal"); a = json.loads(d)["arquivo"]; self.assertEqual(a["tipo"], "TXT"); self.assertNotIn("texto", a); png = b"\x89PNG\r\n\x1a\n" + b"0" * 50; b = json.loads(self.pede("POST", "/api/arquivo/novo?nome=b.png", png)[1])["arquivo"]
+        r, d = self.pede("GET", f"/api/imagem?id={b['id']}"); self.assertEqual((r.getheader("Content-Type"), d), ("image/png", png)); self.assertEqual(self.pede("POST", "/api/arquivo/novo?nome=x.exe", b"MZ\x00\x00" * 9)[0].status, 422); self.assertEqual(self.pede("POST", "/api/arquivo/novo?nome=v.svg", b"<svg onload=alert(1)>")[0].status in (200, 422), True)
+    def test_ajuste_mic_link_e_pulso(self):
+        self.api("ajuste", {"chave": "chat_voz", "valor": False}); self.assertEqual(self.salvo, {"chat_voz": False}); self.assertEqual(self.api("ouve", {})["texto"], "falei isso"); self.api("link", {"url": "https://pt.wikipedia.org/wiki/A"}); self.assertEqual(self.links, ["https://pt.wikipedia.org/wiki/A"]); a = self.api("pulso")["mudou"]; self.api("projeto/novo", {"nome": "x"}); self.assertNotEqual(self.api("pulso")["mudou"], a)
+    def test_volta_na_mesma_porta_depois_de_reiniciar(self):
+        cs.desligar(); cs._E.update(segredo="", porta=0); self.assertEqual(cs.ligar(), self.porta); self.api("tudo")
+    def test_porta_ocupada_escolhe_outra(self):
+        import socket
+        cs.desligar(); s = socket.socket(); s.bind(("127.0.0.1", self.porta)); s.listen(1)
+        try: self.assertNotEqual(cs.ligar(), self.porta)
+        finally: s.close()
+
+if __name__ == "__main__": unittest.main()

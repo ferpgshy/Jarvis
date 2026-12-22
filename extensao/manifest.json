@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Jarvis no Chrome",
+  "short_name": "Jarvis",
+  "version": "1.0.1",
+  "description": "Deixa o Jarvis, que roda no seu PC, abrir, ler e usar páginas com a sua permissão. Nada sai do computador.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoYhL+7Dkf5zmrK/dwOJbUzE6pIfX1gJRa9Urn+BvhkREugjWvy4777zpyYMwFrUEVeREd+mOirDo/IDD0vKmRKsRtDB02tcvE3cXMIcg6lbxOhRadN41yMjadHku5Mik/fe3ICcQymx4bVhMZjKTfAJgk9+ZuUJCna2un7knIK5fLTF7rQijt0pHzFn2PqCZfNDXHSPJZ22Ps8E8WrbkNofdFXbFT3v1KRHFRMrVmSdRj5wzKWCsi9ydnpFEz6SBgHa68dt10/jKb15fu3zDMyjTUz44OxenlaZ4gw+44X9r+1wFzyFh9/r13KOypXrXXoBmCsyuB0tIAiYQQT0FHQIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "fundo.js"
+  },
+  "action": {
+    "default_popup": "janela.html",
+    "default_title": "Jarvis"
+  },
+  "icons": {
+    "16": "i16.png",
+    "48": "i48.png",
+    "128": "i128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src http://127.0.0.1:47831 http://127.0.0.1:47832 http://127.0.0.1:47833"
+  }
+}

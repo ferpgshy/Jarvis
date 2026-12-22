@@ -1,7 +1,7 @@
 """Contas: por regra ("quanto é 32 vezes 1 milhão", "seno de 30", "fatorial de 5") e pela IA (calcular{expressao}).
 A IA nunca faz conta de cabeça: escreve a expressão e quem calcula é isto aqui, com precisão.
 Nada de eval: a expressão vira árvore e só números, + - * / // % ** e as funções de FUNCOES/ESPECIAIS passam."""
-import ast, math, operator, re, unicodedata
+import ast, math, operator, re, threading, time, unicodedata
 
 # ---------------- motor ----------------
 def _fat(n):
@@ -12,6 +12,19 @@ def _int(*v):
     if any(x != int(x) for x in v): raise ValueError("precisa de número inteiro")
     return [int(x) for x in v]
 
+class Demorou(Exception): "Conta que não acaba: um integral dentro do outro, por exemplo."
+_PRAZO = threading.local()
+def _ainda():
+    if time.perf_counter() > getattr(_PRAZO, "fim", math.inf): raise Demorou
+def _comb(n, k):
+    n, k = _int(n, k)
+    if n >= 0 and min(k, n - k) > 1100: raise OverflowError  # passa de 10^308 com certeza, e fazer a conta inteira travaria
+    return float(math.comb(n, k))
+def _perm(n, k):
+    n, k = _int(n, k)
+    if n >= k > 170: raise OverflowError
+    return float(math.perm(n, k))
+
 def _log(x, b=10): return math.log(x, b)
 def _cbrt(x): return math.copysign(abs(x) ** (1 / 3), x)
 
@@ -21,9 +34,9 @@ FUNCOES = {"sqrt": math.sqrt, "raiz": math.sqrt, "cbrt": _cbrt, "cubica": _cbrt,
            "asind": lambda x: math.degrees(math.asin(x)), "acosd": lambda x: math.degrees(math.acos(x)), "atand": lambda x: math.degrees(math.atan(x)),
            "sinh": math.sinh, "cosh": math.cosh, "tanh": math.tanh, "log": _log, "log10": math.log10, "log2": math.log2, "ln": math.log, "exp": math.exp,
            "abs": abs, "floor": math.floor, "ceil": math.ceil, "round": round, "fatorial": _fat, "factorial": _fat,
-           "comb": lambda n, k: float(math.comb(*_int(n, k))), "perm": lambda n, k: float(math.perm(*_int(n, k))),
-           "combin": lambda n, k: float(math.comb(*_int(n, k))), "binomial": lambda n, k: float(math.comb(*_int(n, k))), "combinacao": lambda n, k: float(math.comb(*_int(n, k))),
-           "arranjo": lambda n, k: float(math.perm(*_int(n, k))), "permutacao": lambda n, k=None: float(math.perm(*_int(n, n if k is None else k))),
+           "comb": _comb, "perm": _perm,
+           "combin": _comb, "binomial": _comb, "combinacao": _comb,
+           "arranjo": _perm, "permutacao": lambda n, k=None: _perm(n, n if k is None else k),
            "mdc": lambda a, b: float(math.gcd(*_int(a, b))), "gcd": lambda a, b: float(math.gcd(*_int(a, b))),
            "mmc": lambda a, b: float(math.lcm(*_int(a, b))), "lcm": lambda a, b: float(math.lcm(*_int(a, b))),
            "degrees": math.degrees, "radians": math.radians, "min": min, "max": max, "hypot": math.hypot,
@@ -51,7 +64,7 @@ def _avalia(no, var=None):
         if no.func.id in FUNCOES: return float(FUNCOES[no.func.id](*[_avalia(a, var) for a in no.args]))
     raise ValueError("isso não é uma conta que eu sei fazer")
 
-def _fx(no, nome="x"): return lambda x: _avalia(no, {nome: x})
+def _fx(no, nome="x"): return lambda x: _ainda() or _avalia(no, {nome: x})
 
 def _raizes(args, var):
     """raizes(x**2-5*x+6) ou raizes(expr, de, ate): zeros reais (varredura + bisseção)."""
@@ -93,7 +106,7 @@ def _soma(args, var):
     """soma(1/n**2, 1, 100): somatório de n = 1 até 100 (até 1 milhão de termos)."""
     a, b = (int(_avalia(x, var)) for x in args[1:3])
     if b - a > 10**6: raise OverflowError
-    return float(sum(_avalia(args[0], {**var, "n": float(n)}) for n in range(a, b + 1)))
+    return float(sum(_ainda() or _avalia(args[0], {**var, "n": float(n)}) for n in range(a, b + 1)))
 
 def _limite(args, var):
     """limite(sin(x)/x, 0): aproxima pelos dois lados."""
@@ -107,7 +120,7 @@ def _limite(args, var):
 def _sem_var(f):
     """A IA às vezes escreve como no sympy: solve(expr, x), integrate(expr, (x, 0, 3)), diff(expr, x, 2): tira o "x" solto e abre a tupla."""
     def g(args, var):
-        a = [x for x in args if not (isinstance(x, ast.Name) and x.id in ("x", "n"))]
+        a = args[:1] + [x for x in args[1:] if not (isinstance(x, ast.Name) and x.id in ("x", "n"))]  # o primeiro é a conta: "integra(x, 0, 3)"
         if len(a) == 2 and isinstance(a[1], ast.Tuple): a = [a[0]] + [x for x in a[1].elts if not (isinstance(x, ast.Name) and x.id in ("x", "n"))]
         return f(a, var)
     return g
@@ -130,11 +143,13 @@ def resolve(expressao, frase=""):
     e = re.sub(r"\blambda\s+[a-z]\s*:\s*", "", e)  # "limite(lambda x: sin(x)/x, 0)" -> "limite(sin(x)/x, 0)"
     if re.search(r"\bgraus?\b", _txt(frase)): e = re.sub(r"\b(a?(?:sin|cos|tan))\(", r"\1d(", e)
     if not e or len(e) > 400: return "Não consegui montar essa conta."
+    _PRAZO.fim = time.perf_counter() + 6
     try: r = _avalia(ast.parse(e, mode="eval"))
+    except Demorou: return "Essa conta demora demais. Tenta uma parte por vez."
     except ZeroDivisionError: return "Não dá pra dividir por zero."
-    except (OverflowError, MemoryError): return "Esse número fica grande demais."
+    except (OverflowError, MemoryError, RecursionError): return "Esse número fica grande demais."
     except ValueError as ex: return "Essa conta não tem resultado real." if "domain" in str(ex) or "real" in str(ex) else f"Não consegui fazer essa conta: {ex}."
-    except (SyntaxError, TypeError): return "Não consegui montar essa conta."
+    except (SyntaxError, TypeError, IndexError): return "Não consegui montar essa conta."
     if isinstance(r, list):
         return "Não tem solução real." if not r else ("A solução é " if len(r) == 1 else "As soluções são ") + ", ".join(formata(x) for x in r[:6]) + "."
     if math.isnan(r) or math.isinf(r): return "Essa conta não tem resultado real."

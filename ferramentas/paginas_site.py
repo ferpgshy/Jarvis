@@ -8,6 +8,7 @@ URL = "https://ei-jarvis.vercel.app"; BAIXAR = "https://github.com/ferpgshy/Jarv
 PAGINAS = [
     ("inicio", "", "Início", "", "", "mundo secoes", "Jarvis · assistente de voz para Windows", "Assistente de voz em português pro Windows. Fala e ele faz: abre programas, toca música, clipa o jogo, cuida da call do Discord e responde. Em português, rodando no seu computador."),
     ("recursos", "recursos", "Recursos", "Recursos", "", "secoes", "Recursos · Jarvis", "O que o Jarvis faz, separado pelo que você está usando: clipes, Spotify, Discord, WhatsApp, Valorant e o dia a dia no PC."),
+    ("chat", "recursos/chat", "Chat", "Recursos", "#7dd3fc", "", "Chat com IA no seu PC · Jarvis", "Conversas, projetos, arquivos, memória e agentes com uma IA que roda no seu computador, pesquisa e mostra a fonte de cada resposta."),
     ("clipes", "recursos/clipes", "Clipes", "Recursos", "", "secoes", "Clipes por voz · Jarvis", "Fala “clipa isso” e o Jarvis aperta a tecla do Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam. Só diz que salvou se o vídeo existe."),
     ("spotify", "recursos/spotify", "Spotify", "Recursos", "#1ed760", "secoes", "Spotify por voz · Jarvis", "Pede a música e ela toca. A ilha pega a cor da capa, e dá pra curtir, pular e mexer só no volume do Spotify."),
     ("discord", "recursos/discord", "Discord", "Recursos", "#949cf7", "secoes", "Discord por voz · Jarvis", "Entra e sai de call, muta você e abaixa uma pessoa só, falando, sem abrir janela e no meio do jogo."),
@@ -22,9 +23,11 @@ PAGINAS = [
     ("404", "404", "Página 404", "", "", "", "Página não encontrada · Jarvis", "Esse endereço não existe no site do Jarvis."),
 ]
 MENU = [("Recursos", "/recursos/"), ("Comandos", "/comandos/"), ("Desempenho", "/desempenho/"), ("Novidades", "/novidades/"), ("Ajuda", "/ajuda/")]
-APPS = [("Clipes", "clipes", "#22d3ee"), ("Spotify", "spotify", "#1ed760"), ("Discord", "discord", "#949cf7"), ("WhatsApp", "whatsapp", "#25d366"), ("Valorant", "valorant", "#ff5c69")]
+# a última prova do chat (ferramentas/medir_chat.py): só muda depois de rodar de novo e ler as respostas uma por uma
+ACERTO = "A prova mais recente, em 22/12/2026, teve 40 perguntas que ele nunca tinha visto, com a IA leve no processador, e a resposta principal saiu certa nas 40. Na prova anterior foram 37 certas, 2 “não achei” e 1 errada. São poucas perguntas pra garantir 99%, e ele ainda pode errar um detalhe. Por isso a fonte fica sempre ali pra você abrir."
+APPS = [("Chat", "chat", "#7dd3fc"), ("Clipes", "clipes", "#22d3ee"), ("Spotify", "spotify", "#1ed760"), ("Discord", "discord", "#949cf7"), ("WhatsApp", "whatsapp", "#25d366"), ("Valorant", "valorant", "#ff5c69")]
 # endereços de quando o site era uma página só: o launcher, o README e links já mandados por aí usam
-ANTIGOS = {"clipes": "/recursos/clipes/", "musica": "/recursos/spotify/", "discord": "/recursos/discord/", "whatsapp": "/recursos/whatsapp/", "valorant": "/recursos/valorant/", "leve": "/desempenho/#leve", "desempenho": "/desempenho/",
+ANTIGOS = {"chat": "/recursos/chat/", "clipes": "/recursos/clipes/", "musica": "/recursos/spotify/", "discord": "/recursos/discord/", "whatsapp": "/recursos/whatsapp/", "valorant": "/recursos/valorant/", "leve": "/desempenho/#leve", "desempenho": "/desempenho/",
     "launcher": "/baixar/#launcher", "comandos": "/comandos/", "nucleo": "/como-funciona/#nucleo", "como": "/como-funciona/", "voces": "/novidades/#voces", "contar": "/ajuda/#contar", "ajuda": "/ajuda/", "tutoriais": "/ajuda/#tutoriais",
     "spotify": "/ajuda/#spotify", "discord-tutorial": "/ajuda/#discord-tutorial", "ar": "/ajuda/#ar", "telemetria": "/ajuda/#telemetria"}
 
@@ -92,7 +95,7 @@ def pagina(p, dados):
 """
 def tudo():
     le = lambda n: (RAIZ / n).read_text("utf-8"); versao = re.search(r'VERSAO\s*=\s*"([\d.]+)"', le("versao.py")).group(1)
-    dados = {"baixar": BAIXAR, "versao": versao, "resolvidos": resolvidos(json.loads(le("resolvidos.json"))), "versoes": versoes(le("CHANGELOG.md"))}
+    dados = {"acerto": ACERTO, "baixar": BAIXAR, "versao": versao, "resolvidos": resolvidos(json.loads(le("resolvidos.json"))), "versoes": versoes(le("CHANGELOG.md"))}
     r = {("404.html" if p[1] == "404" else f"{p[1]}/index.html".lstrip("/")): pagina(p, dados) for p in PAGINAS}
     # em arquivo e não dentro da página: o site só roda script que é arquivo dele (site/vercel.json)
     r["antigos.js"] = "/* Montado por ferramentas/paginas_site.py: leva os endereços de quando o site era uma página só. */\nwindow.mudou=()=>{const l=" + json.dumps(ANTIGOS, separators=(",", ":")) + ",h=location.hash.slice(1),u=Object.hasOwn(l,h)&&l[h];if(u)location.replace(u);return!!u};mudou();\n"

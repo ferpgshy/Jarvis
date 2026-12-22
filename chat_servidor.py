@@ -1,0 +1,378 @@
+"""A porta do chat: um servidor que só existe dentro deste PC (127.0.0.1) e só conversa com a janela que o próprio Jarvis abriu.
+Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
+navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
+import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
+import agentes_chat, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, skills
+from cerebro import sem_acento as sa
+
+AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
+_E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
+TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
+CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+AJUSTES = {"chat_memoria": bool, "chat_voz": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
+POSTS, GETS = {}, {}; CRUS = ("/api/arquivo/novo", "/api/skill/importa")  # estes recebem o arquivo puro, não JSON
+
+
+class Erro(Exception):
+    def __init__(self, m, codigo=400): super().__init__(m); self.codigo = codigo
+
+def rota(onde, nome):
+    def f(fn): onde[nome] = fn; return fn
+    return f
+
+
+class Pedido(http.server.BaseHTTPRequestHandler):
+    server_version = "Jarvis"; sys_version = ""; timeout = 60
+    def log_message(self, *a): pass
+
+    def _cabeca(self, codigo, tipo, tam=None, **extra):
+        self.send_response(codigo); self.send_header("Content-Type", tipo)
+        for k, v in {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Resource-Policy": "same-origin", "Cross-Origin-Opener-Policy": "same-origin", "X-Frame-Options": "DENY",
+                     "Permissions-Policy": "camera=(), microphone=(), geolocation=()", "Cache-Control": "no-store", **extra}.items(): self.send_header(k.replace("_", "-"), v)
+        if tam is not None: self.send_header("Content-Length", str(tam))
+        self.end_headers()
+    def _json(self, d, codigo=200): b = json.dumps(d, ensure_ascii=False).encode(); self._cabeca(codigo, "application/json; charset=utf-8", len(b)); self.wfile.write(b)
+
+    def _e_daqui(self):
+        """Host tem que ser este endereço (barra site que aponta o nome dele pra 127.0.0.1); Origin, se veio, também (barra outro site)."""
+        eu = f"127.0.0.1:{_E['porta']}"
+        return self.headers.get_all("Host") == [eu] and self.headers.get("Origin", "http://" + eu) == "http://" + eu and self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+    def _entrou(self):
+        c = dict(x.strip().split("=", 1) for x in (self.headers.get("Cookie") or "").split(";") if "=" in x)
+        return bool(_E["segredo"]) and secrets.compare_digest(c.get("jarvis_chat", "").encode(), _E["segredo"].encode())
+
+    def do_GET(self):
+        u = urllib.parse.urlsplit(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        try:
+            if not self._e_daqui(): raise Erro("não", 403)
+            if u.path == "/entrar":
+                if not usa_bilhete(q.get("b", "")): raise Erro("Esse convite já foi usado. Abre o chat pelo Jarvis de novo.", 403)
+                para = "/" + ("#" + q["ir"] if re.fullmatch(r"c\d+|memoria|p\d+|ferramentas", q.get("ir", "")) else "")
+                self._cabeca(303, "text/plain", 0, Location=para, Set_Cookie=f"jarvis_chat={_E['segredo']}; HttpOnly; SameSite=Strict; Path=/"); return
+            if not self._entrou(): raise Erro("Abre o chat pelo Jarvis: ícone perto do relógio, launcher, ou fala \"Ei Jarvis, abre o chat\".", 403)
+            if u.path.startswith("/api/"):
+                f = GETS.get(u.path[5:])
+                if not f: raise Erro("não tem", 404)
+                r = f(q)
+                if isinstance(r, bytes): self._cabeca(200, "image/png" if r[:4] == b"\x89PNG" else "image/jpeg", len(r)); self.wfile.write(r)
+                else: self._json(r)
+                return
+            nome = "index.html" if u.path == "/" else u.path[1:]
+            if not re.fullmatch(r"[a-z]+\.(?:html|css|js|svg)", nome) or not (AQUI / nome).is_file(): raise Erro("não tem", 404)
+            b = (AQUI / nome).read_bytes(); self._cabeca(200, TIPOS[pathlib.Path(nome).suffix], len(b)); self.wfile.write(b)
+        except Erro as e: self._erro(e)
+        except (BrokenPipeError, ConnectionError): pass
+        except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
+
+    def _erro(self, e):
+        try:
+            if self.path.startswith("/api/"): self._json({"erro": str(e)}, e.codigo)
+            else:
+                b = ("<!doctype html><html lang=pt-BR><meta charset=utf-8><title>Chat do Jarvis</title><body><p>" + str(e).replace("<", "")).encode(); self._cabeca(e.codigo, TIPOS[".html"], len(b)); self.wfile.write(b)
+        except (BrokenPipeError, ConnectionError): pass
+
+    def do_POST(self):
+        u = urllib.parse.urlsplit(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        n = self.headers.get("Content-Length", ""); corpo = self.rfile.read(int(n)) if n.isdigit() and int(n) <= 65536 else None  # lido antes de negar: senão o Windows derruba a ligação e a janela não vê o motivo
+        try:
+            if not self._e_daqui() or self.headers.get("X-Jarvis") != "1": raise Erro("não", 403)
+            if not self._entrou(): raise Erro("Abre o chat pelo Jarvis de novo.", 403)
+            f = POSTS.get(u.path[5:]) if u.path.startswith("/api/") else None
+            if not f: raise Erro("não tem", 404)
+            maximo = leitura.LIMITE + 1024 if u.path in CRUS else 2_000_000
+            if not n.isdigit(): raise Erro("faltou o tamanho", 411)
+            if int(n) > maximo: raise Erro("Esse arquivo passa de 25 MB. Divide ele e manda a parte que importa.", 413)
+            if corpo is None: corpo = self.rfile.read(int(n))
+            if u.path in CRUS: self._json(f(q, corpo)); return
+            try: d = json.loads(corpo or b"{}")
+            except ValueError: raise Erro("isso não é JSON")
+            if not isinstance(d, dict): raise Erro("isso não é JSON")
+            if u.path in ("/api/manda", "/api/refaz"): self._ao_vivo(f, d); return
+            self._json(f(d) or {"ok": True})
+        except Erro as e: self._erro(e)
+        except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu) as e: self._erro(Erro(str(e), 422))
+        except (BrokenPipeError, ConnectionError): pass
+        except (KeyError, TypeError, ValueError) as e: print("[chat] pedido torto:", u.path, type(e).__name__); self._erro(Erro("pedido incompleto"))
+        except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
+
+    def _ao_vivo(self, f, d):
+        """Uma linha de JSON por novidade, na hora que acontece."""
+        self.close_connection = True; comecou = []
+        def emite(x):
+            if not comecou: comecou.append(1); self._cabeca(200, "application/x-ndjson; charset=utf-8", Connection="close")
+            self.wfile.write(json.dumps(x, ensure_ascii=False).encode() + b"\n"); self.wfile.flush()
+        f(d, emite)
+
+
+class Servidor(http.server.ThreadingHTTPServer):
+    daemon_threads = True; allow_reuse_address = False  # no Windows, "reusar" deixaria outro programa sentar na mesma porta
+    def server_bind(self): self.socket.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", ~socket.SO_REUSEADDR), 1); super().server_bind()
+    def handle_error(self, *a): pass
+
+
+def ligar():
+    """Liga na primeira vez que precisa. A mesma porta e o mesmo cookie depois de reiniciar: a janela aberta volta sozinha."""
+    with _T:
+        if _E["srv"]: return _E["porta"]
+        arq = chat._PASTA[0] / "porta.json"; arq.parent.mkdir(parents=True, exist_ok=True)
+        try: g = json.loads(arq.read_text("utf-8")); porta, seg = int(g["porta"]), str(g["segredo"])
+        except Exception: porta, seg = 0, ""
+        if len(seg) < 40: seg = secrets.token_urlsafe(32)
+        for p in (porta, 0):
+            try: srv = Servidor(("127.0.0.1", p), Pedido); break
+            except OSError: continue
+        _E.update(srv=srv, porta=srv.server_address[1], segredo=seg); arq.write_text(json.dumps({"porta": _E["porta"], "segredo": seg}), "utf-8")
+        threading.Thread(target=srv.serve_forever, args=(0.1,), daemon=True, name="chat").start(); print(f"[chat] ligado só neste PC, porta {_E['porta']}"); return _E["porta"]
+
+def desligar():
+    with _T:
+        if _E["srv"]: _E["srv"].shutdown(); _E["srv"].server_close(); _E["srv"] = None
+
+def bilhete():
+    b = secrets.token_urlsafe(24); agora = time.time()
+    with _T: _E["bilhetes"] = {k: v for k, v in _E["bilhetes"].items() if v > agora}; _E["bilhetes"][b] = agora + 60
+    return b
+def usa_bilhete(b):
+    with _T: return _E["bilhetes"].pop(b, 0) > time.time()
+def endereco(ir=""): return f"http://127.0.0.1:{ligar()}/entrar?b={bilhete()}" + (f"&ir={ir}" if ir else "")
+
+
+# ---------- a janela ----------
+def _edge():
+    for p in (r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe", r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe", r"%LOCALAPPDATA%\Microsoft\Edge\Application\msedge.exe"):
+        p = os.path.expandvars(p)
+        if os.path.exists(p): return p
+    return shutil.which("msedge")
+
+def janela(mostra=False):
+    """A janela do chat, se já está aberta (0 se não). mostra: traz pra frente."""
+    import ctypes
+    from ctypes import wintypes as W
+    u = ctypes.WinDLL("user32"); achou = []; P = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+    u.GetWindowTextW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]; u.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
+    def ve(h, _):
+        t, c = ctypes.create_unicode_buffer(80), ctypes.create_unicode_buffer(40); u.GetWindowTextW(h, t, 80); u.GetClassNameW(h, c, 40)
+        if u.IsWindowVisible(h) and t.value.startswith("Chat do Jarvis") and c.value.startswith("Chrome_WidgetWin"): achou.append(h)
+        return True
+    u.EnumWindows(P(ve), 0)
+    if achou and mostra: u.ShowWindow(W.HWND(achou[0]), 9) if u.IsIconic(W.HWND(achou[0])) else None; u.SetForegroundWindow(W.HWND(achou[0]))
+    return achou[0] if achou else 0
+
+def abrir(ir=""):
+    """Abre a janela do chat (ou traz a que já está aberta), indo direto pra uma conversa se pedirem."""
+    ligar(); chat.disco()
+    if janela(True): _E["abrir"] = ir or None; return "Abrindo o chat."
+    exe = _edge(); url = endereco(ir)
+    if not exe: webbrowser.open(url); return "Abrindo o chat no navegador."
+    perfil = chat._PASTA[0] / "janela"  # perfil separado: a janela do chat não enxerga os sites nem as contas do seu navegador
+    subprocess.Popen([exe, "--app=" + url, f"--user-data-dir={perfil}", "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions", "--disable-background-mode", "--disable-features=msImplicitSignin,msEdgeSidebarV2", "--window-size=1320,880"],
+                     creationflags=0x00000008 | 0x00000200, close_fds=True)
+    return "Abrindo o chat."
+
+
+# ---------- o que a janela pede ----------
+def _msg(m): return {"id": m["id"], "papel": m["papel"], "texto": m["texto"], "extra": json.loads(m["extra"] or "{}"), "quando": m["quando"]}
+def _onde():
+    try: import cerebro; lugar = chat.onde(); cerebro_ok = chat.CFG.get("cerebro") == "local"
+    except Exception: lugar, cerebro_ok = "cpu", False
+    return {"lugar": lugar, "jogo": bool(chat.GANCHO["jogo"]()), "ia": cerebro_ok, "modelo": chat.CFG.get("modelo_local", "")}
+def _id(v): return chat.acha(v)
+def _proj(v): return int(v) if v not in (None, "", 0) else None
+
+@rota(GETS, "tudo")
+def _tudo(q):
+    b = chat.disco()
+    return {"nome": chat.CFG.get("nome_usuario") or "", "projetos": b.projetos(), "conversas": b.conversas(), "memorias": len(b.memorias()), "cores": conversas.CORES, "ajustes": {k: chat.CFG.get(k, {"chat_modo": "rapido"}.get(k, True)) for k in AJUSTES}, "onde": _onde(), "mudou": b.mudou,
+            "agentes": [{k: a[k] for k in ("id", "nome", "descricao", "cor", "metodo", "chave")} for a in b.agentes()], "skills": [{k: s[k] for k in ("id", "nome", "descricao")} for s in skills.lista() if s["ligada"]]}
+@rota(GETS, "pulso")
+def _pulso(q):
+    _E["pulsos"] = time.time(); ir, _E["abrir"] = _E["abrir"], None
+    return {"mudou": chat.disco().mudou, "abrir": ir, "onde": _onde()}
+@rota(GETS, "conversa")
+def _conversa(q):
+    b, i, t = _id(q["id"]); c = b.conversa(i)
+    if not c: raise Erro("Essa conversa não existe mais.", 404)
+    return {**c, "id": q["id"] if t else i, "temp": t, "mensagens": [_msg(m) for m in b.mensagens(i)], "arquivos": b.arquivos(None, i)}
+@rota(GETS, "projeto")
+def _projeto(q):
+    b = chat.disco(); p = b.projeto(int(q["id"]))
+    if not p: raise Erro("Esse projeto não existe mais.", 404)
+    return {**p, "conversas": b.conversas(p["id"]), "arquivos": b.arquivos(p["id"]), "memorias": [m for m in b.memorias(p["id"]) if m["projeto"] == p["id"]]}
+@rota(GETS, "rapido")
+def _rapido(q):
+    """O texto que a pessoa marcou antes de chamar o chat rápido. Entrega uma vez só."""
+    t, _E["marcado"] = _E["marcado"], ""; b = chat.disco(); return {"marcado": t, "nome": chat.CFG.get("nome_usuario") or "", "projetos": b.projetos(), "onde": _onde()}
+@rota(POSTS, "guarda")
+def _guarda(d):
+    """Botão "Guardar no projeto" do chat rápido: a conversa vai pra dentro dele."""
+    b, i, _ = _id(d["conversa"]); p = _proj(d.get("projeto"))
+    if not p or not b.projeto(p): raise Erro("Esse projeto não existe mais.", 404)
+    b.muda_conversa(i, projeto=p)
+@rota(POSTS, "abre")
+def _abre(d): abrir(f"c{int(d['conversa'])}" if d.get("conversa") else "")
+@rota(GETS, "memorias")
+def _memorias(q): return {"memorias": chat.disco().memorias()}
+@rota(GETS, "busca")
+def _busca(q): return {"achados": chat.disco().procura(q.get("q", "")[:200])}
+@rota(GETS, "imagem")
+def _imagem(q):
+    b, i, _ = _id(q["id"]); x = b.imagem(i)
+    if not x: raise Erro("não tem", 404)
+    return x
+
+@rota(POSTS, "manda")
+def _manda(d, emite):
+    texto = str(d.get("texto") or "").strip()[:20_000]; arqs = d.get("arquivos") or []
+    if not texto and not arqs: raise Erro("Escreve alguma coisa.")
+    if d.get("conversa"): b, c, t = _id(d["conversa"])
+    else:
+        t = bool(d.get("temp")); b = chat.temp() if t else chat.disco(); p = None if t else _proj(d.get("projeto")); c = b.nova_conversa(projeto=p if p and b.projeto(p) else None)
+    if not b.conversa(c): raise Erro("Essa conversa não existe mais.", 404)
+    ids = [_id(a)[1] for a in arqs if _id(a)[2] == t][:10]
+    ag = chat.disco().agente(int(d["agente"])) if d.get("agente") else None; b.agente_da_conversa(c, ag["id"] if ag else None)
+    emite({"t": "conversa", "id": f"t{c}" if t else c})
+    chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True)
+@rota(POSTS, "refaz")
+def _refaz(d, emite):
+    b, c, _ = _id(d["conversa"]); ms = b.mensagens(c); eu = next((m for m in reversed(ms) if m["papel"] == "eu"), None)
+    if not eu: raise Erro("Não tem o que refazer.")
+    if any(json.loads(m["extra"]).get("fez") for m in ms if m["id"] > eu["id"]) or any(k.get("tipo") == "feito" or k.get("estado") in ("feito", "guardada") for m in ms if m["id"] > eu["id"] for k in json.loads(m["extra"]).get("cartoes", [])): raise Erro("Essa resposta já mexeu em alguma coisa. Manda o pedido de novo se quiser repetir.")
+    for m in ms:
+        if m["id"] > eu["id"]: b.apaga_mensagem(m["id"])
+    ex = json.loads(eu["extra"]); chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True)
+@rota(POSTS, "para")
+def _para(d): chat.PARAR.set()
+
+@rota(POSTS, "decide")
+def _decide(d):
+    """O clique em Permitir ou Não, no meio de uma tarefa."""
+    if not caixa.decide(d["id"], d["r"]): raise Erro("Essa pergunta já passou.", 404)
+
+# ---------- agentes, skills e o que eles usam ----------
+@rota(GETS, "ferramentas")
+def _ferramentas(q):
+    b = chat.disco()
+    return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(), "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
+def _falta(g):
+    if g == "mcp": return "" if any(s["ligado"] for s in mcp.pra_janela()) else "Nenhum servidor MCP ligado ainda."  # não acorda os programas só pra desenhar a tela
+    if g == "navegador": return "" if navegador.ligado() else "O Chrome está fechado ou desligado." if navegador.configurado() else "Falta ligar o Chrome, aqui embaixo."
+    m = [f.pronta() for f in caixa.todas([g]).values()]; return "" if m and not all(m) else (m[0] if m else "Ainda não configurado.")
+@rota(POSTS, "agente/grava")
+def _ag_grava(d):
+    fs = [str(x)[:120] for x in d.get("ferramentas") or [] if x in caixa.GRUPOS or (str(x).startswith("mcp:") and str(x)[4:] in mcp.servidores())]
+    if not str(d.get("nome") or "").strip(): raise Erro("Dá um nome pro agente.")
+    if not str(d.get("instrucoes") or "").strip(): raise Erro("Escreve como ele deve trabalhar.")
+    if not fs: raise Erro("Escolhe pelo menos uma ferramenta.")
+    return {"id": chat.disco().grava_agente(int(d["id"]) if d.get("id") else None, str(d["nome"]), str(d.get("descricao") or ""), str(d["instrucoes"]), d.get("metodo") if d.get("metodo") in agentes_chat.METODOS else "agir", fs, str(d.get("cor") or ""))}
+@rota(POSTS, "agente/apaga")
+def _ag_apaga(d):
+    if not chat.disco().apaga_agente(int(d["id"])): raise Erro("Esse vem com o Jarvis e não dá pra apagar.")
+@rota(POSTS, "skill/grava")
+def _sk_grava(d): return {"id": skills.grava(str(d.get("nome") or ""), str(d.get("descricao") or ""), str(d.get("texto") or ""), d.get("id"))}
+@rota(POSTS, "skill/importa")
+def _sk_importa(q, dado): return {"id": skills.importa(q.get("nome", "skill.md"), dado)}
+@rota(POSTS, "skill/muda")
+def _sk_muda(d):
+    if not skills.acha(str(d["id"])): raise Erro("Essa skill não existe mais.", 404)
+    skills.muda(str(d["id"]), **{k: d[k] for k in ("ligada", "sozinha") if k in d})
+@rota(POSTS, "skill/apaga")
+def _sk_apaga(d): skills.apaga(str(d["id"]))
+
+@rota(GETS, "chrome")
+def _chrome(q): return {"configurado": navegador.configurado(), "ligado": navegador.ligado()}
+@rota(POSTS, "chrome/prepara")
+def _chrome_prepara(d): return navegador.prepara()
+@rota(POSTS, "chrome/pasta")
+def _chrome_pasta(d): os.startfile(str(navegador.pasta()))
+@rota(POSTS, "chrome/esquece")
+def _chrome_esquece(d): navegador.esquece()
+@rota(POSTS, "mcp/le")
+def _mcp_le(d):
+    """Lê o JSON colado ou o formulário e devolve o comando exato, pra pessoa conferir antes de ligar. Não guarda nem roda nada."""
+    s = mcp.le_padrao(d["texto"]) if d.get("texto") else {str(d.get("nome") or ""): mcp.confere(str(d.get("nome") or ""), d.get("servidor") or {})}
+    return {"servidores": [{"nome": n, "comando": mcp.comando(x), "servidor": x} for n, x in s.items()]}
+@rota(POSTS, "mcp/poe")
+def _mcp_poe(d):
+    """O clique em Ligar, depois de ver o comando. O comando que a pessoa viu tem que ser o que vai rodar."""
+    s = mcp.confere(str(d["nome"]), d["servidor"])
+    if mcp.comando(s) != d.get("visto"): raise Erro("O comando mudou no meio do caminho. Confere de novo.")
+    mcp.poe(str(d["nome"]), s, era=str(d["velho"]) if d.get("velho") else None); return _mcp_liga(d)
+@rota(POSTS, "mcp/liga")
+def _mcp_liga(d):
+    try: return {"n": len(mcp.liga(str(d["nome"])).ferramentas), "erro": ""}
+    except mcp.NaoDeu as e: return {"n": 0, "erro": str(e)}
+@rota(POSTS, "mcp/muda")
+def _mcp_muda(d): mcp.muda(str(d["nome"]), d.get("ligado"), d.get("sempre"))
+@rota(POSTS, "mcp/tira")
+def _mcp_tira(d): mcp.tira(str(d["nome"]))
+
+@rota(POSTS, "cartao")
+def _cartao(d):
+    """Clique num cartão: confirmar, desfazer, guardar ou recusar. O que vai ser feito sai do que está guardado, nunca do que a página mandou."""
+    b, m, t = _id(d["mensagem"]); msg = b.mensagem(m)
+    if not msg: raise Erro("Essa mensagem não existe mais.", 404)
+    ex = json.loads(msg["extra"]); c = ex["cartoes"][int(d["i"])]; f = d["faz"]; texto = ""
+    if c["tipo"] == "confirma" and c["estado"] == "aberto":
+        if f == "sim":
+            c["estado"] = "feito"; b.muda_mensagem(m, json.dumps(ex, ensure_ascii=False)); x = chat.GANCHO["executa"](c["acao"], c["args"], True); c["resultado"] = x.get("texto") or (x.get("cartao") or {}).get("detalhe") or "Feito."
+        elif f == "nao": c["estado"] = "recusado"
+    elif c["tipo"] == "feito" and c.get("desfaz") and f == "desfaz" and c.get("estado") != "desfeito":
+        x = chat.GANCHO["executa"]("_desfaz", c["desfaz"], True); c["estado"] = "desfeito" if x.get("ok") else "nao_deu"
+    elif c["tipo"] == "memoria" and not t:
+        if f == "sim" and c["estado"] == "pergunta": c["projeto"] = _proj(d.get("projeto")) if "projeto" in d else c.get("projeto"); c["memoria"] = b.nova_memoria(c["texto"], c["projeto"], "Da conversa " + (b.conversa(msg["conversa"]) or {}).get("nome", "")); c["estado"] = "guardada"
+        elif f == "nao" and c["estado"] == "pergunta": b.recusa(c["texto"]); c["estado"] = "recusada"
+        elif f == "desfaz" and c["estado"] == "guardada": b.apaga_memoria(c["memoria"]); c["estado"] = "recusada"
+    elif c["tipo"] == "google" and f == "sim": webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(c["detalhe"]))
+    b.muda_mensagem(m, json.dumps(ex, ensure_ascii=False)); return {"c": c}
+
+@rota(POSTS, "conversa/muda")
+def _c_muda(d):
+    b, i, _ = _id(d["id"]); b.muda_conversa(i, nome=d.get("nome"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual")
+@rota(POSTS, "conversa/apaga")
+def _c_apaga(d): b, i, _ = _id(d["id"]); b.apaga_conversa(i)
+@rota(POSTS, "temp/some")
+def _t_some(d): chat.PARAR.set(); chat.esvazia_temp()
+@rota(POSTS, "projeto/novo")
+def _p_novo(d): return {"id": chat.disco().novo_projeto(str(d.get("nome") or ""), str(d.get("cor") or ""))}
+@rota(POSTS, "projeto/muda")
+def _p_muda(d): chat.disco().muda_projeto(int(d["id"]), nome=d.get("nome"), cor=d.get("cor"), regra=d.get("regra"))
+@rota(POSTS, "projeto/apaga")
+def _p_apaga(d): chat.disco().apaga_projeto(int(d["id"]), bool(d.get("com_conversas")))
+@rota(POSTS, "memoria/nova")
+def _m_nova(d):
+    x = str(d.get("texto") or "")
+    if chat.SEGREDO.search(x): raise Erro("Isso parece senha, documento ou cartão. Não guardo esse tipo de coisa.")
+    return {"id": chat.disco().nova_memoria(x, _proj(d.get("projeto")), "Você escreveu aqui")}
+@rota(POSTS, "memoria/muda")
+def _m_muda(d):
+    if chat.SEGREDO.search(str(d.get("texto") or "")): raise Erro("Isso parece senha, documento ou cartão. Não guardo esse tipo de coisa.")
+    chat.disco().muda_memoria(int(d["id"]), texto=d.get("texto"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual")
+@rota(POSTS, "memoria/apaga")
+def _m_apaga(d): chat.disco().apaga_memoria(int(d["id"]))
+@rota(POSTS, "arquivo/novo")
+def _a_novo(q, dado):
+    t = q.get("temp") == "1" or str(q.get("conversa", "")).startswith("t"); b = chat.temp() if t else chat.disco(); nome = re.sub(r"[\x00-\x1f\\/:*?\"<>|]", "_", q.get("nome", "arquivo"))[-160:]
+    c = _id(q["conversa"])[1] if q.get("conversa") else None; p = None if t else _proj(q.get("projeto"))
+    if p and not b.projeto(p): raise Erro("Esse projeto não existe mais.", 404)
+    if dado[:3] == b"\xff\xd8\xff" or dado[:8] == b"\x89PNG\r\n\x1a\n":
+        if len(dado) > 6_000_000: raise Erro("Essa imagem ficou grande demais.")
+        if p: raise Erro("Imagem eu olho na conversa. Solta ela lá junto com a pergunta.")
+        i = b.novo_arquivo(nome, "IMG", "imagem", imagem=dado, conversa=c)
+    else: x = leitura.ler(nome, dado); i = b.novo_arquivo(nome, x["tipo"], x["detalhe"], x["texto"], projeto=p, conversa=c)
+    return {"arquivo": {**{k: v for k, v in b.arquivo(i).items() if k != "texto"}, "id": f"t{i}" if t else i}}
+@rota(POSTS, "arquivo/apaga")
+def _a_apaga(d): b, i, _ = _id(d["id"]); b.apaga_arquivo(i)
+@rota(POSTS, "ouve")
+def _ouve(d):
+    if not chat.GANCHO["ouve"]: raise Erro("O microfone só funciona com o Jarvis aberto.")
+    return {"texto": chat.GANCHO["ouve"]() or ""}
+@rota(POSTS, "ajuste")
+def _ajuste(d):
+    k = d["chave"]
+    if k not in AJUSTES: raise Erro("não tem esse ajuste")
+    v = AJUSTES[k](d["valor"]); chat.CFG[k] = v; caminhos.salvar_config(**{k: v}); return {"valor": v}
+@rota(POSTS, "link")
+def _link(d):
+    u = str(d["url"])
+    if not re.match(r"https?://[^\s\"'<>\\]+$", u) or len(u) > 2000: raise Erro("Esse link eu não abro.")
+    webbrowser.open(u)

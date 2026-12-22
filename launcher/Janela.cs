@@ -416,7 +416,7 @@ partial class Janela : Form
     readonly float k; string maisNova; bool ocupado;
     Botao bProcurar; Cartao cVersao; Label lVerDica; readonly System.Windows.Forms.Timer confere = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
     Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
-    NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg; readonly List<ItemChk> itens = new List<ItemChk>();
+    NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg, navChat; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
     Cartao cNome; TextBox tNome; Label lNomeDica;
     void MostraNome()
@@ -533,13 +533,14 @@ partial class Janela : Form
             n.Click += (s, e) => { if (!ocupado && !calObrigatoria) abre(); }; Controls.Add(n); return n;
         };
         navInicio = nav("Início", "", 0, () => Mostra(pPrincipal));
-        navIA = nav("IA local", "", 1, () => AbreIA());
-        navCon = nav("Conexões", "", 2, () => AbreConexoes());
-        navClipes = nav("Clipes", "\uE714", 3, () => AbreClipes());
-        navJogos = nav("Jogos", "\uE7FC", 4, () => AbreJogos());
-        navDes = nav("Desempenho", "\uE9D9", 5, () => AbreDesempenho());
-        navConta = nav("Conta", "\uE77B", 6, () => AbreConta());
-        navCfg = nav("Configurações", "", 7, () => AbreConfig());
+        navChat = nav("Chat", "\uE8F2", 1, () => AbreChat());
+        navIA = nav("IA local", "", 2, () => AbreIA());
+        navCon = nav("Conexões", "", 3, () => AbreConexoes());
+        navClipes = nav("Clipes", "\uE714", 4, () => AbreClipes());
+        navJogos = nav("Jogos", "\uE7FC", 5, () => AbreJogos());
+        navDes = nav("Desempenho", "\uE9D9", 6, () => AbreDesempenho());
+        navConta = nav("Conta", "\uE77B", 7, () => AbreConta());
+        navCfg = nav("Configurações", "", 8, () => AbreConfig());
         cVersao = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(cVersao); var ver = cVersao;
         lVerDica = Rotulo(ver, "", 8.5f, false, Cor.Sub, S(14), S(49), S(168), S(18));
         lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
@@ -775,7 +776,7 @@ partial class Janela : Form
 
     void Extras(bool instalado)
     {
-        foreach (var n in new[] { navIA, navCon, navJogos, navDes, navConta, navCfg }) n.Enabled = instalado && !ocupado;
+        foreach (var n in new[] { navChat, navIA, navCon, navJogos, navDes, navConta, navCfg }) n.Enabled = instalado && !ocupado;
         bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = cNome.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
         novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Width = lista ? S(434) : pPrincipal.Width; cFala.Visible = lista; novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();
@@ -1439,6 +1440,35 @@ partial class Janela : Form
         if (TemAtalhos()) { var bAtalhos = botao("Atalhos de voz antigos", "Os que você já cadastrou; clipe agora é na aba Clipes", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); }; }
         atualizaConfig.Add(() => { var c = TeclaMudo(); bTeclaMudo.Text = c.Length == 0 ? "Escolher…" : c.Length <= 10 ? c.ToUpper() : "Mudar…"; bTeclaMudo.Invalidate(); });
 
+        int y3 = y2 + S(48) + 5 * hg + S(16);
+        grupo("Chat", 0, y3, W, 2 * hg); int meio = y;  // duas colunas dentro do mesmo cartão
+        Rotulo(card, "Atalho do chat rápido", 10, false, Cor.Texto, S(18), y + S(4), col - S(220), S(20)); GanhaPerde(card, "Pergunta sobre o texto marcado, sem trocar de janela", "Outro programa que use a mesma tecla não recebe ela", S(18), y + S(27), col - S(36));
+        var tChat = new CapturaTecla { Location = new Point(col - S(18) - S(160), y - S(2)), Size = new Size(S(160), S(28)), Font = Desenho.Fonte(10, true), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, AccessibleDescription = "Atalho do chat rápido" }; card.Controls.Add(tChat);
+        new ToolTip().SetToolTip(tChat, "Clica e aperta a combinação. Backspace desliga o atalho.");
+        tChat.Mudou += () => { if (tChat.Combo != "" && !System.Text.RegularExpressions.Regex.IsMatch(tChat.Combo, "ctrl|alt|win")) { tChat.Combo = Convert.ToString(N.ConfigEfetiva("chat_atalho") ?? ""); return; } N.SalvarConfig("chat_atalho", tChat.Combo); pConfig.Focus(); };  // letra sozinha não vira atalho: você não conseguiria mais digitar ela
+        atualizaConfig.Add(() => tChat.Combo = Convert.ToString(N.ConfigEfetiva("chat_atalho") ?? "")); y += hg;
+        cw = col; chave("Lembrar de você no chat", "Ele não pergunta de novo o que você já contou", "O que você mandar guardar fica num arquivo deste PC", () => liga("chat_memoria"), v => N.SalvarConfig("chat_memoria", v));
+        int dir = col + S(16); y = meio;
+        {   // à direita: guardar os papos por voz, e abrir a janela
+            Rotulo(card, "Guardar os papos por voz", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(90), S(20)); GanhaPerde(card, "A conversa do \"Ei Jarvis\" aparece no chat e continua lá", "O que você falou com ele fica escrito neste PC", dir + S(18), y + S(27), col - S(36));
+            var c = new Chave { Location = new Point(W - S(18) - S(42), y + S(1)), Size = new Size(S(42), S(24)), AccessibleDescription = "Guardar os papos por voz" }; card.Controls.Add(c);
+            c.Click += (s, e) => { N.SalvarConfig("chat_voz", !liga("chat_voz")); c.Ligado = liga("chat_voz"); }; atualizaConfig.Add(() => c.Ligado = liga("chat_voz")); y += hg;
+            Rotulo(card, "Janela do chat", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(180), S(20)); Rotulo(card, "Ou fala \"Ei Jarvis, abre o chat\". Nada do que você escreve sai do PC, só o assunto da pesquisa.", 8.5f, false, Cor.Sub, dir + S(18), y + S(27), col - S(36), S(36));
+            var ab = NovoBotao(card, "Abrir", Botao.Estilo.Normal, W - S(18) - S(100), y - S(3), S(100), S(28), 9); ab.Click += (s, e) => { pConfig.Focus(); AbreChat(); };
+        }
+
+    }
+
+    /// O chat é uma janela do próprio Jarvis: dormindo, ele acorda primeiro e a janela abre assim que ele estiver de pé.
+    void AbreChat()
+    {
+        if (ocupado || N.AbrirChat()) return;
+        navChat.Enabled = false; navChat.Text = "Abrindo…"; navChat.Invalidate(); bool acorda = !N.JarvisRodando() && !N.JarvisIniciando();
+        Task.Factory.StartNew(() =>
+        {
+            bool foi = false; try { if (acorda) N.AbrirJarvis(null); for (int i = 0; i < 120 && !(foi = N.AbrirChat()); i++) Thread.Sleep(500); } catch (Exception e) { N.Log("abrir o chat: " + e.Message); }
+            try { BeginInvoke((Action)(() => { navChat.Enabled = true; navChat.Text = "Chat"; navChat.Invalidate(); if (!foi) lStatus.Text = "O Jarvis não abriu o chat. Vê se ele está acordado e tenta de novo."; })); } catch (InvalidOperationException) { }
+        });
     }
 
     void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); }
@@ -1772,6 +1802,7 @@ static class Programa
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         Application.ThreadException += (s, e) => N.Log("ERRO não tratado: " + e.Exception);  // antes fechava com a tela de erro do Windows e ninguém ficava sabendo
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { N.Log("ERRO fatal: " + e.ExceptionObject); System.Threading.Thread.Sleep(2500); };  // dá tempo de mandar
+        if (args.Contains("/rapido")) { try { Rapido.Abre(); } catch (Exception e) { N.Log("chat rápido: " + e); } return; }  // a janelinha do chat: outro processo, não disputa com o launcher aberto
         bool criado; var unico = new Mutex(true, "Local\\JarvisLauncher", out criado);
         bool soPrint = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_PRINT") == "1";  // teste de tela (área de trabalho escondida): não mexe no launcher aberto
         if (!criado && args.Contains("/reaberto"))  // reiniciando depois de atualizar: espera a janela antiga fechar e assume o lugar dela

@@ -1,5 +1,5 @@
 <header class="cabeca"><div class="wrap"><div><h1>Ajuda</h1><p>As dúvidas de quem está instalando, o passo a passo de cada conexão e um canal direto pra contar um problema.</p></div>
-  <nav class="atalhos" aria-label="Nesta página"><a href="#discord-tutorial">Conectar o Discord</a><a href="#spotify">Conectar o Spotify</a><a href="#ar">Conectar o ar LG</a><a href="#telemetria">O que ele manda pra internet</a><a href="#contar">Contar um problema</a></nav></div></header>
+  <nav class="atalhos" aria-label="Nesta página"><a href="#discord-tutorial">Conectar o Discord</a><a href="#spotify">Conectar o Spotify</a><a href="#ar">Conectar o ar LG</a><a href="#chrome">Ligar o Chrome</a><a href="#telemetria">O que ele manda pra internet</a><a href="#contar">Contar um problema</a></nav></div></header>
 <section class="bloco cola"><div class="wrap">
 <h2>Dúvidas</h2>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(max(min(100%,300px),30%),1fr))">
@@ -8,6 +8,8 @@
     <div class="card"><h3>Ele acorda sem eu chamar</h3><p>Calibre a voz no launcher: ele grava a sua voz e, com "Só a minha voz" ligado, ignora o "Ei Jarvis" de outras pessoas, inclusive de quem está na call. Fone de ouvido também ajuda.</p></div>
     <div class="card"><h3>Ele entendeu uma palavra errada</h3><p>Nomes em inglês são os mais difíceis. Fale o nome do artista junto, por exemplo "toca Payphone do Maroon 5".</p></div>
     <div class="card"><h3>Precisa de internet?</h3><p>Pra entender a sua voz e mexer no PC, não. Precisa só pra Spotify, YouTube, sites, clima, cotação, Discord e as pesquisas e respostas de fato (Wikipédia).</p></div>
+    <div class="card"><h3>O chat demora pra responder</h3><p>A IA roda no seu PC. Numa placa NVIDIA livre ela é rápida; no processador, uma resposta com pesquisa leva uns 15 a 30 segundos, porque ela lê as páginas e confere cada frase. Com jogo aberto, ela divide o processador com ele.</p></div>
+    <div class="card"><h3>O chat disse que não achou</h3><p>É de propósito: sem fonte, ele não afirma. Tente com o nome completo, uma pergunta por vez, ou clique em abrir a busca. Pra perguntar sobre um arquivo seu, arraste ele pra janela.</p></div>
     <div class="card"><h3>Como ligo o PC à minha conta?</h3><p>É opcional. No launcher, abra <b>Conta</b> e clique em <b>Ligar a uma conta</b>: aparece um código de 6 letras e números. Entre em <a href="/conta/">Minha conta</a>, digite o código em <b>Seus PCs</b>, confira o nome do PC e confirme. Depois, ligue ali mesmo o que quer guardar (apelidos, jogos, aparência, anotações): num PC novo, é só clicar em <b>Trazer</b>.</p></div>
   </div>
 </div></section><section class="bloco "><div class="wrap">
@@ -46,6 +48,13 @@
     </ol>
     <p style="color:var(--sub)">O token fica só no seu PC. Se o ar não estiver no wi-fi, o Jarvis avisa. Se um dia parar de funcionar, gere um token novo e cole de novo.</p>
   </div></details>
+  <details class="opc" id="chrome"><summary>Ligar o Chrome (ou o Edge) no chat</summary><div class="opc-corpo">
+    <p style="color:var(--sub)">Pra o agente Navegador abrir páginas, ler, clicar e preencher com a sua permissão. A extensão vem com o Jarvis e só fala com o seu PC.</p>
+    <ol class="pap">
+    <li><div><span class="num">Passo 1</span><h4>Copie a pasta e o código no chat</h4><p>No chat, clique em <b>Skills e agentes</b> e em <b>Ligar o Chrome</b>. Ali ficam <i class="n">1</i> <b>Copiar a pasta</b> e <i class="n">2</i> <b>Copiar o código</b>, que você usa nos próximos passos.</p></div><a class="print" href="/tuto/chrome/1.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="/tuto/chrome/1.webp" width="1600" height="716" loading="lazy" alt="Janela Ligar o Chrome no chat, com setas nos botões Copiar a pasta e Copiar o código"></a></li>
+    <li><div><span class="num">Passo 2</span><h4>Carregue a extensão</h4><p>Cole <code>chrome://extensions</code> na barra de endereço (no Edge, <code>edge://extensions</code>). <i class="n">1</i> Ligue o <b>Modo do desenvolvedor</b>. <i class="n">2</i> Clique em <b>Carregar sem compactação</b> (no Edge, Carregar sem pacote) e escolha a pasta do passo 1. O print é do Edge: no Chrome a chave fica no canto de cima, à direita.</p></div><a class="print" href="/tuto/chrome/2.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="/tuto/chrome/2.webp" width="1600" height="555" loading="lazy" alt="Página de extensões do Edge, com setas no Modo do desenvolvedor e no botão Carregar sem pacote"></a></li>
+    <li><div><span class="num">Passo 3</span><h4>Cole o código</h4><p>Clique no ícone de quebra-cabeça do navegador e em <b>Jarvis no Chrome</b>. <i class="n">1</i> Cole o código e <i class="n">2</i> clique em <b>Ligar</b>. Ele é só seu: não mande pra ninguém.</p></div><a class="print" href="/tuto/chrome/3.webp" target="_blank" rel="noopener" title="Abrir o print grande"><img src="/tuto/chrome/3.webp" width="900" height="675" loading="lazy" alt="Janelinha da extensão do Jarvis, com setas no campo do código e no botão Ligar"></a></li>
+    </ol><p style="color:var(--sub)">Ele pede permissão em cada site novo e antes de clicar e escrever. Banco, pagamento, login, senha, cartão e documento ele não mexe.</p></div></details>
   <details class="opc" id="telemetria"><summary>O que o "Ajudar a melhorar o Jarvis" manda</summary><div class="opc-corpo">
     <p style="color:var(--sub)">Na primeira vez, o Jarvis pergunta se pode ajudar a melhorar. Só se você disser <b>Sim</b> ele manda, pro criador do Jarvis:</p>
     <ul><li><b>Os erros do programa</b>: o que quebrou no código, a versão do Jarvis e do Windows.</li>

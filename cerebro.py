@@ -478,8 +478,13 @@ PAPO, PAPO_T, PAPO_MAX, PAPO_VALIDADE = [], [0.0], 12, 180
 def esquece():
     PAPO.clear(); PAPO_T[0] = 0.0
 
+AO_LEMBRAR = [None]  # o chat guarda o papo por voz na lista dele (chat.da_voz)
 def lembra(pedido, resposta):
-    PAPO.append((pedido, resposta)); del PAPO[:-PAPO_MAX]; PAPO_T[0] = time.time()
+    PAPO.append((pedido, resposta)); del PAPO[:-PAPO_MAX]
+    if AO_LEMBRAR[0]:
+        try: AO_LEMBRAR[0](pedido, resposta)
+        except Exception as e: print("[chat] papo por voz:", repr(e))
+    PAPO_T[0] = time.time()
 
 def _papo_vivo():
     if PAPO and time.time() - PAPO_T[0] > PAPO_VALIDADE: esquece()

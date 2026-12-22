@@ -155,5 +155,9 @@
   "tamanho_ilha": "normal",
   "tema_ilha": "escuro",
   "ilha_musica": false,
-  "ilha_em_jogo": true
+  "ilha_em_jogo": true,
+  "chat_memoria": true,
+  "chat_voz": true,
+  "chat_modo": "rapido",
+  "chat_atalho": "ctrl+alt+j"
 }

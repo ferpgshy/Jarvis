@@ -304,6 +304,15 @@ static class N
         return true;
     }
 
+    /// Abre a janela do chat no Jarvis que está rodando. false: ele não está rodando (ou é uma versão sem chat).
+    public static bool AbrirChat()
+    {
+        EventWaitHandle ev;
+        if (!EventWaitHandle.TryOpenExisting("Local\\JarvisChat", out ev)) return false;
+        using (ev) ev.Set();
+        return true;
+    }
+
     public static bool JarvisRodando()
     {
         var h = OpenMutex(0x00100000, false, Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_TRAVA") ?? "Local\\JarvisAssistenteVoz");  // a variável é só pros testes

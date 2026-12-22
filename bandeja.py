@@ -33,8 +33,8 @@ NIF_GUID = 0x20
 # na bandeja até alguém passar o mouse. Com o GUID, o Jarvis novo apaga o fantasma antes de pôr o dele: nunca aparecem dois.
 GUID_JARVIS = _GUID(0x6A7C1E52, 0x3B1D, 0x4C2E, (ctypes.c_ubyte * 8)(0x9A, 0x51, 0x2F, 0x3E, 0x7D, 0x40, 0x18, 0x6B))
 NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_SHOWTIP = 0x1, 0x2, 0x4, 0x80
-ABRIR, FECHAR = 1, 2
-_E = {"hwnd": None, "nid": None, "titulo": "Jarvis", "estado": "", "abrir": None, "fechar": None, "pronto": threading.Event(), "proc": None}
+ABRIR, FECHAR, CHAT = 1, 2, 3
+_E = {"hwnd": None, "nid": None, "titulo": "Jarvis", "estado": "", "abrir": None, "fechar": None, "chat": None, "pronto": threading.Event(), "proc": None}
 
 def texto_dica(titulo, estado):
     """O que aparece passando o mouse (o Windows corta em 127 caracteres)."""
@@ -48,6 +48,7 @@ def _menu(hwnd):
     m = u32.CreatePopupMenu()
     u32.AppendMenuW(m, 0x1, 0, _E["titulo"])  # MF_GRAYED: só o nome e a versão
     u32.AppendMenuW(m, 0x800, 0, None)  # MF_SEPARATOR
+    if _E["chat"]: u32.AppendMenuW(m, 0, CHAT, "Abrir o chat")
     u32.AppendMenuW(m, 0, ABRIR, "Abrir o launcher")
     u32.AppendMenuW(m, 0, FECHAR, "Fechar o Jarvis")
     p = W.POINT(); u32.GetCursorPos(ctypes.byref(p)); u32.SetForegroundWindow(hwnd)  # sem isso o menu não fecha ao clicar fora
@@ -56,7 +57,7 @@ def _menu(hwnd):
     return esc
 
 def _faz(escolha):
-    fn = _E["abrir"] if escolha == ABRIR else _E["fechar"] if escolha == FECHAR else None
+    fn = _E["abrir"] if escolha == ABRIR else _E["fechar"] if escolha == FECHAR else _E["chat"] if escolha == CHAT else None
     if fn: threading.Thread(target=fn, daemon=True).start()
 
 def _proc(hwnd, msg, wp, lp):
@@ -87,10 +88,10 @@ def _laco(icone, dica):
     msg = W.MSG()
     while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0: u32.TranslateMessage(ctypes.byref(msg)); u32.DispatchMessageW(ctypes.byref(msg))
 
-def iniciar(icone, titulo, abrir, fechar, estado=""):
+def iniciar(icone, titulo, abrir, fechar, estado="", chat=None):
     """Põe o ícone na bandeja (numa thread só dele). abrir()/fechar(): o que os itens do menu fazem."""
     if _E["hwnd"]: return
-    _E.update(titulo=titulo, estado=estado, abrir=abrir, fechar=fechar)
+    _E.update(titulo=titulo, estado=estado, abrir=abrir, fechar=fechar, chat=chat)
     threading.Thread(target=_laco, args=(icone, texto_dica(titulo, estado)), daemon=True, name="bandeja").start()
     _E["pronto"].wait(3); atexit.register(remover)
 

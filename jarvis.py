@@ -12,7 +12,7 @@ if SEM_JANELA:  # o que ia pro cmd vai pro jarvis.log (zera quando passa de 2 MB
     if __name__ == "__main__": print(f"\n===== {time.strftime('%d/%m %H:%M:%S')} Jarvis abrindo =====")  # o processo de voz também carrega este arquivo: não é o Jarvis reabrindo
 import os, ouvir; ouvir.ambiente_da_voz(CFG)  # o processo de voz herda isso
 psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)  # o jogo sempre ganha a disputa pela CPU
-import abertura, acoes, agente, captura, cerebro, clipe, lugar, nome_usuario, pesquisa, relogio, resumo_dia, tela, notas, relato, transferencia, diario, sensores, mensagem, spike, telemetria, vigia
+import abertura, acoes, agente, captura, cerebro, chat_jarvis, clipe, lugar, nome_usuario, pesquisa, relogio, resumo_dia, tela, notas, relato, transferencia, diario, sensores, mensagem, spike, telemetria, vigia
 from comandos import interpretar, nivel, norm, tira_wake
 import comandos
 
@@ -461,6 +461,12 @@ def executar(acao, args, quieto=False):
         r = nucleo.abrir() if args.get("abrir", True) else nucleo.fechar()
         if not quieto: falar(r)
         return r
+    if acao == "chat":  # a janela do chat (e "guarda na memória que...")
+        if quieto: return "o chat só abre por pedido de voz"
+        CONTEXTO.update(acao=acao, args=args); r = chat_jarvis.comando(**args)
+        if r: falar(r)
+        elif ilha: ilha.resposta("Feito")
+        return r
     if acao == "atualizar_jarvis":  # abre o launcher no modo atualizar; ele fecha este Jarvis com segurança e abre de novo
         if quieto: return "atualizar só vale por regra"
         lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
@@ -781,16 +787,28 @@ def _roda_pedido(f, gen):
     finally:
         if _valido() and ilha: ilha.ocioso(CONTEXTO.pop("tempo", 3))
 
-def ouve_pedido_do_nucleo():
-    """O botão "Ver o núcleo" do launcher abre/fecha a esfera por um evento com nome (o Jarvis já está rodando)."""
+def _ouve_evento(nome, faz):
+    """Botão do launcher que mexe no Jarvis já aberto: chega por um evento com nome (um sinal = uma vez)."""
     k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateEventW.restype = ctypes.c_void_p
-    ev = k.CreateEventW(None, False, False, "Local\\JarvisNucleo")  # auto-reset: um sinal = uma troca
+    ev = k.CreateEventW(None, False, False, nome)  # auto-reset
     def espera():
         while True:
             k.WaitForSingleObject(ctypes.c_void_p(ev), 0xFFFFFFFF)
-            try: print("[nucleo]", nucleo.alternar())
-            except Exception as e: print("[nucleo]", repr(e))
+            try: print(f"[{nome}]", faz())
+            except Exception as e: print(f"[{nome}]", repr(e))
     threading.Thread(target=espera, daemon=True).start()
+def ouve_pedido_do_nucleo(): _ouve_evento("Local\\JarvisNucleo", lambda: nucleo.alternar())  # o botão "Ver o núcleo"
+
+def ouve_do_chat():
+    """O microfone da janela do chat: escuta uma fala e devolve o texto, sem executar nada."""
+    if not voz or CONFIRMANDO.is_set() or (PEDIDO[0] and PEDIDO[0].is_alive()): return ""
+    while FALANDO.is_set(): time.sleep(0.05)
+    CONFIRMANDO.set()  # o laço principal solta o microfone
+    try:
+        voz.preparar(); esvaziar(); muta_call(True); bip()
+        try: return escutar(espera=8) or ""
+        finally: muta_call(False)
+    finally: CONFIRMANDO.clear()
 
 def ouve_pedido_de_sair():
     """O launcher pede pra fechar (antes de atualizar ou calibrar) por um evento com nome: fecha limpo, sem matar no meio."""
@@ -847,6 +865,7 @@ def _aplica_ilha(attr, valor):
 AO_VIVO = {
     "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None, "telemetria_frases": None,
     "outra_ia": None, "ia_com_ram_sobrando": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None, "cidade": None, "cidade_ponto": None,
+    "chat_memoria": None, "chat_voz": None, "chat_modo": None, "chat_atalho": chat_jarvis.atalho_mudou,
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
     "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),
@@ -954,7 +973,8 @@ def main():
         from nucleo import Nucleo
         nucleo = Nucleo(tamanho={"pequena": 0.8, "grande": 1.25, "enorme": 1.5}.get(CFG.get("tamanho_ilha"), 1.0))
         Nucleo.ARQ[0] = DADOS / "nucleo_estado.txt"; nucleo._anota()  # o launcher mostra o núcleo com o estado de verdade
-        if not TEXTO: ouve_pedido_do_nucleo()
+        chat_jarvis.ligar(CFG, DADOS, acoes.em_jogo, None if TEXTO else ouve_do_chat, nucleo, lambda t: (ilha.resposta(t), ilha.ocioso(4)) if ilha else None)
+        if not TEXTO: ouve_pedido_do_nucleo(); chat_jarvis.ouve_o_launcher(_ouve_evento); chat_jarvis.atalho(acoes.vks)
     if CFG.get("ilha", True) and not CALIBRAR:
         from ilha import Ilha
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada
@@ -970,7 +990,7 @@ def main():
         try:
             import bandeja
             ico = next((p for p in (AQUI / "launcher" / "Jarvis.ico", DADOS.parent / "Jarvis.ico") if p.exists()), None)
-            bandeja.iniciar(ico, f"Jarvis {VERSAO}", _abre_launcher, lambda: (print("Fechando pelo ícone da bandeja."), SAIR.set()), "ouvindo")
+            bandeja.iniciar(ico, f"Jarvis {VERSAO}", _abre_launcher, lambda: (print("Fechando pelo ícone da bandeja."), SAIR.set()), "ouvindo", lambda: chat_jarvis._seguro(__import__("chat_servidor").abrir))
         except Exception as e: print("[bandeja]", repr(e))
     if not CALIBRAR:
         relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)

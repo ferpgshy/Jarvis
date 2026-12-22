@@ -1,5 +1,14 @@
 # Novidades do Jarvis
 
+## 2.4.5
+- Chat: conversa por escrito com a IA do seu PC, com conversas, projetos, arquivos e memória. Fale "abre o chat", use o ícone perto do relógio, o botão Chat do launcher ou Ctrl+Alt+J pra janelinha rápida.
+- Regra de fábrica no chat: pergunta de fato ele pesquisa, confere frase por frase e mostra a fonte. O que não está na fonte ele corta, e quando não acha, diz que não achou.
+- Agentes: Pesquisador, Professor, Ajudante do dia, Navegador e Copiloto. Você vê cada passo, e eles pedem antes de mexer em qualquer coisa. Dá pra criar o seu.
+- Navegador: usa o seu Chrome ou Edge por uma extensão que vem junto. Pede em cada site novo, e não mexe em banco, login, senha, cartão nem documento.
+- Copiloto: clica e escreve nos programas do Windows com a sua permissão. O Esc para tudo, e com jogo em tela cheia ele não mexe em nada.
+- Skills e MCP: seis jeitos prontos no formato SKILL.md, importar ou criar os seus, e ligar servidores MCP com as chaves cifradas no PC.
+- Tudo do chat fica só no seu computador: não vai pra conta nem pra lista de problemas. Pra internet vai só o assunto da pesquisa e o que você liberar num site ou num servidor MCP.
+
 ## 2.4.4
 - Conta: as suas configurações podem acompanhar você. Apelidos e atalhos de voz, jogos, aparência da ilha e anotações, cada um com a sua chave. Vem tudo desligado.
 - PC novo: ligue à conta e clique em Trazer. Ele soma com o que já existe no PC, sem apagar nada seu.

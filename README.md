@@ -12,7 +12,17 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`6E0A455382C10C46A4920049E9E791B2C881B2F89F4EC6D61F003FD2CA644459` (versão 2.4.4)<!--/sha-->
+<!--sha-->`7E2A64AC06F842C9728648ED4353C011C1C8A3C18743083661B84D801AF84BE0` (versão 2.4.5)<!--/sha-->
+
+## Chat com IA no seu PC
+
+Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu computador. Fale "abre o chat", clique no ícone perto do relógio, no botão **Chat** do launcher, ou aperte **Ctrl+Alt+J** pra janelinha rápida ([ver no site](https://ei-jarvis.vercel.app/recursos/chat/)).
+
+- **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa (Wikipédia, Wikidata, Stack Overflow, MDN), confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
+- **Conversas, projetos, arquivos e memória**: PDF, Word, Excel, texto, código e imagem. A memória só guarda o que você mandar ou confirmar, e dá pra ler, mudar e apagar.
+- **Agentes**: Pesquisador, Professor, Ajudante do dia, **Navegador** (o seu Chrome ou Edge, por uma extensão que vem junto, [passo a passo](https://ei-jarvis.vercel.app/ajuda/#chrome)) e **Copiloto** (clica e escreve nos programas do Windows; o Esc para tudo). Eles mostram cada passo e pedem antes de mexer. Senha, cartão, documento, banco, terminal e segurança do Windows eles não tocam.
+- **Skills** no formato `SKILL.md` e **servidores MCP** (no PC ou por endereço), com permissão por ferramenta.
+- **Fica no seu PC**: conversa, arquivo e memória não vão pra conta nem pros relatos de problema. Pra internet sai o assunto da pesquisa, e o que você liberar num site ou servidor MCP.
 
 ## O que o launcher faz
 

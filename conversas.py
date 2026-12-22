@@ -1,0 +1,206 @@
+"""Onde o chat guarda tudo: conversas, projetos, arquivos lidos e memória. Um arquivo só (dados/chat/chat.db), só neste PC: nada disto vai
+pra conta, pro site nem pra telemetria. A conversa temporária usa o mesmo código num banco que só existe na memória e some."""
+import base64, json, pathlib, re, sqlite3, threading, time
+
+CORES = ("#22d3ee", "#8b9cff", "#ff9f5a", "#5ee07f", "#ff7ab8", "#ffc24a", "#c792ff", "#4fd1b5")
+PEDACO = 900  # letras de cada pedaço de arquivo (a IA lê só os pedaços que têm a ver com a pergunta quando o arquivo é grande)
+TABELAS = """
+create table if not exists projetos(id integer primary key, nome text not null, cor text not null, regra text not null default '', criado real not null);
+create table if not exists conversas(id integer primary key, nome text not null, projeto integer, voz integer not null default 0, batizada integer not null default 0, criada real not null, mexida real not null);
+create table if not exists mensagens(id integer primary key, conversa integer not null, papel text not null, texto text not null, extra text not null default '{}', quando real not null);
+create table if not exists memorias(id integer primary key, texto text not null, projeto integer, origem text not null default '', quando real not null);
+create table if not exists arquivos(id integer primary key, projeto integer, conversa integer, nome text not null, tipo text not null, detalhe text not null default '', texto text not null default '', imagem blob, quando real not null);
+create table if not exists recusadas(texto text primary key, quando real not null);
+create table if not exists agentes(id integer primary key, chave text unique, nome text not null, descricao text not null default '', instrucoes text not null default '', metodo text not null default 'agir', ferramentas text not null default '[]', cor text not null, criado real not null);
+create index if not exists i_msg on mensagens(conversa, id);
+create virtual table if not exists busca using fts5(texto, conversa unindexed, mensagem unindexed, tokenize="unicode61 remove_diacritics 2");
+create virtual table if not exists pedacos using fts5(texto, arquivo unindexed, ordem unindexed, tokenize="unicode61 remove_diacritics 2");
+"""
+VAZIAS = set("que com para pra pro por uma uns umas dos das nos nas não nao mais como este esta esse essa isso isto aqui ali você voce ele ela eles elas meu minha seu sua são sao tem ter foi ser está esta "
+             "quando onde qual quais quem porque sobre entre até ate muito muita também tambem então entao desse dessa deste desta arquivo texto documento explica explique resume resumo fala diz".split())
+
+
+def termos(q, todos=False):
+    """Pergunta livre -> busca do FTS5 segura (cada palavra entre aspas: nada do que a pessoa digita vira operador)."""
+    ps = [p for p in re.findall(r"\w+", (q or "").lower()) if todos or (len(p) > 2 and p not in VAZIAS)]
+    return [f'"{p}"*' for p in ps[:24]]
+
+
+def parte_em_pedacos(texto):
+    """Quebra em parágrafo; parágrafo enorme quebra em frase; frase enorme, no tamanho. Cada pedaço sabe de que página (ou slide, ou aba) saiu."""
+    saida, atual, marca = [], "", ""
+    for par in re.split(r"\n\s*\n|\n(?=\S)", texto):
+        m = re.match(r"\[(?:Página|Slide|Aba) [^\]\n]{1,60}\]", par)
+        if m: marca = m.group()
+        for fr in ([par] if len(par) <= PEDACO else re.split(r"(?<=[.!?;])\s+", par)):
+            for k in range(0, max(len(fr), 1), PEDACO):
+                x = fr[k:k + PEDACO].strip()
+                if not x: continue
+                if atual and len(atual) + len(x) > PEDACO: saida.append(atual); atual = "" if m and x.startswith(marca) else marca
+                atual += ("\n" if atual else "") + x
+    if atual: saida.append(atual)
+    return saida
+
+
+class Banco:
+    def __init__(self, arquivo=None):
+        self.trava = threading.RLock(); self.mudou = 0; self.onde = pathlib.Path(arquivo) if arquivo else None
+        if self.onde: self.onde.parent.mkdir(parents=True, exist_ok=True)
+        try: self._abre()
+        except sqlite3.DatabaseError as e:
+            if not self.onde or isinstance(e, sqlite3.OperationalError): raise  # ocupado ou sem permissão: não é estrago, não mexe no arquivo
+            self.c.close(); ruim = self.onde.with_name(f"chat-estragado-{int(time.time())}.db"); self.onde.replace(ruim)  # guarda o estragado, nunca apaga
+            for s in ("-wal", "-shm"): pathlib.Path(str(self.onde) + s).unlink(missing_ok=True)
+            print(f"[chat] o arquivo das conversas estava estragado: guardei em {ruim.name} e comecei outro"); self._abre()
+
+    def _abre(self):
+        self.c = sqlite3.connect(str(self.onde) if self.onde else ":memory:", check_same_thread=False, timeout=10); self.c.row_factory = sqlite3.Row
+        self.c.execute("pragma secure_delete=on")  # apagou, some do arquivo de verdade (não fica o texto velho no espaço livre)
+        if self.onde: self.c.execute("pragma journal_mode=wal")
+        self.c.executescript(TABELAS)
+        if "agente" not in {x[1] for x in self.c.execute("pragma table_info(conversas)")}: self.c.execute("alter table conversas add column agente integer")  # banco de antes dos agentes
+        for t in ("busca", "pedacos"):
+            try: self.c.execute(f"insert into {t}({t}, rank) values('secure-delete', 1)")
+            except sqlite3.Error: pass  # SQLite antigo
+        velho = time.time() - 86400  # anexo que a pessoa soltou e nunca mandou: não fica guardado à toa
+        self.c.execute("delete from pedacos where arquivo in (select id from arquivos where projeto is null and conversa is null and quando<?)", (velho,)); self.c.execute("delete from arquivos where projeto is null and conversa is null and quando<?", (velho,)); self.c.commit()
+
+    def fecha(self):
+        with self.trava: self.c.close()
+
+    def _faz(self, sql, *a):
+        with self.trava:
+            r = self.c.execute(sql, a); self.c.commit(); self.mudou += 1; return r
+
+    def _le(self, sql, *a):
+        with self.trava: return [dict(x) for x in self.c.execute(sql, a).fetchall()]
+
+    def _limpa(self):
+        """Depois de apagar: esvazia também o diário de gravação (o que foi apagado ainda estava lá)."""
+        if self.onde:
+            with self.trava:
+                try: self.c.execute("pragma wal_checkpoint(truncate)").fetchall()
+                except sqlite3.Error: pass
+
+    # ---------- projetos ----------
+    def projetos(self): return self._le("select p.*, (select count(*) from conversas c where c.projeto=p.id) n from projetos p order by p.criado")
+    def projeto(self, id): r = self._le("select * from projetos where id=?", id); return r[0] if r else None
+    def novo_projeto(self, nome, cor=""):
+        cor = cor if cor in CORES else CORES[len(self.projetos()) % len(CORES)]
+        return self._faz("insert into projetos(nome,cor,criado) values(?,?,?)", (nome or "").strip()[:80] or "Projeto sem nome", cor, time.time()).lastrowid
+    def muda_projeto(self, id, nome=None, cor=None, regra=None):
+        if nome is not None and nome.strip(): self._faz("update projetos set nome=? where id=?", nome.strip()[:80], id)
+        if cor in CORES: self._faz("update projetos set cor=? where id=?", cor, id)
+        if regra is not None: self._faz("update projetos set regra=? where id=?", regra.strip()[:2000], id)
+    def apaga_projeto(self, id, com_conversas=False):
+        with self.trava:
+            for c in self._le("select id from conversas where projeto=?", id):
+                if com_conversas: self.apaga_conversa(c["id"])
+                else: self._faz("update conversas set projeto=null where id=?", c["id"])
+            for a in self._le("select id from arquivos where projeto=?", id): self.apaga_arquivo(a["id"])
+            self._faz("delete from memorias where projeto=?", id); self._faz("delete from projetos where id=?", id)
+        self._limpa()
+
+    # ---------- conversas ----------
+    def conversas(self, projeto="todas", limite=400):
+        if projeto == "todas": return self._le("select * from conversas order by mexida desc limit ?", limite)
+        return self._le("select * from conversas where projeto is ? order by mexida desc limit ?", projeto, limite)
+    def conversa(self, id): r = self._le("select * from conversas where id=?", id); return r[0] if r else None
+    def nova_conversa(self, nome="Conversa nova", projeto=None, voz=False):
+        t = time.time(); return self._faz("insert into conversas(nome,projeto,voz,criada,mexida) values(?,?,?,?,?)", nome[:90], projeto, int(voz), t, t).lastrowid
+    def muda_conversa(self, id, nome=None, projeto="igual", batizada=None):
+        if nome is not None and nome.strip(): self._faz("update conversas set nome=? where id=?", nome.strip()[:90], id)
+        if projeto != "igual": self._faz("update conversas set projeto=? where id=?", projeto if projeto and self.projeto(projeto) else None, id)
+        if batizada is not None: self._faz("update conversas set batizada=? where id=?", int(batizada), id)
+    def apaga_conversa(self, id):
+        with self.trava:
+            for a in self._le("select id from arquivos where conversa=? and projeto is null", id): self.apaga_arquivo(a["id"])
+            self._faz("delete from busca where conversa=?", id); self._faz("delete from mensagens where conversa=?", id); self._faz("delete from conversas where id=?", id)
+        self._limpa()
+
+    # ---------- agentes ----------
+    def _agente(self, a): return {**a, "ferramentas": json.loads(a["ferramentas"] or "[]")}
+    def agentes(self): return [self._agente(a) for a in self._le("select * from agentes order by chave is null, id")]
+    def agente(self, id): r = self._le("select * from agentes where id=?", id); return self._agente(r[0]) if r else None
+    def poe_agentes(self, prontos):
+        """Os de fábrica entram uma vez, e acompanham a versão nova enquanto a pessoa não mexer neles (mexeu: viram dela, sem a chave)."""
+        for a in prontos: self._faz("insert into agentes(chave,nome,descricao,instrucoes,metodo,ferramentas,cor,criado) values(?,?,?,?,?,?,?,?) on conflict(chave) do update set nome=excluded.nome, descricao=excluded.descricao, instrucoes=excluded.instrucoes, metodo=excluded.metodo, ferramentas=excluded.ferramentas, cor=excluded.cor",
+                                    a["chave"], a["nome"], a["descricao"], a["instrucoes"], a["metodo"], json.dumps(a["ferramentas"]), a["cor"], time.time())
+    def grava_agente(self, id=None, nome="", descricao="", instrucoes="", metodo="agir", ferramentas=(), cor=""):
+        v = (nome.strip()[:60] or "Agente sem nome", descricao.strip()[:240], instrucoes.strip()[:4000], metodo, json.dumps(list(ferramentas)[:40]), cor if cor in CORES else CORES[0])
+        velho = self.agente(id) if id else None
+        if velho and not velho["chave"]: self._faz("update agentes set nome=?, descricao=?, instrucoes=?, metodo=?, ferramentas=?, cor=? where id=?", *v, id); return id
+        return self._faz("insert into agentes(nome,descricao,instrucoes,metodo,ferramentas,cor,criado) values(?,?,?,?,?,?,?)", *v, time.time()).lastrowid
+    def apaga_agente(self, id):
+        if self._faz("delete from agentes where id=? and chave is null", id).rowcount: self._faz("update conversas set agente=null where agente=?", id); return True
+        return False
+    def agente_da_conversa(self, conversa, agente): self._faz("update conversas set agente=? where id=?", agente, conversa)
+
+    # ---------- mensagens ----------
+    def mensagens(self, conversa): return self._le("select * from mensagens where conversa=? order by id", conversa)
+    def mensagem(self, id): r = self._le("select * from mensagens where id=?", id); return r[0] if r else None
+    def nova_mensagem(self, conversa, papel, texto, extra="{}"):
+        with self.trava:
+            t = time.time(); m = self._faz("insert into mensagens(conversa,papel,texto,extra,quando) values(?,?,?,?,?)", conversa, papel, texto, extra, t).lastrowid
+            if texto.strip(): self._faz("insert into busca(texto,conversa,mensagem) values(?,?,?)", texto, conversa, m)
+            self._faz("update conversas set mexida=? where id=?", t, conversa); return m
+    def muda_mensagem(self, id, extra): self._faz("update mensagens set extra=? where id=?", extra, id)
+    def apaga_mensagem(self, id):
+        self._faz("delete from busca where mensagem=?", id); self._faz("delete from mensagens where id=?", id)
+
+    def procura(self, q, limite=40):
+        """Procura nos nomes e no que foi dito, sem ligar pra acento nem pra palavra pela metade. Uma linha por conversa."""
+        ts = termos(q, todos=True)
+        if not ts: return []
+        achou = {}
+        like = "%" + re.sub(r"([%_\\])", r"\\\1", q.strip()) + "%"
+        for c in self._le(r"select id, nome, projeto from conversas where nome like ? escape '\' order by mexida desc limit ?", like, limite): achou[c["id"]] = {**c, "trecho": ""}
+        for x in self._le("select b.conversa id, c.nome, c.projeto, snippet(busca, 0, '', '', '…', 14) trecho from busca b join conversas c on c.id=b.conversa where busca match ? order by rank limit 200", " ".join(ts)):
+            if x["id"] not in achou and len(achou) < limite: achou[x["id"]] = x
+            elif x["id"] in achou and not achou[x["id"]]["trecho"]: achou[x["id"]]["trecho"] = x["trecho"]
+        return list(achou.values())
+    def trechos_da_conversa(self, conversa, q, antes_de, limite=4):
+        """O que já foi dito nesta conversa, longe demais pra ir inteiro, e que tem a ver com a pergunta."""
+        ts = termos(q)
+        if not ts: return []
+        r = self._le("select m.id, m.papel, m.texto from busca b join mensagens m on m.id=b.mensagem where busca match ? and b.conversa=? and m.id<? order by rank limit ?", " OR ".join(ts), conversa, antes_de, limite)
+        return sorted(r, key=lambda m: m["id"])
+
+    # ---------- memória ----------
+    def memorias(self, projeto="todas"):
+        if projeto == "todas": return self._le("select m.*, p.nome projeto_nome from memorias m left join projetos p on p.id=m.projeto order by m.quando desc")
+        return self._le("select m.*, p.nome projeto_nome from memorias m left join projetos p on p.id=m.projeto where m.projeto is null or m.projeto is ? order by m.quando desc", projeto)
+    def nova_memoria(self, texto, projeto=None, origem=""):
+        texto = re.sub(r"\s+", " ", texto or "").strip()[:300]
+        if not texto: return None
+        return self._faz("insert into memorias(texto,projeto,origem,quando) values(?,?,?,?)", texto, projeto if projeto and self.projeto(projeto) else None, origem[:160], time.time()).lastrowid
+    def muda_memoria(self, id, texto=None, projeto="igual"):
+        if texto is not None and texto.strip(): self._faz("update memorias set texto=? where id=?", re.sub(r"\s+", " ", texto).strip()[:300], id)
+        if projeto != "igual": self._faz("update memorias set projeto=? where id=?", projeto if projeto and self.projeto(projeto) else None, id)
+    def apaga_memoria(self, id): self._faz("delete from memorias where id=?", id); self._limpa()
+    def recusa(self, texto): self._faz("insert or replace into recusadas values(?,?)", texto, time.time())
+    def recusou(self): return [x["texto"] for x in self._le("select texto from recusadas order by quando desc limit 200")]
+
+    # ---------- arquivos ----------
+    COLUNAS = "id, projeto, conversa, nome, tipo, detalhe, length(texto) letras, quando"
+    def arquivos(self, projeto=None, conversa=None):
+        return self._le(f"select {self.COLUNAS} from arquivos where (projeto is not null and projeto is ?) or (conversa is not null and conversa is ?) order by quando", projeto, conversa)
+    def arquivo(self, id): r = self._le(f"select {self.COLUNAS}, texto from arquivos where id=?", id); return r[0] if r else None
+    def imagem(self, id): r = self._le("select imagem from arquivos where id=?", id); return r[0]["imagem"] if r else None
+    def imagem64(self, id): b = self.imagem(id); return base64.b64encode(b).decode() if b else None
+    def novo_arquivo(self, nome, tipo, detalhe="", texto="", imagem=None, projeto=None, conversa=None):
+        with self.trava:
+            a = self._faz("insert into arquivos(projeto,conversa,nome,tipo,detalhe,texto,imagem,quando) values(?,?,?,?,?,?,?,?)", projeto, conversa, nome[:160], tipo, detalhe, texto, imagem, time.time()).lastrowid
+            self.c.executemany("insert into pedacos(texto,arquivo,ordem) values(?,?,?)", [(p, a, i) for i, p in enumerate(parte_em_pedacos(texto))]); self.c.commit(); return a
+    def muda_arquivo(self, id, projeto=None, conversa=None): self._faz("update arquivos set projeto=?, conversa=? where id=?", projeto, conversa, id)
+    def apaga_arquivo(self, id): self._faz("delete from pedacos where arquivo=?", id); self._faz("delete from arquivos where id=?", id); self._limpa()
+    def pedacos(self, arquivo, q, limite):
+        """Os pedaços do arquivo que mais têm a ver com a pergunta, na ordem do arquivo. Nada bateu (ex.: "resume"): começo, meio e fim, espalhados."""
+        ts = termos(q); r = []
+        if ts: r = self._le("select ordem, texto from pedacos where pedacos match ? and arquivo=? order by rank limit ?", " OR ".join(ts), arquivo, limite)
+        if not r:
+            n = self._le("select count(*) n from pedacos where arquivo=?", arquivo)[0]["n"]
+            quais = sorted({round(i * (n - 1) / max(limite - 1, 1)) for i in range(limite)}) if n else []
+            r = [x for x in self._le("select ordem, texto from pedacos where arquivo=?", arquivo) if x["ordem"] in quais]
+        return sorted(r, key=lambda x: x["ordem"])
+    def quantos_pedacos(self, arquivo): return self._le("select count(*) n from pedacos where arquivo=?", arquivo)[0]["n"]
