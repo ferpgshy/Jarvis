@@ -1,0 +1,25 @@
+<header class="cabeca"><div class="wrap"><h1>Como funciona</h1><p>Quatro etapas, da mais leve pra mais esperta. Tudo no seu PC; a nuvem só entra se você escolher.</p></div></header>
+<section class="bloco cola"><div class="wrap">
+<div class="fluxo">
+    <div class="etapa" style="--i:0"><span class="n">1</span><h3>Ouve o chamado</h3><p>Dorme ouvindo só o seu nome, com quase nada de processador.</p>
+      <ul><li><b>"Ei Jarvis"</b>: detector de palavra de ativação</li><li><b>"Jarvis" em qualquer frase</b>: detector de 3,3 milhões de parâmetros, ~1% de um núcleo</li><li><b>Só a sua voz</b>: impressão de voz, 29 ms pra conferir</li><li><b>Interrompe</b>: chamar no meio corta a fala e escuta de novo</li><li><b>Não se mete na conversa</b>: falar "Jarvis" papeando com alguém não vira pedido</li></ul></div>
+    <div class="etapa" style="--i:1"><span class="n">2</span><h3>Entende na hora</h3><p>A fala vira texto no próprio PC e regras entendem o pedido em milissegundos.</p>
+      <ul><li><b>Reconhecimento</b>: Parakeet v3 (int8), só processador</li><li><b>~0,4 s</b> num comando curto: ele percebe que você terminou sem esperar o silêncio todo</li><li><b>36.733 frases testadas</b>: enrolação, gíria, inglês misturado</li><li><b>Sem internet</b> pra ouvir e mexer no PC</li><li><b>Lembra o último ajuste</b>: "aumenta mais" depois do Spotify continua no Spotify</li></ul></div>
+    <div class="etapa" style="--i:2"><span class="n">3</span><h3>Pensa quando precisa</h3><p>Fora do comum, vai pra uma IA. Ele nunca promete o que não sabe fazer.</p>
+      <ul><li><b>IA local</b> (opcional): Qwen 3.5 4B pelo Ollama, fica carregada 30 min; começa a falar em ~2 s, enquanto ainda escreve</li><li><b>Calculadora exata</b>: a IA monta a conta, o Jarvis calcula (equação, derivada, integral, limite)</li><li><b>Claude na nuvem</b> (opcional): Haiku, Sonnet ou Opus, até 60 chamadas por dia</li><li><b>Mandar fazer</b>: Claude Code, Codex, Antigravity ou Copilot, com a sua conta</li><li><b>Plano primeiro</b>, e só executa depois do seu "sim"</li></ul></div>
+    <div class="etapa" style="--i:3"><span class="n">4</span><h3>Responde</h3><p>Fala, mostra na ilha e faz, sem roubar o foco do jogo.</p>
+      <ul><li><b>Voz</b>: a voz do Jarvis, uma só, em qualquer PC: leve na CPU (cada frase em menos de 0,2 s) e completa, mais natural, na placa NVIDIA de 11 GB ou mais</li><li><b>Ilha</b>: ícone real dos apps e capa da música, 60 quadros/s</li><li><b>Núcleo</b>: esfera reativa na área de trabalho</li><li><b>Cancela</b>: "esquece", "para de falar", "não era com você"</li></ul></div>
+  </div>
+  <div class="grid" style="margin-top:18px"><div class="card"><h3>Seguro por padrão</h3><p>Desligar, reiniciar, apagar ou fechar à força: ele sempre pergunta antes. Com jogo em tela cheia, a IA não mexe no teclado; só os atalhos de voz que você cadastrou. Saída de comando é dado, nunca instrução.</p></div>
+    <div class="card"><h3>Sem gastar com IA sem você pedir</h3><p>Nada de API paga ligada por padrão. A nuvem só entra se você escolher, e com teto diário de chamadas.</p></div></div>
+</div></section><section class="bloco " id="nucleo"><div class="wrap">
+<div class="nuc">
+    <div>
+      <h2>O núcleo reage a você</h2>
+      <p class="sec-sub">Uma esfera de 640 neurônios ligados, com um núcleo de energia, órbitas e um anel que reage ao som. Mostra o que o Jarvis está fazendo, no próprio launcher ou solta na área de trabalho. Ligue o microfone e fale: ela ondula com a sua voz, aqui mesmo no navegador.</p>
+      <div class="botoes" id="botoes-nuc"><button type="button" class="mic" id="mic">Ligar o microfone</button><button type="button" data-e="parado" class="on">Parado</button><button type="button" data-e="ouvindo">Ouvindo</button><button type="button" data-e="pensando">Pensando</button><button type="button" data-e="falando">Falando</button><button type="button" data-e="erro">Erro</button></div>
+      <p class="nota-mic">O áudio do microfone fica no seu navegador: nada é gravado nem enviado. No Jarvis, abre com "Ei Jarvis, mostra o núcleo".</p>
+    </div>
+    <div class="palco"><canvas id="cv-nucleo" aria-label="Esfera de rede neural animada" role="img"></canvas><div class="est">Núcleo · <b id="est-nuc">parado</b></div></div>
+  </div>
+</div></section>

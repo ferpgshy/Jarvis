@@ -11,7 +11,7 @@ function memoria() {
     const tem = vivo(k);
     switch (c) {
       case "GET": return tem ? m.get(k) : null;
-      case "SET": if (a.includes("NX") && tem) return null; m.set(k, String(a[0])); fim.delete(k); if (a.includes("EX")) fim.set(k, t() + a[a.indexOf("EX") + 1] * 1000); return "OK";
+      case "SET": if ((a.includes("NX") && tem) || (a.includes("XX") && !tem)) return null; m.set(k, String(a[0])); fim.delete(k); if (a.includes("EX")) fim.set(k, t() + a[a.indexOf("EX") + 1] * 1000); return "OK";
       case "INCR": m.set(k, String(Number(tem ? m.get(k) : 0) + 1)); return Number(m.get(k));
       case "DEL": return [k, ...a].filter((x) => { const h = vivo(x); m.delete(x); fim.delete(x); return h; }).length;
       case "SADD": if (!tem) m.set(k, new Set()); a.forEach((x) => m.get(k).add(x)); return a.length;
@@ -51,7 +51,9 @@ if (require.main === module) {
   const so = process.argv[2], env = so === "vazio" ? {} : so === "sem-email" ? { ...ENV, CONTA_EMAIL_CHAVE: "" } : ENV;
   const h = monta({ env, banco: so === "vazio" ? undefined : B.db, fetcher: P.fetcher, site });
   const TIPO = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".wav": "audio/wav" };
+  const CAB = JSON.parse(fs.readFileSync(path.join(raiz, "vercel.json"), "utf8")).headers[0].headers;  // os mesmos do ar
   http.createServer(async (req, res) => {
+    for (const { key, value } of CAB) res.setHeader(key, value);
     const u = new URL(req.url, site), api = u.pathname.match(/^\/api\/conta\/([\w-]+)$/);
     if (u.pathname === "/falso") { const v = P.autoriza(u.searchParams.get("url")), nao = `${v.volta}?error=access_denied&state=${v.state}`; res.writeHead(200, { "content-type": TIPO[".html"] }); return res.end(`<meta name=viewport content="width=device-width"><body style="font:18px system-ui;padding:40px"><h1>${v.com} de mentira</h1><p><a id=sim href="${v.volta}?code=${v.code}&state=${v.state}">Autorizar</a></p><p><a id=nao href="${nao}">Cancelar</a></p>`); }
     if (u.pathname === "/cartas") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(P.cartas)); }
@@ -65,7 +67,7 @@ if (require.main === module) {
     }
     let f = path.join(raiz, decodeURIComponent(u.pathname)); if (!f.startsWith(raiz)) { res.writeHead(403); return res.end(); }
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
-    if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+    if (!fs.existsSync(f)) { res.writeHead(404, { "content-type": TIPO[".html"] }); return res.end(fs.readFileSync(path.join(raiz, "404.html"))); }
     res.writeHead(200, { "content-type": TIPO[path.extname(f)] || "application/octet-stream", "cache-control": "no-store" }); fs.createReadStream(f).pipe(res);
   }).listen(PORTA, "127.0.0.1", () => console.log("no ar em " + site));
 }

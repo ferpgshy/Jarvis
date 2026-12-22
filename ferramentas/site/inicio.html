@@ -1,0 +1,50 @@
+<header class="topo" id="topo">
+  <h1>Fala “Ei Jarvis”. O seu PC obedece.</h1>
+  <canvas id="mundo" aria-hidden="true"></canvas>
+  <div class="baixo">
+    <div class="lead"><p>Assistente de voz em português pro Windows. Abre programas, toca música, clipa o jogo, cuida da call e responde, rodando no seu computador.</p><a class="btn" href="{{baixar}}">Baixar para Windows</a><small>Windows 10 ou 11 · um arquivo só · sem administrador</small></div>
+    <div><div class="sugest" id="sugest"><button type="button">toca Numb</button><button type="button">vai chover amanhã?</button><button type="button">deixa o ar em 18</button><button type="button">clipa isso</button><button type="button">abre o Discord</button><button type="button">modo valorant</button><button type="button">volume em 5</button><button type="button">bom dia, Jarvis</button></div>
+    <form class="teste" id="teste" autocomplete="off"><input id="pedido" aria-label="Fala com o Jarvis" placeholder="Manda: “toca Numb”, “vai chover amanhã?”, “ar em 18”" maxlength="90"><button type="button" class="som on" id="som" aria-pressed="true" title="Ouvir a voz do Jarvis nas respostas"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span>Voz</span></button><button type="submit">Falar</button></form></div>
+  </div>
+</header>
+<section class="bloco" id="dia"><div class="wrap">
+  <h2>Um dia com o Jarvis</h2>
+  <p class="sec-sub">Role a página: cada momento acontece na tela ao lado, com a ilha que aparece no topo do seu PC. Aperte “Ouvir” pra escutar a voz dele, a mesma do seu PC.</p>
+  <div class="dia">
+    <div class="momentos">
+      <div class="momento" data-m="0"><span class="h">08:00 · manhã</span><h3>“Bom dia Jarvis, como tá o tempo?”</h3><p>Clima da sua cidade na hora, sem abrir nada. A ilha mostra o ícone e a temperatura.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
+      <div class="momento" data-m="1"><span class="h">10:30 · foco</span><h3>“Toca Numb”</h3><p>A música exata no Spotify. A ilha pega a cor da capa, as barras seguem o som e o progresso anda junto.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
+      <div class="momento" data-m="2"><span class="h">15:00 · em jogo</span><h3>“Clipa isso”</h3><p>Ele aperta a tecla do seu programa de clipe, fica calado pra não atrapalhar, e a ilha confirma quando o vídeo existe na pasta.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Ver de novo</button></div>
+      <div class="momento" data-m="3"><span class="h">18:00 · tarefa</span><h3>“Pede pro Claude organizar os Downloads”</h3><p>Ele passa pra IA que executa com a sua conta, mostra o plano, só faz depois do seu “sim” e avisa quando termina.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
+      <div class="momento" data-m="4"><span class="h">22:00 · noite</span><h3>“Deixa o ar em 23”</h3><p>Ar-condicionado LG pelo wi-fi: temperatura, modo, vento e timer. Depois, “aumenta mais” continua no ar.</p><button class="ouvir" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Ouvir o Jarvis</span></button></div>
+    </div>
+    <div class="palco-dia"><div class="demo tela" id="tela" data-m="0" aria-label="Simulação da tela do PC ao longo do dia">
+      <div class="fundos"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="jan2" id="tela-jan"></div>
+      <div class="task"><span class="ic"><span class="win4"><i></i><i></i><i></i><i></i></span></span><span class="busca">Pesquisar</span><span class="ic"><svg viewBox="0 0 24 24" class="px"><path d="M2 5.500A1.500 1.500 0 0 1 3.500 4H9l2 2.500h9.500A1.500 1.500 0 0 1 22 8v11a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 19z" fill="#f8c34a"/><path d="M2 10h20v9a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 19z" fill="#ffd977"/></svg></span><span class="ic on" data-app="brave"><img src="/ilha/app-brave.webp" alt=""></span><span class="ic on" data-app="discord"><img src="/ilha/app-discord.webp" alt=""></span><span class="ic on" data-app="spotify"><img src="/ilha/app-spotify.webp" alt=""></span><span class="ic" data-app="steam"><img src="/ilha/app-steam.webp" alt=""></span>
+        <span class="bandeja"><span id="tela-hora">08:00</span></span></div>
+      <div id="ilha2"></div>
+    </div></div>
+  </div>
+</div></section>
+<section class="bloco "><div class="wrap">
+<div class="titulo"><h2>Funciona com o que você já usa</h2><p>Nada de abrir outro programa na frente. A resposta desce no topo da tela e some.</p></div>
+<div class="pecas">
+  <a class="peca g clipes" href="/recursos/clipes/"><div class="cena" aria-hidden="true"><video class="jogo-v" muted loop playsinline preload="none" poster="/jogo.webp" data-src="/jogo.mp4"></video><div class="hudj"></div><div data-ilha="medal-fica"></div></div><div class="leg"><h3>Clipa a jogada falando</h3><p>Ele aperta a tecla do Medal, NVIDIA, AMD, Xbox ou Steam, e só diz que salvou se o vídeo existe.</p></div></a>
+  <a class="peca p spotify" href="/recursos/spotify/"><div class="cena" aria-hidden="true"><div data-hud="som" data-d='{"n":0}'></div></div><div class="leg"><h3>O Spotify mora na ilha</h3><p>Pede a música e a ilha pega a cor da capa.</p></div></a>
+  <a class="peca p discord" href="/recursos/discord/"><div class="cena" aria-hidden="true"><div data-hud="call" data-d='{}'></div></div><div class="leg"><h3>Entra na call falando</h3><p>Muta você, abaixa uma pessoa só e diz quem tá nela.</p></div></a>
+  <a class="peca g whatsapp" href="/recursos/whatsapp/"><div class="cena" aria-hidden="true"><div data-hud="msg" data-d='{"fase":"pronta"}'></div></div><div class="leg"><h3>Responde no WhatsApp sem largar o que tá fazendo</h3><p>Ele escreve, lê em voz alta e só manda depois do seu “sim”.</p></div></a>
+  <a class="peca g valorant" href="/recursos/valorant/"><div class="cena" aria-hidden="true"><div data-ilha="spike-ligar"></div></div><div class="leg"><h3>O tempo da spike, no topo da tela</h3><p>E a voz diz se ainda dá pra desarmar. Ele só olha a imagem, não toca no jogo.</p></div></a>
+  <a class="peca p tudo" href="/comandos/"><div class="cena" aria-hidden="true"><ul><li>“timer de 5 minutos pro miojo”</li><li>“vai chover amanhã?”</li><li>“minimiza tudo”</li><li>“deixa o ar em 23”</li><li>“acha o PDF do contrato”</li></ul></div><div class="leg"><h3>E o resto do dia</h3><p>Timer, clima, janelas, arquivos, perguntas e até o ar-condicionado.</p></div></a>
+</div>
+</div></section><section class="bloco faixa"><div class="wrap">
+<div class="leve-g">
+  <div><p class="fala-g">Esperando você chamar, ele usa <b>56 MB</b> de memória e nada da placa de vídeo. A sua voz é entendida no próprio PC.</p><p class="obs">Medido ao lado de apps que ficam abertos o dia todo, no mesmo PC.</p><a class="btn quieto" href="/desempenho/">Ver a medição completa</a></div>
+  <div class="perf so" id="perf" data-so="ram"></div>
+</div><div class="dica" id="dica"></div>
+</div></section><section class="bloco "><div class="wrap">
+<div class="lan-g">
+  <img class="foto" src="/launcher.webp" width="1160" height="800" alt="Tela Início do launcher do Jarvis" loading="lazy">
+  <div><h2>Dois cliques e tá pronto</h2><p>O launcher instala, abre e atualiza sozinho. Sem tela preta, sem administrador e sem criar conta.</p><p>É nele que você calibra a voz em 1 minuto, conecta Spotify e Discord e escolhe se a IA usa a placa de vídeo ou não.</p><div class="acoes"><a class="btn" href="{{baixar}}">Baixar para Windows</a><a class="btn quieto" href="/baixar/">Como instalar</a></div></div>
+</div>
+</div></section>

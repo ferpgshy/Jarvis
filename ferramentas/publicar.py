@@ -18,6 +18,7 @@ roda(sys.executable, "ferramentas/verificar_versao.py", tag)
 exe = RAIZ / "dist" / "Jarvis-Launcher.exe"; sha = hashlib.sha256(exe.read_bytes()).hexdigest().upper()
 readme = RAIZ / "README.md"; txt = readme.read_text(encoding="utf-8")
 txt = re.sub(r"(<!--sha-->).*?(<!--/sha-->)", rf"\g<1>`{sha}` (versão {v})\g<2>", txt, flags=re.S); readme.write_text(txt, encoding="utf-8")
+roda(sys.executable, "ferramentas/paginas_site.py")  # versão, novidades e resolvidos aparecem no site
 roda(str(RAIZ / ".venv" / "Scripts" / "python.exe"), "-m", "unittest", "discover", "-s", "tests")
 
 # nenhum segredo nos arquivos que vão pro GitHub

@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Montada por ferramentas/paginas_site.py a partir de ferramentas/site/clipes.html: mude lá, não aqui. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipes por voz · Jarvis</title>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><meta name="theme-color" content="#0b0b0d">
+<meta name="description" content="Fala “clipa isso” e o Jarvis aperta a tecla do Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam. Só diz que salvou se o vídeo existe.">
+<link rel="canonical" href="https://ei-jarvis.vercel.app/recursos/clipes/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jarvis"><meta property="og:locale" content="pt_BR"><meta property="og:url" content="https://ei-jarvis.vercel.app/recursos/clipes/">
+<meta property="og:title" content="Clipes por voz · Jarvis"><meta property="og:description" content="Fala “clipa isso” e o Jarvis aperta a tecla do Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam. Só diz que salvou se o vídeo existe.">
+<meta property="og:image" content="https://ei-jarvis.vercel.app/banner.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="O seu PC obedece: letras em pé no mar, com uma galáxia no céu e a ilha do Jarvis ouvindo"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300&display=swap">
+<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/hud.css"><link rel="stylesheet" href="/paginas.css">
+</head>
+<body>
+<nav class="barra" id="barra" aria-label="Principal"><a class="marca" href="/"><i class="orb"></i><b>Jarvis</b></a><button class="aqui" id="aqui" type="button" aria-expanded="false" aria-controls="barra-links"><span>Clipes</span><svg viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="links" id="barra-links"><i class="pilula"></i><a href="/recursos/" aria-current="page">Recursos</a><a href="/comandos/">Comandos</a><a href="/desempenho/">Desempenho</a><a href="/novidades/">Novidades</a><a href="/ajuda/">Ajuda</a></div><a class="entrar" href="/entrar/">Entrar</a><a class="baixar" href="/baixar/">Baixar</a><i class="fio"></i></nav>
+<div id="ilha-topo" aria-live="polite"></div>
+<main>
+<header class="cabeca"><div class="wrap"><div><p class="trilha"><a href="/recursos/">Recursos</a></p><h1>Clipes com a cara do seu programa</h1></div><p>Escolhe o programa que você usa, fala ou aperta a tecla, e a ilha reage com o jeito dele. Aqui embaixo é a ilha de verdade, gravada do próprio Jarvis. O jogo é inventado.</p></div></header>
+<section class="bloco cola"><div class="wrap">
+<div class="clip-apps" id="clip-apps" role="group" aria-label="Programa de clipe favorito"><button type="button" data-app="medal" aria-pressed="true"><img src="/ilha/clipe-medal.webp" width="30" height="30" alt="">Medal</button><button type="button" data-app="nvidia" aria-pressed="false"><img src="/ilha/clipe-nvidia.webp" width="30" height="30" alt="">NVIDIA App</button><button type="button" data-app="amd" aria-pressed="false"><img src="/ilha/clipe-amd.webp" width="30" height="30" alt="">AMD Software</button><button type="button" data-app="xbox" aria-pressed="false"><img src="/ilha/clipe-xbox.webp" width="30" height="30" alt="">Xbox Game Bar</button><button type="button" data-app="steam" aria-pressed="false"><img src="/ilha/clipe-steam.webp" width="30" height="30" alt="">Steam</button></div>
+  <div class="arena" id="arena"><video class="jogo-v" muted loop playsinline preload="none" poster="/jogo.webp" data-src="/jogo.mp4" aria-hidden="true"></video><div class="hudj"></div><div class="sem-jogo" hidden><span>Você fechou o jogo</span></div><i class="pisca"></i><div id="ilha-clipe" aria-live="polite"></div><div class="mini" id="clip-mini" hidden></div></div>
+  <div class="clip-ctl" id="clip-ctl"></div>
+  <div class="clip-pasta"><h3>A pasta de clipes</h3><ol id="clip-lista"><li class="vazio">Vazia. Clipa alguma coisa.</li></ol></div>
+  <div class="pedidos">
+    <div><h3>Só diz que salvou se salvou</h3><p style="margin:0;color:var(--sub)">“Clipe salvo” aparece quando o vídeo existe na pasta, com o jogo e a duração. Se o programa estiver fechado ou não gravar, a ilha avisa.</p></div>
+    <div><h3>Mais de 200 jeitos de pedir</h3><span class="fala">clipa isso</span><span class="fala">salva essa jogada</span><span class="fala">faz um clipe dos últimos 30 segundos</span><span class="fala">marca esse momento</span><span class="fala">começa a gravar</span><span class="fala">encerra a gravação</span></div>
+    <div><h3>Sem clipar dobrado</h3><p style="margin:0;color:var(--sub)">No launcher, uma chave desliga os atalhos da NVIDIA, da AMD e do Xbox e guarda como estava. Quando quiser, devolve igualzinho.</p></div>
+  </div>
+</div></section><nav class="wrap outros-apps" aria-label="Outros recursos"><h2>Ele também faz</h2><div><a href="/recursos/spotify/" style="--ac:#1ed760">Spotify</a><a href="/recursos/discord/" style="--ac:#949cf7">Discord</a><a href="/recursos/whatsapp/" style="--ac:#25d366">WhatsApp</a><a href="/recursos/valorant/" style="--ac:#ff5c69">Valorant</a><a href="/comandos/">Todos os comandos</a></div></nav>
+</main>
+<footer class="rodape"><div class="wrap"><div class="rod-topo"><div class="rod-marca"><p class="frase">O SEU PC OBEDECE</p><a class="btn" href="/baixar/">Baixar para Windows</a></div><nav aria-label="Rodapé"><div><h2>Recursos</h2><a href="/recursos/clipes/">Clipes</a><a href="/recursos/spotify/">Spotify</a><a href="/recursos/discord/">Discord</a><a href="/recursos/whatsapp/">WhatsApp</a><a href="/recursos/valorant/">Valorant</a></div><div><h2>Produto</h2><a href="/recursos/">Tudo que ele faz</a><a href="/comandos/">Comandos</a><a href="/como-funciona/">Como funciona</a><a href="/desempenho/">Desempenho</a><a href="/novidades/">Novidades</a></div><div><h2>Suporte</h2><a href="/ajuda/">Ajuda</a><a href="/ajuda/#contar">Contar um problema</a><a href="/conta/">Minha conta</a></div><div><h2>Projeto</h2><a href="https://github.com/ferpgshy/Jarvis">Código no GitHub</a><a href="/privacidade/">Privacidade</a><a href="https://github.com/ferpgshy">Feito por ferpgshy</a></div></nav></div><p class="legal">Projeto independente, sem ligação com Microsoft, Spotify, Discord, WhatsApp, Riot Games, LG, Marvel ou os outros programas citados aqui. As marcas são dos seus donos.</p></div></footer>
+<script src="/contar.js"></script><script src="/ilha.js"></script><script src="/hud.js"></script><script src="/falas.js"></script><script src="/site.js"></script><script src="/secoes.js"></script>
+</body>
+</html>

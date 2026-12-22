@@ -1,0 +1,42 @@
+<header class="cabeca"><div class="wrap"><h1>Leve, e medido</h1><p>O Jarvis esperando o “Ei Jarvis”, lado a lado com apps que ficam abertos o dia todo. Todos no mesmo PC, ao mesmo tempo, durante 30 segundos.</p></div></header>
+<section class="bloco cola" id="desempenho"><div class="wrap">
+<div class="destaques">
+    <div class="card"><b>56 MB</b>de memória em espera, menos que o WhatsApp.</div>
+    <div class="card"><b>0 MB</b>de placa de vídeo em espera. Com jogo aberto, o modo padrão deixa a placa inteira pra ele.</div>
+    <div class="card"><b>0,1%</b>do processador, com prioridade abaixo do normal.</div>
+  </div>
+  <div class="perf" id="perf"></div>
+  <p class="metodo"><b>Como foi medido:</b> PC com Ryzen 7 9800X3D, 32 GB de RAM e RTX 5070, Windows 11, em 15/12/2026. Memória é a mesma que o Gerenciador de Tarefas mostra (conjunto de trabalho privado), somando todos os processos de cada app. Processador é a média em 30 segundos, em % do processador inteiro. Placa de vídeo é a memória dedicada em uso. Os apps estavam abertos e parados, como ficam no dia a dia. Quando você fala, o Jarvis sobe o reconhecimento de voz por alguns segundos, só no processador, e depois descarrega.</p>
+  <h3 class="sub-h">Na hora de responder</h3>
+  <p class="sec-sub">Você escolhe onde a IA e a voz rodam, em Configurações → Processamento. Igual ao modo gráfico de um jogo.</p>
+  <div class="modos">
+    <div class="card modo"><span class="tag">Zero VRAM</span><b>Só CPU</b>Tudo no processador, com prioridade baixa. Pra quem não quer a placa usada nunca.<span class="gp"><i>Ganha</i> a placa de vídeo livre o tempo todo</span><span class="gp"><i>Perde</i> velocidade: IA e voz mais lentas</span></div>
+    <div class="card modo eu"><span class="tag">Padrão</span><b>Misto</b>Usa a placa quando ela está livre. Abriu um jogo ou a placa ficou ocupada? Passa pra CPU na hora, sem você fazer nada. Com Claude, ChatGPT, Gemini ou LM Studio abertos, você escolhe: CPU ou placa.<span class="gp"><i>Ganha</i> rapidez fora do jogo e FPS dentro dele</span><span class="gp"><i>Perde</i> rapidez da IA enquanto o jogo está aberto</span></div>
+    <div class="card modo"><span class="tag">Máximo</span><b>Só placa</b>IA e voz sempre na placa de vídeo, até durante o jogo. A resposta mais rápida.<span class="gp"><i>Ganha</i> IA e voz rápidas até no meio do jogo</span><span class="gp"><i>Perde</i> memória da placa, e o FPS pode baixar</span></div>
+  </div>
+  <div class="perf perf2" id="perf2"></div>
+  <div class="destaques rapidos">
+    <div class="card"><b>0,14 s</b>pra entender a sua frase, no processador.</div>
+    <div class="card"><b>0,16 s</b>pra gerar 1 segundo de voz, no processador.</div>
+    <div class="card"><b>8x</b>mais rápido pra começar a responder com a placa de vídeo.</div>
+  </div>
+  <p class="metodo"><b>Como foi medido:</b> mesmo PC (Ryzen 7 9800X3D, RTX 5070 de 12 GB), em 17/12/2026. Três perguntas de conversa, com a IA já carregada; o valor é a média. "Primeira palavra" é o tempo até a IA começar a escrever a resposta, e a voz começa a falar logo depois. A IA padrão é a qwen3.5:4b (leve); em Configurações → Cérebro dá pra trocar pela qwen3.5:9b, que entende melhor e é mais pesada. O launcher mantém só a escolhida no disco. A placa só é usada se for NVIDIA.</p>
+  <h3 class="sub-h">Bom saber antes</h3>
+  <p class="sec-sub">O que esperar da IA. A ilha e a aba Desempenho do launcher avisam na hora quando a resposta vai demorar, e por quê.</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+    <div class="card"><h3>A primeira pergunta demora mais</h3><p>Ela precisa carregar a IA. Sem usar a placa, são uns 5 a 7 segundos num PC rápido, e pode passar de 30 com o PC no limite. As seguintes saem mais rápido.</p></div>
+    <div class="card"><h3>Jogo pesado deixa a IA lenta</h3><p>Com jogo aberto, a IA usa o processador e o jogo tem prioridade. Se ele usa tudo, ela espera a vez.</p></div>
+    <div class="card"><h3>Comando não espera a IA</h3><p>Abrir programa, volume, música, timer e clima respondem sem ela. Só pergunta, conversa e pedido fora do comum dependem da IA.</p></div>
+    <div class="card"><h3>IA pronta quando sobra RAM</h3><p>Com 8 GB livres ou mais, ela fica pronta por 15 minutos, e sai sozinha se a RAM faltar. Você liga e desliga no launcher.</p><span class="gp"><i>Ganha</i> a próxima pergunta não espera carregar</span><span class="gp"><i>Perde</i> uns 3,5 GB de RAM enquanto ela está ali</span></div>
+  </div>
+  <div class="dica" id="dica"></div>
+</div></section><section class="bloco " id="leve"><div class="wrap">
+<h2>Feito pra ficar quietinho</h2>
+  <p class="sec-sub">Ele dorme até você chamar. Aí uma ilha aparece no topo da tela, mostra o que entendeu e some.</p>
+  <div class="grid">
+    <div class="card"><h3>Não pesa no jogo</h3><p>Prioridade abaixo do normal. Abriu um jogo? A IA e a voz saem da placa de vídeo na hora e a ilha vira uma linha só.</p></div>
+    <div class="card"><h3>Local e privado</h3><p>A sua voz é entendida no próprio PC. Nada de gravação mandada pra internet.</p></div>
+    <div class="card"><h3>Responde rápido</h3><p>Comandos comuns são entendidos na hora, sem esperar inteligência artificial.</p></div>
+    <div class="card"><h3>Uma janela só</h3><p>Nada de tela preta. Instala, abre e atualiza pelo Jarvis-Launcher.</p></div>
+  </div>
+</div></section>

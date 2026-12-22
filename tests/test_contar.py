@@ -53,8 +53,8 @@ class Resolvidos(unittest.TestCase):
             d = pathlib.Path(d); (d / "jarvis.log").write_text(s.LOG, "utf-8"); s.assertEqual(resolvidos.confere(d, "9", I), ["Desconecte da cal"]); s.assertEqual(resolvidos.confere(d, "9", mock.Mock(side_effect=AssertionError)), ["Desconecte da cal"]); (d / "jarvis.log").unlink(); s.assertEqual(resolvidos.confere(d, "10", I), [])
     def test_site_e_launcher_mostram_a_mesma_lista(s):
         if not (R / "site").exists(): s.skipTest("sem a pasta site")
-        e = importlib.util.spec_from_file_location("rs", R / "ferramentas" / "resolvidos_site.py"); m = importlib.util.module_from_spec(e); e.loader.exec_module(m)
-        l = json.loads((R / "resolvidos.json").read_text("utf-8")); s.assertIn(m.bloco(l), (R / "site" / "index.html").read_text("utf-8"), "rode python ferramentas/resolvidos_site.py"); log = (R / "CHANGELOG.md").read_text("utf-8")
+        e = importlib.util.spec_from_file_location("rs", R / "ferramentas" / "paginas_site.py"); m = importlib.util.module_from_spec(e); e.loader.exec_module(m)
+        l = json.loads((R / "resolvidos.json").read_text("utf-8")); s.assertIn(m.resolvidos(l), (R / "site" / "novidades" / "index.html").read_text("utf-8"), "rode python ferramentas/paginas_site.py"); log = (R / "CHANGELOG.md").read_text("utf-8")
         for d in l: s.assertIn("## " + d["versao"] + "\n", log.replace("\r\n", "\n")); s.assertGreaterEqual(m.dia(d["resolvido"]), m.dia(d["contado"]))
 
 @unittest.skipUnless(shutil.which("node") and (R / "site").exists(), "precisa do node")

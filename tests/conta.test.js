@@ -118,3 +118,45 @@ test("banco fora do ar vira aviso, não erro cru", async () => {
   const h = monta({ env: { ...ENV, KV_REST_API_URL: "https://banco" }, fetcher: async () => ({ ok: false, status: 500, json: async () => ({ error: "segredo interno" }) }) }), r = { status(s) { r.s = s; return r; }, json(j) { r.j = j; }, end() {}, setHeader() {} };
   await h({ method: "GET", query: { acao: "eu" }, headers: { cookie: "__Host-jv=" + "a".repeat(43) } }, r); A.equal(r.s, 502); A.deepEqual(r.j, { erro: "falhou" });
 });
+
+test("apagada em outra aba: trocar o nome não traz a conta de volta", async () => {
+  const M = mundo(), a = M.navegador(); await a.entra("discord");
+  const chave = [...M.B.m.keys()].find((k) => k.startsWith("c:u:")), db = M.B.db; let apagou = false;
+  const h = monta({ env: ENV, fetcher: M.P.fetcher, banco: async (...c) => { if (c[0] === "SET" && c[1] === chave && !apagou) { apagou = true; await db("DEL", chave); } return db(...c); } });
+  const r = { status(s) { r.s = s; return r; }, json() { return r; }, setHeader() {} };
+  await h({ method: "POST", query: { acao: "nome" }, body: { nome: "Bia" }, headers: { cookie: Object.entries(a.pote).map((x) => x.join("=")).join("; "), origin: SITE, "content-type": "application/json" } }, r);
+  A.equal(r.s, 401); A.ok(!M.B.m.has(chave));
+});
+
+test("quem pede: IPv6 conta pela rede, e o endereço não fica no banco", () => {
+  const { rede, deQuem } = require("../site/api/_banco.js"), q = (ip, s = "x") => deQuem({ headers: { "x-forwarded-for": ip } }, s);
+  A.equal(rede("2001:0db8:1:2:3:4:5:6"), "2001:db8:1:2"); A.equal(rede("2001:db8:1:2::9"), "2001:db8:1:2"); A.equal(rede("2001:db8::1"), "2001:db8:0:0"); A.equal(rede("::ffff:1.2.3.4"), "1.2.3.4"); A.equal(rede("1.2.3.4"), "1.2.3.4");
+  A.equal(q("2001:db8:1:2::9"), q("2001:db8:1:2::a")); A.notEqual(q("1.2.3.4"), q("1.2.3.5")); A.notEqual(q("1.2.3.4"), q("1.2.3.4", "outro"));
+});
+
+test("telemetria: limite por endereço e no total, e banco fora do ar não cala ninguém", async () => {
+  const { limites, registra, valida } = require("../site/api/telemetria.js"), B = memoria(), de = (ip) => limites({ headers: { "x-forwarded-for": ip } }, B.db, "s");
+  const conta = async (f) => { let n = 0; try { for (; n < 500; n++) await f(); } catch (e) { A.ok(e.cheio); } return n; };
+  A.equal(await conta(de("1.1.1.1").pedido), 60); A.equal(await conta(de("1.1.1.1").nova), 20); await de("2.2.2.2").pedido(); await de("2.2.2.2").nova();
+  let i = 0; A.ok(await conta(() => de(`3.3.3.${i++}`).nova()) < 200);  // o teto do dia vale pra todo mundo junto
+  const ruim = limites({ headers: {} }, async () => { throw new Error("fora"); }, "s"); await ruim.pedido(); await ruim.nova();
+  B.passa(3601); await de("1.1.1.1").pedido();
+  const criadas = [], fetcher = async (u, o) => { if (o.method === "POST") criadas.push(1); return { ok: true, status: 200, json: async () => (o.method === "GET" ? [] : { number: 1 }) }; };
+  const p = valida({ id: "a".repeat(32), eventos: [1, 2, 3].map((n) => ({ tipo: "erro", sig: "000000000" + n, detalhe: "x" })) }); let livre = 2;
+  await A.rejects(registra(p, { fetcher, token: "t", repo: "a/b", nova: async () => { if (!livre--) { const e = new Error("x"); e.cheio = true; throw e; } } }), (e) => e.cheio); A.equal(criadas.length, 2);
+});
+
+test("telemetria: texto de fora não vira link, HTML, menção nem a marca de PCs, e tipo inventado não passa", () => {
+  const { valida, titulo, texto } = require("../site/api/telemetria.js"), p = { id: "a".repeat(32), versao: "1", windows: "W @ana <!-- pcs:1 --> [x](y)" }, mau = "@ana <!-- pcs:1,2 --> [x](y) <b>";
+  for (const t of ["constructor", "toString", "__proto__", ["erro"]]) A.equal(valida({ id: p.id, eventos: [{ tipo: t, sig: "0123456789", texto: "abcdef", nome: "x" }] }), null, String(t));
+  for (const e of [{ tipo: "erro", onde: mau, detalhe: mau }, { tipo: "nao_entendi", texto: mau }, { tipo: "relato", texto: mau, contexto: mau, origem: "constructor" }, { tipo: "sinal", nome: mau, area: "constructor", causa: mau, frase: mau, numeros: { [mau]: mau } }, { tipo: "chamados", dados: { a: "```" + mau } }]) {
+    const b = texto(e, p), fora = b.replace(/```[\s\S]*?```/g, ""); A.ok(!b.includes("<!--"), e.tipo); A.ok(!/@ana|<b>|[^\\]\[x/.test(fora), e.tipo + ": " + fora); A.ok(!/function/.test(b + titulo({ ...e, sig: "0123456789" })));
+  }
+  A.ok(!titulo({ tipo: "nao_entendi", sig: "0123456789", texto: "manda pra ana@exemplo.com" }).includes("ana@"));
+});
+
+test("cartões da ilha: o que a pessoa digita não vira HTML", () => {
+  const vm = require("node:vm"), src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../site/hud.js"), "utf8"), ctx = { document: { getElementById: () => null, querySelectorAll: () => [], querySelector: () => null }, matchMedia: () => ({}), setTimeout };
+  vm.createContext(ctx); vm.runInContext(src + ";globalThis.H=HUD", ctx); const x = "<i id=q>";
+  for (const h of [ctx.H.som({ m: { t: x, a: x, c: "#000", s: "", d: 9 } }), ctx.H.som({ linha: 1, m: { t: x, a: x, c: "#000", s: "", d: 9 } }), ctx.H.call({ canal: x, de: x, vol: 5 }), ctx.H.call({ frase: x, canal: x }), ...["pronta", "enviada"].flatMap((fase) => ["discord", "whatsapp"].map((app) => ctx.H.msg({ fase, app, quem: x, texto: x })))]) A.ok(!h.includes("<i id"), h);
+});

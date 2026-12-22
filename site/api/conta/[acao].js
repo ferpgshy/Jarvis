@@ -6,6 +6,7 @@
 //   CONTA_EMAIL_CHAVE e CONTA_EMAIL_DE: Resend, com domínio próprio verificado
 // Cada pedaço é testado em tests/conta.test.js.
 const { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } = require("node:crypto");
+const { upstash, passou, deQuem } = require("../_banco.js");
 
 const SITE = "https://ei-jarvis.vercel.app";
 const DIAS = 30, SESSAO = DIAS * 86400, IDA = 600, CODIGO = 600, TENTATIVAS = 5;
@@ -28,16 +29,6 @@ const limpaNome = (t) => String(t == null ? "" : t).normalize("NFC").replace(/[\
 const limpaEmail = (t) => { const e = String(t == null ? "" : t).trim().toLowerCase(); return e.length <= 254 && /^[^\s@<>"',;:\\()[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(e) ? e : ""; };
 class Recusa extends Error { constructor(status, erro) { super(erro); this.status = status; this.erro = erro; } }
 
-// banco: um comando do Redis por vez, pela API REST do Upstash
-function upstash(url, token, fetcher) {
-  return async (...comando) => {
-    const r = await fetcher(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(comando) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.error) throw new Error(`banco ${comando[0]}: ${r.status} ${String(j.error || "").slice(0, 120)}`);
-    return j.result;
-  };
-}
-
 function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios = MEIOS } = {}) {
   const v = (n) => String(env[n] || "").trim();  // valor colado com espaço ou quebra de linha
   const db = banco || (v("KV_REST_API_URL") && v("KV_REST_API_TOKEN") ? upstash(v("KV_REST_API_URL"), v("KV_REST_API_TOKEN"), fetcher) : null);
@@ -49,11 +40,10 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
 
   const cookie = (nome, valor, seg) => `${nome}=${valor}; Path=/; Max-Age=${seg}; HttpOnly; Secure; SameSite=Lax`;
   const leCookie = (req, nome) => { for (const p of String(req.headers.cookie || "").split(";")) { const i = p.indexOf("="); if (i > 0 && p.slice(0, i).trim() === nome) return p.slice(i + 1).trim(); } return ""; };
-  const ip = (req) => sha(String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "?").slice(0, 24);
+  const ip = (req) => deQuem(req, v("KV_REST_API_TOKEN"));
 
   async function limite(chave, max, seg) {
-    await db("SET", `c:l:${chave}`, 0, "EX", seg, "NX");
-    if (await db("INCR", `c:l:${chave}`) > max) throw new Recusa(429, "muitas");
+    if (await passou(db, `c:l:${chave}`, max, seg)) throw new Recusa(429, "muitas");
   }
 
   // ---- quem é
@@ -180,7 +170,9 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
 
     async nome(req, res, c) {
       const { u } = await dentro(req), n = limpaNome(c.nome); if (!n) throw new Recusa(400, "nome");
-      u.nome = n; await guarda(u); res.status(200).json(publico(u));
+      u.nome = n;
+      if (!await db("SET", `c:u:${u.id}`, JSON.stringify(u), "XX")) throw new Recusa(401, "entre");  // apagada em outra aba nesse instante: não volta
+      res.status(200).json(publico(u));
     },
     async sair(req, res) {
       try { const { u, s } = await dentro(req); await db("DEL", `c:s:${s}`); await db("SREM", `c:us:${u.id}`, s); } catch (e) { if (!(e instanceof Recusa)) throw e; }

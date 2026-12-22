@@ -38,4 +38,4 @@ function em(el){el.classList.add('ilhad');el.innerHTML='<div class="il"></div>';
   diz(x){const g=x.grande,G=g?30:x.img?24:20;poe((x.img?`<span class="ico" style="width:${G/10}em;height:${G/10}em">${x.img}</span>`:icone(x.icone,G))+(g?`<b class="grande">${esc(g)}</b>`:'')+`<span class="txt">${esc(semNumero(x.texto,g))}</span>`,{h:r=>Math.max(g?54:x.img?44:38,r>26?r+22:0)})},
   cartao(html,h,w=440){poe(html,{w,h,folga:0,classe:'car'})},
   async clipe(q){const v=++vez;const b=await video(q);if(v!==vez)return;limpa();el.style.setProperty('--w','0em');el.style.setProperty('--h','0em');delete el.dataset.aberta;mede(parseFloat(getComputedStyle(el).fontSize)*39.2);url=URL.createObjectURL(b);const i=new Image;i.className='gravada';i.alt='';i.src=url;el.append(i)}}}
-return{em,icone,semNumero,esc,C,adianta:q=>video(q).catch(()=>{}),pasta:'ilha/'}})();
+return{em,icone,semNumero,esc,C,adianta:q=>video(q).catch(()=>{}),pasta:'/ilha/'}})();

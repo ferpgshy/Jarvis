@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Montada por ferramentas/paginas_site.py a partir de ferramentas/site/discord.html: mude lá, não aqui. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discord por voz · Jarvis</title>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><meta name="theme-color" content="#0b0b0d">
+<meta name="description" content="Entra e sai de call, muta você e abaixa uma pessoa só, falando, sem abrir janela e no meio do jogo.">
+<link rel="canonical" href="https://ei-jarvis.vercel.app/recursos/discord/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jarvis"><meta property="og:locale" content="pt_BR"><meta property="og:url" content="https://ei-jarvis.vercel.app/recursos/discord/">
+<meta property="og:title" content="Discord por voz · Jarvis"><meta property="og:description" content="Entra e sai de call, muta você e abaixa uma pessoa só, falando, sem abrir janela e no meio do jogo.">
+<meta property="og:image" content="https://ei-jarvis.vercel.app/banner.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="O seu PC obedece: letras em pé no mar, com uma galáxia no céu e a ilha do Jarvis ouvindo"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300&display=swap">
+<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/hud.css"><link rel="stylesheet" href="/paginas.css">
+</head>
+<body>
+<nav class="barra" id="barra" aria-label="Principal" style="--ac:#949cf7"><a class="marca" href="/"><i class="orb"></i><b>Jarvis</b></a><button class="aqui" id="aqui" type="button" aria-expanded="false" aria-controls="barra-links"><span>Discord</span><svg viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="links" id="barra-links"><i class="pilula"></i><a href="/recursos/" aria-current="page">Recursos</a><a href="/comandos/">Comandos</a><a href="/desempenho/">Desempenho</a><a href="/novidades/">Novidades</a><a href="/ajuda/">Ajuda</a></div><a class="entrar" href="/entrar/">Entrar</a><a class="baixar" href="/baixar/">Baixar</a><i class="fio"></i></nav>
+<div id="ilha-topo" aria-live="polite"></div>
+<main>
+<header class="cabeca-app sec-app sec-dc"><div class="wrap">
+  <div class="diz"><p class="trilha"><a href="/recursos/">Recursos</a></p><h1>Entra na call sem tirar a mão do mouse</h1><p class="chama-p">O Jarvis fala direto com o Discord que já está aberto no seu PC, pelo canal oficial dele. Não abre janela, não aperta tecla e funciona no meio do jogo.</p><p class="acoes"><a class="btn quieto" href="/ajuda/#discord-tutorial">Conectar o meu Discord</a></p></div>
+  <div class="hudpalco" id="palco-discord"><div class="ali" aria-live="polite"></div><div class="fale"></div></div>
+</div></header><section class="bloco sec-app sec-dc cola"><div class="wrap">
+<ul class="telas">
+    <li><div class="vitrine"><div data-hud="call" data-d='{"frase":"Entrando na","onda":1}'></div></div><h3>Entrando</h3><p><b>“Entra na call casa”</b>. Ele procura em todos os seus servidores e entende nome com emoji ou letra enfeitada.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{}'></div></div><h3>Dentro da call</h3><p>Quem está nela, quem está mudo e em que servidor. <b>“Quem tá na call?”</b> ele também responde em voz alta.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"mudo":1}'></div></div><h3>Mudo</h3><p><b>“Me muta”</b> e <b>“me desmuta”</b> mexem no seu microfone do Discord, com a confirmação em vermelho.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"vol":40}'></div></div><h3>Volume de uma pessoa</h3><p><b>“Abaixa o Léo”</b> ou <b>“deixa a Ana em 50”</b>. Muda só pra você.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"linha":1}'></div></div><h3>Com jogo aberto</h3><p>A mesma informação numa linha, sem tampar a mira.</p></li>
+    <li><div class="vitrine"><div data-hud="call" data-d='{"frase":"Saí da"}'></div></div><h3>Saiu</h3><p><b>“Sai da call”</b>. Pra trocar, é só pedir a outra: <b>“vai pra call vip”</b>.</p></li>
+  </ul>
+  <div class="pedidos">
+    <div><h3>Na call</h3><span class="fala">entra na call casa</span><span class="fala">troca pra call vip</span><span class="fala">sai da call</span><span class="fala">me muta</span><span class="fala">fica surdo</span><span class="fala">quem tá na call?</span></div>
+    <div><h3>Com as pessoas</h3><span class="fala">abaixa o Léo</span><span class="fala">deixa a Ana em 50</span><span class="fala">muta o Léo</span><span class="fala">desmuta o Léo</span></div>
+    <div><h3>Mensagem</h3><span class="fala">manda no Discord pro Léo que tô chegando</span><span class="fala">manda mensagem pra Ana dizendo que já vou</span><p style="margin:10px 0 0;color:var(--sub)">Essa usa a janela do Discord: ele escreve, lê pra você e só manda depois do seu “sim”.</p></div>
+    <div><h3>Pra conectar</h3><p style="margin:0;color:var(--sub)">Uma vez só, de graça, uns 3 minutos: <a href="/ajuda/#discord-tutorial">passo a passo com prints</a>.</p></div>
+  </div>
+</div></section><nav class="wrap outros-apps" aria-label="Outros recursos"><h2>Ele também faz</h2><div><a href="/recursos/clipes/" style="--ac:#22d3ee">Clipes</a><a href="/recursos/spotify/" style="--ac:#1ed760">Spotify</a><a href="/recursos/whatsapp/" style="--ac:#25d366">WhatsApp</a><a href="/recursos/valorant/" style="--ac:#ff5c69">Valorant</a><a href="/comandos/">Todos os comandos</a></div></nav>
+</main>
+<footer class="rodape"><div class="wrap"><div class="rod-topo"><div class="rod-marca"><p class="frase">O SEU PC OBEDECE</p><a class="btn" href="/baixar/">Baixar para Windows</a></div><nav aria-label="Rodapé"><div><h2>Recursos</h2><a href="/recursos/clipes/">Clipes</a><a href="/recursos/spotify/">Spotify</a><a href="/recursos/discord/">Discord</a><a href="/recursos/whatsapp/">WhatsApp</a><a href="/recursos/valorant/">Valorant</a></div><div><h2>Produto</h2><a href="/recursos/">Tudo que ele faz</a><a href="/comandos/">Comandos</a><a href="/como-funciona/">Como funciona</a><a href="/desempenho/">Desempenho</a><a href="/novidades/">Novidades</a></div><div><h2>Suporte</h2><a href="/ajuda/">Ajuda</a><a href="/ajuda/#contar">Contar um problema</a><a href="/conta/">Minha conta</a></div><div><h2>Projeto</h2><a href="https://github.com/ferpgshy/Jarvis">Código no GitHub</a><a href="/privacidade/">Privacidade</a><a href="https://github.com/ferpgshy">Feito por ferpgshy</a></div></nav></div><p class="legal">Projeto independente, sem ligação com Microsoft, Spotify, Discord, WhatsApp, Riot Games, LG, Marvel ou os outros programas citados aqui. As marcas são dos seus donos.</p></div></footer>
+<script src="/contar.js"></script><script src="/ilha.js"></script><script src="/hud.js"></script><script src="/falas.js"></script><script src="/site.js"></script><script src="/secoes.js"></script>
+</body>
+</html>
