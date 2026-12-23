@@ -952,10 +952,32 @@ static class N
         }
         prog(fim);
     }
-    static string Manifesto(string modelo)
+    static readonly string OLLAMA_TESTE = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_OLLAMA");  // só pros testes
+    static string PastaOllama { get { return OLLAMA_TESTE ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models"); } }
+    static string Manifesto(string modelo, bool novo = false)
     {
         var p = (modelo + ":latest").Split(':'); var dono = p[0].Contains("/") ? p[0].Replace('/', Path.DirectorySeparatorChar) : Path.Combine("library", p[0]);  // modelo de terceiros: "dono/nome"
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", dono, p[1]);
+        return novo ? Path.Combine(PastaOllama, "manifests-v2", "ollama.com", dono, p[1]) : Path.Combine(PastaOllama, "manifests", "registry.ollama.ai", dono, p[1]);
+    }
+    /// O Ollama novo anota cada modelo em duas pastas. Sobrando uma das anotações, ele segura os arquivos grandes no disco pra sempre: saem as duas.
+    static bool ApagaModelo(string modelo)
+    {
+        bool tinha = false; foreach (var novo in new[] { false, true }) { var a = Manifesto(modelo, novo); if (File.Exists(a)) { File.Delete(a); tinha = true; } }
+        return tinha;
+    }
+    /// As partes (arquivos em blobs) de que uma anotação do Ollama precisa. A anotação nova pode apontar pra outra anotação, guardada como parte.
+    static void Partes(string anotacao, HashSet<string> r)
+    {
+        foreach (Match m in Regex.Matches(File.ReadAllText(anotacao), "sha256:([0-9a-f]{64})"))
+        {
+            if (!r.Add(m.Groups[1].Value)) continue; var f = new FileInfo(Path.Combine(PastaOllama, "blobs", "sha256-" + m.Groups[1].Value));
+            if (f.Exists && f.Length < 20000) Partes(f.FullName, r);
+        }
+    }
+    static HashSet<string> PartesEmUso()
+    {
+        var r = new HashSet<string>(); foreach (var p in new[] { "manifests", "manifests-v2" }) { var d = Path.Combine(PastaOllama, p); if (Directory.Exists(d)) foreach (var a in Directory.GetFiles(d, "*", SearchOption.AllDirectories)) Partes(a, r); }
+        return r;
     }
     static List<string> BaixadosPeloJarvis()
     {
@@ -977,7 +999,8 @@ static class N
             }
             catch (Exception e) { Log("limpar voz da placa: " + e.Message); }
         var atual = ModeloAtual();
-        if (ModeloInstalado(atual))  // nunca apaga o velho antes do novo estar pronto
+        // nunca apaga o velho antes do novo estar pronto. Com a instalação de mentira dos testes, não encosta nos modelos de verdade do PC
+        if (ModeloInstalado(atual) && (OLLAMA_TESTE != null || Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_RAIZ") == null))
         {
             var baixados = BaixadosPeloJarvis();
             var doJarvis = new HashSet<string>(baixados) { MODELO_IA, MODELO_IA_GRANDE, MODELO_IA_LIVRE };
@@ -985,11 +1008,11 @@ static class N
             foreach (var m in doJarvis)
             {
                 if (m == atual) continue;
-                var man = Manifesto(m); if (!File.Exists(man)) { baixados.Remove(m); continue; }
                 try
                 {
-                    foreach (Match t in Regex.Matches(File.ReadAllText(man), "\"size\"\\s*:\\s*(\\d+)")) gb += double.Parse(t.Groups[1].Value) / 1e9;
-                    File.Delete(man); baixados.Remove(m); Log("limpei o modelo " + m + " (não é o escolhido)");
+                    var antes = PartesEmUso(); baixados.Remove(m); if (!ApagaModelo(m)) continue;
+                    antes.ExceptWith(PartesEmUso()); foreach (var x in antes) { var f = new FileInfo(Path.Combine(PastaOllama, "blobs", "sha256-" + x)); if (f.Exists) gb += f.Length / 1e9; }  // só o que nenhum outro modelo usa
+                    Log("limpei o modelo " + m + " (não é o escolhido)");
                 }
                 catch (Exception e) { Log("limpar " + m + ": " + e.Message); }
             }
@@ -1081,7 +1104,7 @@ static class N
         }
         if (ModeloAtual() == MODELO_IA_LIVRE && ModeloInstalado(MODELO_IA_LIVRE) && !EhATestada(File.ReadAllText(Manifesto(MODELO_IA_LIVRE))))
         {
-            File.Delete(Manifesto(MODELO_IA_LIVRE)); var volta = ModeloInstalado(MODELO_IA_GRANDE) ? MODELO_IA_GRANDE : MODELO_IA; SalvarConfig("modelo_local", volta); Log("a IA sem trava do site não é a que foi testada: apaguei e voltei pra " + volta);
+            ApagaModelo(MODELO_IA_LIVRE); var volta = ModeloInstalado(MODELO_IA_GRANDE) ? MODELO_IA_GRANDE : MODELO_IA; SalvarConfig("modelo_local", volta); Log("a IA sem trava do site não é a que foi testada: apaguei e voltei pra " + volta);
             throw new Exception("A IA sem trava mudou no site desde o nosso teste, então não usei. Voltei pra " + NomeModelo(volta) + ".");
         }
         if (!ModeloInstalado(ModeloAtual())) throw new Exception("Não consegui baixar o modelo de IA.");

@@ -1,5 +1,8 @@
 # Novidades do Jarvis
 
+## 2.5.5
+- Launcher: trocar de IA agora libera o disco de verdade. Com o Ollama novo, a IA antiga saía da lista do Jarvis, mas os arquivos dela continuavam ocupando vários GB. Quem ficou com sobra tem o espaço de volta sozinho, na próxima vez que o Jarvis usar a IA.
+
 ## 2.5.4
 - Chat: a pesquisa agora vai primeiro pela sua chave. Sem chave, ou com a cota dela no fim, vai direto pelo seu navegador, com a extensão do Jarvis. Os buscadores sem conta viraram reserva.
 - Chat: o navegador pesquisa numa janela só dele, minimizada. Se estiver fechado, o Jarvis abre, pesquisa e fecha sozinho, sem tocar nas suas janelas nem nas suas guias. Quando troca de buscador, ele avisa na resposta.

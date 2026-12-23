@@ -72,4 +72,19 @@ class Guardado(unittest.TestCase):
         s.a.cfg(tema_ilha="claro"); s.a.faz("liga", "aparencia"); s.b.cfg(tema_ilha="auto"); antes = s.b.cfg(); s.assertEqual(s.b.faz("traz", "aparencia", url="http://127.0.0.1:9")["r"], 0); s.assertEqual(s.b.cfg(), antes); s.b.faz("esquece"); s.assertEqual(s.b.faz("traz", "aparencia")["r"], 401); s.assertEqual(s.b.cfg(), antes)
     def test_arquivo_de_notas_estragado_nao_apaga_a_conta(s):
         s.a.notas([("Comprar ração", "2026-12-22T10:00")]); s.a.faz("liga", "notas"); f = s.a.raiz / "dados" / "notas.json"; f.write_text("{quebrado", "utf-8"); s.assertTrue(s.a.faz("ve")["s"]["notas"]["Ocupado"]); s.assertEqual(s.la()["notas"]["itens"], 1); s.assertEqual(f.read_text("utf-8"), "{quebrado")
+    def test_limpeza_solta_os_arquivos_da_ia_antiga(s):
+        """O Ollama novo anota o modelo em duas pastas, e a segunda aponta pra outra anotação guardada em blobs."""
+        import hashlib; o = s.tmp / "ollama"; shutil.rmtree(o, ignore_errors=True); (o / "blobs").mkdir(parents=True)
+        def parte(t): t = t if isinstance(t, bytes) else t.encode(); n = hashlib.sha256(t).hexdigest(); (o / "blobs" / ("sha256-" + n)).write_bytes(t); return "sha256:" + n
+        def modelo(onde, peso, velha=True):
+            m = json.dumps({"config": {"digest": parte("cfg " + onde), "size": 9}, "layers": [{"digest": parte(peso), "size": len(peso)}, {"digest": parte("licença igual nos dois"), "size": 5}]}); lista = json.dumps({"manifests": [{"digest": parte(m)}, {"digest": "sha256:" + "e" * 64}]})
+            for p, t in (("manifests/registry.ollama.ai/", m), ("manifests-v2/ollama.com/", lista)):
+                if velha or "v2" in p: (o / p / onde).parent.mkdir(parents=True, exist_ok=True); (o / p / onde).write_text(t, "utf-8")
+        limpa = lambda **e: subprocess.run([str(s.exe), "limpa"], capture_output=True, text=True, encoding="utf-8", timeout=40, env={**os.environ, "JARVIS_LAUNCHER_RAIZ": str(s.a.raiz), "JARVIS_TELEMETRIA_URL": "http://127.0.0.1:9/", **e}); aqui = {"JARVIS_LAUNCHER_OLLAMA": str(o)}
+        tem = lambda: sorted(a.relative_to(o).as_posix() for a in o.glob("manifests*/**/*") if a.is_file())
+        modelo("library/qwen3.5/4b", b"4" * 30000); modelo("library/qwen3.5/9b", b"9" * 50000, velha=False); modelo("huihui_ai/qwen3.5-abliterated/9b", b"l" * 70000); modelo("library/da-pessoa/latest", b"p" * 40000); tudo = tem()
+        s.a.cfg(modelo_local="nao-instalado:1b"); limpa(**aqui); s.assertEqual(tem(), tudo)  # o escolhido ainda não chegou: não tira nada
+        s.a.cfg(modelo_local="qwen3.5:4b", modelos_baixados=["huihui_ai/qwen3.5-abliterated:9b"]); r = limpa(**aqui); s.assertEqual(r.returncode, 0, r.stderr)
+        s.assertEqual(tem(), ["manifests-v2/ollama.com/library/da-pessoa/latest", "manifests-v2/ollama.com/library/qwen3.5/4b", "manifests/registry.ollama.ai/library/da-pessoa/latest", "manifests/registry.ollama.ai/library/qwen3.5/4b"])
+        s.assertTrue(120000 < float(r.stdout) < 122000, r.stdout); s.assertEqual(s.a.cfg()["modelos_baixados"], []); s.assertEqual(float(limpa(**aqui).stdout), 0)
 if __name__ == "__main__": unittest.main()

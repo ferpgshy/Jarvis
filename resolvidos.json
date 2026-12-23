@@ -1,4 +1,5 @@
 [
+ {"versao": "2.5.5", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Trocar de IA deixava a antiga ocupando o disco", "agora": "Os arquivos dela saem de verdade, e o espaço volta sozinho."},
  {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Sem chave, a pesquisa do chat parava nos buscadores grátis", "agora": "Vai direto pelo seu navegador, numa janela minimizada que abre e fecha sozinha."},
  {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "As telas do launcher não acompanhavam o tamanho da janela", "agora": "Usam a largura toda, se ajustam quando ela diminui e têm tamanho mínimo."},
  {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A página do projeto no chat desperdiçava espaço", "agora": "Escrever e ver as conversas ocupa o lado grande, com o resto num painel."},
