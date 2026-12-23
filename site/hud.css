@@ -55,7 +55,8 @@
 .barra .entrar{padding:8px 12px;font-size:14.5px;font-weight:600;color:#f5f5f7;text-decoration:none;white-space:nowrap;border-radius:12px;transition:background .2s}.barra .entrar:hover{background:#26262c}
 .barra .fio{position:absolute;left:22px;right:22px;bottom:0;height:2px;border-radius:2px;background:var(--ac);transform:scaleX(var(--pr,0));transform-origin:left;transition:background .5s}
 .barra a:focus-visible,.barra button:focus-visible{outline:2px solid var(--ac);outline-offset:-2px;border-radius:12px}
-@media(min-width:900px){.barra.aberta .aqui{width:0;padding:0;visibility:hidden}}
+/* o nome da página sai no mesmo passo em que os links entram: a barra só cresce ao abrir e só encolhe ao fechar */
+@media(min-width:900px){.barra .aqui{max-width:var(--aw,340px);transition:max-width .5s cubic-bezier(.2,.85,.25,1),padding .5s cubic-bezier(.2,.85,.25,1),opacity .25s,visibility .5s}.barra .aqui>*{flex:none}.barra.aberta .aqui{max-width:0;padding-left:0;padding-right:0;opacity:0;visibility:hidden}}
 @media(max-width:899px){.barra{display:grid;grid-template-columns:auto minmax(0,auto) auto auto;height:auto;min-height:54px;gap:0 4px;padding:6px 8px 6px 18px}.barra .baixar{margin-left:8px}.barra .aqui span{overflow:hidden;text-overflow:ellipsis}.barra .aqui svg{flex:none}.barra .links{order:5;grid-column:1/-1;width:0;max-width:none;max-height:0;display:grid;grid-template-columns:1fr 1fr;visibility:hidden;transition:max-height .4s cubic-bezier(.2,.85,.25,1),opacity .25s}
  .barra.aberta{width:min(430px,calc(100vw - 40px));justify-content:space-between}.barra.aberta .links{width:auto;max-width:none;max-height:70vh;visibility:visible;padding:6px 0 12px}.barra .links a{padding:11px 13px;font-size:16px}.barra.aberta .aqui svg{transform:rotate(180deg)}}
 /* no celular o nome da página precisa do espaço: a marca vira só a bolinha (na inicial fica inteira) */
