@@ -13,6 +13,10 @@ def _zip(**f):
     return b.getvalue()
 
 
+def setUpModule():
+    global _SEM_WEB; import web; web._LIDO.clear(); _SEM_WEB = mock.patch.object(web, "_manda", side_effect=OSError("teste não usa a internet")); _SEM_WEB.start()
+def tearDownModule(): _SEM_WEB.stop()
+
 class Guardar(unittest.TestCase):
     def setUp(self): self.p = pathlib.Path(tempfile.mkdtemp()); self.b = conversas.Banco(self.p / "chat.db")
     def tearDown(self): self.b.fecha(); shutil.rmtree(self.p, ignore_errors=True)
@@ -215,7 +219,17 @@ class Responder(unittest.TestCase):
         self.assertEqual((r["texto"], len(pedidos), len(r["extra"]["cartoes"])), (chat.SEM_FONTE, 2, 1))
     def test_nao_achei_vira_recusa(self):
         for f in ("NAO ACHEI", "As fontes não informam isso.", "NÃO ACHEI."): self.q.fala = f; self.assertIn("não vou chutar", self.diz("quem ganhou o torneio da rua?")["texto"])
-    def test_preco_de_agora_nao_chuta(self): r = self.diz("quanto custa uma rtx 5070?"); self.assertIn("Em vez de chutar", r["texto"]); self.assertEqual(self.q.pedidos, [])
+    def test_preco_de_agora_pesquisa_e_avisa(self):
+        """Preço, placar e notícia agora são pesquisados. Sem página que sustente, não sai número; com página, vai o aviso de que muda."""
+        self.fontes = []; self.q.fala = "Custa R$ 4.200."; r = self.diz("quanto custa uma rtx 5070?"); self.assertTrue(self.buscas); self.assertNotIn("4.200", r["texto"])
+        self.fontes = [{"titulo": "RTX 5070 em oferta", "site": "loja.exemplo", "url": "https://loja.exemplo/rtx-5070", "lingua": "pt", "web": True, "texto": "A placa RTX 5070 custa R$ 4.299 à vista na loja."}]
+        self.q.fala = "A RTX 5070 custa R$ 4.299 à vista [1]."; r = self.diz("quanto custa uma rtx 5070?"); self.assertIn("4.299", r["texto"]); self.assertIn("muda toda hora", repr(r["extra"])); self.assertEqual(r["extra"]["fontes"][0]["url"], "https://loja.exemplo/rtx-5070")
+    def test_repetiu_sem_parar(self):
+        a = "Um homem entra no bar com um papagaio no ombro e o garçom pergunta onde foi que ele arrumou aquilo, e o papagaio responde.\n"; self.q.fala = "Lá vai.\n" + a * 6; r = self.diz("me conta uma piada"); self.assertEqual(r["texto"], ("Lá vai.\n" + a).rstrip())
+    def test_buscadores_no_limite_ele_conta(self):
+        import web; self.fontes = []
+        with mock.patch.object(web, "no_limite", return_value=True): self.assertIn("limite de uso", self.diz("quem dubla o fulano no brasil?")["extra"]["nota"])
+        self.assertNotIn("limite de uso", repr(self.diz("quem dubla o beltrano no brasil?")["extra"]))
     def test_memoria_e_arquivo_nunca_vao_pra_internet(self):
         self.b.nova_memoria("Você tem alergia a camarão"); c = self.b.nova_conversa(); a = self.b.novo_arquivo("contrato.txt", "TXT", "", "clausula sigilosa xyz", conversa=c); self.q.fala = "A capital da Austrália é Camberra [1]."; self.diz("qual a capital da austrália?", c)
         self.assertTrue(self.buscas); self.assertNotRegex(repr(self.buscas), "camar|alergia|sigilosa|contrato")

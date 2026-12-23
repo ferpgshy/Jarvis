@@ -144,35 +144,54 @@ def _edge():
         if os.path.exists(p): return p
     return shutil.which("msedge")
 
-def janela(mostra=False):
-    """A janela do chat, se já está aberta (0 se não). mostra: traz pra frente."""
+def _janelas():
+    """(a janela do Jarvis, se o chat já está carregado nela, a janela do Edge no PC sem WebView2). 0 no que não está aberto."""
     import ctypes
     from ctypes import wintypes as W
-    u = ctypes.WinDLL("user32"); achou = []; P = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+    u = ctypes.WinDLL("user32"); nossa, edge = [], []; P = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM); u.GetPropW.restype = ctypes.c_void_p; u.GetPropW.argtypes = [W.HWND, W.LPCWSTR]
     u.GetWindowTextW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]; u.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
     def ve(h, _):
+        if not u.IsWindowVisible(h): return True
+        p = u.GetPropW(h, "JarvisJanela")  # a própria janela se marca: 1 aberta, 2 com o chat carregado
+        if p: nossa.append((h, p == 2)); return True
         t, c = ctypes.create_unicode_buffer(80), ctypes.create_unicode_buffer(40); u.GetWindowTextW(h, t, 80); u.GetClassNameW(h, c, 40)
-        if u.IsWindowVisible(h) and t.value.startswith("Chat do Jarvis") and c.value.startswith(("WindowsForms10.Window", "Chrome_WidgetWin")): achou.append(h)
+        if t.value.startswith("Chat do Jarvis") and c.value.startswith("Chrome_WidgetWin"): edge.append(h)
         return True
-    u.EnumWindows(P(ve), 0)
-    if achou and mostra: u.ShowWindow(W.HWND(achou[0]), 9) if u.IsIconic(W.HWND(achou[0])) else None; u.SetForegroundWindow(W.HWND(achou[0]))
-    return achou[0] if achou else 0
+    u.EnumWindows(P(ve), 0); h, tem = nossa[0] if nossa else (0, False); return h, tem, edge[0] if edge else 0
+
+def janela():
+    """A janela onde o chat está carregado (0 se em nenhuma)."""
+    h, tem, edge = _janelas(); return h if tem else edge
+
+def _entrega(h, url):
+    """Manda o convite pra janela do Jarvis (vazio: o chat já está nela, é só mostrar). -> 1 abriu, 3 o PC não tem WebView2, 0 não deu."""
+    import ctypes
+    from ctypes import wintypes as W
+    class Pacote(ctypes.Structure): _fields_ = [("tipo", ctypes.c_size_t), ("bytes", W.DWORD), ("dados", ctypes.c_wchar_p)]
+    u = ctypes.WinDLL("user32"); r = ctypes.c_size_t(0); p = Pacote(0x4A31, len(url) * 2, url); u.AllowSetForegroundWindow(-1)  # quem vem pra frente é ela
+    u.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, ctypes.c_void_p, W.UINT, W.UINT, ctypes.c_void_p]
+    return r.value if u.SendMessageTimeoutW(h, 0x4A, 0, ctypes.byref(p), 2, 4000, ctypes.byref(r)) else 0
 
 def abrir(ir=""):
-    """Abre a janela do chat (ou traz a que já está aberta), indo direto pra uma conversa se pedirem."""
-    ligar(); chat.disco()
-    if janela(True): _E["abrir"] = ir or None; return "Abrindo o chat."
+    """Abre o chat dentro da janela do Jarvis, indo direto pra uma conversa se pedirem. Só existe uma janela: aberta, troca de página; fechada, abre."""
+    ligar(); chat.disco(); h, tem, edge = _janelas()
+    if edge: import ctypes; _E["abrir"] = ir or None; u = ctypes.WinDLL("user32"); u.ShowWindow(edge, 9) if u.IsIconic(edge) else None; u.SetForegroundWindow(edge); return "Abrindo o chat."
+    if h:
+        r = _entrega(h, "" if tem else endereco(ir))
+        if r == 0 and tem: r, tem = _entrega(h, endereco(ir)), False  # dizia que estava carregado e não estava
+        if r == 1: _E["abrir"] = (ir or None) if tem else None; return "Abrindo o chat."
+        if r == 3: return _pelo_edge(ir)
     lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or chat._PASTA[0].parent.parent / "Jarvis-Launcher.exe")
     if not lanc.exists(): return _pelo_edge(ir)
-    try: p = subprocess.Popen([str(lanc), "/chat"], cwd=str(lanc.parent), env={**os.environ, "JARVIS_CHAT": endereco(ir), "JARVIS_CHAT_PASTA": str(chat._PASTA[0])}, creationflags=0x00000008 | 0x00000200, close_fds=True)  # o convite vai pela variável de ambiente: não aparece na lista de tarefas
+    try: p = subprocess.Popen([str(lanc), "/chat"], cwd=str(lanc.parent), env={**os.environ, "JARVIS_CHAT": endereco(ir)}, creationflags=0x00000008 | 0x00000200, close_fds=True)  # o convite vai pela variável de ambiente: não aparece na lista de tarefas
     except OSError as e: print("[chat] janela:", repr(e)); return _pelo_edge(ir)
     threading.Thread(target=_vigia, args=(p, ir), daemon=True).start(); return "Abrindo o chat."
 
 def _vigia(p, ir):
-    """A janela própria não conseguiu abrir (PC sem WebView2): abre a do Edge. Conseguiu: some o perfil da janela antiga, que chegava a centenas de MB."""
+    """O launcher não conseguiu (PC sem WebView2): abre pelo Edge. Conseguiu: some o perfil da janela antiga, que chegava a centenas de MB."""
     try: r = p.wait(20)
     except subprocess.TimeoutExpired: r = None
-    if r in (2, 3): print("[chat] sem a janela própria neste PC: abri pelo Edge"); _pelo_edge(ir)
+    if r in (2, 3): print("[chat] sem o WebView2 neste PC: abri pelo Edge"); _pelo_edge(ir)
     elif r is None: shutil.rmtree(chat._PASTA[0] / "janela", ignore_errors=True)
 
 def _pelo_edge(ir=""):

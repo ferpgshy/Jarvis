@@ -33,7 +33,7 @@ class Amostra
 /// (os mesmos do Gerenciador de Tarefas); potência da placa pela NVIDIA (NVML). Só lê: não muda nada em processo nenhum.
 class Medidor
 {
-    static readonly string[] NOMES = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)", "Janela do chat" };
+    static readonly string[] NOMES = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)", "Chat" };
     readonly Dictionary<int, TimeSpan> cpuAntes = new Dictionary<int, TimeSpan>();
     readonly Dictionary<int, ulong[]> ioAntes = new Dictionary<int, ulong[]>();
     Dictionary<string, CounterSample> gpuAntes = new Dictionary<string, CounterSample>();
@@ -74,17 +74,17 @@ class Medidor
         return cmd.IndexOf("voz_placa", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0;
     }
 
-    /// pid -> parte (0 núcleo, 1 voz na placa, 2 IA, 3 janela do chat). Quem nasce da IA ou da janela do chat segue o pai. Programa que o
+    /// pid -> parte (0 núcleo, 1 voz na placa, 2 IA, 3 chat). Quem nasce da IA ou do chat segue o pai. Programa que o
     /// Jarvis só abriu (Spotify, navegador, jogo) fica de fora: a memória é dele. Mesma regra do vigia.py.
     public static Dictionary<int, int> Processos(out int raiz)
     {
         var r = new Dictionary<int, int>(); raiz = 0;
-        var filhos = new Dictionary<int, List<int>>(); var info = new Dictionary<int, string[]>();
+        var filhos = new Dictionary<int, List<int>>(); var pais = new Dictionary<int, int>(); var info = new Dictionary<int, string[]>();
         using (var q = new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine FROM Win32_Process"))
             foreach (ManagementObject o in q.Get())
             {
                 int pid = Convert.ToInt32(o["ProcessId"]), pai = Convert.ToInt32(o["ParentProcessId"]);
-                info[pid] = new[] { Convert.ToString(o["Name"] ?? ""), Convert.ToString(o["ExecutablePath"] ?? ""), Convert.ToString(o["CommandLine"] ?? "") };
+                pais[pid] = pai; info[pid] = new[] { Convert.ToString(o["Name"] ?? ""), Convert.ToString(o["ExecutablePath"] ?? ""), Convert.ToString(o["CommandLine"] ?? "") };
                 List<int> l; if (!filhos.TryGetValue(pai, out l)) filhos[pai] = l = new List<int>(); l.Add(pid);
             }
         var fila = new Queue<int>();
@@ -93,6 +93,7 @@ class Medidor
             string nome = kv.Value[0].ToLowerInvariant(), exe = kv.Value[1], cmd = kv.Value[2];
             bool py = nome == "python.exe" || nome == "pythonw.exe";
             bool doJarvis = py && (exe.StartsWith(N.Runtime, StringComparison.OrdinalIgnoreCase) || cmd.IndexOf(N.App, StringComparison.OrdinalIgnoreCase) >= 0);
+            string[] pai; if (nome == "msedgewebview2.exe" && info.TryGetValue(pais[kv.Key], out pai) && pai[0].Equals("Jarvis-Launcher.exe", StringComparison.OrdinalIgnoreCase)) { r[kv.Key] = 3; fila.Enqueue(kv.Key); continue; }  // o chat é uma página desta janela
             bool ia = nome == "ollama.exe" || nome == "llama-server.exe";
             if (!doJarvis && !ia) continue;
             r[kv.Key] = QualParte(nome, cmd); fila.Enqueue(kv.Key);
@@ -348,7 +349,7 @@ partial class Janela
         int c0 = W - S(4 * 118) - S(14);
         Rotulo(cp, "Por parte", 10, true, Cor.Texto, S(14), S(12), S(200), S(20));
         for (int j = 0; j < 4; j++) { var l = Rotulo(cp, col[j], 8.5f, false, Cor.Sub, c0 + j * S(118), S(14), S(112), S(18)); l.TextAlign = ContentAlignment.MiddleRight; }
-        string[] partes = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)", "Janela do chat" };
+        string[] partes = { "Jarvis (ouvido, regras, voz leve)", "Voz na placa", "IA local (Ollama)", "Chat" };
         for (int i = 0; i < 4; i++)
         {
             Rotulo(cp, partes[i], 9, false, Cor.Sub, S(14), S(44) + i * S(26), c0 - S(20), S(20));

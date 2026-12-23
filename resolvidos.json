@@ -1,4 +1,8 @@
 [
+ {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O chat era uma janela separada do launcher e não mostrava quando o Jarvis reiniciava", "agora": "É uma janela só, e o chat mostra na hora se o Jarvis dorme ou reinicia."},
+ {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "No chat, pergunta com print vinha sem pesquisa e com palpite", "agora": "Ele lê o nome na imagem, pesquisa e responde com a fonte."},
+ {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O chat só pesquisava em poucos sites", "agora": "Pesquisa na internet inteira, sem lista de sites."},
+ {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A página da conta no site era vazia e explicava pouco", "agora": "Mostra os PCs, o que está guardado e o passo a passo."},
  {"versao": "2.5.1", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A pessoa dizia \"nada\" e o Jarvis respondia mesmo assim", "agora": "\"Nada\", \"pra nada\", \"deixa\" e parecidos fazem ele ficar quieto na hora."},
  {"versao": "2.5.0", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Às vezes clicar pra abrir o Jarvis não fazia nada", "agora": "Se ele estiver se atualizando, espera terminar e abre."},
  {"versao": "2.4.9", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O Jarvis avisava que a memória dele só crescia", "agora": "Era a memória da janela do chat e de programas que ele abriu. Agora cada um conta a sua."},

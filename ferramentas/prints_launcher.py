@@ -24,9 +24,9 @@ def main():
     falta = [p for p in ("inicio", "conexoes", "discord", "clipes", "config", "spotify", "ar", "conta") if not (out / f"{p}.png").exists()]
     if falta: sys.exit("faltou print de: " + ", ".join(falta))
     for p, n in (("inicio", "launcher"), ("conexoes", "launcher-conexoes"), ("discord", "launcher-discord"), ("clipes", "launcher-clipes"), ("conta", "launcher-conta"), ("config", "launcher-config")): Image.open(out / f"{p}.png").convert("RGB").save(SITE / f"{n}.webp", quality=90, method=6)
-    marca(out / "discord.png", "discord/6", (216, 40, 1160, 640), [(1, (241, 481, 963, 526), (600, 585)), (2, (962, 478, 1134, 530), (1060, 585))])
-    marca(out / "spotify.png", "spotify/6", (216, 60, 1160, 560), [(1, (241, 253, 1135, 296), (690, 350)), (2, (241, 427, 1135, 493), (950, 382))])
-    marca(out / "ar.png", "lg/5", (216, 40, 1160, 560), [(1, (241, 281, 1135, 321), (690, 375)), (2, (241, 431, 1135, 493), (950, 375))])
+    marca(out / "discord.png", "discord/6", (92, 40, 1160, 640), [(1, (117, 482, 961, 525), (560, 585)), (2, (961, 478, 1134, 530), (1048, 585))])
+    marca(out / "spotify.png", "spotify/6", (92, 60, 1160, 560), [(1, (117, 253, 1134, 296), (620, 350)), (2, (117, 427, 1134, 493), (950, 382))])
+    marca(out / "ar.png", "lg/5", (92, 40, 1160, 560), [(1, (117, 281, 1134, 321), (620, 375)), (2, (117, 431, 1134, 493), (950, 375))])
     shutil.rmtree(T, ignore_errors=True); print(f"prints do launcher refeitos na {v}")
 
 if __name__ == "__main__": main()

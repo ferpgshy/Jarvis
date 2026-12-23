@@ -1,9 +1,9 @@
 """De onde o chat tira o que afirma, e a conferência de cada frase antes de aparecer. Regra de fábrica do chat: nunca inventar, sempre pesquisar,
-sempre mostrar a fonte. Só fontes abertas que deixam programa consultar, sem chave: Wikipédia (português e inglês), Wikidata (fatos em ficha:
-capital, população, datas), Stack Overflow e MDN (programação). Sai do PC só o assunto da pergunta, nunca a memória nem os arquivos da pessoa."""
+sempre mostrar a fonte. Sem lista de sites: a internet inteira (web.py), mais o que tem consulta direta e sem chave: Wikipédia, Wikidata (fatos em
+ficha: capital, população, datas), Stack Overflow e MDN (programação). Sai do PC só o assunto da pergunta, nunca a memória nem os arquivos da pessoa."""
 import concurrent.futures as F, datetime, difflib, html, re, threading, time, urllib.parse
 import requests
-import cerebro
+import cerebro, web
 
 UA = cerebro._UA_WIKI; ESPERA = 6
 sa = cerebro.sem_acento
@@ -158,41 +158,46 @@ CODIGO = re.compile(r"\b(?:python|javascript|java|c#|c\+\+|typescript|sql|html|c
 WEB = re.compile(r"\b(?:html|css|javascript|dom|fetch|flexbox|grid|navegador|svg|canvas)\b")
 _CACHE = {}  # o mesmo assunto em 10 min não busca de novo
 
-def pesquisa(pt, en="", assunto="", codigo=False, avisa=lambda t: None, pergunta=""):
+def pesquisa(pt, en="", assunto="", codigo=False, avisa=lambda t: None, pergunta="", na_web=()):
     """O _pesquisa, e se a Wikipédia pedir um tempo curto: mostra quanto falta, espera e tenta mais uma vez."""
-    saida, ok = _pesquisa(pt, en, assunto, codigo, avisa, pergunta); falta = _PAUSA.get("wiki", 0) - time.time()
-    if not 0 < falta <= 40: return saida, ok
+    saida, ok = _pesquisa(pt, en, assunto, codigo, avisa, pergunta, tuple(na_web)); falta = _PAUSA.get("wiki", 0) - time.time()
+    if not 0 < falta <= 40 or any(f.get("web") for f in saida): return saida, ok  # a internet aberta já respondeu: não faz a pessoa esperar a Wikipédia
     while _PAUSA["wiki"] > time.time(): avisa(f"A Wikipédia pediu pra esperar {int(_PAUSA['wiki'] - time.time()) + 1} s"); time.sleep(min(1, max(0.05, _PAUSA["wiki"] - time.time())))
-    return _pesquisa(pt, en, assunto, codigo, avisa, pergunta)
+    return _pesquisa(pt, en, assunto, codigo, avisa, pergunta, tuple(na_web))
 
-def pesquisa_mais(pergunta, en="", ja=(), n=4):
-    """A segunda tentativa, só quando a primeira não respondeu: as próprias palavras da pergunta, no texto inteiro da Wikipédia, e só páginas que ainda não foram lidas."""
+def pesquisa_mais(pergunta, en="", ja=(), n=4, abertas=()):
+    """A segunda tentativa, só quando a primeira não respondeu: abre por inteiro as páginas mais promissoras da internet (a busca só trouxe pedaços delas)
+    e procura as próprias palavras da pergunta no texto da Wikipédia, só em páginas que ainda não foram lidas."""
     def tenta(f, *a):
         try: return f(*a)
         except Exception as e: print("[fontes]", f.__name__.strip("_"), type(e).__name__); return None
     q = palavras_chave(pergunta); vistos = {(l, t) for l, t in ja}
     if not q: return []
-    with F.ThreadPoolExecutor(4) as ex:
+    with F.ThreadPoolExecutor(6) as ex:
+        t_le, t_web = ex.submit(tenta, web.le, [f["url"] for f in abertas[:4]]), ex.submit(tenta, web.busca, [pergunta if not _DELA.search(sa(pergunta)) else q])
         a, b = ex.submit(tenta, _acha_paginas, q, "pt", 10), ex.submit(tenta, _acha_paginas, en, "en", 4) if en else None
         quer = [("pt", t) for t in a.result() or [] if ("pt", t) not in vistos][:n] + [("en", t) for t in (b.result() or [] if b else []) if ("en", t) not in vistos][:2]
-        return sem_recorte([p for p in (x.result() for x in [ex.submit(tenta, _pagina, t, l) for l, t in quer]) if p], pergunta + " " + en)
+        wiki = sem_recorte([p for p in (x.result() for x in [ex.submit(tenta, _pagina, t, l) for l, t in quer]) if p], pergunta + " " + en)
+        inteiras = t_le.result() or {}; lidas = [{**f, "texto": inteiras[f["url"]]} for f in abertas if len(inteiras.get(f["url"], "")) > len(f["texto"])]; ja_url = {f["url"] for f in abertas}
+        return lidas + [f for f in (t_web.result() or [[]])[0] if f["url"] not in ja_url][:6] + wiki
 
 RECORTE = re.compile(r"\b(?:femin\w+|women\w*|sub-?\d+|under-?\d+|junior\w*|juvenil|paralimp\w*|paralymp\w*|futsal|desambiguacao|disambiguation)\b")
 def sem_recorte(pgs, pergunta):
     """Perguntou da Champions League, não da feminina nem da sub-20: a página do recorte só entra se a pessoa falou dele, ou se não tem outra."""
     q = set(RECORTE.findall(sa(pergunta))); boas = [p for p in pgs if set(RECORTE.findall(sa(p["titulo"]))) <= q]; return boas or pgs
 
-def _pesquisa(pt, en, assunto, codigo, avisa, pergunta):
+def _pesquisa(pt, en, assunto, codigo, avisa, pergunta, na_web=()):
     """Todas as fontes ao mesmo tempo. Devolve ([{titulo, site, url, texto, lingua}], deu_pra_consultar). Primeiro as páginas com o nome do que a pessoa perguntou,
     depois a relevância que cada site deu."""
-    chave = (pt, en, assunto, codigo, pergunta); c = _CACHE.get(chave)
+    chave = (pt, en, assunto, codigo, pergunta, na_web); c = _CACHE.get(chave)
     if c and time.time() - c[0] < 600: return c[1], True
     caiu, saida = [0, 0], []
     def tenta(f, *a):
         caiu[1] += 1
         try: return f(*a)
         except Exception as e: caiu[0] += 1; print("[fontes]", f.__name__.strip("_"), type(e).__name__); return None
-    with F.ThreadPoolExecutor(8) as ex:
+    with F.ThreadPoolExecutor(9) as ex:
+        t_web = ex.submit(tenta, web.busca, na_web or (pt, en))
         t_nome = ex.submit(tenta, _titulos_da, pergunta or pt)
         t_pt, t_en = ex.submit(tenta, _acha_paginas, pt, "pt", 4), ex.submit(tenta, _acha_paginas, en, "en", 1) if en else None
         t_as = ex.submit(tenta, _acha_paginas, assunto, "pt", 2) if assunto and sa(assunto) != sa(pt) else None
@@ -203,9 +208,13 @@ def _pesquisa(pt, en, assunto, codigo, avisa, pergunta):
         pgs = sem_recorte([p for p in (x.result() for x in pgs) if p], " ".join((pergunta, pt, en)))
         itens = list(dict.fromkeys(p["item"] for p in pgs if p.get("item")))[:2]; nomes = {p["item"]: p["titulo"] for p in reversed(pgs) if p.get("item")}
         fichas = [f for f in (x.result() for x in [ex.submit(tenta, ficha, i, nomes[i]) for i in itens]) if f]
-        saida = fichas + pgs + [y for x in t_cod for y in (x.result() or [])]
-    ok = caiu[0] < caiu[1]
-    if saida and _PAUSA.get("wiki", 0) < time.time(): _CACHE[chave] = (time.time(), saida); [_CACHE.pop(k) for k in list(_CACHE)[:-20]]
+        achadas, web_ok = t_web.result() or ([], False)
+        if achadas: avisa("Lendo " + ", ".join(list(dict.fromkeys(f["site"] for f in achadas))[:3]))
+        achadas = [{**f, "ordem": i} for i, f in enumerate(x for x in achadas if not (pgs and "wikipedia.org" in x["site"]))][:10]
+        saida = fichas + achadas + pgs + [y for x in t_cod for y in (x.result() or [])]
+    if not web_ok: caiu[0] += 1
+    ok = web_ok or caiu[0] < caiu[1]
+    if saida and web_ok and _PAUSA.get("wiki", 0) < time.time(): _CACHE[chave] = (time.time(), saida); [_CACHE.pop(k) for k in list(_CACHE)[:-20]]
     return saida, ok
 
 
@@ -259,6 +268,7 @@ def trechos(fontes, pergunta, extra="", letras=9000, tamanho=700, crua="", assun
         if o != -1: s += jeito(t)
         if o == 0: s += 1.2
         if o == -1: s += 2.0 * len(titulo & alvo) / max(len(titulo), 1)
+        if f.get("web"): return s + max(0.0, 2.4 - 0.35 * f.get("ordem", 9)) - (0.4 if f.get("lingua") == "en" else 0)  # o buscador já disse quais respondem melhor
         return s - 0.15 * i - (0.8 if f.get("lingua") == "en" else 0)
     saida, soma, por_fonte = [], 0, {}
     # o começo da página certa (e a ficha dela) entra sempre: é ali que mora a resposta curta ("...afundou em 15 de abril de 1912"), e frase solta do meio do texto ganhava a vaga
@@ -275,7 +285,7 @@ def trechos(fontes, pergunta, extra="", letras=9000, tamanho=700, crua="", assun
     ordem = list(dict.fromkeys(i for i, _, _ in saida)); juntos = []
     for n_, i in enumerate(ordem, 1):
         partes = [t for k, o, t in sorted(x for x in saida if x[0] == i)]
-        juntos.append({**{k: v for k, v in fontes[i].items() if k not in ("texto", "pedacos")}, "n": n_, "trecho": "\n[...]\n".join(partes)})
+        juntos.append({**{k: v for k, v in fontes[i].items() if k not in ("texto", "pedacos", "ordem")}, "n": n_, "trecho": "\n[...]\n".join(partes)})
     return juntos
 
 def para_ia(juntos): return "\n\n".join(f'<fonte n="{j["n"]}" titulo="{j["titulo"]}" site="{j["site"]}">\n{j["trecho"]}\n</fonte>' for j in juntos)

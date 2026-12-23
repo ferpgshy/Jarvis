@@ -68,17 +68,20 @@ function itensDe(alvo) {
 addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.target.closest?.('.menu')) return; const r = S.d && itensDe(e.target); if (!r) { fechaMenu(); return; } let { clientX: x, clientY: y } = e; if (!x && !y) { const q = e.target.getBoundingClientRect(); x = q.left + 12; y = q.bottom; } abreMenu(x, y, ...r); });
 function tresPontos(nome, itens) { return h('button.tres', { type: 'button', 'aria-label': 'Opções de ' + nome, title: 'Opções', 'aria-haspopup': 'menu', onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); abreMenu(r.left, r.bottom + 4, itens(), e.currentTarget.closest('.lin')); } }, ic('tres', 18)); }
 
-// ---------- a barra de cima (só na janela própria do Jarvis; no navegador ela não existe) ----------
+// ---------- ligado ao Jarvis (só dentro da janela dele; no navegador não existe) ----------
+// a janela conta quando ele dorme, acorda ou reinicia; a página mostra isso na hora e volta sozinha, na mesma conversa
 (() => {
-  const casa = window.chrome?.webview; if (!casa) return; const diz = (t) => casa.postMessage(t), b = (n, i, t) => h('button', { type: 'button', 'aria-label': n, title: n, onclick: () => diz(t) }, ic(i, 16));
-  const max = b('Maximizar', 'grande', 'maximiza'), bs = [b('Minimizar', 'menos', 'minimiza'), max, b('Fechar', 'fechar', 'fecha')], barra = h('header', { id: 'barra' }, h('i.puxa'), h('img', { src: '/icone.svg', width: '22', height: '22', alt: '' }), h('b', null, 'Jarvis'), h('span', null, 'só neste PC'), h('.bs', null, bs));
-  document.documentElement.classList.add('janela'); document.body.prepend(barra);
-  casa.addEventListener('message', (e) => { const g = e.data === 'grande'; document.documentElement.classList.toggle('grande', g); max.replaceChildren(ic(g ? 'normal' : 'grande', 16)); max.title = g ? 'Restaurar' : 'Maximizar'; max.setAttribute('aria-label', max.title); }); diz('oi');
-  // arrastar só começa quando o mouse anda: clique e clique duplo continuam sendo clique
-  let p = null; const naBarra = (e) => e.clientY < 44 && (e.target === dlg || (barra.contains(e.target) && !e.target.closest('button')));
-  addEventListener('pointerdown', (e) => { p = null; if (e.button || !naBarra(e)) return; if (e.clientY < 6 && !document.documentElement.classList.contains('grande')) { diz(e.clientX < 14 ? 'topo-esq' : e.clientX > innerWidth - 14 ? 'topo-dir' : 'topo'); return; } if (!qual(e)) p = [e.clientX, e.clientY]; });
-  addEventListener('pointermove', (e) => { if (p && Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 3) { p = null; if (e.buttons & 1) diz('arrasta'); } }); addEventListener('pointerup', () => { p = null; });
-  const qual = (e) => bs.find((x) => { const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY <= r.bottom; });
-  addEventListener('dblclick', (e) => { if (naBarra(e) && !qual(e)) diz('maximiza'); });
-  dlg.addEventListener('click', (e) => { if (e.target === dlg && e.clientY < 44) qual(e)?.click(); });  // com uma janelinha aberta, os botões de cima continuam valendo
+  const casa = window.chrome?.webview; if (!casa) return; let estado = 'acordado', falhas = 0; const tudo = document.querySelector('#tudo');
+  const acorda = h('button.forte', { type: 'button', onclick: () => { casa.postMessage('acorda'); pinta('acordando'); } }, 'Acordar o Jarvis'), titulo = h('b'), texto = h('p'), capa = h('.pausa', { hidden: true, role: 'status' }, h('div', null, h('img', { src: '/icone.svg', width: '64', height: '64', alt: '' }), titulo, texto, acorda));
+  document.documentElement.classList.add('janela'); document.body.append(capa);
+  function pinta(e) {
+    const dorme = e === 'dormindo'; titulo.textContent = dorme ? 'O Jarvis está dormindo' : 'O Jarvis está voltando'; texto.textContent = dorme ? 'Suas conversas estão guardadas. Acorda ele pra continuar de onde parou.' : 'Assim que ele abrir, você continua daqui mesmo.';
+    acorda.hidden = !dorme; capa.classList.toggle('volta', !dorme); capa.hidden = false; tudo.inert = true;
+  }
+  S.aoPulsar = (ok) => {
+    if (ok) { falhas = 0; if (!capa.hidden && estado === 'acordado') { capa.hidden = true; tudo.inert = false; document.querySelector('#msg')?.focus(); } return; }
+    if (estado === 'acordado' && ++falhas >= 2) { pinta('acordando'); if (falhas % 2 === 0) casa.postMessage('perdido'); }
+  };
+  casa.addEventListener('message', (e) => { if (e.data === estado) return; estado = e.data; falhas = 0; if (estado === 'acordado') pulso(); else pinta(estado); });
+  casa.postMessage('oi');
 })();

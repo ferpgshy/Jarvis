@@ -1,6 +1,6 @@
 """Monta as páginas do site: cada uma é um pedaço em ferramentas/site/, e a barra, o rodapé e o cabeçalho do HTML saem daqui, iguais em todas.
 Mudou um pedaço, o CHANGELOG.md, a versão ou o resolvidos.json? Rode: python ferramentas/paginas_site.py (o publicar.py já roda; tests/test_site_paginas.py confere).
-/entrar, /conta e /privacidade são da conta e ficam prontas em site/."""
+/entrar e /privacidade são da conta e ficam prontas em site/."""
 import datetime, html, json, pathlib, re
 RAIZ = pathlib.Path(__file__).resolve().parent.parent; SITE = RAIZ / "site"; PEDACOS = RAIZ / "ferramentas" / "site"
 URL = "https://ei-jarvis.vercel.app"; BAIXAR = "https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe"
@@ -20,11 +20,13 @@ PAGINAS = [
     ("baixar", "baixar", "Baixar", "", "", "secoes", "Baixar o Jarvis para Windows", "Um arquivo só, de graça, pro Windows 10 ou 11. Sem administrador e sem criar conta."),
     ("ajuda", "ajuda", "Ajuda", "Ajuda", "", "", "Ajuda do Jarvis", "Dúvidas de quem está instalando, passo a passo com print pra conectar Discord, Spotify e ar LG, e um canal direto pra contar um problema."),
     ("novidades", "novidades", "Novidades", "Novidades", "", "", "Novidades do Jarvis", "O que mudou em cada versão e o que foi resolvido porque alguém contou."),
+    ("conta", "conta", "Minha conta", "", "", "", "Minha conta · Jarvis", "A conta opcional do Jarvis: o que ela guarda, o que nunca vai pra ela e como ligar o seu PC com um código."),
     ("404", "404", "Página 404", "", "", "", "Página não encontrada · Jarvis", "Esse endereço não existe no site do Jarvis."),
 ]
 MENU = [("Recursos", "/recursos/"), ("Comandos", "/comandos/"), ("Desempenho", "/desempenho/"), ("Novidades", "/novidades/"), ("Ajuda", "/ajuda/")]
 # a última prova do chat (ferramentas/medir_chat.py): só muda depois de rodar de novo e ler as respostas uma por uma
-ACERTO = "A prova mais recente, em 22/12/2026, teve 40 perguntas que ele nunca tinha visto, com a IA leve no processador, e a resposta principal saiu certa nas 40. Na prova anterior foram 37 certas, 2 “não achei” e 1 errada. São poucas perguntas pra garantir 99%, e ele ainda pode errar um detalhe. Por isso a fonte fica sempre ali pra você abrir."
+FORA_DA_BUSCA = ("404", "conta")
+ACERTO = "A prova mais recente, em 22/12/2026, foi a primeira com a pesquisa aberta: 75 perguntas, com a IA leve na placa de vídeo, misturando coisa recente e pegadinha sem resposta. Foram 69 certas e 6 erradas. Uma das 6 era defeito do Jarvis, já corrigido. Ainda não são os 99% que a gente quer. Por isso a fonte fica sempre ali pra você abrir."
 APPS = [("Chat", "chat", "#7dd3fc"), ("Clipes", "clipes", "#22d3ee"), ("Spotify", "spotify", "#1ed760"), ("Discord", "discord", "#949cf7"), ("WhatsApp", "whatsapp", "#25d366"), ("Valorant", "valorant", "#ff5c69")]
 # endereços de quando o site era uma página só: o launcher, o README e links já mandados por aí usam
 ANTIGOS = {"chat": "/recursos/chat/", "clipes": "/recursos/clipes/", "musica": "/recursos/spotify/", "discord": "/recursos/discord/", "whatsapp": "/recursos/whatsapp/", "valorant": "/recursos/valorant/", "leve": "/desempenho/#leve", "desempenho": "/desempenho/",
@@ -64,7 +66,8 @@ def pagina(p, dados):
     for k, v in {**dados, "outros": outros(arq)}.items(): corpo = corpo.replace("{{" + k + "}}", v)
     if sobra := re.search(r"\{\{\w+\}\}", corpo): raise SystemExit(f"{arq}.html: não sei preencher {sobra.group()}")
     antigos = "" if cam else '<script src="/antigos.js"></script>\n'
-    indice = '<meta name="robots" content="noindex">' if arq == "404" else f'<link rel="canonical" href="{url}">'
+    indice = '<meta name="robots" content="noindex">' if arq in FORA_DA_BUSCA else f'<link rel="canonical" href="{url}">'
+    propria = '<meta name="referrer" content="no-referrer">\n<link rel="stylesheet" href="/minha-conta.css"><script src="/conta.js"></script>\n' if arq == "conta" else ""
     scripts = ["contar", "ilha"] + (["mundo"] if "mundo" in extra else []) + ["hud", "falas", "site"] + (["secoes"] if "secoes" in extra else [])
     return f"""<!doctype html>
 <!-- Montada por ferramentas/paginas_site.py a partir de ferramentas/site/{arq}.html: mude lá, não aqui. -->
@@ -81,7 +84,7 @@ def pagina(p, dados):
 <meta property="og:image" content="{URL}/banner.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="O seu PC obedece: letras em pé no mar, com uma galáxia no céu e a ilha do Jarvis ouvindo"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300&display=swap">
 {'<link rel="preload" as="image" href="/mar.webp" fetchpriority="high">' + chr(10) if not cam else ""}<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/hud.css"><link rel="stylesheet" href="/paginas.css">
-</head>
+{propria}</head>
 <body>
 {barra(nome, aceso, cor)}
 <div id="ilha-topo" aria-live="polite"></div>
@@ -95,11 +98,11 @@ def pagina(p, dados):
 """
 def tudo():
     le = lambda n: (RAIZ / n).read_text("utf-8"); versao = re.search(r'VERSAO\s*=\s*"([\d.]+)"', le("versao.py")).group(1)
-    dados = {"acerto": ACERTO, "baixar": BAIXAR, "versao": versao, "resolvidos": resolvidos(json.loads(le("resolvidos.json"))), "versoes": versoes(le("CHANGELOG.md"))}
+    dados = {"acerto": ACERTO, "baixar": BAIXAR, "versao": versao, "resolvidos": resolvidos(json.loads(le("resolvidos.json"))), "versoes": versoes(le("CHANGELOG.md")), "novidade": versoes(le("CHANGELOG.md"), 3)}
     r = {("404.html" if p[1] == "404" else f"{p[1]}/index.html".lstrip("/")): pagina(p, dados) for p in PAGINAS}
     # em arquivo e não dentro da página: o site só roda script que é arquivo dele (site/vercel.json)
     r["antigos.js"] = "/* Montado por ferramentas/paginas_site.py: leva os endereços de quando o site era uma página só. */\nwindow.mudou=()=>{const l=" + json.dumps(ANTIGOS, separators=(",", ":")) + ",h=location.hash.slice(1),u=Object.hasOwn(l,h)&&l[h];if(u)location.replace(u);return!!u};mudou();\n"
-    r["sitemap.xml"] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{URL}/{p[1] + '/' if p[1] else ''}</loc></url>\n" for p in PAGINAS if p[1] != "404") + "</urlset>\n"
+    r["sitemap.xml"] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{URL}/{p[1] + '/' if p[1] else ''}</loc></url>\n" for p in PAGINAS if p[1] not in FORA_DA_BUSCA) + "</urlset>\n"
     return r
 def main():
     for n, t in tudo().items():

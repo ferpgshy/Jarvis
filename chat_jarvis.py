@@ -60,7 +60,7 @@ def executa(acao, args, confirmado=False):
     """Roda uma ação que a REGRA entendeu (nunca a IA). O que é perigoso volta como pergunta; só roda se a pessoa clicar em Confirmar."""
     import acoes, notas, relogio, telemetria
     if acao == "_desfaz": return {"ok": _desfaz(args)}
-    if acao == "chat": return {"texto": "Você já tá nele." if args.get("cmd") in ("abrir", "rapido") else "Tá no botão Memória, aí do lado." if args.get("cmd") == "memoria" else "É só fechar a janela."}
+    if acao == "chat": return {"texto": "Você já tá nele." if args.get("cmd") in ("abrir", "rapido") else "Tá no botão Memória, aí do lado." if args.get("cmd") == "memoria" else "É só trocar de página no menu da esquerda, ou fechar a janela."}
     if acao == "responder": return {"texto": args.get("texto", "")}
     if acao == "hora": a = datetime.datetime.now(); return {"texto": f"{'É' if a.hour == 1 else 'São'} {a.hour}h{a.minute:02d}."}  # escrito, "17 e 06" fica estranho
     if acao not in acoes.FUNCOES: return {"texto": "Isso só dá pra pedir por voz."}
@@ -176,4 +176,4 @@ def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None):
 def ouve_o_launcher(evento):
     """O botão Chat do launcher avisa por um evento com nome."""
     import chat_servidor
-    evento("Local\\JarvisChat", lambda: _seguro(chat_servidor.abrir))
+    evento("Local\\JarvisChat", lambda: _seguro(chat_servidor.abrir)); evento("Local\\JarvisChatEdge", lambda: _seguro(chat_servidor._pelo_edge))  # o segundo: a página não abriu dentro do launcher

@@ -1,49 +1,148 @@
 <!doctype html>
+<!-- Montada por ferramentas/paginas_site.py a partir de ferramentas/site/conta.html: mude lá, não aqui. -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><meta name="theme-color" content="#000000">
 <title>Minha conta · Jarvis</title>
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="/conta.css">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><meta name="theme-color" content="#0b0b0d">
+<meta name="description" content="A conta opcional do Jarvis: o que ela guarda, o que nunca vai pra ela e como ligar o seu PC com um código.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jarvis"><meta property="og:locale" content="pt_BR"><meta property="og:url" content="https://ei-jarvis.vercel.app/conta/">
+<meta property="og:title" content="Minha conta · Jarvis"><meta property="og:description" content="A conta opcional do Jarvis: o que ela guarda, o que nunca vai pra ela e como ligar o seu PC com um código.">
+<meta property="og:image" content="https://ei-jarvis.vercel.app/banner.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="O seu PC obedece: letras em pé no mar, com uma galáxia no céu e a ilha do Jarvis ouvindo"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300&display=swap">
+<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/hud.css"><link rel="stylesheet" href="/paginas.css">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/minha-conta.css"><script src="/conta.js"></script>
 </head>
 <body>
-<nav class="topo-c" aria-label="Principal"><a class="marca" href="/"><i class="orb"></i>Jarvis</a><button type="button" class="bt quieto" id="sair">Sair</button></nav>
-<main class="duas" id="conta">
-  <div class="mar"><p id="abrindo" role="status">Abrindo a sua conta…</p><div id="cara" hidden><h1>Fala, <span id="ola"></span>.</h1><p id="resumo"></p></div></div>
-  <div class="lado" id="tudo" hidden>
-    <section><h2>Você</h2>
-      <div class="item"><div><b>Nome</b><span>Como você aparece aqui.</span></div>
-        <form id="f-nome" novalidate><label for="nome" hidden>Nome</label><input class="campo" id="nome" aria-label="Nome" maxlength="40" autocomplete="nickname"><button class="bt quieto" type="submit">Salvar</button></form></div>
-      <p class="volta" id="v-nome" role="status"></p>
-    </section>
+<nav class="barra" id="barra" aria-label="Principal"><a class="marca" href="/"><i class="orb"></i><b>Jarvis</b></a><button class="aqui" id="aqui" type="button" aria-expanded="false" aria-controls="barra-links"><span>Minha conta</span><svg viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="links" id="barra-links"><i class="pilula"></i><a href="/recursos/">Recursos</a><a href="/comandos/">Comandos</a><a href="/desempenho/">Desempenho</a><a href="/novidades/">Novidades</a><a href="/ajuda/">Ajuda</a></div><a class="entrar" href="/entrar/">Entrar</a><a class="baixar" href="/baixar/">Baixar</a><i class="fio"></i></nav>
+<div id="ilha-topo" aria-live="polite"></div>
+<main>
+<header class="cabeca-conta" id="conta"><div class="wrap">
+  <p id="abrindo" role="status">Abrindo a sua conta…</p>
+  <div class="quem"><span class="avatar so-dentro" id="avatar" aria-hidden="true"></span><div>
+    <h1 id="titulo">Troque de PC sem começar do zero</h1>
+    <p class="chama-p so-fora">A conta do Jarvis leva os seus apelidos, atalhos, jogos e anotações de um PC pro outro, e mostra num lugar só todos os PCs que você ligou.</p>
+    <p class="chama-p so-dentro" id="resumo"></p>
+    <p class="recado" id="recado" role="status" hidden></p>
+    <p class="acoes so-fora"><a class="btn" href="/entrar/">Entrar ou criar conta</a><a class="btn quieto" href="#ligar">Como ligar o PC</a></p>
+    <p class="obs so-fora">É opcional. <a href="/baixar/">Baixar</a> e usar o Jarvis não precisa de conta.</p>
+    <p class="acoes so-dentro"><a class="btn" href="#pc">Ligar um PC</a><a class="btn quieto" href="/api/conta/dados" download>Baixar meus dados</a><button type="button" class="btn quieto" id="sair">Sair</button></p>
+    <p class="volta so-dentro" id="v-sair" role="alert"></p>
+  </div></div>
+  <dl class="leva so-fora">
+    <div><dt>Apelidos e atalhos de voz</dt><dd>Os nomes que você deu pros programas, as correções, os sites e as teclas.</dd></div>
+    <div><dt>Jogos</dt><dd>Quais deles ficam com a placa de vídeo só pra eles.</dd></div>
+    <div><dt>Aparência</dt><dd>O tema, o tamanho e o que aparece na ilha.</dd></div>
+    <div><dt>Anotações</dt><dd>O que você pediu pra ele anotar.</dd></div>
+  </dl>
+  <dl class="placar so-dentro">
+    <div><dt>PCs ligados</dt><dd id="n-pcs"></dd></div>
+    <div><dt>Configurações guardadas</dt><dd id="n-guardado"></dd></div>
+    <div><dt>Navegadores que entraram em 30 dias</dt><dd id="n-nav"></dd></div>
+    <div><dt>Versão mais nova do Jarvis</dt><dd><a href="#novo">2.5.2</a></dd></div>
+  </dl>
+</div></header>
 
-    <section id="pc"><h2>Seus PCs</h2>
-      <p id="sem-pc">Nenhum PC ligado ainda. No launcher, abra Conta e clique em Ligar a uma conta: aparece um código pra digitar aqui.</p>
-      <div id="pcs"></div>
-      <div class="item" id="novo-pc"><div><b>Ligar um PC</b><span>O código que aparece no launcher, em Conta.</span></div>
-        <form id="f-pc" novalidate><input class="campo cod" id="cod-pc" aria-label="Código do launcher" placeholder="ABC 234" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="bt quieto" type="submit">Continuar</button></form></div>
-      <div class="certeza calma" id="certeza-pc" hidden><p><b>Ligar o PC <span id="nome-pc"></span>?</b> Só confirme se esse código está na tela do seu computador. Quem ligar um PC vê o nome, o e-mail e as configurações guardadas da sua conta, e pode mudar essas configurações.</p><div class="linha"><button type="button" class="bt" id="pc-sim">É o meu, ligar</button><button type="button" class="bt quieto" id="pc-nao">Não é meu</button></div></div>
-      <p class="volta" id="v-pc" role="status"></p>
-    </section>
+<div class="so-fora">
+<section class="bloco"><div class="wrap troca">
+  <div class="ganha"><h2>O que você ganha</h2><ul>
+    <li><b>PC novo já pronto.</b> Ligue ele à conta, clique em Trazer e o que você guardou volta.</li>
+    <li><b>Todos os seus PCs numa tela.</b> Até 10. Vendeu ou perdeu um? Desligue ele daqui, sem estar na frente dele.</li>
+    <li><b>Você escolhe o que vai.</b> São quatro chaves no launcher, e todas começam desligadas.</li>
+    <li><b>Tudo à mostra.</b> Dá pra ver o que está guardado, baixar num arquivo ou apagar na hora.</li>
+  </ul></div>
+  <div class="perde"><h2>O que você perde</h2><ul>
+    <li><b>Do Jarvis, nada.</b> A voz, o chat e os comandos funcionam igual com ou sem conta.</li>
+    <li><b>Alguns dados passam a ficar na internet:</b> o seu nome, o seu e-mail e o nome dos PCs que você ligar.</li>
+    <li><b>O que você guardar também fica lá,</b> e sem cifra de ponta a ponta: quem cuida do Jarvis conseguiria abrir e ler. Com as anotações ligadas, não anote senha.</li>
+  </ul></div>
+</div></section>
 
-    <section><h2>Configurações guardadas</h2>
-      <p>Você escolhe no launcher, em Conta, o que acompanha a sua conta. Num PC novo, é só clicar em Trazer.</p>
-      <div id="guardado"></div>
-      <p class="volta" id="v-guardado" role="status"></p>
-    </section>
+<section class="bloco faixa" id="ligar"><div class="wrap">
+  <div class="titulo"><h2>Como ligar o seu PC</h2><p>Leva um minuto e nenhuma senha passa pelo launcher. Ainda não tem o Jarvis? <a href="/baixar/">Baixe primeiro</a>.</p></div>
+  <ol class="ligar">
+    <li><img src="/launcher-conta.webp" width="1160" height="800" alt="Tela Conta do launcher, com o botão Ligar a uma conta" loading="lazy"><h3>Abra Conta no launcher</h3><p>Clique em <b>Ligar a uma conta</b>.</p></li>
+    <li><img src="/launcher-conta-codigo.webp" width="912" height="629" alt="Launcher mostrando um código de 6 letras e números e o botão Abrir o site" loading="lazy"><h3>Aparece um código</h3><p>São 6 letras e números, e ele vale por 10 minutos. Clique em <b>Abrir o site</b> e entre na sua conta.</p></li>
+    <li><img src="/conta-confirma.webp" width="912" height="629" alt="Página Minha conta perguntando se o PC PC-DA-ANA é o seu" loading="lazy"><h3>Digite o código aqui</h3><p>O site mostra o nome do PC. É o seu? Confirme. O launcher percebe sozinho em alguns segundos.</p></li>
+    <li><img src="/launcher-conta-ligada.webp" width="912" height="629" alt="Tela Conta do launcher já ligada, com uma chave e um botão Trazer para cada tipo de configuração" loading="lazy"><h3>Escolha o que acompanha você</h3><p>Ligue as chaves do que quer guardar. Num PC novo, clique em <b>Trazer</b>.</p></li>
+  </ol>
+</div></section>
 
-    <section><h2>Seus dados</h2>
-      <p>A conta guarda o seu nome, o seu e-mail, por onde você entrou, quando ela foi criada, os PCs ligados e o que estiver em Configurações guardadas. Mais nada.</p>
-      <div class="item"><div><b>Baixar tudo</b><span>Um arquivo com o que a conta tem sobre você.</span></div><a class="bt quieto" href="/api/conta/dados" download>Baixar meus dados</a></div>
-      <div class="item"><div><b>Sair de todo lugar</b><span>Fecha a conta em todos os navegadores e desliga todos os PCs.</span></div><button type="button" class="bt quieto" id="sair-tudo">Sair de tudo</button></div>
-      <div class="item"><div><b>Apagar a conta</b><span>Some da internet na hora. O Jarvis do seu PC fica como está.</span></div><button type="button" class="bt perigo" id="apagar" aria-expanded="false" aria-controls="certeza">Apagar minha conta</button></div>
-      <div class="certeza" id="certeza" hidden><p><b>Apagar mesmo?</b> Não dá pra desfazer. Se quiser, baixe os seus dados antes.</p><div class="linha"><button type="button" class="bt perigo" id="apagar-sim">Apagar de vez</button><button type="button" class="bt quieto" id="apagar-nao">Deixa pra lá</button></div></div>
-      <p class="volta" id="v-dados" role="alert"></p>
-    </section>
+<section class="bloco"><div class="wrap vai">
+  <div><h2>O que fica na conta</h2><ul>
+    <li><b>Sempre:</b> o nome que você escolher, o seu e-mail, se estiver confirmado no Discord, por onde você entrou e quando criou a conta.</li>
+    <li><b>Ao ligar um PC:</b> o nome dele e desde quando está ligado.</li>
+    <li><b>Só se você ligar a chave:</b> apelidos e atalhos, jogos, aparência e anotações.</li>
+  </ul></div>
+  <div><h2>O que nunca vai pra ela</h2><ul>
+    <li>O áudio da sua voz e a calibragem.</li>
+    <li>O que você fala com o Jarvis. A exceção são as anotações, e só se você ligar.</li>
+    <li>As conversas do chat, os arquivos, a memória e os agentes.</li>
+    <li>As chaves do Spotify, do Discord e do ar-condicionado.</li>
+    <li>As pastas dos seus jogos. Vai só o nome.</li>
+  </ul></div>
+  <p class="obs">O texto completo está em <a href="/privacidade/">Privacidade</a>. O que o Jarvis manda sem ter a ver com a conta, e só se você deixar, está em <a href="/ajuda/#telemetria">Ajuda</a>.</p>
+</div></section>
+
+<section class="bloco cola"><div class="wrap">
+  <h2>Perguntas comuns</h2>
+  <div class="enche quatro">
+    <div class="card"><h3>Preciso de conta pra usar o Jarvis?</h3><p>Não. Ele baixa, instala e funciona inteiro sem ela.</p></div>
+    <div class="card"><h3>O que o Discord entrega?</h3><p>O código da sua conta lá, o nome e o e-mail. O Jarvis não recebe a sua senha e não lê mensagens, servidores nem amigos.</p></div>
+    <div class="card"><h3>Troquei ou formatei o PC. E agora?</h3><p>Ligue ele com um código novo e clique em <b>Trazer</b>. As listas se somam às do PC. Onde os dois têm a mesma coisa, vale a da conta.</p></div>
+    <div class="card"><h3>E se eu mudar algo em dois PCs?</h3><p>Nada é trocado por cima. O launcher avisa que o da conta é diferente e você escolhe: <b>Trazer</b> ou <b>Ficar com o daqui</b>.</p></div>
+    <div class="card"><h3>O código venceu</h3><p>Ele vale por 10 minutos e uma vez só. Clique de novo em <b>Ligar a uma conta</b> e use o novo.</p></div>
+    <div class="card"><h3>Desligar um PC apaga algo nele?</h3><p>Não. O Jarvis desse PC continua igual, só sem a conta. O que já estava guardado também continua na conta.</p></div>
+    <div class="card"><h3>Perdi um PC ou entrei no PC de alguém</h3><p>Em Minha conta, <b>Sair de tudo</b> fecha a conta em todos os navegadores e desliga todos os PCs de uma vez.</p></div>
+    <div class="card"><h3>Dá pra apagar a conta?</h3><p>Dá, em Minha conta, e ela some da internet na hora. O que está nos seus PCs fica como está.</p></div>
   </div>
+</div></section>
+</div>
+
+<div class="so-dentro">
+<section class="bloco" id="pc"><div class="wrap">
+  <div class="titulo"><h2>Seus PCs</h2><p>Desligar um PC daqui só tira ele da conta. O Jarvis dele continua funcionando.</p></div>
+  <div class="enche pcs"><div id="pcs"></div>
+    <div class="card novo-pc">
+      <div id="novo-pc"><h3>Ligar um PC</h3><p>No launcher dele, abra <b>Conta</b> e clique em <b>Ligar a uma conta</b>. Digite aqui o código que aparecer.</p>
+        <form id="f-pc" novalidate><input class="campo cod" id="cod-pc" aria-label="Código do launcher" placeholder="ABC 234" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn" type="submit">Continuar</button></form></div>
+      <div id="certeza-pc" hidden><h3>Ligar o PC <span id="nome-pc"></span>?</h3><p>Só confirme se esse código está na tela do seu computador. Quem ligar um PC vê o nome, o e-mail e as configurações guardadas da sua conta, e pode mudar essas configurações.</p>
+        <p class="acoes"><button type="button" class="btn" id="pc-sim">É o meu, ligar</button><button type="button" class="btn quieto" id="pc-nao">Não é meu</button></p></div>
+      <p class="volta" id="v-pc" role="status"></p>
+      <img class="ve-codigo" src="/launcher-conta-codigo.webp" width="912" height="629" alt="Onde o código aparece: tela Conta do launcher" loading="lazy">
+    </div>
+  </div>
+</div></section>
+
+<section class="bloco cola"><div class="wrap">
+  <div class="titulo"><h2>Configurações guardadas</h2><p>Você liga e desliga cada uma no launcher, em Conta. Num PC novo, é só clicar em Trazer. Apagar aqui não mexe no que está nos seus PCs.</p></div>
+  <div class="enche quatro" id="guardado"></div>
+  <p class="volta" id="v-guardado" role="status"></p>
+</div></section>
+
+<section class="bloco faixa" id="novo"><div class="wrap">
+  <div class="titulo"><h2>O que mudou no Jarvis</h2><p>A versão mais nova é a 2.5.2. O launcher atualiza sozinho, e o número da sua aparece no canto dele. <a href="/novidades/">Ver todas</a></p></div>
+  <div class="versoes"><article class="versao" id="v2-5-2"><h3>2.5.2</h3><ul><li>Uma janela só: o chat agora é uma página do próprio Jarvis, junto de Conexões, Clipes, Jogos e Configurações, no menu fino da esquerda. Abrir o chat por voz, pelo atalho ou pelo ícone usa sempre a mesma janela.</li><li>Se o Jarvis dormir, fechar ou reiniciar, o chat mostra na hora, tem o botão de acordar e volta sozinho na mesma conversa. Depois de uma atualização ele reabre no chat, se você estava nele.</li><li>A janela muda de tamanho, maximiza e lembra onde você deixou.</li><li>Chat: a pesquisa agora é na internet inteira, sem lista de sites, com dois buscadores sem chave (Exa e Parallel). Sai do PC só o assunto da pesquisa.</li><li>Chat: pergunta com print funciona. Ele lê o nome que está na imagem, pesquisa e responde com a fonte.</li><li>Chat: em "como consigo isso?" ele procura também o que faltou explicar, como a moeda ou o lugar que a resposta cita.</li><li>Chat: preço, placar e notícia ele pesquisa na hora e avisa que mudam. Antes nem tentava.</li><li>Chat: a pesquisa não tem filtro de assunto. O que ele achar na internet, ele fala, com a fonte.</li><li>Chat: a IA às vezes entrava em roda e repetia o mesmo parágrafo sem parar. Agora ela para. E "qual a nota do jogo tal" não abre mais o caderno de notas.</li><li>Chat: quando os buscadores grátis chegam no limite de uso, ele avisa em vez de só dizer que não achou.</li><li>Site: página da conta refeita, com o que ela guarda, os seus PCs e o passo a passo pra ligar um PC.</li></ul></article><article class="versao" id="v2-5-1"><h3>2.5.1</h3><ul><li>Falou "nada", ele fica quieto. "Pra nada", "você nada", "não quero nada", "deixa" e "não falei com você" também calam, em vez de a IA puxar assunto.</li><li>"Nada", "chega" e "deixa pra lá" no meio da conversa encerram sem ele se despedir. "Valeu" e "tchau" continuam com a despedida curta.</li></ul></article><article class="versao" id="v2-5-0"><h3>2.5.0</h3><ul><li>Clicar no Jarvis bem na hora de uma atualização em segundo plano não fazia nada, e ninguém sabia por quê. Agora ele espera a atualização terminar e abre.</li></ul></article></div>
+</div></section>
+
+<section class="bloco"><div class="wrap">
+  <h2>A sua conta</h2>
+  <div class="enche">
+    <div class="card"><h3>Nome</h3><p>Como você aparece aqui e no launcher.</p>
+      <form id="f-nome" novalidate><input class="campo" id="nome" aria-label="Nome" maxlength="40" autocomplete="nickname"><button class="btn quieto" type="submit">Salvar</button></form><p class="volta" id="v-nome" role="status"></p></div>
+    <div class="card"><h3>Sair de todo lugar</h3><p>Fecha a conta em todos os navegadores e desliga todos os PCs. As configurações guardadas continuam na conta.</p><button type="button" class="btn quieto" id="sair-tudo">Sair de tudo</button></div>
+    <div class="card"><h3>Apagar a conta</h3><p>Leva embora o seu nome, o e-mail, os PCs ligados e as configurações guardadas. O Jarvis do seu PC fica como está.</p><button type="button" class="btn perigo" id="apagar" aria-expanded="false" aria-controls="certeza">Apagar minha conta</button>
+      <div class="certeza" id="certeza" hidden><p><b>Apagar mesmo?</b> Não dá pra desfazer. Se quiser, baixe os seus dados antes.</p><p class="acoes"><button type="button" class="btn perigo" id="apagar-sim">Apagar de vez</button><button type="button" class="btn quieto" id="apagar-nao">Deixa pra lá</button></p></div></div>
+  </div>
+  <p class="volta" id="v-dados" role="alert"></p>
+  <p class="obs">A conta guarda o que você vê nesta página e, embaralhado, o código da conta por onde você entra. Mais nada. Os detalhes estão em <a href="/privacidade/">Privacidade</a>.</p>
+</div></section>
+</div>
 </main>
-<script src="/conta.js"></script>
+<footer class="rodape"><div class="wrap"><div class="rod-topo"><div class="rod-marca"><p class="frase">O SEU PC OBEDECE</p><a class="btn" href="/baixar/">Baixar para Windows</a></div><nav aria-label="Rodapé"><div><h2>Recursos</h2><a href="/recursos/chat/">Chat</a><a href="/recursos/clipes/">Clipes</a><a href="/recursos/spotify/">Spotify</a><a href="/recursos/discord/">Discord</a><a href="/recursos/whatsapp/">WhatsApp</a><a href="/recursos/valorant/">Valorant</a></div><div><h2>Produto</h2><a href="/recursos/">Tudo que ele faz</a><a href="/comandos/">Comandos</a><a href="/como-funciona/">Como funciona</a><a href="/desempenho/">Desempenho</a><a href="/novidades/">Novidades</a></div><div><h2>Suporte</h2><a href="/ajuda/">Ajuda</a><a href="/ajuda/#contar">Contar um problema</a><a href="/conta/">Minha conta</a></div><div><h2>Projeto</h2><a href="https://github.com/ferpgshy/Jarvis">Código no GitHub</a><a href="/privacidade/">Privacidade</a><a href="https://github.com/ferpgshy">Feito por ferpgshy</a></div></nav></div><p class="legal">Projeto independente, sem ligação com Microsoft, Spotify, Discord, WhatsApp, Riot Games, LG, Marvel ou os outros programas citados aqui. As marcas são dos seus donos.</p></div></footer>
+<script src="/contar.js"></script><script src="/ilha.js"></script><script src="/hud.js"></script><script src="/falas.js"></script><script src="/site.js"></script>
 </body>
 </html>

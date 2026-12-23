@@ -20,7 +20,7 @@ static class Versao {{ public const string TEXTO = "{versao}"; }}
 csc = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 saida = RAIZ / "dist" / "Jarvis-Launcher.exe"; saida.parent.mkdir(exist_ok=True)
 refs = ["System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll", "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll", "System.Management.dll", "System.Web.Extensions.dll", "System.Security.dll", "Microsoft.CSharp.dll"]
-cmd = [str(csc), "/nologo", "/target:winexe", "/optimize+", "/codepage:65001", f"/win32icon:{AQUI / 'Jarvis.ico'}", f"/resource:{AQUI / 'Jarvis.ico'},Jarvis.ico", f"/win32manifest:{AQUI / 'app.manifest'}", f"/out:{saida}"] + [f"/r:{r}" for r in refs] + [str(AQUI / f) for f in ("Versao.cs", "Nucleo.cs", "Jogos.cs", "Clipes.cs", "Desempenho.cs", "Conta.cs", "Guardado.cs", "Rapido.cs", "JanelaChat.cs", "Janela.cs")]
+cmd = [str(csc), "/nologo", "/target:winexe", "/optimize+", "/codepage:65001", f"/win32icon:{AQUI / 'Jarvis.ico'}", f"/resource:{AQUI / 'Jarvis.ico'},Jarvis.ico", f"/win32manifest:{AQUI / 'app.manifest'}", f"/out:{saida}"] + [f"/r:{r}" for r in refs] + [str(AQUI / f) for f in ("Versao.cs", "Nucleo.cs", "Jogos.cs", "Clipes.cs", "Desempenho.cs", "Conta.cs", "Guardado.cs", "Rapido.cs", "JanelaChat.cs", "Moldura.cs", "Janela.cs")]
 r = subprocess.run(cmd, capture_output=True, text=True, encoding="cp850", errors="replace")
 print(r.stdout.strip() or "compilou sem avisos")
 if r.returncode: sys.exit(r.returncode)

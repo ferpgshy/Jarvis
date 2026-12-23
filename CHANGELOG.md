@@ -1,5 +1,18 @@
 # Novidades do Jarvis
 
+## 2.5.2
+- Uma janela só: o chat agora é uma página do próprio Jarvis, junto de Conexões, Clipes, Jogos e Configurações, no menu fino da esquerda. Abrir o chat por voz, pelo atalho ou pelo ícone usa sempre a mesma janela.
+- Se o Jarvis dormir, fechar ou reiniciar, o chat mostra na hora, tem o botão de acordar e volta sozinho na mesma conversa. Depois de uma atualização ele reabre no chat, se você estava nele.
+- A janela muda de tamanho, maximiza e lembra onde você deixou.
+- Chat: a pesquisa agora é na internet inteira, sem lista de sites, com dois buscadores sem chave (Exa e Parallel). Sai do PC só o assunto da pesquisa.
+- Chat: pergunta com print funciona. Ele lê o nome que está na imagem, pesquisa e responde com a fonte.
+- Chat: em "como consigo isso?" ele procura também o que faltou explicar, como a moeda ou o lugar que a resposta cita.
+- Chat: preço, placar e notícia ele pesquisa na hora e avisa que mudam. Antes nem tentava.
+- Chat: a pesquisa não tem filtro de assunto. O que ele achar na internet, ele fala, com a fonte.
+- Chat: a IA às vezes entrava em roda e repetia o mesmo parágrafo sem parar. Agora ela para. E "qual a nota do jogo tal" não abre mais o caderno de notas.
+- Chat: quando os buscadores grátis chegam no limite de uso, ele avisa em vez de só dizer que não achou.
+- Site: página da conta refeita, com o que ela guarda, os seus PCs e o passo a passo pra ligar um PC.
+
 ## 2.5.1
 - Falou "nada", ele fica quieto. "Pra nada", "você nada", "não quero nada", "deixa" e "não falei com você" também calam, em vez de a IA puxar assunto.
 - "Nada", "chega" e "deixa pra lá" no meio da conversa encerram sem ele se despedir. "Valeu" e "tchau" continuam com a despedida curta.

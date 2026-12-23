@@ -108,7 +108,7 @@ def detalhe(a, ja=""):
 
 
 # ---------- as de fábrica ----------
-@poe("pesquisar", "Pesquisa um fato em fontes abertas (Wikipédia, Wikidata, Stack Overflow, MDN). Use uma pergunta curta e específica por vez.", {"pergunta": ("texto", "o que procurar, em português")}, grupo="pesquisa", titulo=lambda a: "Pesquisar: " + a.get("pergunta", ""))
+@poe("pesquisar", "Pesquisa na internet inteira e devolve pedaços das páginas achadas, com a fonte. Use uma pergunta curta e específica por vez.", {"pergunta": ("texto", "o que procurar, em português")}, grupo="pesquisa", titulo=lambda a: "Pesquisar: " + a.get("pergunta", ""))
 def _pesquisar(a, ctx):
     q = a["pergunta"][:200]; fs, deu = fontes.pesquisa(q, "", "", bool(fontes.CODIGO.search(fontes.sa(q))), lambda t: ctx.emite({"t": "etapa", "x": t}), pergunta=q)
     if not fs: return "Não achei nada sobre isso." if deu else "As fontes não responderam agora."

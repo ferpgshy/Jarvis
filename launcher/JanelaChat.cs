@@ -1,12 +1,10 @@
-// A janela do chat: um quadro do próprio Jarvis, sem a barra do Windows, com a página do chat dentro (WebView2, que já vem com o Windows 11 e
-// com o Edge). A barra de cima, os botões e o menu do botão direito são desenhados pela página. Sem WebView2 no PC, sai com o código 3 e o
-// Jarvis abre do jeito antigo, numa janela do Edge. As interfaces abaixo são as públicas do WebView2: a ordem dos métodos é o contrato.
+// O chat mora dentro da janela do Jarvis: este painel é a página "Chat" do menu, com a página do chat dentro (WebView2, que já vem com o
+// Windows 11 e com o Edge). Sem WebView2 no PC, o Jarvis abre do jeito antigo, numa janela do Edge. As interfaces abaixo são as públicas do
+// WebView2: a ordem dos métodos é o contrato.
 using System;
 using System.Drawing;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -78,123 +76,66 @@ static class WV
     }
 }
 
-class JanelaChat : Form, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV.IVaiNavegar, WV.IJanelaNova, WV.ICaiu
+/// Página "Chat" do menu. Carrega na primeira vez que a pessoa abre e fica viva enquanto a janela estiver aberta: trocar de página não perde nada.
+class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV.IVaiNavegar, WV.IJanelaNova, WV.ICaiu
 {
-    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32")] static extern bool ReleaseCapture();
-    [DllImport("user32")] static extern short GetAsyncKeyState(int k);
-    [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
-    [DllImport("user32")] static extern int GetSystemMetrics(int i);
-    [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr d, int x, int y, int cx, int cy, uint f);
-    [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int t);
-    [DllImport("shell32", CharSet = CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
-    public static int Saida = 0;
-    readonly string endereco, raiz, pasta; WV.IControle controle; WV.IPagina pagina; bool falou;
+    public Action<string> Recado = t => { }; public Action Mudou = () => { }; public Action<string> Botao = t => { };  // o que a página pede, quando ela carrega ou cai, e o clique no botão do aviso
+    public bool Pronto { get { return pagina != null && falou; } }
+    string endereco, raiz; readonly string pasta; WV.IControle controle; WV.IPagina pagina; bool falou, criando; readonly Label aviso; readonly Botao botao; readonly float k;
 
-    JanelaChat(string endereco, string pasta)
+    public PainelChat(string pasta, float k)
     {
-        this.endereco = endereco; this.pasta = pasta; raiz = new Uri(endereco).GetLeftPart(UriPartial.Authority) + "/";
-        Text = "Chat do Jarvis"; BackColor = Cor.Fundo; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.Sizable; StartPosition = FormStartPosition.Manual;
-        using (var i = typeof(JanelaChat).Assembly.GetManifestResourceStream("Jarvis.ico")) if (i != null) Icon = new Icon(i);
-        float k; using (var g = CreateGraphics()) k = g.DpiX / 96f; MinimumSize = new Size((int)(420 * k), (int)(420 * k));
-        Acha(k); Shown += (s, e) => { SetForegroundWindow(Handle); try { WV.Ambiente(Path.Combine(pasta, "janela_wv"), this); } catch (Exception x) { Falhou(x); } };
+        this.pasta = pasta; this.k = k; BackColor = Cor.Fundo; Visible = false;
+        aviso = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, Font = Desenho.Fonte(12, false), ForeColor = Cor.Sub, BackColor = Cor.Fundo, UseMnemonic = false }; Controls.Add(aviso);
+        botao = new Botao { Font = Desenho.Fonte(10, true), Tipo = global::Botao.Estilo.Principal, Visible = false }; Controls.Add(botao); botao.Click += (s, e) => Botao(botao.Text);
+        Resize += (s, e) => Encaixa(); VisibleChanged += (s, e) => { Encaixa(); if (Visible) Foco(); };
     }
-    void Falhou(Exception e) { N.Log("janela do chat: " + e.GetType().Name + " " + e.Message); Saida = 3; Close(); }
+    /// O que aparece enquanto a página não carregou. botao vazio: só o texto.
+    public void Avisa(string t, string b = "") { aviso.Text = t; botao.Text = b; Encaixa(); }
 
-    // ---------- lugar e tamanho: no meio da tela na primeira vez, e depois onde a pessoa deixou ----------
-    string Guardado_ { get { return Path.Combine(pasta, "janela.txt"); } }
-    void Acha(float k)
+    /// Abre (ou troca) o endereço. Só o próprio Jarvis, neste PC, com um convite de uso único.
+    public void Abre(string url)
     {
-        var t = Screen.FromPoint(Cursor.Position).WorkingArea; int w = Math.Min((int)(1320 * k), t.Width * 92 / 100), h = Math.Min((int)(880 * k), t.Height * 92 / 100); Bounds = new Rectangle(t.X + (t.Width - w) / 2, t.Y + (t.Height - h) / 2, w, h);
-        try
-        {
-            var n = File.ReadAllText(Guardado_).Split(' ').Select(int.Parse).ToArray(); var r = new Rectangle(n[0], n[1], n[2], n[3]); var barra = new Rectangle(r.X + 40, r.Y, Math.Max(1, r.Width - 80), 40);
-            if (r.Width >= MinimumSize.Width && r.Height >= MinimumSize.Height && Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, barra); return i.Width > 120 && i.Height > 20; })) { Bounds = r; if (n[4] == 1) WindowState = FormWindowState.Maximized; }
-        }
-        catch (Exception) { }  // primeira vez, ou arquivo torto: fica no meio
+        endereco = url; raiz = new Uri(url).GetLeftPart(UriPartial.Authority) + "/"; falou = false;
+        if (pagina != null) { try { pagina.Vai(endereco); return; } catch (COMException) { Solta(); } }
+        if (criando) return; criando = true;
+        try { Directory.CreateDirectory(pasta); Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "0xFF0B0B0D"); WV.Ambiente(Path.Combine(pasta, "janela_wv"), this); } catch (Exception x) { Falhou(x); }  // a cor: sem clarão branco ao abrir
     }
-    protected override void OnFormClosing(FormClosingEventArgs e)
-    {
-        base.OnFormClosing(e); if (e.Cancel) return;
-        try { var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds; if (Saida == 0) File.WriteAllText(Guardado_, string.Join(" ", new[] { r.X, r.Y, r.Width, r.Height, WindowState == FormWindowState.Maximized ? 1 : 0 })); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        try { if (controle != null) controle.Fecha(); } catch (COMException) { } controle = null; pagina = null;
-    }
-
-    // ---------- o quadro ----------
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e); int escuro = 1, borda = 0x2c2626, canto = 2;  // cor no formato BGR: a borda fina na cor das linhas do chat, e não na cor de destaque do Windows
-        DwmSetWindowAttribute(Handle, 20, ref escuro, 4); DwmSetWindowAttribute(Handle, 34, ref borda, 4); DwmSetWindowAttribute(Handle, 33, ref canto, 4);
-        SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37);  // refaz a moldura já sem a barra
-    }
-    protected override void WndProc(ref Message m)
-    {
-        if (m.Msg == 0x83 && m.WParam != IntPtr.Zero)  // WM_NCCALCSIZE: a página começa no topo da janela; dos lados e embaixo o Windows guarda a faixa invisível de redimensionar
-        {
-            int topo = Marshal.ReadInt32(m.LParam, 4); DefWndProc(ref m); bool max = (GetWindowLong(Handle, -16) & 0x01000000) != 0;
-            Marshal.WriteInt32(m.LParam, 4, topo + (max ? GetSystemMetrics(33) + GetSystemMetrics(92) : 0)); return;
-        }
-        if (m.Msg == 0x2E0) { var r = (WV.Caixa)Marshal.PtrToStructure(m.LParam, typeof(WV.Caixa)); SetWindowPos(Handle, IntPtr.Zero, r.l, r.t, r.r - r.l, r.b - r.t, 0x14); m.Result = IntPtr.Zero; return; }  // foi pra um monitor com outra escala
-        if (m.Msg == 0x47)  // o WinForms refaz a conta com a barra que não existe mais: sem isto a janela crescia 31 pontos a cada vez que voltava de maximizada
-        {
-            WV.Caixa antes, depois; GetWindowRect(Handle, out antes); base.WndProc(ref m); if (IsDisposed || !IsHandleCreated) return; GetWindowRect(Handle, out depois);
-            if ((GetWindowLong(Handle, -16) & 0x21000000) == 0 && (antes.r - antes.l != depois.r - depois.l || antes.b - antes.t != depois.b - depois.t)) SetWindowPos(Handle, IntPtr.Zero, antes.l, antes.t, antes.r - antes.l, antes.b - antes.t, 0x14);
-            return;
-        }
-        base.WndProc(ref m);
-        if (m.Msg == 3 && controle != null) try { controle.MaeMexeu(); } catch (COMException) { }
-    }
-    [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out WV.Caixa r);
-    [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int i);
-    protected override void OnResize(EventArgs e) { base.OnResize(e); Encaixa(); Conta(); }
-    protected override void OnActivated(EventArgs e) { base.OnActivated(e); if (controle != null) try { controle.Foco(0); } catch (COMException) { } catch (ArgumentException) { } }
+    void Falhou(Exception e) { N.Log("chat: " + e.GetType().Name + " " + e.Message); Solta(); Avisa("O chat não abriu aqui dentro.", "Abrir pelo Edge"); Mudou(); }
+    public void Solta() { try { if (controle != null) controle.Fecha(); } catch (COMException) { } catch (InvalidComObjectException) { } controle = null; pagina = null; falou = criando = false; }
+    /// Em que conversa a pessoa estava (o pedaço depois do #), pra voltar nela.
+    public string Onde() { try { var u = pagina == null ? "" : pagina.Endereco(); int i = u.IndexOf('#'); var r = i < 0 ? "" : u.Substring(i + 1); return System.Text.RegularExpressions.Regex.IsMatch(r, @"^(?:c\d+|p\d+|memoria|ferramentas)$") ? r : ""; } catch (COMException) { return ""; } }
+    public void Diz(string t) { if (Pronto) try { pagina.Fala(t); } catch (COMException) { } }
+    public void Foco() { if (controle != null && Visible) try { controle.Foco(0); } catch (COMException) { } catch (ArgumentException) { } }
+    public void Mexeu() { if (controle != null) try { controle.MaeMexeu(); } catch (COMException) { } }
     void Encaixa()
     {
-        if (controle == null) return; bool fora = WindowState == FormWindowState.Minimized; var c = ClientRectangle;
-        try { controle.Visivel(fora ? 0 : 1); if (!fora) controle.Lugar(new WV.Caixa { l = 0, t = 0, r = c.Width, b = c.Height }); } catch (COMException) { }
+        int w = Math.Min(Width, (int)(460 * k)), h = (int)(56 * k), y = Height / 2 - h; aviso.Bounds = new Rectangle((Width - w) / 2, y, w, h); botao.Bounds = new Rectangle((Width - (int)(220 * k)) / 2, y + h + (int)(8 * k), (int)(220 * k), (int)(42 * k));
+        aviso.Visible = !falou; botao.Visible = !falou && botao.Text.Length > 0;  // com a página no ar, o aviso sai de cima dela
+        if (controle == null) return; bool ve = Visible && falou && Width > 0 && Height > 0;
+        try { if (ve) controle.Lugar(new WV.Caixa { l = 0, t = 0, r = Width, b = Height }); controle.Visivel(ve ? 1 : 0); } catch (COMException) { }
     }
-    void Conta() { if (pagina != null && falou && WindowState != FormWindowState.Minimized) try { pagina.Fala(WindowState == FormWindowState.Maximized ? "grande" : "normal"); } catch (COMException) { } }
-    void Puxa(int parte) { if (GetAsyncKeyState(1) >= 0 && GetAsyncKeyState(2) >= 0) return; ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)parte, IntPtr.Zero); }  // já soltou o botão: não gruda a janela no mouse
 
     // ---------- a página ----------
     void WV.IAmbientePronto.Invoke(int erro, WV.IAmbiente a) { if (IsDisposed) return; if (erro < 0 || a == null) { Falhou(new COMException("ambiente", erro)); return; } try { a.CriaControle(Handle, this); } catch (Exception x) { Falhou(x); } }
     void WV.IControlePronto.Invoke(int erro, WV.IControle c)
     {
-        if (IsDisposed) return; if (erro < 0 || c == null) { Falhou(new COMException("controle", erro)); return; }
+        criando = false; if (IsDisposed) return; if (erro < 0 || c == null) { Falhou(new COMException("controle", erro)); return; }
         try
         {
             controle = c; pagina = c.Pagina(); var a = (WV.IAjustes3)pagina.Ajustes(); bool teste = Environment.GetEnvironmentVariable("JARVIS_CHAT_TESTE") == "1";
             a.MenuDoNavegador(0); a.AtalhosDoNavegador(0); a.BarraDeStatus(0); a.Objetos(0); a.DevTools(teste ? 1 : 0);
-            WV.Ficha f; pagina.AoNavegar(this, out f); pagina.AoNavegarQuadro(this, out f); pagina.AoAbrirJanela(this, out f); pagina.AoFalar(this, out f); pagina.AoCair(this, out f); Encaixa(); pagina.Vai(endereco); c.Foco(0);
+            WV.Ficha f; pagina.AoNavegar(this, out f); pagina.AoNavegarQuadro(this, out f); pagina.AoAbrirJanela(this, out f); pagina.AoFalar(this, out f); pagina.AoCair(this, out f);
+            controle.Lugar(new WV.Caixa { l = 0, t = 0, r = Math.Max(1, Width), b = Math.Max(1, Height) }); Encaixa(); pagina.Vai(endereco);
         }
         catch (Exception x) { Falhou(x); }
     }
-    void WV.IVaiNavegar.Invoke(WV.IPagina p, WV.IVaiNavegarArgs a) { if (!a.Uri().StartsWith(raiz, StringComparison.Ordinal)) a.Cancela(1); }  // esta janela só abre o chat
+    void WV.IVaiNavegar.Invoke(WV.IPagina p, WV.IVaiNavegarArgs a) { if (!a.Uri().StartsWith(raiz, StringComparison.Ordinal)) a.Cancela(1); }  // aqui só abre o chat
     void WV.IJanelaNova.Invoke(WV.IPagina p, WV.IJanelaNovaArgs a) { a.Tratei(1); }
-    void WV.ICaiu.Invoke(WV.IPagina p, WV.ICaiuArgs a) { int t = a.Tipo(); N.Log("janela do chat: caiu " + t); BeginInvoke((Action)(() => { if (t == 0) Close(); else if (t == 1 && pagina != null) try { pagina.Recarrega(); } catch (COMException) { } })); }
+    void WV.ICaiu.Invoke(WV.IPagina p, WV.ICaiuArgs a) { int t = a.Tipo(); N.Log("chat: a página caiu " + t); BeginInvoke((Action)(() => { if (t == 0) { Solta(); Avisa("O chat parou de responder.", "Abrir de novo"); Encaixa(); Mudou(); } else if (t == 1 && pagina != null) try { pagina.Recarrega(); } catch (COMException) { } })); }
     void WV.IRecado.Invoke(WV.IPagina p, WV.IRecadoArgs a)
     {
         string t; try { if (!a.Origem().StartsWith(raiz, StringComparison.Ordinal)) return; t = a.Texto(); } catch (ArgumentException) { return; }
-        BeginInvoke((Action)(() =>
-        {
-            if (t == "oi") { falou = true; Conta(); }
-            else if (t == "minimiza") WindowState = FormWindowState.Minimized; else if (t == "maximiza") WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; else if (t == "fecha") Close();
-            else if (t == "arrasta") Puxa(2); else if (WindowState == FormWindowState.Normal && (t == "topo" || t == "topo-esq" || t == "topo-dir")) Puxa(t == "topo" ? 12 : t == "topo-esq" ? 13 : 14);
-        }));
-    }
-
-    /// Quem abre é o Jarvis, com um convite de uso único na variável JARVIS_CHAT (não aparece na lista de tarefas). Uma janela por vez.
-    public static int Abre()
-    {
-        var fora = Environment.GetEnvironmentVariable("JARVIS_CHAT") ?? ""; var pasta = Environment.GetEnvironmentVariable("JARVIS_CHAT_PASTA") ?? ""; Environment.SetEnvironmentVariable("JARVIS_CHAT", null); Uri u;
-        if (!Uri.TryCreate(fora, UriKind.Absolute, out u) || u.Scheme != "http" || u.Host != "127.0.0.1" || !Directory.Exists(pasta)) return 2;
-        if (!WV.Tem()) return 3;
-        bool nova; using (new Mutex(true, "Local\\JarvisChatJanela" + (uint)pasta.ToLowerInvariant().GetHashCode(), out nova))
-        {
-            if (!nova) return 0;
-            try { SetCurrentProcessExplicitAppUserModelID("Jarvis.Chat"); } catch (EntryPointNotFoundException) { }
-            Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "0xFF0B0B0D");  // sem clarão branco ao abrir
-            Application.Run(new JanelaChat(fora, pasta)); return Saida;
-        }
+        BeginInvoke((Action)(() => { if (t == "oi") { falou = true; Encaixa(); Foco(); Mudou(); } else Recado(t); }));
     }
 }

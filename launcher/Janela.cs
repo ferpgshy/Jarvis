@@ -37,7 +37,7 @@ class Botao : Control
 {
     public enum Estilo { Principal, Normal, Perigo }
     public Estilo Tipo = Estilo.Normal; bool sobre, apertado;
-    public int Simbolo;  // 1 minimizar, 2 fechar: desenhados com linhas (texto de fontes diferentes ficava cada um numa altura)
+    public int Simbolo;  // 1 minimizar, 2 fechar, 3 maximizar, 4 restaurar: desenhados com linhas (texto de fontes diferentes ficava cada um numa altura)
     public void Clicar() { if (Enabled) OnClick(EventArgs.Empty); }
     public Botao() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true); Cursor = Cursors.Hand; BackColor = Color.Transparent; }
     protected override void OnMouseEnter(EventArgs e) { sobre = true; Invalidate(); base.OnMouseEnter(e); }
@@ -61,6 +61,8 @@ class Botao : Control
             using (var p = new Pen(texto, Math.Max(1.3f, Height / 20f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
                 if (Simbolo == 1) g.DrawLine(p, cx - m, cy, cx + m, cy);
+                else if (Simbolo == 3) g.DrawRectangle(p, cx - m, cy - m, 2 * m, 2 * m);
+                else if (Simbolo == 4) { g.DrawRectangle(p, cx - m, cy - m * 0.5f, 1.5f * m, 1.5f * m); g.DrawLines(p, new[] { new PointF(cx - m * 0.4f, cy - m), new PointF(cx + m, cy - m), new PointF(cx + m, cy + m * 0.4f) }); }
                 else { g.DrawLine(p, cx - m, cy - m, cx + m, cy + m); g.DrawLine(p, cx - m, cy + m, cx + m, cy - m); }
             }
             return;
@@ -69,7 +71,7 @@ class Botao : Control
     }
 }
 
-/// Item do menu lateral: ícone (Segoe MDL2) + texto; selecionado fica com fundo ciano escuro.
+/// Item do menu: ícone (Segoe MDL2) com o nome embaixo; selecionado fica com fundo ciano escuro.
 class NavItem : Control
 {
     public bool Selecionado; public string Icone = ""; bool sobre;
@@ -83,8 +85,10 @@ class NavItem : Control
         if (Selecionado || (sobre && Enabled))
             using (var p = Desenho.Arredondado(new RectangleF(0, 0, Width - 1, h - 1), h / 4.2f)) using (var b = new SolidBrush(Selecionado ? Color.FromArgb(23, 38, 43) : Color.FromArgb(27, 27, 33))) g.FillPath(b, p);
         var cor = !Enabled ? Color.FromArgb(82, 82, 90) : Selecionado || sobre ? Cor.Texto : Cor.Sub;
-        using (var f = new Font("Segoe MDL2 Assets", 11.5f)) TextRenderer.DrawText(g, Icone, f, new Rectangle((int)(h * 0.33), 0, h, h), Selecionado && Enabled ? Cor.Ciano : cor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-        TextRenderer.DrawText(g, Text, Font, new Rectangle((int)(h * 1.05), 0, Width - (int)(h * 1.05), h), cor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+        const TextFormatFlags MEIO = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix; int ic = (int)(h * 0.58);
+        using (var f = new Font("Segoe MDL2 Assets", 13.5f)) TextRenderer.DrawText(g, Icone, f, new Rectangle(0, (int)(h * 0.06), Width, ic), Selecionado && Enabled ? Cor.Ciano : cor, MEIO);
+        float tam = 8.5f; Font t = Desenho.Fonte(tam, false); while (tam > 6.5f && TextRenderer.MeasureText(g, Text, t, new Size(9999, 99), MEIO).Width > Width - 4) { t.Dispose(); t = Desenho.Fonte(tam -= 0.5f, false); }  // "Configurações" cabe inteiro em qualquer escala
+        TextRenderer.DrawText(g, Text, t, new Rectangle(0, (int)(h * 0.56), Width, (int)(h * 0.36)), cor, MEIO); t.Dispose();
     }
 }
 
@@ -414,7 +418,7 @@ partial class Janela : Form
 
     readonly string[] args; readonly bool modoAtualizar, modoInstalar, modoDesinstalar, fecharAoTerminar;
     readonly float k; string maisNova; bool ocupado;
-    Botao bProcurar; Cartao cVersao; Label lVerDica; readonly System.Windows.Forms.Timer confere = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
+    Botao bProcurar; Label lVerDica; readonly System.Windows.Forms.Timer confere = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
     Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
     NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg, navChat; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
@@ -431,26 +435,19 @@ partial class Janela : Form
 
     int S(float v) { return (int)Math.Round(v * k); }
 
-    protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ClassStyle |= 0x20000; return c; } }  // sombra
-
-    public Janela(string[] a)
+    readonly string chatInicial;
+    public Janela(string[] a, string chat = null)
     {
-        args = a; modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
+        args = a; chatInicial = chat; modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
         // 15% mais espaço que antes (botões, margens, janela); o texto continua do mesmo tamanho, então nada fica espremido.
         // Nunca maior que 88% da altura da tela (notebook com escala alta).
         using (var g = CreateGraphics()) k = Math.Min(g.DpiX / 96f, Screen.PrimaryScreen.WorkingArea.Height * 0.9f / 800f);
-        Text = "Jarvis"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
-        ClientSize = new Size(S(1160), S(800)); DoubleBuffered = true; Font = Desenho.Fonte(10, false);
+        Text = "Jarvis"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.Sizable; StartPosition = FormStartPosition.Manual; BackColor = Cor.Fundo; ForeColor = Cor.Texto;
+        DoubleBuffered = true; Font = Desenho.Fonte(10, false);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaMudo(); MontaRelato(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaConta(); MontaDesinstalar();
-        Mostra(pPrincipal);
-        Shown += (s, e) => Inicia();
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        try { int v = 2; DwmSetWindowAttribute(Handle, 33, ref v, 4); int esc = 1; DwmSetWindowAttribute(Handle, 20, ref esc, 4); } catch { }  // cantos redondos e moldura escura no Windows 11
+        AchaLugar(); Mostra(pPrincipal); Arruma();
+        Shown += (s, e) => { Arruma(); ComecaNoChat(); Inicia(); };
     }
 
     /// Quebra o texto só entre palavras (o Windows cortava "botã|o" no acento com esta fonte).
@@ -491,62 +488,36 @@ partial class Janela : Form
         pai.Controls.Add(b); return b;
     }
 
-    void MontaTitulo()
-    {
-        var barraT = new Panel { Location = new Point(0, 0), Size = new Size(ClientSize.Width, S(40)), BackColor = Cor.Fundo };
-        MouseEventHandler arrasta = (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
-        barraT.MouseDown += arrasta; Controls.Add(barraT);
-        var t = Rotulo(barraT, "Jarvis", 9.5f, true, Cor.Texto, S(18), S(10), S(200), S(22)); t.MouseDown += arrasta;
-        var fechar = NovoBotao(barraT, "", Botao.Estilo.Normal, ClientSize.Width - S(48), S(6), S(36), S(28), 9); fechar.Simbolo = 2; fechar.AccessibleName = "Fechar";
-        var min = NovoBotao(barraT, "", Botao.Estilo.Normal, ClientSize.Width - S(90), S(6), S(36), S(28), 9); min.Simbolo = 1; min.AccessibleName = "Minimizar";
-        fechar.Click += (s, e) => { if (ocupado && MessageBox.Show(this, "O Jarvis está sendo instalado. Fechar agora interrompe a instalação.", "Jarvis", MessageBoxButtons.OKCancel) != DialogResult.OK) return; Close(); };
-        min.Click += (s, e) => WindowState = FormWindowState.Minimized;
-    }
-
-    Panel Pagina()
-    {
-        var p = new Panel { Location = new Point(S(248), S(64)), Size = new Size(ClientSize.Width - S(280), ClientSize.Height - S(88)), BackColor = Cor.Fundo, Visible = false };
-        Controls.Add(p); return p;
-    }
-
     void Mostra(Panel p)
     {
         if (pPrincipal != null && pPrincipal.Name.Length == 0) foreach (var par in new Dictionary<string, Panel> { { "Início", pPrincipal }, { "Calibrar", pCalibrar }, { "Spotify", pSpotify }, { "Discord", pDiscord }, { "IA local", pIA }, { "Configurações", pConfig }, { "Ar", pAr }, { "Atalhos", pAtalhos }, { "Mutar a call", pMudo }, { "Contar um problema", pRelato }, { "Conexões", pConexoes }, { "Núcleo", pNucleo }, { "Clipes", pClipes }, { "Jogos", pJogos }, { "Desempenho", pDes }, { "Conta", pConta } }) if (par.Value != null) par.Value.Name = par.Key;
         foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes, pConta }) if (x != null) x.Visible = x == p;
-        if (navInicio == null) return;
+        area.Visible = p != pChat; pChat.Visible = p == pChat; if (navInicio == null) return;
+        navChat.Selecionado = p == pChat;
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo || p == pRelato; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
         navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pMudo || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes; navConta.Selecionado = p == pConta;
-        foreach (var n in new[] { navInicio, navIA, navCon, navClipes, navJogos, navDes, navConta, navCfg }) n.Invalidate();
+        foreach (var n in menu) n.Invalidate();
         if (p == pPrincipal && !ocupado && N.Instalado()) { AtualizaChecklist(); AtualizaHero(); }  // voltou pro Início: a lista mostra o que acabou de ser feito (antes só reabrindo o launcher)
     }
 
     string telaAgora = "?";
     void MontaPrincipal()
     {
-        // barra lateral: estado, menu e versão
-        orbe = new Orbe { Location = new Point(S(18), S(58)), Size = new Size(S(44), S(44)), BackColor = Cor.Fundo }; Controls.Add(orbe);
-        lFale = Rotulo(this, "Jarvis", 10.5f, true, Cor.Texto, S(70), S(60), S(140), S(22));
-        lFaleSub = Rotulo(this, "fale \"Ei Jarvis\"", 9, false, Cor.Sub, S(70), S(81), S(140), S(18));
-        Func<string, string, int, Action, NavItem> nav = (texto, icone, i, abre) =>
+        // o menu fininho da esquerda
+        Func<string, string, Action, NavItem> nav = (texto, icone, abre) =>
         {
-            var n = new NavItem { Text = texto, Icone = icone, Location = new Point(S(12), S(122) + i * S(46)), Size = new Size(S(192), S(42)), Font = Desenho.Fonte(10, false) };
+            var n = new NavItem { Text = texto, Icone = icone, AccessibleName = texto, AccessibleRole = AccessibleRole.MenuItem }; menu.Add(n);
             n.Click += (s, e) => { if (!ocupado && !calObrigatoria) abre(); }; Controls.Add(n); return n;
         };
-        navInicio = nav("Início", "", 0, () => Mostra(pPrincipal));
-        navChat = nav("Chat", "\uE8F2", 1, () => AbreChat());
-        navIA = nav("IA local", "", 2, () => AbreIA());
-        navCon = nav("Conexões", "", 3, () => AbreConexoes());
-        navClipes = nav("Clipes", "\uE714", 4, () => AbreClipes());
-        navJogos = nav("Jogos", "\uE7FC", 5, () => AbreJogos());
-        navDes = nav("Desempenho", "\uE9D9", 6, () => AbreDesempenho());
-        navConta = nav("Conta", "\uE77B", 7, () => AbreConta());
-        navCfg = nav("Configurações", "", 8, () => AbreConfig());
-        cVersao = new Cartao { Location = new Point(S(12), ClientSize.Height - S(112)), Size = new Size(S(192), S(96)), Raio = S(12) }; Controls.Add(cVersao); var ver = cVersao;
-        lVerDica = Rotulo(ver, "", 8.5f, false, Cor.Sub, S(14), S(49), S(168), S(18));
-        lVerSide = Rotulo(ver, "Versão —", 8.5f, false, Cor.Sub, S(14), S(10), S(168), S(18));
-        lVersoes = Rotulo(ver, "Conferindo…", 10, true, Cor.Sub, S(14), S(28), S(168), S(20));
-        bProcurar = NovoBotao(ver, "Tentar de novo", Botao.Estilo.Normal, S(10), S(56), S(172), S(30), 8.5f);
-        bProcurar.Click += (s, e) => { if (ocupado) return; if (bProcurar.Tipo == Botao.Estilo.Principal) { Mostra(pPrincipal); AcaoPrincipal(); } else ProcurarAtualizacao(); };
+        navChat = nav("Chat", "\uE8F2", () => AbreChat());
+        navInicio = nav("Início", "", () => Mostra(pPrincipal));
+        navIA = nav("IA local", "", () => AbreIA());
+        navCon = nav("Conexões", "", () => AbreConexoes());
+        navClipes = nav("Clipes", "\uE714", () => AbreClipes());
+        navJogos = nav("Jogos", "\uE7FC", () => AbreJogos());
+        navDes = nav("Desempenho", "\uE9D9", () => AbreDesempenho());
+        navConta = nav("Conta", "\uE77B", () => AbreConta());
+        navCfg = nav("Configurações", "", () => AbreConfig());
         vigia.Tick += (s, e) => VeSeAcordado(); vigia.Start(); confere.Tick += (s, e) => ConfereSozinho(); confere.Start();
         // se a janela parar de responder por 6 s, o launcher avisa (de quem autorizou) em que tela foi
         new Thread(() =>
@@ -555,7 +526,7 @@ partial class Janela : Form
             while (!IsDisposed)
             {
                 var ok = new ManualResetEvent(false); var cro = Stopwatch.StartNew();
-                try { BeginInvoke((Action)(() => { try { telaAgora = new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pConexoes, pNucleo, pClipes, pJogos, pDes, pConta }.Where(x => x != null && x.Visible).Select(x => x.Name).FirstOrDefault() ?? "?"; ok.Set(); } catch { } })); } catch { return; }
+                try { BeginInvoke((Action)(() => { try { telaAgora = new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pConexoes, pNucleo, pClipes, pJogos, pDes, pConta, pChat }.Where(x => x != null && x.Visible).Select(x => x.Name).FirstOrDefault() ?? "?"; ok.Set(); } catch { } })); } catch { return; }
                 if (!ok.WaitOne(6000)) { N.Log("a janela parou de responder em: " + telaAgora); N.Sinal("Launcher travou", telaAgora, "travou", "a janela ficou sem responder", new Dictionary<string, object> { { "Parado há mais de", "6 s" }, { "Fazendo", ocupado ? "instalando ou atualizando" : "parado" } }); ok.WaitOne(120000); }
                 Thread.Sleep(3000);
             }
@@ -733,8 +704,7 @@ partial class Janela : Form
         int v = VivoAgora(); bool r = v == 2;
         if (v == vivo && acordado.HasValue && bDormir.Visible == (r && !ocupado)) return;
         vivo = v; acordado = r; orbe.Ativo = v > 0 || !N.Instalado();
-        lFale.Text = !N.Instalado() ? "Jarvis" : v == 2 ? "Acordado" : v == 1 ? "Acordando…" : "Dormindo";
-        lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : v == 2 ? "fale \"Ei Jarvis\"" : v == 1 ? "carregando…" : "não está ouvindo";
+        lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : v == 2 ? "acordado, fale \"Ei Jarvis\"" : v == 1 ? "acordando…" : "dormindo, não está ouvindo"; ArrumaTopo(); pChat.Diz(EstadoDoChat());
         bDormir.Visible = r && !ocupado; bNucleo.Visible = N.Instalado() && !ocupado; AtualizaHero(); AtualizaPrincipal();
     }
 
@@ -778,7 +748,7 @@ partial class Janela : Form
     {
         foreach (var n in new[] { navChat, navIA, navCon, navJogos, navDes, navConta, navCfg }) n.Enabled = instalado && !ocupado;
         bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = cNome.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
-        novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Width = lista ? S(434) : pPrincipal.Width; cFala.Visible = lista; novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
+        novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Width = lista ? cFala.Left - S(12) : pPrincipal.Width; cFala.Visible = lista; novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();
         AtualizaHero();
     }
@@ -791,7 +761,7 @@ partial class Janela : Form
         Task.Factory.StartNew(() =>
         {
             var v = N.VersaoMaisNova();
-            if (N.AutoAtualizar(v, args, Programa.VERSAO)) { Invoke((Action)(() => { ocupado = false; Close(); })); return; }
+            if (N.AutoAtualizar(v, pChat.Visible && !args.Contains("/reaberto") ? args.Concat(new[] { "/reaberto" }).ToArray() : args, Programa.VERSAO)) { Invoke((Action)(() => { ocupado = false; Close(); })); return; }
             var nov = v != null ? N.Novidades(v) : null;
             Invoke((Action)(() => MostraEstado(v, nov)));
         });
@@ -841,8 +811,8 @@ partial class Janela : Form
         bProcurar.Tipo = faz ? Botao.Estilo.Principal : Botao.Estilo.Normal;
         bProcurar.Text = ocupado ? "Aguarde…" : est == "Atualizar e abrir" ? "Atualizar agora" : faz ? "Instalar" : "Tentar de novo";
         bProcurar.Enabled = !ocupado; bProcurar.Visible = !esperandoInstalacao && (faz || maisNova == null); bProcurar.Invalidate();
-        var au = N.ConfigEfetiva("atualizar_sozinho"); lVerDica.Text = "Atualiza sozinho"; lVerDica.Visible = !bProcurar.Visible && !esperandoInstalacao && !(au is bool && !(bool)au);
-        int alt = bProcurar.Visible ? S(96) : lVerDica.Visible ? S(74) : S(58); cVersao.Bounds = new Rectangle(S(12), ClientSize.Height - S(16) - alt, S(192), alt);
+        var au = N.ConfigEfetiva("atualizar_sozinho"); lVerDica.Text = bProcurar.Visible || esperandoInstalacao || (au is bool && !(bool)au) ? "" : "· atualiza sozinho";
+        ArrumaTopo();
     }
 
     bool esperandoInstalacao;
@@ -1453,22 +1423,10 @@ partial class Janela : Form
             Rotulo(card, "Guardar os papos por voz", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(90), S(20)); GanhaPerde(card, "A conversa do \"Ei Jarvis\" aparece no chat e continua lá", "O que você falou com ele fica escrito neste PC", dir + S(18), y + S(27), col - S(36));
             var c = new Chave { Location = new Point(W - S(18) - S(42), y + S(1)), Size = new Size(S(42), S(24)), AccessibleDescription = "Guardar os papos por voz" }; card.Controls.Add(c);
             c.Click += (s, e) => { N.SalvarConfig("chat_voz", !liga("chat_voz")); c.Ligado = liga("chat_voz"); }; atualizaConfig.Add(() => c.Ligado = liga("chat_voz")); y += hg;
-            Rotulo(card, "Janela do chat", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(180), S(20)); Rotulo(card, "Ou fala \"Ei Jarvis, abre o chat\". Nada do que você escreve sai do PC, só o assunto da pesquisa.", 8.5f, false, Cor.Sub, dir + S(18), y + S(27), col - S(36), S(36));
+            Rotulo(card, "Chat", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(180), S(20)); Rotulo(card, "Ou fala \"Ei Jarvis, abre o chat\". Nada do que você escreve sai do PC, só o assunto da pesquisa.", 8.5f, false, Cor.Sub, dir + S(18), y + S(27), col - S(36), S(36));
             var ab = NovoBotao(card, "Abrir", Botao.Estilo.Normal, W - S(18) - S(100), y - S(3), S(100), S(28), 9); ab.Click += (s, e) => { pConfig.Focus(); AbreChat(); };
         }
 
-    }
-
-    /// O chat é uma janela do próprio Jarvis: dormindo, ele acorda primeiro e a janela abre assim que ele estiver de pé.
-    void AbreChat()
-    {
-        if (ocupado || N.AbrirChat()) return;
-        navChat.Enabled = false; navChat.Text = "Abrindo…"; navChat.Invalidate(); bool acorda = !N.JarvisRodando() && !N.JarvisIniciando();
-        Task.Factory.StartNew(() =>
-        {
-            bool foi = false; try { if (acorda) N.AbrirJarvis(null); for (int i = 0; i < 120 && !(foi = N.AbrirChat()); i++) Thread.Sleep(500); } catch (Exception e) { N.Log("abrir o chat: " + e.Message); }
-            try { BeginInvoke((Action)(() => { navChat.Enabled = true; navChat.Text = "Chat"; navChat.Invalidate(); if (!foi) lStatus.Text = "O Jarvis não abriu o chat. Vê se ele está acordado e tenta de novo."; })); } catch (InvalidOperationException) { }
-        });
     }
 
     void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); }
@@ -1776,13 +1734,13 @@ partial class Janela : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (procCal != null) { try { if (!procCal.HasExited) procCal.Kill(); } catch { } N.EncerraProcessosDoRuntime(); if (reabrirDepois && N.Calibrado()) N.AbrirJarvis(null); }
-        base.OnFormClosing(e);
+        base.OnFormClosing(e); if (e.Cancel) return; SalvaLugar(); pChat.Solta();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        using (var p = new Pen(Color.FromArgb(29, 29, 35))) { e.Graphics.DrawLine(p, 0, S(40), ClientSize.Width, S(40)); e.Graphics.DrawLine(p, S(216), S(40), S(216), ClientSize.Height); }
+        using (var p = new Pen(Color.FromArgb(29, 29, 35))) { e.Graphics.DrawLine(p, 0, S(40), ClientSize.Width, S(40)); e.Graphics.DrawLine(p, MENU, S(40), MENU, ClientSize.Height); }
     }
 }
 
@@ -1803,7 +1761,13 @@ static class Programa
         Application.ThreadException += (s, e) => N.Log("ERRO não tratado: " + e.Exception);  // antes fechava com a tela de erro do Windows e ninguém ficava sabendo
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { N.Log("ERRO fatal: " + e.ExceptionObject); System.Threading.Thread.Sleep(2500); };  // dá tempo de mandar
         if (args.Contains("/rapido")) { try { Rapido.Abre(); } catch (Exception e) { N.Log("chat rápido: " + e); } return; }  // a janelinha do chat: outro processo, não disputa com o launcher aberto
-        if (args.Contains("/chat")) { int s = 3; try { s = JanelaChat.Abre(); } catch (Exception e) { N.Log("janela do chat: " + e); } Environment.ExitCode = s; return; }  // a janela do chat: outro processo também. 3 = não deu, o Jarvis abre pelo Edge
+        string convite = null;  // /chat: quem chama é o Jarvis, com um convite de uso único na variável JARVIS_CHAT (não aparece na lista de tarefas). 2 = convite torto, 3 = PC sem WebView2, o Jarvis abre pelo Edge
+        if (args.Contains("/chat"))
+        {
+            convite = Environment.GetEnvironmentVariable("JARVIS_CHAT"); Environment.SetEnvironmentVariable("JARVIS_CHAT", null);
+            if (convite == null ? !args.Contains("/reaberto") : !Janela.EnderecoDoChat(convite)) { Environment.ExitCode = 2; return; }
+            if (!WV.Tem()) { Environment.ExitCode = 3; return; }
+        }
         bool soPrint = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_PRINT") == "1";  // teste de tela (área de trabalho escondida): não mexe no launcher aberto
         bool criado; var unico = new Mutex(true, Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_UNICO") ?? (soPrint ? "Local\\JarvisLauncherPrint" + Process.GetCurrentProcess().Id : "Local\\JarvisLauncher"), out criado);  // o teste de tela não ocupa o lugar do launcher de verdade
         if (!criado && args.Contains("/reaberto"))  // reiniciando depois de atualizar: espera a janela antiga fechar e assume o lugar dela
@@ -1817,7 +1781,7 @@ static class Programa
             while (!criado)
             {
                 bool achou = false;
-                foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero && !N.EhChat(p)) { achou = true; ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
+                foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero && !N.EhChat(p)) { achou = true; if (convite != null && Janela.EntregaChat(p.MainWindowHandle, convite) == 1) return; ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
                 if (achou || DateTime.UtcNow > ate) return;
                 if (!avisou) { avisou = true; N.Log("esperando a atualização em segundo plano terminar pra abrir"); }
                 try { criado = unico.WaitOne(300); } catch (AbandonedMutexException) { criado = true; }
@@ -1868,7 +1832,7 @@ static class Programa
             if (v == null) { N.AbrirJarvis("Sem internet: não deu pra conferir atualização"); return; }
             if (N.Compara(v, N.VersaoInstalada()) <= 0) { N.AbrirJarvis(null); return; }
         }
-        Application.Run(new Janela(args));
+        Application.Run(new Janela(args, convite));
         GC.KeepAlive(unico);
     }
 }

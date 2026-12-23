@@ -17,7 +17,8 @@ public static class E {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
   public static IntPtr Janela(IntPtr d, int pid) { IntPtr achou = IntPtr.Zero; int maior = 0; EnumDesktopWindows(d, (h, l) => { int p; GetWindowThreadProcessId(h, out p); R r; GetWindowRect(h, out r); int a = (r.Ri - r.L) * (r.B - r.T); if (p == pid && IsWindowVisible(h) && a > maior) { maior = a; achou = h; } return true; }, IntPtr.Zero); return achou; }
-  public static string Print(IntPtr h, string arq) { R r; GetWindowRect(h, out r); int w = r.Ri - r.L, a = r.B - r.T; using (var b = new Bitmap(w, a)) { using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); } b.Save(arq); } return w + "x" + a; }
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r);
+  public static string Print(IntPtr h, string arq) { R r; GetClientRect(h, out r); int w = r.Ri - r.L, a = r.B - r.T; using (var b = new Bitmap(w, a)) { using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); PrintWindow(h, dc, 3); g.ReleaseHdc(dc); } b.Save(arq); } return w + "x" + a; }
 }
 '@
 $d = [E]::CreateDesktop("JarvisPrint", [IntPtr]::Zero, [IntPtr]::Zero, 0, 0x10000000, [IntPtr]::Zero)

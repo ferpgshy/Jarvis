@@ -57,11 +57,18 @@ class Porta(unittest.TestCase):
         for tem, cod, edge in ((True, None, 0), (True, 3, 1), (True, 0, 0), (False, None, 1)):
             lanc = self.p / "Jarvis-Launcher.exe"; lanc.write_bytes(b"x") if tem else lanc.unlink(missing_ok=True); velho = chat._PASTA[0] / "janela"; velho.mkdir(parents=True, exist_ok=True); proc = mock.Mock()
             proc.wait.side_effect = subprocess.TimeoutExpired("x", 20) if cod is None else None; proc.wait.return_value = cod
-            with mock.patch.dict(os.environ, {"JARVIS_LAUNCHER": str(lanc)}), mock.patch.object(cs, "janela", return_value=0), mock.patch.object(cs, "_pelo_edge") as e, mock.patch.object(cs.subprocess, "Popen", return_value=proc) as po:
+            with mock.patch.dict(os.environ, {"JARVIS_LAUNCHER": str(lanc)}), mock.patch.object(cs, "_janelas", return_value=(0, False, 0)), mock.patch.object(cs, "_pelo_edge") as e, mock.patch.object(cs.subprocess, "Popen", return_value=proc) as po:
                 cs.abrir("c1"); fim = time.time() + 2
                 while time.time() < fim and (e.call_count < edge or (tem and cod is None and velho.exists())): time.sleep(0.02)
                 self.assertEqual(e.call_count, edge, (tem, cod)); self.assertEqual(po.call_count, int(tem)); self.assertEqual(velho.exists(), not (tem and cod is None))
-                if tem: self.assertEqual(po.call_args[0][0][1:], ["/chat"]); self.assertIn("ir=c1", po.call_args[1]["env"]["JARVIS_CHAT"]); self.assertEqual(po.call_args[1]["env"]["JARVIS_CHAT_PASTA"], str(chat._PASTA[0]))
+                if tem: self.assertEqual(po.call_args[0][0][1:], ["/chat"]); self.assertIn("ir=c1", po.call_args[1]["env"]["JARVIS_CHAT"])
+    def test_uma_janela_so(self):
+        """Com o Jarvis aberto, o chat entra na janela dele: nunca nasce outra. Já carregado, nem gasta convite: só troca de conversa."""
+        for tem, respostas, enviados, edge in ((True, [1], [""], 0), (False, [1], ["conv"], 0), (False, [3], ["conv"], 1), (True, [0, 1], ["", "conv"], 0), (True, [0, 3], ["", "conv"], 1)):
+            cs._E["abrir"] = None
+            with mock.patch.object(cs, "_janelas", return_value=(77, tem, 0)), mock.patch.object(cs, "_entrega", side_effect=respostas) as en, mock.patch.object(cs, "_pelo_edge") as e, mock.patch.object(cs.subprocess, "Popen") as po, mock.patch.object(cs, "endereco", return_value="conv"):
+                cs.abrir("c1")
+            self.assertEqual([c[0] for c in en.call_args_list], [(77, x) for x in enviados]); po.assert_not_called(); self.assertEqual(e.call_count, edge); self.assertEqual(cs._E["abrir"], "c1" if enviados == [""] else None, (tem, respostas))
 
     # ---------- quem fica de fora ----------
     def test_sem_convite_nao_entra(self):

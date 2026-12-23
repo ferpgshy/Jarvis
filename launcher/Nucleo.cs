@@ -299,17 +299,20 @@ static class N
     public static bool AlternarNucleo()
     {
         EventWaitHandle ev;
-        if (!EventWaitHandle.TryOpenExisting("Local\\JarvisNucleo", out ev)) return false;
+        if (!EventWaitHandle.TryOpenExisting("Local\\JarvisNucleo" + EVENTO, out ev)) return false;
         using (ev) ev.Set();
         return true;
     }
 
+    static readonly string EVENTO = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_EVENTO") ?? "";  // só pros testes: não cutucar o Jarvis de verdade
+    /// Sinaliza um evento com nome que o Jarvis escuta. false: ele não está rodando (ou é uma versão que não conhece esse).
+    public static bool Sinaliza(string nome) { EventWaitHandle ev; if (!EventWaitHandle.TryOpenExisting(nome + EVENTO, out ev)) return false; using (ev) ev.Set(); return true; }
     [DllImport("user32")] static extern bool AllowSetForegroundWindow(int pid);
-    /// Abre a janela do chat no Jarvis que está rodando. false: ele não está rodando (ou é uma versão sem chat).
+    /// Pede pro Jarvis que está rodando abrir o chat. false: ele não está rodando (ou é uma versão sem chat).
     public static bool AbrirChat()
     {
         EventWaitHandle ev;
-        if (!EventWaitHandle.TryOpenExisting("Local\\JarvisChat", out ev)) return false;
+        if (!EventWaitHandle.TryOpenExisting("Local\\JarvisChat" + EVENTO, out ev)) return false;
         AllowSetForegroundWindow(-1);  // o clique foi aqui, mas quem abre é o Jarvis: sem isto a janela podia nascer atrás do launcher
         using (ev) ev.Set();
         return true;
@@ -333,7 +336,7 @@ static class N
 
     static void Avisa(string evento)
     {
-        var e = OpenEvent(0x0002, false, evento);
+        var e = OpenEvent(0x0002, false, evento + EVENTO);
         if (e != IntPtr.Zero) { SetEvent(e); CloseHandle(e); }
     }
 
@@ -710,8 +713,14 @@ static class N
     }
 
     // ---------- o launcher se atualiza ----------
-    /// O chat é este mesmo programa em outro processo: atualizar ou abrir o launcher não mexe na janela dele.
+    /// O chat rápido é este mesmo programa em outro processo: atualizar ou abrir o launcher não mexe na janelinha dele. (Até a 2.5.1 o chat inteiro também era.)
     public static bool EhChat(Process p) { return p.MainWindowTitle.StartsWith("Chat do Jarvis") || p.MainWindowTitle.StartsWith("Chat rápido"); }
+    /// O chat agora é uma página desta janela: a janela separada que sobrou de uma versão antiga fecha, igual clicar no X.
+    public static void FechaChatAntigo()
+    {
+        var eu = Process.GetCurrentProcess();
+        foreach (var p in Process.GetProcessesByName(eu.ProcessName)) using (p) try { if (p.Id != eu.Id && p.MainWindowTitle.StartsWith("Chat do Jarvis")) { Log("fechando a janela antiga do chat (pid " + p.Id + ")"); p.CloseMainWindow(); } } catch (Exception e) { Log("janela antiga do chat: " + e.Message); }
+    }
     /// Atualização em segundo plano: fecha as JANELAS de launcher abertas (versão velha na tela, que ainda gravaria config com regras antigas).
     /// Pede pra fechar normalmente; só força se não fechar em 3 s. Processo de launcher sem janela não é tocado.
     public static bool FecharLaunchersAbertos()
