@@ -105,7 +105,7 @@ class Web(unittest.TestCase):
     # ---------- a ordem: a chave, o navegador, e só então os sem conta ----------
     def cena(self, chave=False, nav=None, impede=""):
         """nav: o que o navegador devolve (None: a pessoa não ligou)."""
-        import navegador; self.avisos = []; self.no_nav = []; web.AVISA[0] = self.avisos.append; self.addCleanup(web.AVISA.__setitem__, 0, None)
+        import navegador; self.avisos = []; self.no_nav = []; web.AVISA.set(self.avisos.append); self.addCleanup(web.AVISA.set, None)
         def procura(q, n):
             self.no_nav.append(q)
             if isinstance(nav, Exception): raise nav

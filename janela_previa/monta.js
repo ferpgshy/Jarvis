@@ -24,15 +24,24 @@
     try { m.fonte = Sucrase.transform(t, { transforms: ['imports', ...(/\.ts$/.test(a.url) ? [] : ['jsx']), ...(ts ? ['typescript'] : [])], jsxRuntime: 'automatic', production: true, filePath: a.url }).code; } catch (e) { throw erro('Erro de escrita em ' + String(e.message).replace(/^Error transforming /, '')); }
     await Promise.all([...new Set([...m.fonte.matchAll(/\brequire\(\s*(['"])([^'"\n]+)\1\s*\)/g)].map((x) => x[2]))].map(async (q) => { if (daqui(q)) m.mapa[q] = await traz(q, a.url); else await deFora(q); })); return a.url;
   }
+  // importou um nome que o arquivo não exporta: no navegador de verdade é erro na hora. Aqui viraria "undefined", e o erro só apareceria longe dali
+  function confereNomes(m, q) {
+    const d = mods.get(m.mapa[q]); if (!d || !d.feito) return; const x = d.module.exports, cjs = !x || typeof x !== 'object' || !x.__esModule && Object.keys(x).length > 0, i = m.fonte.search(new RegExp('var \\w+ = require\\([\'"]' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]\\)')); if (i < 0) return;
+    const v = m.fonte.slice(i + 4).match(/^\w+/)[0], v2 = (m.fonte.match(new RegExp('var (\\w+) = _interopRequireDefault\\(' + v + '\\)')) || [])[1], eu2 = d.url.split('/').pop().replace(/\.\w+$/, ''), codigo = m.fonte.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
+    if (v2 && !cjs && !('default' in x) && new RegExp('\\b' + v2 + '\\.default\\b').test(codigo)) throw erro(d.url + ' não tem export default, e ' + m.url + ' importa ele assim.' + (new RegExp('\\b(?:function|const|class|let|var) ' + eu2 + '\\b').test(d.fonte) ? ' Falta esta linha no fim dele: export default ' + eu2 + ';' : ''));
+    for (const [, n] of codigo.matchAll(new RegExp('\\b' + v + '\\.(\\w+)', 'g'))) if (!x || typeof x === 'object' && !(n in x)) throw erro(d.url + ' não exporta "' + n + '", e ' + m.url + ' importa esse nome dele.' + (new RegExp('\\b(?:function|const|class|let|var) ' + n + '\\b').test(d.fonte) ? ' Ele existe lá, só falta o export na frente.' : ''));
+  }
   function roda(url) {
     const m = mods.get(url); if (m.pronto) return m.pronto; if (m.module) return m.module.exports; m.module = { exports: {} };
-    const pede = (q) => { if (m.mapa[q]) return roda(m.mapa[q]); if (fora.has(q)) return fora.get(q); throw erro(url + ' pede "' + q + '", que não carregou.'); };
-    new Function('require', 'module', 'exports', '__env', 'process', m.fonte + '\n//# sourceURL=' + url)(pede, m.module, m.module.exports, env, { env }); return m.module.exports;
+    const pede = (q) => { if (m.mapa[q]) { const x = roda(m.mapa[q]); confereNomes(m, q); return x; } if (fora.has(q)) return fora.get(q); throw erro(url + ' pede "' + q + '", que não carregou.'); };
+    let f; try { f = new Function('require', 'module', 'exports', '__env', 'process', m.fonte + '\n//# sourceURL=' + url); } catch (e) { throw erro((e.name || 'Erro') + ': ' + e.message + ' (em ' + url + ')'); }  // aqui o navegador não diz em qual arquivo foi
+    f(pede, m.module, m.module.exports, env, { env }); m.feito = true; return m.module.exports;
   }
   function mostra(e) {
-    const t = e.__jarvis || (e.name || 'Erro') + ': ' + (e.message || e); window.__jarvisOlho?.(t); if (document.body.innerText.trim()) return;
-    const d = document.createElement('div'); d.style.cssText = 'margin:32px;padding:20px 24px;border-radius:14px;background:#2a1416;color:#ffd6d1;font:16px/1.5 system-ui'; const b = document.createElement('b'), p = document.createElement('p'); b.textContent = 'A página não montou'; p.textContent = t; p.style.margin = '6px 0 0'; d.append(b, p); document.body.append(d);
+    const t = e.__jarvis || (e.name || 'Erro') + ': ' + (e.message || e) + (window.__jarvisOnde?.(e) || ''); window.__jarvisOlho?.(t); if (document.body.innerText.trim()) return;
+    const d = document.createElement('div'); d.dataset.jarvisAviso = '1'; d.style.cssText = 'margin:32px;padding:20px 24px;border-radius:14px;background:#2a1416;color:#ffd6d1;font:16px/1.5 system-ui'; const b = document.createElement('b'), p = document.createElement('p'); b.textContent = 'A página não montou'; p.textContent = t; p.style.margin = '6px 0 0'; d.append(b, p); document.body.append(d);
   }
+  window.__jarvisMeu = (u) => mods.has(u);
   (async () => {
     if (document.readyState === 'loading') await new Promise((ok) => document.addEventListener('DOMContentLoaded', ok));
     for (const q of JSON.parse(eu.dataset.entra)) try { roda(await traz(q, '/')); } catch (e) { mostra(e); }

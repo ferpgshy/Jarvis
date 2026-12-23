@@ -117,12 +117,12 @@ def _poe(nome, desc, campos=None, **k):
 def _comeca(ctx):
     """Na primeira vez da tarefa: avisa na ilha e deixa o Esc como botão de parar."""
     if "pc" in ctx.guarda: return
-    e = ctx.guarda["pc"] = {"h": 0, "itens": {}, "prog": "", "titulo": "", "acabou": False, "minhas": 0.0}; ctx.guarda["fim"] = ctx.guarda.get("fim", []) + [lambda: e.update(acabou=True, itens={}, h=0)]
+    import chat
+    caixa.pega_mao(ctx); parar = chat.para_esta(); e = ctx.guarda["pc"] = {"h": 0, "itens": {}, "prog": "", "titulo": "", "acabou": False, "minhas": 0.0}; ctx.guarda["fim"] = ctx.guarda.get("fim", []) + [lambda: e.update(acabou=True, itens={}, h=0)]
     AVISO[0]("Copiloto ligado. Esc para tudo.")
     def esc():
-        import chat
         while not e["acabou"]:
-            if acoes.u32.GetAsyncKeyState(0x1B) & 0x8000 and time.time() - e["minhas"] > 1: print("[copiloto] parei: Esc"); chat.PARAR.set(); return
+            if acoes.u32.GetAsyncKeyState(0x1B) & 0x8000 and time.time() - e["minhas"] > 1: print("[copiloto] parei: Esc"); parar(); return
             time.sleep(0.05)
     threading.Thread(target=esc, daemon=True, name="copiloto-esc").start()
 

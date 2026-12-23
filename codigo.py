@@ -1,6 +1,6 @@
 """O Code: a IA do PC trabalhando dentro de uma pasta da pessoa. Lê, escreve, roda comando e mostra o resultado do lado, com a permissão que a pessoa escolheu.
 A IA só pede; quem faz é o código daqui. O que aparece como "mudou" e "rodou" sai dos arquivos e dos comandos, nunca do que ela diz que fez."""
-import base64, difflib, codecs, hashlib, json, os, pathlib, re, time
+import base64, difflib, codecs, hashlib, json, os, pathlib, re, threading, time
 from glob import escape as glob_escape
 import caixa, cerebro, experimenta, fontes, olha_code, pasta_code as pasta, validacao
 
@@ -147,15 +147,20 @@ def arruma(d):
 
 _ATALHO = re.compile(r"(?im)^\s*(?://|#|<!--|/\*|\*)?\s*(?:\.\.\.|…)\s*(?:\(?(?:o )?resto|rest of|existing|c[oó]digo (?:existente|anterior)|igual|mesmo|same|demais|continua)|^\s*(?://|#|<!--|/\*)\s*(?:o )?resto do (?:c[oó]digo|arquivo)")
 _PEDE_FAZER = re.compile(r"\b(?:cri[ae]r?|faz(?:er)?|faca|mud[ae]r?|troc(?:a|ar|que)|adicion[ae]r?|coloc(?:a|ar|que)|bot[ae]r?|poe|por(?! ?que\b)|consert[ae]r?|corrig\w+|arrum[ae]r?|remov[ae]r?|tir[ae]r?|apag(?:a|ar|ue)|renome\w+|refator\w+|implement\w+|melhor[ae]r?|atualiz[ae]r?|escrev[ae]r?|mont[ae]r?|deix[ae]r?|aument[ae]r?|diminu\w+|instal[ae]r?|rod[ae]r?|execut[ae]r?|traduz\w*|convert\w+)\b")
+_QUER = re.compile(r"\b(?:quero|queria|quer(?:emos|iamos)|gostaria|preciso|precis(?:a|amos|ava)|necessito|pod(?:e|eria|ia) (?:me )?\w+[aei]r|(?:tem|tinha|teria) (?:que|de)|dev(?:e|em|eria|ia)|bora|vamos|vamo|partiu|seja|sejam|fique|fiquem|vire|virar|us[ae]r?|utiliz\w+|transform\w+|aplic\w+|aplique|integr\w+|conect\w+|organiz\w+|separ[ae]r?|junt[ae]r?|substitu\w+|migr\w+|desenvolv\w+|constru\w+|constro\w+|ger(?:a|ar|e)|inclu[aei]r?|inser\w+|insir\w+|alinh\w+|centraliz\w+|ajust\w+|resolv\w+|finaliz\w+|complet[ae]r?|limp[ae]r?|simplific\w+|otimiz\w+|padroniz\w+|personaliz\w+|estiliz\w+|redesenh\w+|modific\w+|alter[ae]r?|edit[ae]r?|acrescent\w+|ampli\w+|reduz\w*|subi?r?|sob[ae]|desc[ae]r?|ativ[ae]r?|desativ\w+|lig[ae]r?|deslig\w+|mand[ae]r?|falt(?:a|ou|am|aram)|sem|mais|menos)\b")
+_SO_SABER = re.compile(r"\b(?:quero|queria|gostaria de|preciso|pode|poderia|da pra|consegue)\b[^.!?\n]{0,24}\b(?:saber|entender|ver|conferir|uma explicacao|explica\w*|expliqu\w*|cont(?:a|ar|e)|diz(?:er)?|diga|fal(?:a|ar|e)|mostr(?:a|ar|e)|list(?:a|ar|e)|le(?:r|ia)|resum\w+|analis\w+|revis(?:a|ar|e)|avali\w+|opin\w+|compar\w+)\b")
 _DISSE_RODOU = re.compile(r"\b(?:testei|rodei|executei|foi testad[oa]|foram testad[oa]s|testes? (?:passa|passou|passaram|deram certo)|testad[oa]s? e (?:funciona|aprovad)|verifiquei que (?:funciona|roda)|ja (?:esta|ta) (?:rodando|no ar)|funcionou)\b")
+_DISSE_PRONTO = re.compile(r"\b(?:(?:esta|estao|ficou|ficaram|fica) (?:agora |tudo |totalmente |100% )*(?:pront|cert|corret|perfeit|resolvid|consertad|funcional|funcionando)\w*|corretamente|perfeitamente|com sucesso|sem (?:nenhum |mais )?(?:erros?|problemas?))\b")
 _DISSE_MUDOU = re.compile(r"\b(?:criei|mudei|editei|alterei|atualizei|adicionei|acrescentei|inclui|removi|apaguei|corrigi|consertei|troquei|escrevi|implementei|refatorei|foi (?:criad|alterad|adicionad|corrigid|atualizad|removid)[oa]|foram (?:criad|alterad|adicionad|corrigid|atualizad|removid)[oa]s)\b")
 
 
 _EXATO = re.compile(r"`([^`\n]{1,80})`|\"([^\"\n]{1,80})\"|“([^”\n]{1,80})”|(\b\w+\([^()\n]{0,60}\))|(\b\d+(?:[.,]\d+)?\s?%(?: d[eo] \d+(?:[.,]\d+)?)?)")
 def pede_fazer(pedido):
     """É pra mexer, ou é só pergunta? Reclamar que não abre ("tá sem prévia", "deu erro") também é pedir pra consertar."""
-    t = fontes.sa(pedido); pergunta = re.match(r"\W*(?:jarvis\W+)?(?:como|por ?que|pq|o que|qual|quais|onde|quando|quem|explica|me explica|me diz)\b", t)
-    return bool(_PEDE_FAZER.search(re.sub(r"\bfaz\b", "", t) if pergunta else t)) or not pergunta and (bool(_QUEBRADA.search(t)) or validacao.visual(pedido))
+    t = fontes.sa(pedido); pergunta = re.match(r"\W*(?:jarvis\W+)?(?:como|por ?que|pq|o que|qual|quais|onde|quando|quem|explica|me explica|me diz|(?:eu )?(?:so )?(?:quero|queria|preciso|gostaria de) (?:saber|entender))\b", t)
+    if re.match(r"\W*(?:(?:tem|tinha) que|precis[ao]|dev(?:e|o|eria))\b", t) and pedido.rstrip().endswith("?"): return False  # "tem que rodar npm install?"
+    if _PEDE_FAZER.search(re.sub(r"\bfaz\b", "", t) if pergunta else t): return True
+    return not pergunta and (bool(_QUEBRADA.search(t)) or validacao.visual(pedido) or bool(_QUER.search(t)) and not _SO_SABER.search(t) and not re.search(r"\?\s*$", pedido.strip()))
 
 def do_erro(saida):
     """Da saída de um comando que deu errado, a linha que diz o que foi. É o que aparece na tela, em vez de "E =====..."."""
@@ -213,10 +218,25 @@ class _AoVivo:
         if lado == "menos" and s.v["trocar"].count("\n") > 100 and s.corta(s.v.get("arquivo", "").strip(), False, s.v["trocar"].count("\n")): raise _Corta(s.v["arquivo"].strip())
         if x: s.linhas += x.count("\n") if lado == "mais" else 0; s.fila.append((lado, x))
 
+_DE_QUEM, _TP = [], threading.Condition()  # as sessões que estão mudando arquivo agora, uma por pasta
 class Obra:
     """Um pedido inteiro no Code."""
+    def _minha(s):
+        """Duas sessões na mesma pasta leem juntas, mas só uma muda arquivo por vez: a outra espera a resposta da primeira acabar."""
+        import chat
+        disse = False; junto = lambda a, b: a == b or a in b.parents or b in a.parents
+        with _TP:
+            while s not in _DE_QUEM:
+                d = next((o for o in _DE_QUEM if junto(o.base, s.base)), None)
+                if not d: _DE_QUEM.append(s); return
+                if s.parou(): raise chat.Parou
+                if not disse: disse = True; s.emite({"t": "etapa", "x": f"Esperando “{d.nome[:50]}” terminar de mexer nesta mesma pasta"})
+                _TP.wait(0.2)
+    def _solta(s):
+        with _TP:
+            if s in _DE_QUEM: _DE_QUEM.remove(s); _TP.notify_all()
     def __init__(s, banco, c, base, cfg, pedido, emite, parou, r, id_msg, pode=True, lugar="cpu", base_sis="", hist=(), imagens=(), volta=None):
-        s.velho = volta or {}; s.cru = pedido  # volta: onde este mesmo pedido parou da outra vez (luz, reinício, Parar)
+        s.velho = volta or {}; s.cru = pedido; s.nome = c.get("nome") or "outra sessão"  # volta: onde este mesmo pedido parou da outra vez (luz, reinício, Parar)
         s.banco, s.conv, s.base, s.cfg, s.pedido, s.emite, s.parou, s.r, s.msg, s.lugar = banco, c["id"], base, cfg, pedido, emite, parou, r, id_msg, lugar
         ex = exatos(pedido); s.pedido += "\n(Textos exatos do pedido, que valem escritos assim, cada um sozinho, sem trocar por parecido: " + ", ".join(f"`{x}`" for x in ex) + ")" if ex else ""
         s.perm = cfg["perm"]; s.tr = r["tr"]; s.passos = r["extra"].setdefault("passos", []); s.rodou, s.mexido, s.previa, s.testou, s.quebrado, s.agora = [], [], None, "", [], {}; s.faz = False; s.acabou, s.presos = False, None; s.hist, s.imagens = list(hist), list(imagens)
@@ -224,7 +244,7 @@ class Obra:
         s.ctx = caixa.Ctx(emite, parou, pode, letras=3000 if lugar == "gpu" else 1700, pedido=pedido); s.ctx.viu = s.tr.site; s.ctx.no_disco = bool(getattr(banco, "onde", None))
         s.ctx.alguem, s.ctx.desiste = r.get("alguem") or (lambda: True), r.get("desiste") or (lambda: None)
         s.novo, s.era = False, ""; s.plano, s.fiz, s.fala, s.olhou, s.vivo, s.cortei, s.errou_em, s.partes = [], [], "", "", None, set(), {}, []
-        s.vist, resto = validacao.pede(pedido); s.visual = bool(s.vist) or validacao.visual(pedido); s.val, s.v0, s.vu, s.ligou, s.vi, s.comparo, s.pus, s.arrumei, s.desfiz = None, None, None, [], "", False, set(), [], False  # validação visual: quem faz é o Jarvis, com print, e não a IA dizendo que fez
+        s.livres, s.abria, s.tentei, s.separei, s.sei, s.bom = set(), False, 0, [], set(), None; s.vist, resto = validacao.pede(pedido); s.visual = bool(s.vist) or validacao.visual(pedido); s.val, s.v0, s.vu, s.ligou, s.vi, s.comparo, s.pus, s.arrumei, s.desfiz = None, None, None, [], "", False, set(), [], False  # validação visual: quem faz é o Jarvis, com print, e não a IA dizendo que fez
         if s.vist == "junto": s.pedido = s.pedido.replace(pedido, resto, 1) + validacao.AVISO
         s.lidos, s.avisei, s.testando, s.denovo, s.segredo, s.roteiro, s.fs = set(), set(), False, False, False, [], s._ferramentas(); s.sis = SIS + (REACT if s._e_react() else "") + (SIS_PLANO if s.perm == "plano" else "") + base_sis
 
@@ -308,6 +328,7 @@ class Obra:
         if velho is not None and nome not in s.avisei and _ETESTE.search(nome) and (s.testando or nome not in s.mexido and _TESTE_FALHA.search(fontes.sa(s.pedido))):  # pediu pra fazer o teste passar: mudar o teste é o atalho errado
             s.avisei.add(nome); s.denovo = True; raise pasta.Erro(f"{nome} é o teste, e é ele que diz o que é certo. Leia o código que ele testa e conserte lá. Se o teste é que está errado de verdade, peça essa mudança de novo")
         if s.perm == "pergunta": s._pede(("Criar " if velho is None else "Mudar ") + nome + "?", "\n".join(ls) or "(arquivo vazio)", "code:editar", "mudar arquivos")
+        s._minha()
         if _bytes(p) != velho: raise pasta.Erro(f"{nome} mudou enquanto eu esperava a resposta. Leia de novo")
         if s.parou(): import chat; raise chat.Parou
         s.banco.code_guarda(s.conv, s.msg, nome, velho); pasta.grava(p, novo, cod, crlf); s.banco.code_depois(s.msg, nome, _sha(_bytes(p))); s.lidos.add(p); s.agora.update(mais=mais, menos=menos)
@@ -351,8 +372,9 @@ class Obra:
         if len(foi) < 2: return ""
         return "\nATENÇÃO, estas linhas já existiam e saíram do arquivo:\n" + "\n".join("- " + x[:140] for x in foi[:12]) + (f"\n(e mais {len(foi) - 12})" if len(foi) > 12 else "") + "\nSe o pedido não era pra tirar alguma delas, ponha de volta agora com editar."
     def _pode_reescrever(s, nome):
-        """Arquivo que já existe se muda no trecho. Inteiro de novo só se a pessoa pediu, ou se trocar o trecho já falhou três vezes nele."""
-        return bool(_REFAZ.search(fontes.sa(s.cru))) or s.errou_em.get(nome, 0) >= 3
+        """Arquivo que já existe se muda no trecho. Inteiro de novo só se a pessoa pediu, se trocar o trecho já falhou três vezes nele, ou se nasceu neste pedido e continua quebrado depois de dois consertos."""
+        return bool(_REFAZ.search(fontes.sa(s.cru))) or s.errou_em.get(nome, 0) >= 3 or nome in s.livres
+    def _nasceu(s, nome): return any(l["caminho"] == nome and l["antes"] is None for l in s.banco.code_antes(s.conv, s.msg))
     def _corta(s, arq, no_fim, linhas=0):
         """A IA abriu o "escrever" num arquivo que já existe: corta na primeira linha, em vez de esperar ela copiar o arquivo inteiro. Insistiu, deixa terminar e quem decide é o _escrever."""
         try: p = pasta.dentro(s.base, arq); nome = s._nome(p); t = pasta.le(p)[0] if p.is_file() else s._antes(nome)
@@ -371,7 +393,11 @@ class Obra:
                 raise pasta.Erro(f"você apagou {nome} pra escrever tudo de novo, e isso perde o que já estava pronto. Voltei o arquivo como era. Mude só os trechos com editar")
             return s._salva(p, None, novo)
         t, cod, crlf = pasta.le(p); nome = s._nome(p)
-        if a.get("no_fim"): return s._salva(p, t, t + ("" if t.endswith("\n") or not t else "\n") + novo, cod, crlf)
+        if a.get("no_fim"):
+            junto = t + ("" if t.endswith("\n") or not t else "\n") + novo; rs = [x for x in pasta.repetidos(junto, nome) if x not in pasta.repetidos(t, nome)]
+            if rs:  # mandou o arquivo inteiro de novo como se fosse a continuação: ficariam duas versões coladas, e a página não abre
+                s.errou_em[nome] = s.errou_em.get(nome, 0) + 1; raise pasta.Erro(f"isso não é continuação: {', '.join(x[0] for x in rs[:5])} já existe em {nome} (linha {rs[0][1]}). Se somar, o arquivo fica com duas versões e para de abrir. No fim vai só o que ainda não está lá. Se o que está lá está errado, conserte com editar")
+            return s._salva(p, t, junto, cod, crlf)
         if t.strip() and t != novo and t.count("\n") <= PEQUENO and p in s.lidos and not _tirou(t, novo): return s._salva(p, t, novo, cod, crlf)  # arquivinho que voltou com tudo o que tinha e mais um pouco: na prática é um acréscimo
         if t.strip() and not s._pode_reescrever(nome): raise pasta.Erro(f"{nome} já existe, com {len(t.split(chr(10)))} linhas, e não se escreve de novo inteiro. {'Use' if p in s.lidos else 'Leia ele e use'} editar: em trocar vai só o trecho que muda, copiado igualzinho, e em por o trecho novo. Se são vários lugares, um editar pra cada. Pra somar no fim, escrever com no_fim=true")
         if t.strip() and p not in s.lidos: raise pasta.Erro(f"{nome} já existe. Leia ele primeiro")
@@ -382,7 +408,7 @@ class Obra:
         if not p.is_file(): raise pasta.Erro(f"{nome} é uma pasta. Eu só apago arquivo")
         if not _PEDE_TIRAR.search(fontes.sa(s.cru)) and nome not in s.avisei and not any(l["caminho"] == nome and l["antes"] is None for l in s.banco.code_antes(s.conv, s.msg)):  # ninguém pediu: quase sempre é a IA querendo reescrever do zero
             s.avisei.add(nome); s.denovo = True; raise pasta.Erro(f"ninguém pediu pra apagar {nome}. Se é pra mudar ou tirar um pedaço repetido, use editar: em trocar vai o pedaço, e em por o novo (vazio apaga o pedaço). Se o arquivo não serve mais pra nada mesmo, peça de novo")
-        s._pede(f"Apagar {nome}?", "", "", False); s.banco.code_guarda(s.conv, s.msg, nome, _bytes(p)); p.unlink(); s.banco.code_depois(s.msg, nome, "")
+        s._pede(f"Apagar {nome}?", "", "", False); s._minha(); s.banco.code_guarda(s.conv, s.msg, nome, _bytes(p)); p.unlink(); s.banco.code_depois(s.msg, nome, "")
         if nome not in s.mexido: s.mexido.append(nome)
         s.emite({"t": "mudou"}); return f"Apaguei {nome}."
 
@@ -397,6 +423,7 @@ class Obra:
         prog = re.match(r"(?i)((?:python|py|node) [\w./\\-]*\w\.(?:py|js|mjs))(?: |$)", cmd); chave = "" if porque or not simples else "code:rodar:" + (prog.group(1) if prog else cmd)  # "nesta tarefa" vale pra este programa, ou só pra este comando igualzinho
         if porque or (s.perm != "livre" and not calmo): s._pede((porque + " " if porque else "") + "Rodar?", cmd, chave, bool(chave) and (prog.group(1) if prog else True))
         if calmo and re.match(r"(?i)git (?!-|version)", cmd): sai = pasta.git_olha(s.base, cmd); s.rodou.append({"cmd": cmd[:300], "ok": True, "codigo": 0, "saiu": bool(sai), "mexeu": []}); return "Terminou certo.\n" + (sai if len(sai) <= 4200 else sai[:1000] + "\n(... cortei o meio ...)\n" + sai[-3000:] or "(não escreveu nada)")
+        if not calmo: s._minha()
         antes = s._foto(); i = len(s.passos) - 1
         def conta(t):
             l = next((x.strip() for x in reversed(t.split("\n")) if x.strip()), "")
@@ -703,10 +730,11 @@ class Obra:
     def _olha(s, sis, pensa):
         """Abre a página que ele fez num navegador de verdade, escondido, e mede: erro, página em branco, CSS que não chegou, texto ilegível ou em cima de outro, página mais larga que a tela.
         Achou algo: volta pra consertar e olha de novo. Quem diz que abriu certo é o navegador, nunca a IA (medido: a IA olhando o print acusa defeito em toda página boa)."""
-        pag = s._qual_pagina() if any(n.lower().endswith(WEB) for n in s.mexido) and olha_code.edge() else ""
+        quis = bool(s.era) and bool(_QUEBRADA.search(fontes.sa(s.cru)))  # pediu pra consertar a página: ela é olhada mesmo que a IA só tenha dito que consertou
+        pag = s._qual_pagina() if (quis or any(n.lower().endswith(WEB) for n in s.mexido)) and olha_code.edge() else ""
         if not pag: return
         import chat
-        s.fase("olhar", "Abrir a página e olhar"); url = pasta.previa(s.base, pag); s._abre(url, pag); vezes, acabou, melhor = 5 if s.cfg["ultra"] else 4, s.acabou, None
+        s.fase("olhar", "Abrir a página e olhar"); url = pasta.previa(s.base, pag); s._abre(url, pag); vezes, acabou, melhor, viu = 12 if s.cfg["ultra"] else 8 if s.cfg["forca"] in ("alta", "maxima") else 6, s.acabou, None, {}
         for v in range(vezes):
             i = s._passo("Abrir " + pag); r = olha_code.olha(url, s.parou, clica=s.novo); ruim = olha_code.problema(r); solto = list(dict.fromkeys(pasta.soltos(s.base, s.mexido) + pasta.fora(s.base, pag, r.get("carregou") or [], s.mexido))) if r else []
             if s.parou(): raise chat.Parou
@@ -714,15 +742,24 @@ class Obra:
             if solto: ruim = (ruim + " " if ruim else "") + f"{quantos(len(solto), 'arquivo ficou solto', 'arquivos ficaram soltos')}, ninguém importa: {', '.join(solto)}. Importe onde ele é usado."
             s.passos[i].update(e="erro" if ruim or r is None else "feito", d=(ruim or ("Não consegui abrir aqui" if r is None else "Abriu sem erro"))[:300]); s.emite({"t": "passo", "i": i, "p": s.passos[i]})
             if r is None: s.olhou = s.olhou or "?"; break
-            s.olhou = ruim or "certo"; grave = 4 if r["vazia"] else 3 if r["erros"] else 1 if ruim and (ruim == olha_code.feia(r) or bot) else 2 if ruim else 0; agora = {n: _bytes(s.base / n) for n in s.mexido}
+            s.olhou = ruim or "certo"; grave = _grave(r, ruim, bot); agora = {n: _bytes(s.base / n) for n in s.mexido}
             if melhor is None or grave <= melhor[0]: melhor = (grave, agora, s.olhou)
             if ruim and s.era and _sem_n(ruim) == _sem_n(s.era) and not _QUEBRADA.search(fontes.sa(s.cru)): s.olhou = "era"; melhor = (grave, agora, "era"); s.passos[i]["d"] = ("Já estava assim antes: " + ruim)[:300]; s.emite({"t": "passo", "i": i, "p": s.passos[i]}); break  # não fui eu, e ninguém pediu
             if not ruim or v == vezes - 1 or s.resta <= 0: break
-            s.tr.det("olhar", ("Consertando: " + ruim)[:200]); s.salva()
-            s.volta([sis, s._eu(f"Pedido: {s.pedido}\n\nOs arquivos já estão feitos: {', '.join(s.mexido)}. Abri a página {pag} num navegador de verdade e deu isto:\n<resultado>\n{ruim}\n</resultado>\n\n{s._codigo()}\n\nAche a causa e conserte com editar, só o trecho errado, e mais nada: o resto da página já funciona. " + ("Faça cada botão fazer de verdade o que está escrito nele. " + ("O que mais de um componente usa (a lista do carrinho, por exemplo) fica num useState só, no App.jsx, e desce por props pra quem mostra e pra quem muda: tire o useState repetido dos outros componentes, e o número do carrinho no topo é o tamanho dessa lista. " if s._e_react() else "") if bot else "") + f"Falta um arquivo que alguém importa: crie ele. Não rode nada: eu abro a página de novo quando você terminar.")], max(6, s.resta // 2), pensa)
+            k = _sem_n(ruim); viu[k] = viu.get(k, 0) + 1; s.tentei += 1
+            if viu[k] > 3: break  # três jeitos diferentes e o erro é o mesmo: a pessoa precisa saber
+            s.tr.det("olhar", ("Consertando: " + ruim)[:200] if viu[k] == 1 else f"Tentando de outro jeito ({viu[k]} de 3): {ruim}"[:200]); s.salva()
+            if s._um_so([n for n in r.get("carregou") or [] if quis]) or s._sei(r, ruim, pag, [*s.mexido, *(r.get("carregou") or [] if quis else [])]): continue
+            onde, culpado = s._onde_quebrou(r, ruim, pag); outra = ""
+            if viu[k] > 1:
+                outra = " Você já tentou consertar isto e o erro continua o mesmo, então a causa NÃO é a que você pensou. Leia de novo o que o navegador disse e procure em outro lugar."
+                if viu[k] == 3 and culpado and s._nasceu(culpado): s.livres.add(culpado); outra += f" Se não achar a linha, escreva {culpado} inteiro de novo com escrever, completo e com tudo o que o pedido quer."
+            s.volta([sis, s._eu(f"Pedido: {s.pedido}\n\n" + (f"Os arquivos já estão feitos: {', '.join(s.mexido)}. " if s.mexido else "Você ainda não mudou nenhum arquivo, e a página continua quebrada. ") + f"Abri a página {pag} num navegador de verdade e deu isto:\n<resultado>\n{ruim}\n</resultado>\n{onde}\n\n{s._codigo(s._da_pagina(r, pag) or (None if s.mexido else [culpado] if culpado else []))}\n\nAche a causa e conserte com editar, só o trecho errado, e mais nada: o resto da página já funciona.{outra} " + ("Faça cada botão fazer de verdade o que está escrito nele. " + ("O que mais de um componente usa (a lista do carrinho, por exemplo) fica num useState só, no App.jsx, e desce por props pra quem mostra e pra quem muda: tire o useState repetido dos outros componentes, e o número do carrinho no topo é o tamanho dessa lista. " if s._e_react() else "") if bot else "") + f"Falta um arquivo que alguém importa: crie ele. Não rode nada: eu abro a página de novo quando você terminar.")], max(6, s.resta // 2), pensa)
             s._sintaxe([sis, s._eu(s.pedido)], "")
-            if agora == {n: _bytes(s.base / n) for n in s.mexido}: break  # não mudou nada: abrir de novo daria no mesmo
+            if agora == {n: _bytes(s.base / n) for n in s.mexido} and viu[k] < 3: viu[k] += 1  # não mudou nada: abrir de novo daria no mesmo. Vai direto pro último jeito
+            elif agora == {n: _bytes(s.base / n) for n in s.mexido}: break
         if melhor and s.olhou != melhor[2] and grave > melhor[0]: s._volta_pro_bom(melhor[1]); s.olhou = melhor[2]; s.quebrado = s._ruins()
+        if s.bom is not None and r is not None and grave >= 3: s._volta_pro_bom(s.bom); s.olhou = "certo"; s.quebrado = s._ruins(); s.separei.append("Depois disso a IA mudou mais coisa e a página parou de abrir. Voltei pro que estava abrindo.")
         if s.olhou == "certo": s.acabou = acabou
         s.tr.feito("olhar", {"certo": "Abriu sem erro", "?": "Não consegui abrir a página aqui", "era": "Já tinha um problema antes, e eu não mexi nele"}.get(s.olhou, s.olhou)[:200], "feito" if s.olhou == "certo" else "parou"); s.anda(); s.salva()
     # ---------- a validação visual: print no computador e no celular, o que está errado, conserto, e print de novo ----------
@@ -846,6 +883,82 @@ class Obra:
             except (ValueError, AttributeError): n = ""
             if n and serve(n): return serve(n)
         return pasta.pagina(s.base)
+    def _da_pagina(s, r, pag):
+        """Dos arquivos que ele mexeu, os que esta página usa de verdade: são os que podem ter o erro. None se não dá pra saber."""
+        c = r.get("carregou") or []; return [n for n in s.mexido if n in c] or None if pag in c else None
+    def _onde_quebrou(s, r, ruim, pag):
+        """O que dá pra saber sem a IA: o arquivo e a linha do erro, o trecho como ele está, e quais arquivos a página carrega. -> (texto, arquivo culpado)"""
+        c = r.get("carregou") or []; ruins = s._ruins() + s._ruins([n for n in c if n not in s.mexido and n.lower().endswith(WEB)]); saida = ["Conferi os arquivos e achei:\n" + "\n".join("- " + x for x in ruins)] if ruins else []; culpado, ja = "", set()
+        for n, l in re.findall(r"/?([\w@./-]+\.(?:jsx?|tsx?|mjs|css|html?))\W{1,4}linhas? (\d+)", ruim + "\n" + "\n".join(ruins)):
+            if n in ja or not (s.base / n).is_file(): continue
+            ja.add(n); culpado = culpado or n
+            try: ls = pasta.le(s.base / n)[0].split("\n")
+            except (OSError, pasta.Erro): continue
+            de = max(0, int(l) - 13); saida.append(f"{n} perto da linha {l}:\n" + "\n".join(f"{i}\t{x[:300]}" for i, x in enumerate(ls[de:de + 25], de + 1)))
+        m = re.search(r"ReferenceError: (\w+) is not defined \(/?([\w@./-]+), linha (\d+)\)", ruim)
+        if m and (s.base / m.group(2)).is_file():  # a IA pequena ia mexer no arquivo que já estava certo
+            x, n = m.group(1), m.group(2); saida.append(f"Quem está errado é {n}: ele usa {x} na linha {m.group(3)}, e não cria nem importa {x}. O conserto é em {n}, não em outro arquivo.")
+        m = re.search(r"/?([\w@./-]+\.(?:jsx?|tsx?|mjs))", ruim)
+        if not culpado and m and (s.base / m.group(1)).is_file(): culpado = m.group(1)
+        if pag in c:
+            nada = [n for n in s.mexido if n not in c and n.lower().endswith(WEB) and not n.lower().endswith(".json")]; saida.append(f"A página carrega só estes arquivos: {', '.join(c[:14])}. O erro está num deles." + (f" Ela NÃO carrega {', '.join(nada[:6])}: mexer aí não muda nada nela." if nada else ""))
+            culpado = culpado or next((n for n in reversed(s.mexido) if n in c and s._nasceu(n)), "")
+        return "\n" + "\n\n".join(saida) if saida else "", culpado
+    def _le(s, n):
+        try: return pasta.le(s.base / n)[0]
+        except (OSError, pasta.Erro): return ""
+    def _um_so(s, tambem=()):
+        """Arquivo que ficou com duas versões coladas: quem separa é o código daqui. Fica a que o navegador abre melhor; sem navegador, a mais nova que tem tudo da outra. -> mexeu em algum?"""
+        mexeu = False; pag = s._qual_pagina() if olha_code.edge() and (tambem or any(n.lower().endswith(WEB) for n in s.mexido)) else ""
+        for n in dict.fromkeys([*s.mexido, *tambem]):
+            p = s.base / n
+            try: t, cod, crlf = pasta.le(p)
+            except (OSError, pasta.Erro): continue
+            vs = pasta.versoes(t, n)
+            if not vs or n not in tambem and pasta.repetidos(s._antes(n), n): continue  # já era assim, e ninguém pediu pra mexer nisso
+            i = s._passo("Separar o que ficou repetido em " + n); notas = []
+            for v in vs[:3]:
+                if s.parou(): break
+                r = olha_code.olha(pasta.previa(s.base, pag), s.parou, troca={p: v.encode("utf-8")}) if pag else None; notas.append((9 if pasta.confere(p, v) else _grave(r, olha_code.problema(r)) if r else 5, v))
+            tem = lambda v: {x for x in re.findall(r"(?m)^(?:export (?:default )?)?(?:const|let|class|(?:async )?function) +(\w+)", v)}; bons = [x for x in notas if x[0] < 9]; melhor = min((x[0] for x in bons), default=9); fica = [v for g, v in bons if g == melhor]
+            if melhor >= 3: fica = [v for v in fica if all(tem(v) >= tem(o) for _, o in notas)]  # nenhuma abriu a página: só mexe se não perde nada
+            if not fica and n in tambem and len(bons) > 1:  # pediu pra consertar, as duas abrem igual e cada uma tem algo que a outra não tem: fica a mais completa, e a resposta conta o que saiu
+                fica = [max((v for _, v in bons), key=lambda v: (len(tem(v)), len(v)))]; so = sorted(set().union(*(tem(v) for _, v in bons)) - tem(fica[0])); s.separei.append(f"`{n}` tinha duas versões inteiras coladas, uma embaixo da outra. Deixei a mais completa, com {fica[0].rstrip().count(chr(10)) + 1} linhas." + (f" Saiu com a outra o que só ela tinha: {', '.join(f'`{x}`' for x in so[:8])}{' e mais' if len(so) > 8 else ''}." if so else "") + " Se era a outra que você queria, clica em **Desfazer** e me fala.")
+            elif fica and n in tambem: s.separei.append(f"`{n}` tinha o mesmo conteúdo colado duas vezes. Deixei um só.")
+            if not fica: s.passos[i].update(e="erro", d="As duas partes são diferentes, e eu não sei qual vale"); s.emite({"t": "passo", "i": i, "p": s.passos[i]}); continue
+            try: s._salva(p, t, fica[0], cod, crlf); mexeu = True; s.passos[i].update(e="feito", d=f"{n} tinha duas versões coladas, e ficou uma")
+            except (caixa.Recusado, pasta.Erro) as e: s.passos[i].update(e="recusado" if isinstance(e, caixa.Recusado) else "erro", d=str(e)[:200])
+            s.emite({"t": "passo", "i": i, "p": s.passos[i]})
+        return mexeu
+    def _sei(s, r, ruim, pag, pode):
+        """Erro que o navegador já disse como se conserta, e só tem um jeito: quem faz é o código daqui, uma vez cada. A IA pequena erra de arquivo nisso. -> mexeu em algum?"""
+        def poe(n, novo, diz):
+            k = (n, diz)
+            if k in s.sei or n not in pode: return False
+            s.sei.add(k); p = s.base / n
+            try: t, cod, crlf = pasta.le(p)
+            except (OSError, pasta.Erro): return False
+            x = novo(t)
+            if not x or x == t or pasta.confere(p, x): return False
+            i = s._passo("Consertar " + n)
+            try: s._salva(p, t, x, cod, crlf); s.passos[i].update(e="feito", d=diz[0].upper() + diz[1:]); s.separei.append(f"Consertei `{n}`: {diz}."); feito = True
+            except (caixa.Recusado, pasta.Erro) as e: s.passos[i].update(e="recusado" if isinstance(e, caixa.Recusado) else "erro", d=str(e)[:200]); feito = False
+            s.emite({"t": "passo", "i": i, "p": s.passos[i]}); return feito
+        no_topo = lambda l: lambda t: re.sub(r"\A((?:\s*(?:(['\"])use \w+\2;?|//[^\n]*|/\*.*?\*/)[ \t]*\n)*)", lambda m: m.group(1) + l + "\n", t, count=1, flags=re.S)
+        m = re.search(r"/?([\w@./-]+) não tem export default, e .*?Falta esta linha no fim dele: (export default \w+;)", ruim)
+        if m: return poe(m.group(1), lambda t: t.rstrip() + "\n\n" + m.group(2) + "\n", f"faltava `{m.group(2)}` no fim")
+        if "falta algo como <div id=" in ruim and pag in (r.get("carregou") or []):
+            ids = list(dict.fromkeys(x for n in r["carregou"] if "createRoot" in s._le(n) for x in re.findall(r"getElementById\(\s*[\"']([\w-]+)[\"']\s*\)", s._le(n))))
+            if len(ids) == 1 and not re.search(rf"""id\s*=\s*["']?{ids[0]}\b""", s._le(pag)):
+                d = f'<div id="{ids[0]}"></div>'; return poe(pag, lambda t: re.sub(r"(?i)([ \t]*)(<script\b[^>]*type=[\"']?module)", lambda k: f"{k.group(1)}{d}\n{k.group(1)}{k.group(2)}", t, count=1) if re.search(r"(?i)</head\s*>|</body\s*>", t) else "", f"faltava `{d}`, o lugar onde o app entra")
+        m = re.search(r"ReferenceError: (\w+) is not defined \(/?([\w@./-]+), linha \d+\)", ruim)
+        if not m: return False
+        x, n = m.groups(); t = s._le(n)
+        if x == "ReactDOM" and any(o != n and "createRoot(" in s._le(o) and re.search(rf"""from\s*["'][^"'\n]*/{re.escape(pathlib.PurePosixPath(n).stem)}(?:\.\w+)?["']""", s._le(o)) for o in r.get("carregou") or []): return poe(n, _sem_montar, "ele montava a página de novo, e outro arquivo já faz isso")
+        if x == "ReactDOM": return poe(n, no_topo("import ReactDOM from 'react-dom/client';"), "faltava importar o `ReactDOM`")
+        if x == "React": return poe(n, no_topo("import React from 'react';"), "faltava importar o `React`")
+        if re.fullmatch(r"use(?:State|Effect|Ref|Memo|Callback|Context|Reducer|LayoutEffect|Id)|createContext|Fragment", x): return poe(n, no_topo(f"import {{ {x} }} from 'react';"), f"faltava importar o `{x}`")
+        return False
     def _volta_pro_bom(s, bons):
         """O conserto deixou a página pior do que estava: volta os arquivos pro melhor momento dela."""
         for l in s.banco.code_antes(s.conv, s.msg):
@@ -860,8 +973,15 @@ class Obra:
         """Como a página estava antes de mexer. Pediu pra consertar: a IA já começa sabendo o erro de verdade, em vez de adivinhar. Não pediu: serve pra não culpar esta mudança, nem consertar o que ninguém pediu."""
         pag = s._qual_pagina() if olha_code.edge() else ""
         if not pag: return ""
-        i = s._passo("Abrir " + pag); r = olha_code.olha(pasta.previa(s.base, pag), s.parou); ruim = s.era = olha_code.problema(r); s.passos[i].update(e="erro" if ruim or not r else "feito", d=(ruim or ("Abriu sem erro" if r else "Não consegui abrir aqui"))[:300]); s.emite({"t": "passo", "i": i, "p": s.passos[i]})
-        return f"\n\nAbri a página {pag} agora, num navegador de verdade, e deu isto:\n<resultado>\n{ruim}\n</resultado>" if ruim and _QUEBRADA.search(fontes.sa(s.cru)) else ""
+        i = s._passo("Abrir " + pag); r = olha_code.olha(pasta.previa(s.base, pag), s.parou); ruim = s.era = olha_code.problema(r); s.abria = bool(r) and not ruim; s.passos[i].update(e="erro" if ruim or not r else "feito", d=(ruim or ("Abriu sem erro" if r else "Não consegui abrir aqui"))[:300]); s.emite({"t": "passo", "i": i, "p": s.passos[i]})
+        if not ruim or not _QUEBRADA.search(fontes.sa(s.cru)): return ""
+        for _ in range(8):  # o que o Jarvis conserta sozinho ele conserta antes: a IA pequena ficaria relendo o arquivo atrás disso
+            c = r.get("carregou") or []
+            if s.parou() or not (s._um_so(c) or s._sei(r, ruim, pag, c)): break
+            i = s._passo("Abrir " + pag); r = olha_code.olha(pasta.previa(s.base, pag), s.parou) or r; ruim = olha_code.problema(r); s.passos[i].update(e="erro" if ruim else "feito", d=(ruim or "Abriu sem erro")[:300]); s.emite({"t": "passo", "i": i, "p": s.passos[i]})
+            if _grave(r, ruim) < 3: s.bom = {n: _bytes(s.base / n) for n in s.mexido}
+            if not ruim: return f"\n\nA página {pag} não abria. Já achei e consertei: " + " ".join(s.separei).replace("**", "") + " Abri de novo num navegador de verdade e agora ela abre sem erro. Não procure mais esse problema e não mexa nesses arquivos por causa dele: faça só o que ainda faltar do pedido. Se não faltar nada, só diga que era isso, sem mudar nada."
+        return ("\n\nA página não abria. Já achei e consertei: " + " ".join(s.separei).replace("**", "") + " Agora ela abre, e falta só o que está no resultado abaixo." if s.bom is not None else "") + f"\n\nAbri a página {pag} agora, num navegador de verdade, e deu isto:\n<resultado>\n{ruim}\n</resultado>\n{s._onde_quebrou(r, ruim, pag)[0]}"
     def _projeto_novo(s): return len([p for p in pasta.arquivos(s.base, 12) if p.suffix.lower() not in (".md", ".txt") and not p.name.startswith(".")]) == 0
     def _planeja_arquivos(s):
         """Numa pasta vazia, a lista dos arquivos que vão nascer: é ela que aparece marcando na tela, e que faz a porcentagem andar de verdade."""
@@ -870,9 +990,9 @@ class Obra:
             except (OSError, pasta.Erro): continue
             if p.suffix and p != s.base and n not in s.plano and not pasta.SECRETO.match(p.name) and p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".lock", ".woff", ".woff2", ".mp3", ".mp4") and p.name != "package-lock.json": s.plano.append(n)
     def _o_plano(s): return f"\n\nArquivos que você planejou, nesta ordem: {', '.join(s.plano)}. Escreva um por vez com escrever, cada um completo e combinando com os outros." if s.plano else ""
-    def _ruins(s):
+    def _ruins(s, quais=None):
         saida = []
-        for nome in s.mexido:
+        for nome in s.mexido if quais is None else quais:
             try:
                 p = pasta.dentro(s.base, nome); x = pasta.le(p)[0] if p.is_file() else ""; e = pasta.confere(p, x) if x else ""
                 if x and not e: e = s._falta_nome(p, s._antes(nome), x)
@@ -881,6 +1001,7 @@ class Obra:
         return saida
     def _sintaxe(s, ms, t):
         """Arquivo que ele mudou não fica com erro de sintaxe: volta pra consertar, até duas vezes."""
+        s._um_so()
         for _ in range(2):
             ruins = s._ruins()
             if not ruins or s.resta <= 0 or any(p["e"] == "recusado" for p in s.passos): break
@@ -896,6 +1017,7 @@ class Obra:
             for f in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ú`*])", bloco):
                 x = fontes.sa(f)
                 if s.olhou == "certo" and _SEM_OLHAR.search(x): continue  # a IA não sabe que o Jarvis já abriu a página
+                if s.olhou not in ("", "?", "certo", "era") and _DISSE_PRONTO.search(x) and not re.search(r"\b(?:nao|ainda|falta\w*)\b", x): cortou = True; continue  # o navegador acabou de mostrar que falta alguma coisa
                 if (not rodou and _DISSE_RODOU.search(x) and not re.search(r"\bnao\b", x)) or (not mudou and _DISSE_MUDOU.search(x) and not re.search(r"\bnao\b", x)): cortou = True
                 else: fica.append(f)
             saida.append(" ".join(fica))
@@ -928,6 +1050,21 @@ _CABECA = re.compile(r"(?:async\s+)?(?:def|class|function|elif|case)\b|\}?\s*els
 def _piorou(antes, depois):
     """O conserto tirou mais do que pôs, ou levou embora uma função ou um caso inteiro que já estava lá?"""
     foi = _perdeu(antes, depois); return len(foi) - len(_perdeu(depois, antes)) > 2 or len(foi) > 2 and any(_CABECA.match(x) for x in foi)
+
+def _sem_montar(t):
+    """Tira do arquivo as linhas que criam a raiz do React e desenham nela, com o comentário que está logo em cima. O resto fica igual."""
+    ls = t.split("\n"); raiz = {m.group(1) for m in re.finditer(r"(?m)^(?:const|let|var) (\w+) = (?:ReactDOM\.)?createRoot\(", t)}; fora = set()
+    for i, l in enumerate(ls):
+        if i in fora or not (re.match(r"(?:const|let|var) \w+ = (?:ReactDOM\.)?createRoot\(|(?:ReactDOM\.)?createRoot\(.*\)\s*\.render\(|ReactDOM\.render\(", l) or any(re.match(rf"{x}\.render\(", l) for x in raiz)): continue
+        f = 0
+        for k in range(i, len(ls)):
+            f += sum(ls[k].count(c) for c in "([{") - sum(ls[k].count(c) for c in ")]}"); fora.add(k)
+            if f <= 0: break
+        else: return t  # não fechou: não arrisca
+        if i and re.match(r"\s*//", ls[i - 1]) and (i < 2 or not ls[i - 2].strip()): fora.add(i - 1)
+    return "\n".join(l for i, l in enumerate(ls) if i not in fora).rstrip() + "\n" if fora else t
+def _grave(r, ruim, bot=""): return 4 if r["vazia"] else 3 if r["erros"] else 1 if ruim and (ruim == olha_code.feia(r) or bot) else 2 if ruim else 0
+_NAO_ABRE = re.compile("A página abriu em branco|O navegador reclamou")
 
 def _relato(o):
     """O que aconteceu, tirado dos arquivos e dos comandos: usado quando a IA parou sem contar."""
@@ -978,18 +1115,23 @@ def responde(banco, c, texto, arquivos, emite, id_eu, r, pode=True, mais_sis="",
         if o.ctx.juntos: r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "lingua")} | {"trecho": j["trecho"][:700]} for j in o.ctx.juntos][:12]
         paginas = [m["arq"] for m in ex["mudou"] if m["como"] != "apagado" and m["arq"].lower().endswith((".html", ".htm"))]
         if paginas and not o.previa: n = pasta.pagina(base, paginas); o._abre(pasta.previa(base, n), n)  # fez uma página: ela já abre do lado
-        o.salva()
+        o.salva(); o._solta()
     t, cortou = o.honesto(t)
     if o.val:
         t, c2 = validacao.sem_mentira(t, o.val); cortou = cortou or c2
         if not t and o.mexido and o.vist not in ("so", "olha") and not o.val["igual"]: t = _relato(o)  # cortou tudo o que ela disse: a pessoa pediu uma coisa e precisa saber o que foi feito
+    if _NAO_ABRE.match(o.olhou):  # a página não abre: o que a IA contou não vale, porque ela acha que terminou
+        ex["quebrou"] = o.olhou[:300]; r["extra"]["volta"] = True; feito = _relato(o)
+        chat._diz(r, emite, f"**Não terminei: a página não abre.** {o.olhou}\n\n" + (f"Tentei consertar {quantos(o.tentei, 'vez', 'vezes')} e o navegador ainda recusa. " if o.tentei else "") + "Clica em **Continuar consertando** que eu sigo tentando daqui." + (" Antes deste pedido ela abria: se quiser ela de volta como era, clica em **Desfazer**." if o.abria else "") + (f"\n\nAté aqui: {feito[0].lower() + feito[1:]}" if o.mexido else "") + "".join("\n\n" + x for x in o.separei)); return
     fim = "\n\n".join(x for x in (t, validacao.conta(o.val, o.vist in ("so", "olha"), o._antes_eu(), o.mexido)) if x) if o.val else t or _relato(o)
+    if o.faz and not o.val and not ex["mudou"] and not o.rodou and "?" not in fim[-200:] and not re.search(r"\bnao (?:mudei|mexi|alterei|fiz)\b|\bparei\b", fontes.sa(fim)): fim = "**Não mudei nenhum arquivo.** " + fim  # pediu pra fazer, e o que a IA conta não pode parecer que foi feito
+    fim += "".join("\n\n" + x for x in o.separei)
     if o.testou in ("falhou", "erro"): fim += "\n\n**Os testes ainda falham.** Rodei " + f"`{o.rodou[-1]['cmd']}`" + " e o resultado está nos passos." if o.testou == "falhou" and o.rodou else "\n\nNão consegui rodar os testes."
     elif o.testou == "feito": fim += f"\n\nTestes: passaram (`{o.rodou[-1]['cmd']}`)."
     if o.quebrado: fim += ("\n\n**Ainda falta uma parte:** " if all("não existe no arquivo" in x for x in o.quebrado) else "\n\n**Ainda tem erro de sintaxe:** ") + "; ".join(o.quebrado) + "."
     if o.olhou == "certo": fim += "\n\nAbri a página num navegador de verdade: carregou sem erro, com o estilo no lugar e sem texto ilegível nem em cima de outro."
     elif o.olhou == "era": fim += "\n\nEssa página já tinha um problema antes, e eu não mexi nele porque você não pediu: " + o.era
-    elif o.olhou not in ("", "?"): fim += ("\n\n**A página ainda não abre certo.** " if re.match("A página abriu em branco|O navegador reclamou", o.olhou) else "\n\n**A página abre, mas falta isto:** ") + o.olhou
+    elif o.olhou not in ("", "?"): fim += "\n\n**A página abre, mas falta isto:** " + o.olhou
     if o.acabou: fim += "\n\nParei antes de terminar, porque usei todos os passos deste pedido. Clica em Continuar que eu sigo de onde parei, ou aumenta a capacidade."; r["extra"]["volta"] = True
     if cortou: ex["cortei"] = True
     if cfg["perm"] == "plano": ex["plano"] = True

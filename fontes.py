@@ -174,7 +174,7 @@ def pesquisa_mais(pergunta, en="", ja=(), n=4, abertas=(), guarda=True, viu=lamb
     q = palavras_chave(pergunta); vistos = {(l, t) for l, t in ja}
     if not q: return []
     viu("lendo", abertas[:4])
-    with F.ThreadPoolExecutor(6) as ex:
+    with web.Piscina(6) as ex:
         t_le, t_web = ex.submit(tenta, web.le, [f["url"] for f in abertas[:4]]), ex.submit(tenta, web.busca, [pergunta if not _DELA.search(sa(pergunta)) else q], 6, guarda)
         a, b = ex.submit(tenta, _acha_paginas, q, "pt", 10), ex.submit(tenta, _acha_paginas, en, "en", 4) if en else None
         quer = [("pt", t) for t in a.result() or [] if ("pt", t) not in vistos][:n] + [("en", t) for t in (b.result() or [] if b else []) if ("en", t) not in vistos][:2]
@@ -197,7 +197,7 @@ def _pesquisa(pt, en, assunto, codigo, avisa, pergunta, na_web=(), guarda=True, 
         caiu[1] += 1
         try: return f(*a)
         except Exception as e: caiu[0] += 1; print("[fontes]", f.__name__.strip("_"), type(e).__name__); return None
-    with F.ThreadPoolExecutor(9) as ex:
+    with web.Piscina(9) as ex:
         t_web = ex.submit(tenta, web.busca, na_web or (pt, en), 6, guarda)
         t_nome = ex.submit(tenta, _titulos_da, pergunta or pt)
         t_pt, t_en = ex.submit(tenta, _acha_paginas, pt, "pt", 4), ex.submit(tenta, _acha_paginas, en, "en", 1) if en else None

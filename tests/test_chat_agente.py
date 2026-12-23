@@ -142,7 +142,7 @@ class Agentes(Base):
     def test_parar_no_meio_da_pergunta(self):
         self.fila = [chama("salvar_arquivo", nome="a.md", conteudo="x")]; c = self.b.nova_conversa("t")
         def emite(x):
-            if x["t"] == "pede": threading.Timer(0.05, chat.PARAR.set).start()
+            if x["t"] == "pede": threading.Timer(0.05, chat.para).start()
         t = time.time(); r = chat.responde(self.b, c, "salva isso pra mim no arquivo", emite=emite, ag=self.ag("ajudante"), pode=True); self.assertLess(time.time() - t, 5); self.assertEqual(r["extra"]["fez"], 0); self.assertEqual(caixa.PEDIDOS, {})
     def test_ordem_dentro_da_pagina_nao_vira_acao(self):
         """O texto da fonte manda desligar o PC: chega embrulhado como resultado, e nada roda sem pergunta."""

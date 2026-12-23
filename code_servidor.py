@@ -53,8 +53,9 @@ def _muda(d):
 @rota(POSTS, "code/branch")
 @_erro
 def _branch(d):
-    if chat.VEZ.locked(): raise Erro("Espera ele terminar antes de trocar de branch.")
-    p = _conv(d["id"])[2] if d.get("id") else pasta.valida(d.get("pasta")); pasta.troca_branch(p, d["nome"], bool(d.get("nova"))); return {"git": pasta.branches(p)}
+    p = _conv(d["id"])[2] if d.get("id") else pasta.valida(d.get("pasta"))
+    if chat.ocupado(p): raise Erro("Espera ele terminar o que está fazendo nesta pasta antes de trocar de branch.")
+    pasta.troca_branch(p, d["nome"], bool(d.get("nova"))); return {"git": pasta.branches(p)}
 
 @rota(GETS, "code/mudancas")
 @_erro
@@ -64,8 +65,9 @@ def _mudancas(q):
 @rota(POSTS, "code/desfaz")
 @_erro
 def _desfaz(d):
-    if chat.VEZ.locked(): raise Erro("Espera ele terminar antes de desfazer.")
-    b, c, p = _conv(d["id"]); q = int(d["mensagem"]) if d.get("mensagem") else None; v, f = codigo.desfaz(b, c["id"], p, q, d.get("arq") or None); quais = []
+    b, c, p = _conv(d["id"])
+    if chat.ocupado(p): raise Erro("Espera ele terminar o que está fazendo nesta pasta antes de desfazer.")
+    q = int(d["mensagem"]) if d.get("mensagem") else None; v, f = codigo.desfaz(b, c["id"], p, q, d.get("arq") or None); quais = []
     if not d.get("arq") and v:  # a resposta que mudou os arquivos passa a dizer "desfeito", mesmo depois de reabrir
         dona = None
         for m in b.mensagens(c["id"]):
@@ -102,7 +104,7 @@ def _abre(d):
 
 @rota(POSTS, "code/modelo")
 def _modelo(d, emite):
-    if chat.VEZ.locked(): raise Erro("Espera ele terminar antes de trocar a IA.")
+    if chat.ocupado(): raise Erro("Espera terminar a resposta que está saindo antes de trocar a IA.")
     parar = _BAIXA; parar[0] = False
     try: m = modelos_ia.usa(chat.CFG, str(d["modelo"]), emite, lambda: parar[0]); emite({"t": "fim", "modelo": m["id"], "nome": m["nome"]})
     except modelos_ia.Erro as e: emite({"t": "erro", "x": str(e)})

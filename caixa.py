@@ -34,12 +34,37 @@ class Ctx:
     """O que uma tarefa carrega: onde escrever, as fontes juntadas, o que a pessoa liberou e o que já foi feito."""
     def __init__(s, emite=lambda d: None, parou=lambda: False, pode=True, docs=None, letras=2600, acao=None, pedido=""):
         s.emite, s.parou, s.pode, s.docs, s.letras, s.acao, s.pedido = emite, parou, pode, docs or (lambda q: []), letras, acao, pedido
-        s.juntos, s.liberadas, s.feitos, s.guarda = [], set(), [], {}; s.alguem, s.agiu, s.desiste = lambda: True, lambda: None, lambda: None  # agiu: vai mexer em alguma coisa (não repete sozinho depois de um reinício). desiste: ninguém respondeu: para a tarefa, guardando onde ela estava
+        s.juntos, s.liberadas, s.feitos, s.guarda = [], set(), [], {}; s.alguem, s.agiu, s.desiste, s.para = lambda: True, lambda: None, lambda: None, lambda: None  # para: o Parar só desta tarefa. agiu: vai mexer em alguma coisa (não repete sozinho depois de um reinício). desiste: ninguém respondeu: para a tarefa, guardando onde ela estava
     def fonte(s, titulo, site, trecho, url="", **mais):
         """Junta uma fonte numerada (a mesma página e o mesmo trecho não entram duas vezes) e devolve o número."""
         for j in s.juntos:
             if (j["titulo"], j.get("url")) == (titulo, url) and j["trecho"] == trecho: return j["n"]
         s.juntos.append({"n": len(s.juntos) + 1, "titulo": titulo[:160], "site": site, "url": url, "trecho": trecho, "lingua": "pt", **mais}); return len(s.juntos)
+
+_MAO, _TM = [None], threading.Condition()  # a tarefa que está usando o navegador, o mouse e o teclado
+def pega_mao(ctx):
+    """Duas conversas não mexem no navegador nem no PC ao mesmo tempo: a segunda espera a primeira acabar. As conversas que só respondem seguem normais."""
+    disse = False
+    with _TM:
+        while _MAO[0] is not ctx:
+            if _MAO[0] is None:
+                _MAO[0] = ctx; ctx.guarda["fim"] = [lambda: solta_mao(ctx)] + ctx.guarda.get("fim", []); return
+            if ctx.parou(): raise Recusado
+            if not disse: disse = True; ctx.emite({"t": "etapa", "x": "Esperando a outra conversa terminar de mexer no navegador ou no PC"})
+            _TM.wait(0.2)
+def solta_mao(ctx):
+    with _TM:
+        if _MAO[0] is ctx: _MAO[0] = None; _TM.notify_all()
+def encerra(ctx):
+    """A tarefa acabou, bem ou mal: solta o navegador, tira o aviso da tela e, por último, deixa outra conversa mexer. Um passo que falha não segura os outros."""
+    for f in reversed(ctx.guarda.pop("fim", [])):
+        try: f()
+        except Exception as e: print("[chat] não consegui encerrar uma parte da tarefa:", type(e).__name__)
+def para_mao():
+    """O botão Parar da extensão: só a tarefa que está usando o navegador. -> tinha alguma?"""
+    with _TM: c = _MAO[0]
+    if c: c.para()
+    return bool(c)
 
 def pergunta(ctx, texto, detalhe="", chave="", libera=True):
     """Para a tarefa e espera o clique, mesmo com a janela fechada: ela abre de novo e a pergunta está lá. Em lugar sem botão, vale não. Passou de 2 horas, para tudo e dá pra continuar depois."""

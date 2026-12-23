@@ -41,16 +41,16 @@ def _le(dom, avisos):
     texto = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", corpo))).strip()
     return {"erros": list(dict.fromkeys(erros))[:6], "vazia": bool(d["vazia"]) if "vazia" in d else not texto and not re.search(r"(?i)<(?:img|canvas|svg|video|iframe|input|button)\b", corpo), "estilo": d.get("estilo") if isinstance(d.get("estilo"), dict) else None, "visual": [str(v)[:300] for v in d.get("visual") or []][:3], "mortos": [str(v)[:80] for v in d.get("mortos") or []][:8], "nada": [str(v)[:80] for v in d.get("nada") or []][:5], "carrinho": d.get("carrinho") is True, "titulo": re.sub(r"\s+", " ", html.unescape(t.group(1))).strip()[:120] if t else "", "texto": texto[:1500]}
 
-def olha(url, parou=lambda: False, largura=1280, altura=900, clica=False):
+def olha(url, parou=lambda: False, largura=1280, altura=900, clica=False, troca=None):
     for espera in ESPERA:
-        r = _abre(url, parou, largura, altura, clica, espera)
+        r = _abre(url, parou, largura, altura, clica, espera, troca)
         if r or parou() or not edge(): return r
-def _abre(url, parou, largura, altura, clica, espera):
+def _abre(url, parou, largura, altura, clica, espera, troca=None):
     """-> o que _le conta, mais "foto" (o print em PNG, ou None). None se este PC não tem o Edge ou a página não abriu a tempo.
     clica: aperta os botões da página e vê se algo muda (só em projeto que o Code acabou de criar)."""
     exe = edge()
     if not exe: return None
-    d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis_olho_")); foto = d / "p.png"; marca = pasta.vigia()
+    d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis_olho_")); foto = d / "p.png"; marca = pasta.vigia(troca)
     try:
         with open(d / "dom", "wb") as dom, open(d / "avisos", "wb") as av:
             p = subprocess.Popen([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-component-extensions-with-background-pages", "--disable-sync", "--mute-audio", "--disable-background-networking",

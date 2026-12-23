@@ -58,7 +58,7 @@ function cartaoTrabalho(x, vivo) {
       const s = Math.round((Date.now() - t0) / 1000); nome.textContent = agora ? agora.x : rot || 'Começando'; sub.textContent = agora && rot && rot !== agora.x && !agora.d ? rot : agora && agora.d || ''; sub.hidden = !sub.textContent;
       conta.textContent = (t.tarefas && t.tarefas.length ? prontas + ' de ' + ts.length + ' · ' : ts.length ? 'passo ' + ts.length + ' · ' : '') + tempoDe(s); barra.style.width = (ts.length ? Math.max(4, prontas / ts.length * 100) : 4) + '%'; trilho.hidden = !(t.tarefas && t.tarefas.length);
     } else {
-      gira.replaceChildren(ic('feito', 15)); gira.classList.add('ok'); trilho.hidden = true; sub.hidden = true; const meio = !!(x.caiu || x.parou); if (meio) gira.replaceChildren(ic('fechar', 13)); gira.classList.toggle('caiu', meio); nome.textContent = meio ? 'Parou no meio' + (t.s ? ', depois de ' + tempoDe(t.s) : '') : t.s ? 'Trabalhou ' + tempoDe(t.s) : 'O que ele fez';
+      gira.replaceChildren(ic('feito', 15)); gira.classList.add('ok'); trilho.hidden = true; sub.hidden = true; const quebrou = !!x.code?.quebrou, meio = !!(x.caiu || x.parou) || quebrou; if (meio) gira.replaceChildren(ic('fechar', 13)); gira.classList.toggle('caiu', meio); nome.textContent = meio ? (quebrou && !x.parou && !x.caiu ? 'Parou com a página quebrada' : 'Parou no meio') + (t.s ? ', depois de ' + tempoDe(t.s) : '') : t.s ? 'Trabalhou ' + tempoDe(t.s) : 'O que ele fez';
       conta.textContent = [ts.length ? quantos(doCode() ? (t.tarefas || []).length : ts.length, 'tarefa', 'tarefas') : '', n ? quantos(n, 'site', 'sites') : ''].filter(Boolean).join(' · ');
     }
   }
@@ -86,7 +86,7 @@ function cartaoTrabalho(x, vivo) {
 
 // ---------- os botões da sua mensagem ----------
 const jaFez = (m) => !!(m.extra && (m.extra.fez || ((m.extra.code || {}).mudou || []).length || (m.extra.cartoes || []).some((c) => c.tipo === 'feito' || ['feito', 'guardada'].includes(c.estado))));
-function poeNoCampo(texto, arqs) { S.anexos = (arqs || []).map((a) => ({ ...a, id: (S.temp ? 't' : '') + String(a.id).replace('t', ''), url: a.tipo === 'IMG' ? '/api/imagem?id=' + (S.temp ? 't' : '') + String(a.id).replace('t', '') : null })); pintaAnexos(); const t = $('#msg'); t.value = texto || ''; cresce(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+function poeNoCampo(texto, arqs, velho) { S.anexos = (arqs || []).map((a) => ({ ...a, velho, id: (S.temp ? 't' : '') + String(a.id).replace('t', ''), url: a.tipo === 'IMG' ? '/api/imagem?id=' + (S.temp ? 't' : '') + String(a.id).replace('t', '') : null })); pintaAnexos(); const t = $('#msg'); t.value = texto || ''; cresce(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
 const arquivosDa = (m) => (m.extra.arquivos || []).map((id) => (S.conv.arquivos || []).find((y) => y.id === id)).filter(Boolean);
 const ramifica = tenta(async (m) => {
   if (S.ocupado) { avisa('Espera ele terminar a resposta.'); return; } if (S.temp || !m.id) return;
@@ -94,7 +94,7 @@ const ramifica = tenta(async (m) => {
 });
 function volta(m) {
   if (S.ocupado) { avisa('Espera ele terminar a resposta.'); return; } if (!m.id) return;
-  S.volta = { m, conv: S.conv, antes: $('#msg').value }; poeNoCampo(m.texto, arquivosDa(m)); pintaVolta();
+  S.volta = { m, conv: S.conv, antes: $('#msg').value, tirados: [] }; poeNoCampo(m.texto, arquivosDa(m), true); pintaVolta();
 }
 function largaVolta(limpa = true) { const v = S.volta; S.volta = null; if (v && limpa && v.conv === S.conv) { S.anexos = []; pintaAnexos(); const t = $('#msg'); if (t) { t.value = v.antes || ''; cresce(t); } } pintaVolta(); }
 function pintaVolta() {

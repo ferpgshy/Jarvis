@@ -1,5 +1,5 @@
 """O Code mostrando o que faz enquanto faz, mudando só o trecho, olhando a página que fez, e não se perdendo quando o Jarvis fecha no meio."""
-import json, pathlib, sys, tempfile, threading, time, unittest
+import json, pathlib, shutil, sys, tempfile, threading, time, unittest
 from unittest import mock
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
 import chat, codigo, olha_code, palco, pasta_code as pc
@@ -74,6 +74,10 @@ class SoOTrecho(tc_.Tela):
     def test_reclamar_e_pedir_pra_consertar(s):
         for x in ("ta sem previa e ele ja tem coisa escrita", "ainda não abre", "deu erro", "a página tá em branco", "o botão não funciona", "tá quebrado", "o carrinho tá bugado", "conserta isso", "cria um site"): s.assertTrue(codigo.pede_fazer(x), x)
         for x in ("por que deu erro?", "pq não abre?", "o que esse projeto faz?", "como eu uso isso?", "explica o erro", "qual arquivo tá quebrado?", "onde fica o carrinho?"): s.assertFalse(codigo.pede_fazer(x), x)
+    def test_dezenas_de_jeitos_de_pedir_pra_fazer(s):
+        """"Quero que o site seja inteiro em shadcn" foi lido como pergunta: ele leu o projeto pra responder, sem plano e sem conferir."""
+        for x in ("quero que o site seja inteiro em https://ui.shadcn.com/", "quero o site todo em shadcn", "queria um carrinho do lado", "gostaria de um menu fixo", "preciso de um formulário de contato", "tem que ser azul", "tinha que ter busca", "o botão deve ficar verde", "usa o shadcn", "use tailwind", "utiliza o react router", "transforma em typescript", "aplica o tema escuro em tudo", "integra com o stripe", "conecta na api", "organiza os arquivos", "separa em componentes", "junta os dois css", "substitui o emoji por ícone", "migra pra vite", "desenvolve a tela de login", "constrói o checkout", "gera os dados de exemplo", "inclui uma tela de busca", "insere um rodapé", "alinha os cards", "centraliza o título", "ajusta o espaçamento", "resolve isso", "finaliza o carrinho", "completa o formulário", "limpa o código", "simplifica essa função", "padroniza as cores", "personaliza o topo", "redesenha a home", "modifica o preço", "altera a cor", "edita o título", "acrescenta mais 3 produtos", "reduz a fonte", "sobe o botão", "desce o menu", "ativa o modo escuro", "liga o carrinho no topo", "falta o rodapé", "faltou o preço", "sem emoji", "mais espaço entre os cards", "menos cor", "bora pro checkout", "vamos fazer a home", "pode trocar a fonte", "pode me ajeitar o menu", "a home tem que carregar os produtos", "seja mais minimalista", "que fique igual ao da apple"): s.assertTrue(codigo.pede_fazer(x), x)
+        for x in ("quero saber o que esse projeto faz", "queria entender o carrinho", "pode me explicar esse arquivo?", "pode explicar o main.js", "preciso entender a pasta src", "me mostra os arquivos", "lê o package.json", "resume o projeto", "quero ver a lista de arquivos", "analisa o projeto", "revisa o código e me conta", "tem que rodar npm install?", "deve usar react?", "o site usa tailwind?", "oi", "bom dia", "valeu", "ficou bom", "o que falta?", "quais arquivos faltam?"): s.assertFalse(codigo.pede_fazer(x), x)
     def test_na_tela_vai_a_linha_que_diz_o_erro(s):
         un = "Deu errado (código 1).\nE\n======\nERROR: test_a (test_app)\n------\nTraceback (most recent call last):\n  File \"x.py\", line 1\nModuleNotFoundError: No module named 'conta'\n\n------\nRan 1 test in 0.0s\n\nFAILED (errors=1)"
         for saida, quer in ((un, "ModuleNotFoundError: No module named 'conta'"), ("Deu errado (código 1).\n> build\nnpm ERR! Missing script: \"dev\"\nnpm ERR! A complete log of this run", 'npm ERR! Missing script: "dev"'), ("Deu errado (código 2).\nfaltou o arquivo\nArquivos que ele mexeu: a.txt", "faltou o arquivo"), ("Deu errado (código 1).\n(não escreveu nada)", "(não escreveu nada)")): s.assertEqual(codigo.do_erro(saida), quer)
@@ -112,6 +116,89 @@ class OlhaAPagina(tc_.Tela):
             i, _ = s.manda("a contato.html não abre certo, conserta", e); s.assertEqual(set(ab), {"contato.html"}); ab.clear()
             s.manda("ainda não abre", [fala("Olhei.")], i); s.assertEqual(set(ab), {"contato.html"}); ab.clear()  # a que estava na prévia desta conversa
             s.manda("a nao_existe.html e a ../fora.html não abrem", [fala("Olhei.")]); s.assertEqual(set(ab), {"index.html"})
+    def test_pagina_quebrada_nunca_vira_pronto(s):
+        """A página não abriu no fim: a resposta começa por isso, a fala da IA sai, e o botão de continuar aparece."""
+        s.v = [{}] + [{"erros": ["SyntaxError: x"]}] * 12; _, m = s.manda("troca o oi por olá", s.edita("oi", "olá") + [fala("A mudança foi feita corretamente. O site agora funciona.")] * 8)
+        s.assertTrue(m["texto"].startswith("**Não terminei: a página não abre.**"), m["texto"]); s.assertNotIn("corretamente", m["texto"]); s.assertNotIn("sem erro", m["texto"]); s.assertIn("Antes deste pedido ela abria", m["texto"]); s.assertIn("`index.html`", m["texto"])
+        s.assertTrue(m["extra"]["volta"]); s.assertIn("SyntaxError", m["extra"]["code"]["quebrou"]); s.assertEqual(m["extra"]["trabalho"]["tarefas"][-1]["e"], "parou")
+    def test_o_mesmo_erro_pede_outro_jeito_e_erro_novo_nao_gasta_tentativa(s):
+        ed = lambda a, b: [tc("ler", arquivo="index.html"), tc("editar", arquivo="index.html", trocar=a, por=b), fala("Pronto.")]
+        s.v = [{}, {"erros": ["um"]}, {"erros": ["dois"]}, {"erros": ["tres"]}, {"erros": ["quatro"]}, {}]; _, m = s.manda("troca o oi por olá", s.edita("oi", "a0") + [y for k in range(4) for y in ed(f"a{k}", f"a{k + 1}")]); s.assertIn("carregou sem erro", m["texto"]); s.assertEqual(s.v, [])
+        (s.b / "index.html").write_text("<h1>oi</h1>\n"); s.v = [{}, {"erros": ["um"]}, {"erros": ["um"]}, {}]; n = len(s.q.pedidos); _, m = s.manda("troca o oi por olá", s.edita("oi", "a0") + ed("a0", "a1") + ed("a1", "a2")); s.assertIn("carregou sem erro", m["texto"])
+        ps = [q["messages"][-1]["content"] for q in s.q.pedidos[n:]]; s.assertTrue(any("a causa NÃO é a que você pensou" in p for p in ps)); s.assertFalse(any("a causa NÃO é" in p for p in ps[:4]))
+    def test_a_ia_recebe_o_arquivo_a_linha_e_o_que_a_pagina_carrega(s):
+        (s.b / "src").mkdir(); (s.b / "src/App.jsx").write_text("\n".join(f"const a{i} = {i};" for i in range(60)) + "\n"); (s.b / "solto.js").write_text("const z = 1;\n")
+        s.v = [{}, {"erros": ["ReferenceError: b is not defined (/src/App.jsx, linha 41)"], "carregou": ["index.html", "src/App.jsx"]}, {}]; e = lambda arq, a, b: tc("editar", arquivo=arq, trocar=a, por=b)
+        s.manda("muda o a40 e o z", [tc("ler", arquivo="src/App.jsx"), tc("ler", arquivo="solto.js"), e("src/App.jsx", "const a40 = 40;", "const a40 = b;"), e("solto.js", "z = 1", "z = 2"), fala("Fiz."), e("src/App.jsx", "const a40 = b;", "const a40 = 4;"), fala("Fiz.")])
+        p = next(q["messages"][-1]["content"] for q in s.q.pedidos if "num navegador de verdade" in q["messages"][-1]["content"]); s.assertIn("41\tconst a40 = b;", p); s.assertIn("carrega só estes arquivos: index.html, src/App.jsx", p); s.assertIn("NÃO carrega solto.js", p); s.assertNotIn("### solto.js", p)
+    def test_duas_versoes_coladas_ele_separa_sozinho(s):
+        v = lambda n: f"import React from 'react';\nconst lista = [\n  {n}\n];\nexport default function App() {{ return <p>{{lista}}</p>; }}\n"
+        (s.b / "src").mkdir(); (s.b / "src/App.jsx").write_text(v(1)); (s.b / "index.html").write_text("<div id=root></div><script type=module src='src/App.jsx'></script>\n")
+        def olha(url, parou=None, troca=None, **k): t = (troca or {}).get(s.b / "src/App.jsx", (s.b / "src/App.jsx").read_bytes()).decode(); return {**BOA, **({"erros": ["SyntaxError: Identifier 'lista' has already been declared (em /src/App.jsx)"]} if t.count("lista = [") > 1 else {})}
+        with mock.patch.object(olha_code, "olha", olha): i, m = s.manda("põe o 2 na lista", [tc("ler", arquivo="src/App.jsx"), tc("editar", arquivo="src/App.jsx", trocar=v(1), por=v(1) + v(2)), fala("Fiz.")])
+        s.assertEqual((s.b / "src/App.jsx").read_text(), v(2)); s.assertIn("carregou sem erro", m["texto"]); s.assertFalse(any("num navegador de verdade" in q["messages"][-1]["content"] for q in s.q.pedidos)); s.assertTrue(any("duas versões coladas" in (p["d"] or "") for p in m["extra"]["passos"]))
+        s.assertEqual(s.api("code/desfaz", {"id": i})["voltaram"], ["src/App.jsx"]); s.assertEqual((s.b / "src/App.jsx").read_text(), v(1))  # e o Desfazer continua valendo
+    def test_disse_que_consertou_e_nao_mexeu_em_nada(s):
+        """Pediu pra consertar a página: ela é aberta de novo mesmo que a IA só tenha falado. E quando a IA mexe, ela sabe que ainda não tinha mudado nada."""
+        diz = [tc("ler", arquivo="index.html")] + [fala("A mudança foi feita corretamente. O site agora está pronto.")] * 9; s.v = [{"erros": ["SyntaxError: x"]}] * 12; _, m = s.manda("conserta a página, ela não abre", diz)
+        s.assertTrue(m["texto"].startswith("**Não terminei: a página não abre.**"), m["texto"]); s.assertNotIn("corretamente", m["texto"]); s.assertTrue(m["extra"]["volta"]); s.assertEqual(m["extra"]["trabalho"]["tarefas"][-1]["e"], "parou")
+        s.v = [{"erros": ["SyntaxError: x"]}] * 2 + [{}]; n = len(s.q.pedidos); _, m = s.manda("conserta a página, ela não abre", diz[:1] + [fala("Consertei.")] * 2 + s.edita("oi", "olá")); s.assertIn("carregou sem erro", m["texto"]); s.assertIn("olá", (s.b / "index.html").read_text("utf-8")); s.assertTrue(any("ainda não mudou nenhum arquivo" in q["messages"][-1]["content"] for q in s.q.pedidos[n:]))
+    def test_pediu_pra_fazer_e_nada_mudou(s):
+        s.v = [{}] * 9; _, m = s.manda("deixa o título azul", [tc("ler", arquivo="index.html")] + [fala("O título ficou azul e moderno.")] * 6); s.assertTrue(m["texto"].startswith("**Não mudei nenhum arquivo.**"), m["texto"])
+        _, m = s.manda("o que esse projeto faz?", [tc("ler", arquivo="index.html"), fala("Ele mostra um oi.")]); s.assertEqual(m["texto"], "Ele mostra um oi.")
+    def test_duas_versoes_que_nao_se_contem_fica_a_mais_completa_e_ele_conta(s):
+        a = "import React from 'react';\nfunction Botao() { return 1; }\nfunction Cartao() { return 1; }\nfunction App() { return 1; }\n"; b = "import React from 'react';\nfunction validaCPF() { return 1; }\nfunction App() { return 2; }\n"
+        (s.b / "src").mkdir(); (s.b / "src/App.jsx").write_text(a + b, newline="\r\n"); (s.b / "index.html").write_text("<div id=root></div><script type=module src='src/App.jsx'></script>\n"); antes = (s.b / "src/App.jsx").read_bytes(); na_pasta = []
+        def olha(url, parou=None, troca=None, **k): na_pasta.append((s.b / "src/App.jsx").read_bytes()); t = (troca or {}).get(s.b / "src/App.jsx", na_pasta[-1]).decode(); return {**BOA, "carregou": ["index.html", "src/App.jsx"], "erros": ["SyntaxError: Identifier 'App' has already been declared (em /src/App.jsx)"] if t.count("function App") > 1 else ["b is not defined"] if "ok" not in t else []}
+        with mock.patch.object(olha_code, "olha", olha): i, m = s.manda("conserta, a página não abre", [tc("ler", arquivo="src/App.jsx"), fala("Consertei."), fala("Consertei."), tc("editar", arquivo="src/App.jsx", trocar="function App() { return 1; }", por="function App() { return 'ok'; }"), fala("Fiz.")])
+        x = (s.b / "src/App.jsx").read_bytes(); s.assertIn(b"Cartao", x); s.assertNotIn(b"validaCPF", x); s.assertEqual(x.count(b"\n"), x.count(b"\r\n")); s.assertIn("carregou sem erro", m["texto"]); s.assertIn("duas versões inteiras coladas", m["texto"]); s.assertIn("`validaCPF`", m["texto"]); s.assertIn("**Desfazer**", m["texto"])
+        s.assertEqual(len(set(na_pasta)), 3)  # testar cada versão não escreve na pasta: ela só teve o de antes, o separado e o consertado
+        s.assertEqual(s.api("code/desfaz", {"id": i})["voltaram"], ["src/App.jsx"]); s.assertEqual((s.b / "src/App.jsx").read_bytes(), antes)
+    def test_pediu_pra_consertar_o_jarvis_arruma_o_que_sabe_antes_da_ia(s):
+        """A IA pequena ficava relendo o arquivo atrás de um erro que o Jarvis já sabia onde estava."""
+        v = "import React from 'react';\nconst lista = [1];\nexport default function App() { return <p>{lista}</p>; }\n"; (s.b / "src").mkdir(); (s.b / "src/App.jsx").write_text(v + v); (s.b / "index.html").write_text("<div id=root></div><script type=module src='src/App.jsx'></script>\n"); quebra = ["function App"]
+        def olha(url, parou=None, troca=None, **k): t = (troca or {}).get(s.b / "src/App.jsx", (s.b / "src/App.jsx").read_bytes()).decode(); return {**BOA, "carregou": ["index.html", "src/App.jsx"], "erros": ["x is not defined (/src/App.jsx, linha 2)"] if t.count(quebra[0]) > 1 or "ERRO" in t else []}
+        with mock.patch.object(olha_code, "olha", olha): _, m = s.manda("conserta a página, ela não abre", [fala("Era isso, o arquivo estava repetido.")])
+        s.assertEqual((s.b / "src/App.jsx").read_text(), v); s.assertIn("carregou sem erro", m["texto"]); s.assertIn("Deixei um só. Abri de novo", s.q.pedidos[0]["messages"][-1]["content"]); s.assertIn("mesmo conteúdo colado duas vezes", m["texto"]); s.assertEqual(len(s.q.pedidos), 1)
+        (s.b / "src/App.jsx").write_text(v.replace("[1]", "ERRO")); n = len(s.q.pedidos)
+        with mock.patch.object(olha_code, "olha", olha): s.manda("conserta a página, ela não abre", [tc("ler", arquivo="src/App.jsx"), tc("editar", arquivo="src/App.jsx", trocar="ERRO", por="[1]"), fala("Consertei.")])
+        p = s.q.pedidos[n]["messages"][-1]["content"]; s.assertIn("2\tconst lista = ERRO;", p); s.assertIn("carrega só estes arquivos: index.html, src/App.jsx", p); s.assertEqual((s.b / "src/App.jsx").read_text(), v)
+    def test_diz_qual_arquivo_esta_errado(s):
+        (s.b / "src").mkdir(); (s.b / "src/App.jsx").write_text("export default function App() {\n  return <p>{formata(1)}</p>;\n}\n"); (s.b / "src/main.jsx").write_text("// certo\n")
+        s.v = [{"erros": ["ReferenceError: formata is not defined (/src/App.jsx, linha 2)"], "carregou": ["index.html", "src/App.jsx", "src/main.jsx"]}, {}]; s.manda("conserta, a página não abre", [tc("ler", arquivo="src/App.jsx"), tc("editar", arquivo="src/App.jsx", trocar="formata(1)", por="1"), fala("Fiz.")])
+        p = s.q.pedidos[0]["messages"][-1]["content"]; s.assertIn("não cria nem importa formata. O conserto é em src/App.jsx, não em outro arquivo", p); s.assertIn("2\t  return <p>{formata(1)}</p>;", p)
+    def loja(s, app, main="import ReactDOM from 'react-dom/client';\nimport App from './App.jsx';\nReactDOM.createRoot(document.getElementById('raiz')).render(<App />);\n", html="<html>\n<head>\n  <script type=\"module\" src=\"/src/main.jsx\"></script>\n</body>\n</html>\n"):
+        """Um navegador de mentira que reclama com as mesmas frases do de verdade."""
+        (s.b / "src").mkdir(exist_ok=True); (s.b / "src/App.jsx").write_text(app); (s.b / "src/main.jsx").write_text(main); (s.b / "index.html").write_text(html); c = ["index.html", "src/App.jsx", "src/main.jsx"]
+        def olha(url, parou=None, troca=None, **k):
+            a, h = (s.b / "src/App.jsx").read_text(), (s.b / "index.html").read_text(); falta = next((x for x in ("ReactDOM", "useState") if x + ("." if x[0] == "R" else "(") in a and not s.importa(a, x)), "")
+            e = f"ReferenceError: {falta} is not defined (/src/App.jsx, linha 3)" if falta else "/src/App.jsx não tem export default, e /src/main.jsx importa ele assim. Falta esta linha no fim dele: export default App;" if "export default" not in a else 'Error: no React, o elemento onde o app entra não existe na página. Falta: falta algo como <div id="root"></div> no <body> (/src/main.jsx, linha 3)' if 'id="raiz"' not in h else ""
+            return {**BOA, "carregou": c, "vazia": bool(e), "erros": [e] if e else []}
+        p = mock.patch.object(olha_code, "olha", olha); p.start(); s.addCleanup(p.stop)
+    @staticmethod
+    def importa(a, x): import re; return re.search(rf"import [^\n]*\b{x}\b", a)
+    def test_o_que_so_tem_um_conserto_nao_depende_da_ia(s):
+        s.loja("'use client';\nfunction App() { const [a] = useState(1); return <p>{a}</p>; }\n\n// Inicializa\nconst root = ReactDOM.createRoot(\n  document.getElementById('raiz')\n);\nroot.render(\n  <App />\n);\n"); i, m = s.manda("conserta a página, ela não abre", [fala("Está tudo certo.")] * 9)
+        s.assertEqual((s.b / "src/App.jsx").read_text(), "'use client';\nimport { useState } from 'react';\nfunction App() { const [a] = useState(1); return <p>{a}</p>; }\n\nexport default App;\n"); s.assertIn('  <div id="raiz"></div>\n  <script type="module"', (s.b / "index.html").read_text()); s.assertIn("carregou sem erro", m["texto"])
+        for x in ("outro arquivo já faz isso", "faltava importar o `useState`", "faltava `export default App;`", '`<div id="raiz"></div>`'): s.assertIn(x, m["texto"])
+        s.assertEqual(sorted(s.api("code/desfaz", {"id": i})["voltaram"]), ["index.html", "src/App.jsx"])
+    def test_a_ia_estraga_depois_e_ele_volta_pro_que_abria(s):
+        s.loja("function App() { return <p>a</p>; }\n"); _, m = s.manda("conserta a página, ela não abre", [tc("ler", arquivo="src/App.jsx"), tc("editar", arquivo="src/App.jsx", trocar="export default App;", por="")] + [fala("Pronto.")] * 9)
+        s.assertEqual((s.b / "src/App.jsx").read_text(), "function App() { return <p>a</p>; }\n\nexport default App;\n"); s.assertIn("Voltei pro que estava abrindo", m["texto"]); s.assertIn("carregou sem erro", m["texto"]); s.assertNotIn("quebrou", m["extra"]["code"])
+    def test_sobrou_defeito_ele_nao_diz_que_esta_pronto(s):
+        s.v = [{}] + [{"visual": ["Um texto está quase da cor do fundo"]}] * 12; _, m = s.manda("troca o oi por olá", s.edita("oi", "olá")[:2] + [fala("Troquei o texto do título. A mudança foi feita corretamente. O site agora está pronto e funcionando.")] * 9)
+        s.assertIn("Troquei o texto do título.", m["texto"]); s.assertNotIn("corretamente", m["texto"]); s.assertNotIn("pronto", m["texto"]); s.assertIn("**A página abre, mas falta isto:**", m["texto"])
+    def test_ninguem_pediu_ele_nao_conserta_arquivo_dos_outros(s):
+        """Pedido que não é de consertar: o que já estava quebrado continua como estava, e ele conta."""
+        s.loja("function App() { return <p>a</p>; }\n"); (s.b / "leia.css").write_text("p{}\n"); _, m = s.manda("põe o p azul no leia.css", [tc("ler", arquivo="leia.css"), tc("editar", arquivo="leia.css", trocar="p{}", por="p{color:blue}"), fala("Pus.")]); s.assertEqual((s.b / "src/App.jsx").read_text(), "function App() { return <p>a</p>; }\n"); s.assertNotIn("Consertei `src", m["texto"])
+    def test_tirar_quem_monta_deixa_o_resto_igual(s):
+        A = "function App() { return 1; }\n"
+        for t, quer in ((A + "ReactDOM.createRoot(document.getElementById('root')).render(<App />);\n", A), (A + "\n// monta\nReactDOM.render(\n  <App />,\n  document.body\n);\nexport default App;\n", A + "\nexport default App;\n"), (A + "const root = createRoot(x);\nroot.render(<App/>);\n", A), (A, A), (A + "const root = ReactDOM.createRoot(x\n", A + "const root = ReactDOM.createRoot(x\n"), ("function f() {\n  ReactDOM.render(1);\n}\n", "function f() {\n  ReactDOM.render(1);\n}\n")): s.assertEqual(codigo._sem_montar(t), quer)
+    def test_no_fim_nao_cola_o_arquivo_inteiro_de_novo(s):
+        v = "import React from 'react';\nconst lista = [1];\nexport default function App() { return <p>a</p>; }\n"; n = len(s.q.pedidos)
+        _, m = s.manda("cria o src/App.jsx", [tc("escrever", arquivo="src/App.jsx", conteudo=v), tc("escrever", arquivo="src/App.jsx", conteudo=v.replace(">a<", ">b<"), no_fim=True), fala("Fiz.")]); s.assertEqual((s.b / "src/App.jsx").read_text(), v)
+        s.assertTrue(any("isso não é continuação" in str(q["messages"]) for q in s.q.pedidos[n:]))
+        s.manda("põe mais", [tc("ler", arquivo="src/App.jsx"), tc("escrever", arquivo="src/App.jsx", conteudo="export const mais = 2;\n", no_fim=True), fala("Fiz.")]); s.assertEqual((s.b / "src/App.jsx").read_text(), v + "export const mais = 2;\n")
     def test_nao_diz_que_abriu_se_nao_conseguiu_olhar(s):
         with mock.patch.object(olha_code, "olha", lambda *a, **k: None): _, m = s.manda("troca o oi por olá", s.edita("oi", "olá"))
         s.assertNotIn("sem erro", m["texto"])
@@ -160,6 +247,19 @@ class NaoSePerde(tc_.Tela):
     def test_apagar_a_conversa_para_o_trabalho(s):
         def ia(d): s.solta.wait(3); return fala("Fim.")
         s.q.ferramenta = ia; b, i = s.abre(); palco.retoma_tudo(); s.espera(lambda: s.q.pedidos); s.solta.set(); s.api("conversa/apaga", {"id": i}); s.espera(lambda: not palco.andando()); s.assertIsNone(b.andando(i)); s.assertEqual(s.pede("GET", f"/api/conversa?id={i}")[0].status, 404)
+    def test_duas_sessoes_na_mesma_pasta_nao_mexem_juntas(s):
+        """As duas pensam ao mesmo tempo; na hora de mudar arquivo, a segunda espera a primeira acabar. Em outra pasta, ninguém espera."""
+        outra = s.b.parent / (s.b.name + "_outra"); outra.mkdir(); s.addCleanup(shutil.rmtree, outra, True); vez = {}
+        def ia(d):
+            x = json.dumps(d["messages"], ensure_ascii=False); q = next(k for k in ("cria um.txt", "cria dois.txt", "cria tres.txt") if k in x); vez[q] = vez.get(q, 0) + 1
+            if vez[q] == 1: return tc("escrever", arquivo=q[5:], conteudo="oi\n")
+            if q == "cria um.txt": s.solta.wait(8)
+            return fala("Fiz.")
+        s.q.ferramenta = ia; b = chat.disco(); ps = []; cod = json.dumps({**codigo.PADRAO, "perm": "edita"})
+        def vai(nome, texto, pasta): i = b.nova_conversa(nome, pasta=str(pasta), code=cod); eu = b.nova_mensagem(i, "eu", texto); ps.append(palco.comeca(i, lambda q: chat.responde(b, i, texto, [], "rapido", q.emite, id_eu=eu, alguem=q.alguem))); return i
+        um = vai("Primeira", "cria um.txt", s.b); s.espera(lambda: (s.b / "um.txt").exists()); dois = vai("Segunda", "cria dois.txt", s.b); s.espera(lambda: "Primeira" in str(ps[1].ja.get("etapa"))); vai("Terceira", "cria tres.txt", outra); s.espera(lambda: (outra / "tres.txt").exists()); s.assertFalse((s.b / "dois.txt").exists())
+        s.assertIn("Espera ele terminar", s.pede("POST", "/api/code/desfaz", {"id": um})[1].decode()); s.api("para", {"conversa": dois}); s.espera(lambda: ps[1].acabou); s.assertFalse(ps[0].acabou); s.assertFalse((s.b / "dois.txt").exists())
+        s.solta.set(); s.espera(lambda: not palco.andando()); s.assertEqual(codigo._DE_QUEM, []); s.api("code/desfaz", {"id": um}); s.assertFalse((s.b / "um.txt").exists())
     def test_quem_nao_e_a_janela_nao_assiste_nem_continua(s):
         b, i = s.abre(vezes=2)
         for r in ("assiste", "continua"): s.assertIn(s.pede("POST", "/api/" + r, {"conversa": i}, cookie=False)[0].status, (401, 403)); s.assertIn(s.pede("POST", "/api/" + r, {"conversa": i}, Origin="http://malvado.com")[0].status, (400, 401, 403))
@@ -172,7 +272,8 @@ class NavegadorDeVerdade(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
         L = "<!doctype html><meta charset=utf-8><a id=c href='#'>Carrinho (<b id=n>0</b>)</a><button id=a>Adicionar ao carrinho</button><p id=v></p><script>let q=[];"
         casos = {"boa": (L + "a.onclick=()=>{q.push(1);n.textContent=q.length};c.onclick=()=>{v.textContent=q.length+' item'}</script>", ""), "calada": (L + "a.onclick=()=>{q.push(1)}</script>", "nada mudou na tela"), "vazio": (L + "a.onclick=()=>{q.push(1);n.textContent=q.length};c.onclick=()=>{v.textContent='Seu carrinho está vazio.'}</script>", "continua vazio"),
-                 "clique": (L + "a.onclick=()=>{naoExiste()}</script>", "Ao clicar em"), "morto": ("<!doctype html><button>Entrar</button>", "não fazem nada"), "branco": ("<!doctype html><div id=root></div>", "em branco"), "erro": ("<!doctype html><p>oi</p><script>naoExiste()</script>", "naoExiste"), "texto": ("<!doctype html><body style='background:#fff'><p style='color:#fefefe'>some</p>", "cor do fundo")}
+                 "clique": (L + "a.onclick=()=>{naoExiste()}</script>", "Ao clicar em"), "morto": ("<!doctype html><button>Entrar</button>", "não fazem nada"), "branco": ("<!doctype html><div id=root></div>", "em branco"), "erro": ("<!doctype html><p>oi</p><script>naoExiste()</script>", "naoExiste"), "texto": ("<!doctype html><body style='background:#fff'><p style='color:#fefefe'>some</p>", "cor do fundo"),
+                 "degradê": ("<!doctype html><style>.faixa p{color:#64748b;opacity:.9}</style><div class=faixa style='background:linear-gradient(135deg,#0891b2,#0e7490);padding:40px'><p>some no azul</p></div>", "vem da regra .faixa p."), "degradê bom": ("<!doctype html><div style='background:linear-gradient(90deg,#fff,#0e7490);padding:40px'><p style='color:#fff'>lê do lado escuro</p><p style='color:#111'>lê do claro</p></div>", ""), "risco embaixo": ("<!doctype html><p style='color:#0891b2;background:linear-gradient(#0891b2,#0891b2) no-repeat 0 100%/100% 2px'>sublinhado</p>", "")}
         with tempfile.TemporaryDirectory() as d:
             b = pathlib.Path(d).resolve(); [(b / (n + ".html")).write_text(h, "utf-8") for n, (h, _) in casos.items()]
             with ThreadPoolExecutor(4) as e: rs = list(e.map(lambda n: olha_code.olha(pc.previa(b, n + ".html"), clica=True), casos))
@@ -180,6 +281,22 @@ class NavegadorDeVerdade(unittest.TestCase):
                 x = (olha_code.problema(r) + " " + olha_code.botoes(r)).strip()
                 with s.subTest(n): s.assertIn(quer, x) if quer else s.assertEqual(x, "")
             s.assertFalse(any("jarvis" in (b / (n + ".html")).read_text("utf-8").lower() for n in casos)); pc.para()
+    def test_react_diz_o_que_falta_em_portugues(s):
+        """O React compacto só manda um número e um link. A pessoa e a IA precisam saber o que é, em qual arquivo, e a página boa não pode ser acusada."""
+        from concurrent.futures import ThreadPoolExecutor
+        C = "import {useState} from 'react'; import {createRoot} from 'react-dom/client';\n"; R = "createRoot(document.getElementById('root')).render(<App/>);\n"; X = "function X(){return <p>oi</p>}\n"
+        casos = {"objeto": ("function App(){return <p>{{a:1}}</p>}\n" + R, "", "um objeto foi posto direto na tela"), "sem root": ("function App(){return <p>oi</p>}\n" + R.replace("'root'", "'app'"), "", 'falta algo como <div id="root"></div>'), "laço": ("function App(){const [a,b]=useState(0); b(a+1); return <p>{a}</p>}\n" + R, "", "isso não acaba nunca"),
+                 "fora": ("const [x]=useState(1); function App(){return <p>{x}</p>}\n" + R, "", "useState só pode ser chamado dentro de um componente"), "sem default": ("import X from './X.jsx';\nfunction App(){return <X/>}\n" + R, X, "Falta esta linha no fim dele: export default X;"), "sem nome": ("import {X} from './X.jsx';\nfunction App(){return <X/>}\n" + R, X + "export const y=1;\n", '/src/X.jsx não exporta "X"'),
+                 "boa": ("import X,{y as z} from './X.jsx'; import * as T from './X.jsx';\nfunction App(){return <X a={z} b={T.nada}/>}\n" + R, "export const y=1; export default " + X, ""), "commonjs": ("import X from './X.jsx';\nfunction App(){return <p>{X.a}</p>}\n" + R, "module.exports={a:'oi'};\n", ""), "circular": ("import {y} from './X.jsx'; export const k=2;\nfunction App(){return <p>{y()}</p>}\n" + R, "import {k} from './main.jsx'; export const y=()=>k;\n", "")}
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d).resolve()
+            def um(n):
+                b = d / n.replace(" ", ""); (b / "src").mkdir(parents=True); (b / "index.html").write_text('<!doctype html><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>', "utf-8"); (b / "src/main.jsx").write_text(C + casos[n][0], "utf-8"); (b / "src/X.jsx").write_text(casos[n][1], "utf-8"); return olha_code.olha(pc.previa(b, "index.html"))
+            with ThreadPoolExecutor(4) as e: rs = list(e.map(um, casos))
+            for (n, (_, _, quer)), r in zip(casos.items(), rs):
+                x = olha_code.problema(r)
+                with s.subTest(n): (s.assertIn(quer, x), s.assertTrue(x.startswith("A página abriu em branco"), x), s.assertEqual(len(r["erros"]), 1)) if quer else s.assertEqual(x, "")
+            b = d / "boa"; a = b / "src/main.jsx"; antes = a.read_bytes(); r = olha_code.olha(pc.previa(b, "index.html"), troca={a: antes.replace(b"b={T.nada}/>", b"/><i>trocado</i></>").replace(b"return <X", b"return <><X")}); s.assertIn("trocado", r["texto"]); s.assertEqual(a.read_bytes(), antes); s.assertNotIn("trocado", olha_code.olha(pc.previa(b, "index.html"))["texto"]); pc.para()  # experimentar uma versão não toca na pasta
 
 
 # os testes da Tela já rodam em test_codigo: aqui só valem os daqui

@@ -85,7 +85,7 @@ class _Porta(http.server.BaseHTTPRequestHandler):
                 if d.get("id") in _E["resp"]: _E["resp"][d["id"]] = d; _T.notify_all()
         elif rota == "para":
             import chat
-            chat.PARAR.set()
+            if not caixa.para_mao(): chat.para()
         elif rota == "espera":
             fim = time.time() + 20; _E["versao"] = str(d.get("versao") or "")[:12]; _guarda_exe(self.client_address[1])
             with _T:
@@ -248,6 +248,7 @@ def _pronta():
 def _poe(nome, desc, campos=None, **k):
     def f(fn):
         def faz(a, ctx):
+            caixa.pega_mao(ctx)
             if ctx.guarda.get("nav") is None: ctx.guarda["nav"] = 1; _E["usando"] += 1; ctx.guarda["fim"] = ctx.guarda.get("fim", []) + [_solta]
             return fn(a, ctx)
         _FS.append(caixa.Ferramenta(nome, desc, faz, campos, grupo="navegador", pronta=_pronta, **k)); return fn

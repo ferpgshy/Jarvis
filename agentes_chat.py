@@ -144,7 +144,7 @@ def roda(ag, pedido, ctx, r, emite, base="", hist=(), lugar="cpu", modo="rapido"
     except Erro as e: chat._diz(r, emite, str(e)); return
     finally:
         r["extra"]["demorou"] = round(time.time() - t0); r["extra"]["fez"] = len(ctx.feitos)
-        for f in ctx.guarda.get("fim", []): f()  # solta o navegador, tira o aviso da tela
+        caixa.encerra(ctx)
     livre = livre + " " + pedido + " " + ag["instrucoes"]
     feitos = [p for p in t.passos if p["e"] == "feito" and p["x"] in ctx.feitos]; nao = [p for p in t.passos if p["e"] in ("erro", "recusado")]
     nao = [p for p in nao if p["e"] == "recusado" or p.get("m")] or ([] if feitos else nao)  # tropeço no caminho (olhou antes de escolher a janela) não é coisa que a pessoa pediu

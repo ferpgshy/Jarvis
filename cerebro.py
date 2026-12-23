@@ -132,10 +132,12 @@ def soltar_placa(cfg=None, so_ram=False):
             except Exception: pass
     return saiu
 
+JUNTAS = [2]  # quantas respostas a IA escreve ao mesmo tempo. Medido no 4b com o contexto do Code: a segunda custa 0,6 GB, e as duas juntas rendem 1,5 vez o que renderiam em fila
+CTX_VIVO = [0]  # o maior contexto que uma conversa do chat ou do Code está usando agora: quem pede menos usa este, senão o Ollama descarrega e carrega a IA de novo a cada troca
 def opcoes(cfg, **o):
     """Opções do Ollama: na CPU, nenhuma camada na placa (num_gpu 0) e 6 núcleos; na placa, o Ollama põe tudo nela."""
     base = {"num_ctx": 4096} if usa_gpu(cfg) else {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096}
-    return {**base, **o}
+    o = {**base, **o}; o["num_ctx"] = max(o["num_ctx"], CTX_VIVO[0]); return o
 
 MEDIDA = {}  # do último pedido: onde a IA rodou ("gpu"/"cpu") e os segundos de carregar, ler as instruções e buscar na Wikipédia
 _NOME_MEDIDA = {"carregar": "Carregar a IA", "ler": "Ler as instruções", "wiki": "Buscar na Wikipédia"}
@@ -168,6 +170,11 @@ def prepara(sistema, cfg):
         MEDIDA.update(carregar=d.get("load_duration", 0) / 1e9, ler=d.get("prompt_eval_duration", 0) / 1e9)
     except Exception as e: print("[cérebro] preparo:", type(e).__name__)  # sem o ponto guardado, a pergunta funciona igual, só mais devagar
 
+def vagas(cfg, gpu):
+    """Quantas respostas ao mesmo tempo cabem. A segunda só entra se não empurrar um pedaço da IA pra fora da placa: aí as duas ficariam lentas."""
+    if not gpu: return 2
+    g = placa.tamanho(); return 2 if not g or g >= (15 if "9b" in modelo(cfg).lower() else 7.5) else 1
+
 def _subir_ollama(cfg=None):
     """Sobe o servidor como filho do Jarvis: herda a prioridade abaixo do normal. Sem a opção da placa de vídeo, não enxerga
     GPU nenhuma (zero VRAM). Se a opção mudou com o servidor do Jarvis no ar, ele é reiniciado do jeito certo."""
@@ -185,7 +192,8 @@ def _subir_ollama(cfg=None):
             time.sleep(0.25)
     exe = shutil.which("ollama") or os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
     if not os.path.exists(exe): return False
-    _srv = subprocess.Popen([exe, "serve"], env={**os.environ, **({"OLLAMA_HOST": OLLAMA[7:]} if gpu else SEM_GPU)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    JUNTAS[0] = vagas(cfg, gpu)
+    _srv = subprocess.Popen([exe, "serve"], env={**os.environ, "OLLAMA_NUM_PARALLEL": str(JUNTAS[0]), **({"OLLAMA_HOST": OLLAMA[7:]} if gpu else SEM_GPU)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     _morre_junto(_srv); _SRV_GPU[0] = gpu
     for _ in range(30):
         if _ollama_no_ar(): return True

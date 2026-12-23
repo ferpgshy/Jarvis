@@ -17,6 +17,10 @@ class _M(ctypes.Structure): _fields_ = [("total", ctypes.c_ulonglong), ("free", 
 _NV = [None, None]  # dll, handle (False = não tem)
 
 
+def tamanho():
+    """GB de memória da placa inteira, ou 0 sem placa NVIDIA."""
+    if not estado(): return 0
+    m = _M(); return m.total / 1e9 if not _NV[0].nvmlDeviceGetMemoryInfo(_NV[1], ctypes.byref(m)) else 0
 def estado():
     """(uso da placa em %, GB livres) ou None sem placa NVIDIA."""
     if _NV[0] is False: return None

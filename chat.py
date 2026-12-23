@@ -1,28 +1,83 @@
 """O cérebro do chat do Jarvis: o Qwen local, com a regra de fábrica (sem botão pra desligar): nunca inventar, sempre pesquisar, sempre mostrar
 a fonte. O modelo só escreve em cima do que foi achado, e cada frase é conferida antes de aparecer. Sem fonte, ele diz que não achou.
 Pedido de mexer no PC vai por regra (comandos.py), nunca pela IA. Texto de arquivo, página e memória é dado, nunca ordem."""
-import datetime, http.client, json, pathlib, re, socket, threading, time
+import contextlib, contextvars, datetime, http.client, json, pathlib, re, socket, threading, time
 import requests
 import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, nome_usuario, placa, skills, web, trabalho
 from cerebro import sem_acento as sa
 
 DISCO, TEMP = [None], [None]  # bancos: o de verdade (dados/chat/chat.db) e o da conversa temporária (só na memória)
 CFG = {}; GANCHO = {"executa": None, "ouve": None, "erro": lambda e, onde: None, "jogo": lambda: False}  # o jarvis.py preenche
-VEZ = threading.Lock(); _DONO = {"nome": "", "pede": False}; PARAR = threading.Event(); _PASTA = [None]; _PEDIU = [0.0]
+_PASTA = [None]
 class Parou(Exception): pass
 
-def para():
-    """O botão Parar (e o Esc). Vale pra resposta que está saindo e pra que está na fila esperando a vez."""
-    _PEDIU[0] = time.monotonic()
-    if VEZ.locked(): PARAR.set()
+# ---------- várias conversas ao mesmo tempo ----------
+ANDANDO, _TA, _GERAL = {}, threading.Lock(), threading.Event(); _AQUI = contextvars.ContextVar("resposta", default=None)  # as respostas que estão saindo agora; e, dentro de cada uma, qual é ela
+class Resposta:
+    """Uma resposta andando agora: de que conversa é, como parar só ela e o que ela está fazendo."""
+    def __init__(s, id, nome="", pasta=""): s.id, s.nome, s.pasta, s.ev, s.ctx, s.etapa, s.fala = str(id), nome, pasta, threading.Event(), 0, "", lambda x: None
+def ocupado(pasta=None):
+    """Tem resposta saindo? pasta: só conta o Code que está mexendo nela."""
+    with _TA: return any(pasta is None or v.pasta and pathlib.Path(v.pasta) == pathlib.Path(pasta) for v in ANDANDO.values())
+def para(id=None):
+    """O botão Parar: só a resposta desta conversa ("t": as temporárias). Sem dizer qual, todas."""
+    with _TA: vs = [v for v in ANDANDO.values() if id is None or v.id == str(id) or id == "t" and v.id.startswith("t")]
+    for v in vs: v.ev.set()
+def _sai(v):
+    with _TA:
+        ANDANDO.pop(v, None); cerebro.CTX_VIVO[0] = max((x.ctx for x in ANDANDO.values()), default=0)
+class _Parar:
+    """O Parar de quem está rodando este código agora: cada resposta tem o seu, e parar uma não encosta na outra. Fora de uma resposta, vale pra todas."""
+    def _ev(s): v = _AQUI.get(); return v.ev if v else _GERAL
+    def is_set(s): return s._ev().is_set()
+    def clear(s): s._ev().clear()
+    def set(s): s._ev().set(); _AQUI.get() or para()
+PARAR = _Parar()
+def para_esta():
+    """O jeito de parar esta resposta de dentro de outra tarefa (o Esc, o botão da extensão)."""
+    v = _AQUI.get(); return v.ev.set if v else PARAR.set
+
+class _Fila:
+    """Quem fala com a IA agora. Cabem duas respostas juntas; a terceira espera uma vaga, e o chat passa na frente do Code, que faz centenas de pedidos seguidos."""
+    def __init__(s): s.c, s.dentro, s.espera = threading.Condition(), [], []
+    def _cabe(s, v):
+        i = s.espera.index(v); return len(s.dentro) < cerebro.JUNTAS[0] and not any(bool(o.pasta) < bool(v.pasta) or bool(o.pasta) == bool(v.pasta) and k < i for k, o in enumerate(s.espera) if o is not v)
+    @contextlib.contextmanager
+    def vaga(s, v):
+        if v is None: yield; return
+        t0, disse = time.monotonic(), ""
+        with s.c: s.espera.append(v)
+        try:
+            while True:
+                with s.c:
+                    if s._cabe(v): s.dentro.append(v); break
+                    quem = " e ".join(dict.fromkeys(f"“{o.nome[:40]}”" for o in s.dentro if o.nome)); s.c.wait(0.1)
+                if v.ev.is_set(): raise Parou
+                if not disse and time.monotonic() - t0 > 0.6: disse = v.etapa or "Pensando"; v.fala("Esperando a IA terminar um pedaço" + (" de " + quem if quem else ""))
+        finally:
+            with s.c: s.espera.remove(v); s.c.notify_all()
+        try:
+            if disse: v.fala(disse)
+            yield
+        finally:
+            with s.c: s.dentro.remove(v); s.c.notify_all()
+FILA = _Fila()
 
 def ia(corpo, espera=240):
     """Pede ao Qwen e devolve as linhas dele. Clicou em Parar: corta a ligação na hora, mesmo com ele ainda carregando ou lendo, e o Ollama para também."""
-    if PARAR.is_set(): raise Parou
+    v = _AQUI.get(); ev = v.ev if v else _GERAL
+    if ev.is_set(): raise Parou
+    if v:
+        with _TA:
+            v.ctx = max(v.ctx, corpo["options"]["num_ctx"]); cerebro.CTX_VIVO[0] = max([v.ctx, *(x.ctx for x in ANDANDO.values())])
+    with FILA.vaga(v):
+        if v: corpo["options"]["num_ctx"] = max(corpo["options"]["num_ctx"], cerebro.CTX_VIVO[0])
+        yield from _ia(corpo, espera, ev)
+def _ia(corpo, espera, ev):
     fim = threading.Event(); c = http.client.HTTPConnection(cerebro.OLLAMA.split("//")[1], timeout=10)
     def vigia():
         while not fim.wait(0.1):
-            if PARAR.is_set():
+            if ev.is_set():
                 try: s.shutdown(socket.SHUT_RDWR)
                 except OSError: pass
                 return
@@ -32,11 +87,11 @@ def ia(corpo, espera=240):
         if r.status >= 400: raise requests.HTTPError(f"{r.status} do Ollama: {r.read(200).decode('utf-8', 'replace')}")
         with placa.meu(corpo):
             for l in r:
-                if PARAR.is_set(): raise Parou
+                if ev.is_set(): raise Parou
                 if l.strip(): yield json.loads(l)
-        if PARAR.is_set(): raise Parou
+        if ev.is_set(): raise Parou
     except (OSError, http.client.HTTPException, ValueError) as e:
-        if PARAR.is_set(): raise Parou from None
+        if ev.is_set(): raise Parou from None
         raise e if isinstance(e, requests.RequestException) else requests.ConnectionError(f"{type(e).__name__}: {e}") from None
     finally: fim.set(); c.close()
 
@@ -399,25 +454,25 @@ EU_SOU = ("Sou o Jarvis, e aqui no chat quem pensa é o **Qwen**, uma IA que rod
 
 # ---------- a resposta ----------
 def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False, alguem=lambda: True, volta=None):
-    """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Uma de cada vez no PC todo.
+    """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Cada conversa anda sozinha: várias respondem ao mesmo tempo.
     alguem(): tem janela olhando? volta: onde este pedido tinha parado, quando ele está continuando."""
     c = banco.conversa(conversa)
     if not c: raise ValueError("conversa não existe")
-    t0 = time.monotonic(); minha = VEZ.acquire(blocking=False); dito = ""; no_disco = bool(banco.onde)
-    if not minha:
-        while not minha and _PEDIU[0] <= t0:
-            x = f"“{_DONO['nome'][:50]}” está esperando você responder uma pergunta" if _DONO["pede"] else f"Esperando terminar “{_DONO['nome'][:50]}”" if _DONO["nome"] and _DONO["nome"] != c["nome"] else "Terminando a outra resposta"
-            if x != dito: dito = x; emite({"t": "etapa", "x": x})
-            minha = VEZ.acquire(timeout=0.2)
-    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}, "alguem": alguem, "desiste": PARAR.set, "volta": volta, "agiu": lambda: banco.andando_agiu(conversa) if no_disco else None}
-    if minha: _DONO.update(nome=c["nome"], pede=False)
+    no_disco = bool(banco.onde); v = Resposta(("" if no_disco else "t") + str(conversa), c["nome"], c.get("pasta") or ""); _GERAL.clear()
+    with _TA: ANDANDO[v] = v
+    minha = True  # quem tira ela da lista: eu, ou o trabalho quando acabar de verdade
+    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}, "alguem": alguem, "desiste": v.ev.set, "volta": volta, "agiu": lambda: banco.andando_agiu(conversa) if no_disco else None}
     def conta(x):
         with trava:
             if calado[0]: raise Parou  # a pessoa já parou esta resposta: nada mais dela aparece
-            if x["t"] in ("pede", "pediu"): _DONO["pede"] = x["t"] == "pede"
             emite(x)
+            if x["t"] == "etapa": v.etapa = x["x"]
+    def espera_vaga(x):  # aparece no lugar do passo, sem perder qual era
+        era = v.etapa; conta({"t": "etapa", "x": x}); v.etapa = era
+    v.fala = espera_vaga
     tr = r["tr"] = trabalho.Trabalho(conta)  # o cartão ao vivo: tarefas, sites e pensamentos
     def trabalha():
+        _AQUI.set(v)
         try: _responde(banco, c, texto, list(arquivos), modo, conta, id_eu, marcado, r, ag, pode)
         except Parou: r["extra"]["parou"] = True
         except (BrokenPipeError, ConnectionError, OSError) as e:
@@ -426,27 +481,26 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
             else: r["extra"]["parou"] = True  # a janela fechou no meio: guarda o que já tinha
         except Exception as e:
             if not calado[0]: print("[chat] erro:", repr(e)); GANCHO["erro"](sem_conteudo(e) if c.get("pasta") else e, "code" if c.get("pasta") else "chat"); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "Deu ruim aqui dentro e eu não terminei. Tenta de novo."
-        finally: PARAR.clear(); VEZ.release(); acabou.set()
+        finally: _sai(v); acabou.set()
     try:
-        if minha: PARAR.clear()
         extra_eu = {"arquivos": list(arquivos)}
         if marcado: extra_eu["marcado"] = marcado[:6000]
         if id_eu is None:
             for a in arquivos: banco.muda_arquivo(a, projeto=(banco.arquivo(a) or {}).get("projeto"), conversa=conversa)
             id_eu = banco.nova_mensagem(conversa, "eu", texto, json.dumps(extra_eu, ensure_ascii=False)); emite({"t": "eu", "id": id_eu})
-            if c["nome"] == "Conversa nova": nome = titulo(texto or marcado); banco.muda_conversa(conversa, nome=nome); emite({"t": "nome", "x": nome}); c["nome"] = _DONO["nome"] = nome
+            if c["nome"] == "Conversa nova": nome = titulo(texto or marcado); banco.muda_conversa(conversa, nome=nome); emite({"t": "nome", "x": nome}); c["nome"] = v.nome = nome
         if no_disco:
             velho = banco.andando(conversa); banco.andando_comeca(conversa, id_eu, json.dumps({"modo": modo, "agente": (ag or {}).get("id"), "pode": pode}))
             if not volta and c.get("pasta") and velho and not velho["vivo"] and velho["estado"] and _continua(texto): r["volta"] = volta = json.loads(velho["estado"]); banco.andando_guarda(conversa, velho["estado"])  # escreveu "continua" em vez de clicar no botão
-        if _PEDIU[0] > t0: r["extra"]["parou"] = True
+        if v.ev.is_set(): r["extra"]["parou"] = True
         else:
-            threading.Thread(target=trabalha, daemon=True, name="chat-resposta").start(); minha = False; vivo = time.monotonic()  # quem devolve a vez agora é ela, quando acabar de verdade
+            threading.Thread(target=trabalha, daemon=True, name="chat-resposta").start(); minha = False; vivo = time.monotonic()
             while not acabou.wait(0.1):
                 if time.monotonic() - vivo > 5:  # fechou a janela enquanto ele lia ou carregava: para também
                     vivo = time.monotonic()
                     try: conta({"t": "vivo"})
-                    except OSError: PARAR.set()
-                if PARAR.is_set() and not acabou.wait(0.5):  # parou no meio de uma página lenta: a pessoa não espera por ela
+                    except OSError: v.ev.set()
+                if v.ev.is_set() and not acabou.wait(0.5):  # parou no meio de uma página lenta: a pessoa não espera por ela
                     with trava: calado[0] = True
                     r = {"texto": r["texto"], "extra": {**r["extra"], "parou": True}}; break
         if volta: r["extra"]["voltou"] = True
@@ -460,7 +514,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
         except Exception: pass
         return fim
     finally:
-        if minha: VEZ.release()
+        if minha: _sai(v)
 
 def _continua(t): import codigo; return bool(codigo._CONTINUA.fullmatch(sa(t)))
 def titulo(texto):
@@ -495,7 +549,7 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
     def trocou(t):  # a pesquisa mudou de caminho: a pessoa vê na hora, e fica escrito embaixo da resposta
         ja = r["extra"].setdefault("trocas", [])
         if t not in ja: ja.append(t); r["extra"]["nota"] = " ".join(ja); emite({"t": "etapa", "x": t.split(". ")[-1].rstrip(".")})
-    web.AVISA[0] = trocou
+    web.AVISA.set(trocou)
     # 1) "guarda na memória que..."
     m = GUARDA_ISSO.match(sa(texto))
     if m and not arquivos and not any(a == "relogio" for a, _ in comandos.interpretar(texto, CFG.get("correcoes_de_fala")) or []):  # "lembra que amanhã às 9..." é lembrete
@@ -553,7 +607,7 @@ def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     hist, _ = _historico(banco, c["id"], id_eu, 900 if lugar == CPU else 3000); docs = [a["id"] for a in banco.arquivos(c["projeto"], c["id"]) if a["tipo"] != "IMG"]
     ctx = caixa.Ctx(emite, PARAR.is_set, pode, lambda q: [{**{k: v for k, v in f.items() if k != "partes"}, "trecho": "\n".join(t for _, t in f["partes"])} for f in _fontes_dos_arquivos(banco, docs, q, 3) if any(fontes.raizes(q) & fontes.raizes(t) for _, t in f["partes"])], 1700 if lugar == CPU else 3200, GANCHO["executa"], texto)
     ctx.viu = (r.get("tr") or trabalho.Trabalho()).site  # os sites que o agente abre entram no cartão
-    ctx.alguem, ctx.desiste, ctx.agiu = r.get("alguem") or ctx.alguem, r.get("desiste") or ctx.desiste, r.get("agiu") or ctx.agiu
+    ctx.alguem, ctx.desiste, ctx.agiu, ctx.para = r.get("alguem") or ctx.alguem, r.get("desiste") or ctx.desiste, r.get("agiu") or ctx.agiu, para_esta()
     ctx.no_disco = banco is not TEMP[0]  # conversa temporária não deixa pesquisa guardada
     agentes.roda(ag, texto, ctx, r, emite, base, hist, lugar, modo, " ".join([*(m["texto"] for m in ms), *(h["content"] for h in hist)]))
     if ms: r["extra"]["memorias"] = usadas(ms, texto, r["texto"])

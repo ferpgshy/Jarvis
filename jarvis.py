@@ -855,7 +855,7 @@ def ouve_pedido_de_sair():
 
 def trabalhando():
     """O chat ou o Code está no meio de uma resposta?"""
-    m = sys.modules.get("chat"); return bool(m and m.VEZ.locked())
+    m = sys.modules.get("chat"); return bool(m and m.ocupado())
 
 def vigia_atualizacao():
     """A cada 15 min confere se saiu versão nova (sem seguir o redirecionamento do GitHub). Sem internet, só tenta de novo depois."""

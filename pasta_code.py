@@ -168,27 +168,81 @@ def _tem_jsx(t):
     """<Tag> solta no código é JSX. Dentro de texto, de comentário ou de um /[&<>"]/ não é, e aí a página roda sem montar nada."""
     return bool(_JSX.search(t)) and bool(_JSX.search(_so_codigo(t)))
 _PARA = re.compile(r"[\"'`/{}]"); _ASPAS = re.compile(r"""(["'])(?:\\.|(?!\1)[^\\\n])*\1"""); _MODELO = re.compile(r"(?s)(?:\\.|\$(?!\{)|[^`\\$])*(`|\$\{|$)"); _REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*")
-def _so_codigo(t):
-    """O JavaScript sem os textos, os comentários e as expressões regulares."""
+def _so_codigo(t, linhas=False):
+    """O JavaScript sem os textos, os comentários e as expressões regulares. linhas: o que sobra continua na linha em que estava."""
     saida, i, dentro_, fim = [], 0, [], ""  # dentro_: as chaves abertas em cada ${...}
     def poe(x):
         nonlocal fim
         saida.append(x); fim = (fim + x)[-12:]
     while m := _PARA.search(t, i):
         poe(t[i:m.start()]); i, c = m.start(), m.group()
-        if t.startswith("/*", i): i = (t.find("*/", i + 2) + 1 or len(t)) + 1; continue
+        if t.startswith("/*", i):
+            de, i = i, (t.find("*/", i + 2) + 1 or len(t)) + 1
+            if linhas: saida.append("\n" * t.count("\n", de, i))
+            continue
         if t.startswith("//", i) and not fim.endswith(":"): i = (t.find("\n", i) + 1 or len(t) + 1) - 1; continue
         x = _ASPAS.match(t, i) if c in "\"'" else _REGEX.match(t, i) if c == "/" and re.search(r"(?:^|[(,=:\[!&|?{};+>]|\breturn)\s*$", fim) and not re.search(r"</?$", fim) else None
         if x: poe('""'); i = x.end(); continue
         if c == "`" or c == "}" and dentro_ and not dentro_[-1]:
             if c == "}": dentro_.pop()
-            x = _MODELO.match(t, i + 1); poe('""' if c == "`" else " "); i = x.end()
+            x = _MODELO.match(t, i + 1); poe('""' if c == "`" else " "); de, i = i, x.end()
+            if linhas: saida.append("\n" * t.count("\n", de, i))
             if x.group(1) == "${": dentro_.append(0); poe("+(")
             continue
         if dentro_ and c in "{}": dentro_[-1] += 1 if c == "{" else -1
         poe(c); i += 1
     return "".join(saida) + t[i:]
+_CRIA = re.compile(r"[{}]|(?m:^)[ \t]*(?:export[ \t]+(?:default[ \t]+)?)?(?:(const|let|class)[ \t]+(?!enum\b)|((?:async[ \t]+)?function\b[ \t]*\*?)[ \t]*)([A-Za-z_$][\w$]*)|(?m:^)[ \t]*import[ \t]+(?!type\b)([^\"'();=]*?)\s*\bfrom\b")
+def repetidos(texto, nome="x.jsx"):
+    """O que este JavaScript cria duas vezes no mesmo lugar: [(nome, linha da primeira, linha da segunda)]. O navegador recusa o arquivo inteiro por isso, e nem diz em qual arquivo foi.
+    Quase sempre são duas versões do arquivo coladas uma na outra. Na dúvida (chave que não fecha), não acusa."""
+    s = nome.lower().rsplit(".", 1)[-1]
+    if s not in ("js", "jsx", "ts", "tsx", "mjs"): return []
+    t = _so_codigo(texto.replace("\r\n", "\n"), True); modulo = s != "js" or bool(re.search(r"(?m)^\s*(?:import\b(?!\s*\()|export\b)", t)); fundo, viu, saida = 0, {}, []
+    for m in _CRIA.finditer(t):
+        if m.group() == "{": fundo += 1; continue
+        if m.group() == "}":
+            fundo -= 1
+            if fundo < 0: return []
+            continue
+        if m.group(4) is not None:
+            if fundo: continue
+            x = m.group(4); ns = [y.split()[-1] for y in re.sub(r"\{.*?\}", "", x, flags=re.S).split(",") if y.strip()] + [y.split()[-1] for z in re.findall(r"\{(.*?)\}", x, re.S) for y in z.split(",") if y.strip() and not y.split()[0] == "type"]; tipo = "import"
+        else:
+            if fundo: continue
+            ns, tipo = [m.group(3)], "funcao" if m.group(2) else "nome"
+        l = t.count("\n", 0, m.start(3) if m.group(3) else m.start(4)) + 1
+        for n in ns:
+            if n in viu and not (tipo == viu[n][1] == "funcao" and (not modulo or s in ("ts", "tsx"))) and not (s in ("ts", "tsx") and "funcao" in (tipo, viu[n][1])): saida.append((n, viu[n][0], l))
+            viu.setdefault(n, (l, tipo))
+    return saida if fundo == 0 else []
+def _diz_repetidos(rs):
+    if not rs: return ""
+    if len(rs) > 1: return f"linha {rs[0][2]}: o arquivo tem duas versões coladas uma na outra. Isto foi criado duas vezes: {', '.join(f'{n} (linhas {a} e {b})' for n, a, b in rs[:6])}. Fique com uma versão só"
+    n, a, b = rs[0]; return f"linha {b}: {n} já foi criado na linha {a}. Fique com um só"
+def versoes(texto, nome="x.jsx"):
+    """Duas versões coladas no mesmo arquivo -> cada uma sozinha, a mais nova primeiro. Um pedaço igualzinho repetido -> o arquivo sem a repetição. [] se não dá pra separar com certeza."""
+    texto = texto.replace("\r\n", "\n"); rs = repetidos(texto, nome); ls = texto.split("\n"); saida = []
+    if not rs: return []
+    corte = min(b for _, _, b in rs) - 1; limpo = _so_codigo(texto, True).split("\n")
+    while corte > 0 and not limpo[corte - 1].strip() and ls[corte - 1].strip(): corte -= 1  # o comentário que abre a segunda versão é dela
+    if len(rs) > 1 and corte > max(a for _, a, _ in rs[:1]): saida = ["\n".join(ls[corte:]), "\n".join(ls[:corte]) + "\n"]
+    def bloco(l):  # do nome até a chave que ele abriu fechar
+        i, f = l - 1, 0
+        for k in range(i, len(limpo)):
+            f += sum(limpo[k].count(c) for c in "{[(") - sum(limpo[k].count(c) for c in "}])")
+            if f <= 0: return i, k + 1
+        return i, i + 1
+    fora = set()
+    for _, a, b in rs:
+        (i, j), (x, y) = bloco(a), bloco(b)
+        if [l.strip() for l in ls[i:j]] == [l.strip() for l in ls[x:y]]: fora |= set(range(x, y))
+    if fora: saida.append("\n".join(l for k, l in enumerate(ls) if k not in fora))
+    return [v for v in saida if v.strip() and not repetidos(v, nome)]
 def confere(p, texto):
+    """Erro de sintaxe que dá pra ver sem rodar o arquivo. "" se está certo (ou se não sei conferir esse tipo)."""
+    return _confere(p, texto) or _diz_repetidos(repetidos(texto, p.name))
+def _confere(p, texto):
     """Erro de sintaxe que dá pra ver sem rodar o arquivo. "" se está certo (ou se não sei conferir esse tipo)."""
     s = p.suffix.lower()
     if s == ".py":
@@ -410,7 +464,7 @@ atexit.register(para)
 
 # ---------- a prévia ----------
 # Cada pasta tem o endereço dela (http://<bilhete>.localhost), que pro navegador é outro site: a página de um projeto não enxerga o chat, nem outro projeto, nem a IA do PC.
-_P = {"srv": None, "pastas": {}, "pediu": {}}; _PT = threading.Lock()
+_P = {"srv": None, "pastas": {}, "pediu": {}, "troca": {}}; _PT = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
          ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".pdf": "application/pdf", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".xml": "application/xml"}
 
@@ -501,20 +555,26 @@ class _Previa(http.server.BaseHTTPRequestHandler):
             if p.suffix.lower() in (".html", ".htm"):
                 try: self._anota(base, p); return self._diz(200, _pagina(base, raiz, c, p).encode("utf-8"), TIPOS[".html"])
                 except Erro: pass  # grande demais, ou não é texto: vai do jeito que está
-            self._anota(base, p); self._diz(200, p.read_bytes(), TIPOS.get(p.suffix.lower(), "application/octet-stream"))
+            self._anota(base, p); self._diz(200, self._no_lugar(p), TIPOS.get(p.suffix.lower(), "application/octet-stream"))
         except Erro: self._diz(404, "Não tem essa página.".encode())
         except (OSError, ValueError): pass
     def _anota(self, base, p):
         """O navegador escondido do Code diz quem ele é: assim dá pra saber que arquivos a página carrega de verdade."""
         m = re.search(r"JarvisOlho/([0-9a-f]{16})", self.headers.get("User-Agent", ""))
         if m and p and m.group(1) in _P["pediu"]: _P["pediu"][m.group(1)].add(curto(base, p))
+    def _no_lugar(self, p):
+        """O arquivo, ou a versão dele que o navegador escondido está experimentando: assim ninguém escreve na pasta da pessoa só pra testar."""
+        b = self._trocado(p); return p.read_bytes() if b is None else b
+    def _trocado(self, p): m = re.search(r"JarvisOlho/([0-9a-f]{16})", self.headers.get("User-Agent", "")); return _P["troca"].get(m.group(1), {}).get(p) if m else None
     def _meu(self, base, raiz, nome, q):
         """O que é do Jarvis dentro da prévia: quem monta o React e quem conta os erros."""
         if nome == "acha":
             q = {k: v[0] for k, v in urllib.parse.parse_qs(q).items()}
             try: d = _traz(base, raiz, q.get("quer", ""), q.get("de", "/"))
             except Erro as e: d = {"erro": str(e)}
-            if d.get("url"): self._anota(base, _acha(base, raiz, d["url"].split("?")[0]))
+            if d.get("url"):
+                p = _acha(base, raiz, d["url"].split("?")[0]); self._anota(base, p); b = self._trocado(p)
+                if b is not None and d.get("tipo") != "outro": d["texto"] = b.decode("utf-8")
             return self._diz(200, json.dumps(d, ensure_ascii=False).encode(), TIPOS[".json"])
         if nome in ("olho.js", "monta.js", "react.js", "sucrase.js"): return self._diz(200, (PREVIA / nome).read_bytes(), TIPOS[".js"])
         k = next((k for k in _DO_REACT if nome == k.replace("/", "_") + ".mjs"), None)
@@ -525,10 +585,10 @@ class _Previa(http.server.BaseHTTPRequestHandler):
         for k, v in (("Content-Type", tipo), ("Content-Length", str(len(b))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "same-origin")): self.send_header(k, v)
         self.end_headers(); self.wfile.write(b)
 
-def vigia():
-    """Começa a anotar o que um navegador pede. -> a marca que ele leva no nome"""
-    m = secrets.token_hex(8); _P["pediu"][m] = set(); return m
-def pediu(marca): return sorted(_P["pediu"].pop(marca, ()))
+def vigia(troca=None):
+    """Começa a anotar o que um navegador pede. -> a marca que ele leva no nome. troca: {arquivo: conteúdo} que só este navegador vê no lugar do que está na pasta"""
+    m = secrets.token_hex(8); _P["pediu"][m] = set(); _P["troca"][m] = troca or {}; return m
+def pediu(marca): _P["troca"].pop(marca, None); return sorted(_P["pediu"].pop(marca, ()))
 
 def local(url):
     """O endereço de um servidor deste PC, sempre com o nome localhost."""

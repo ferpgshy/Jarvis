@@ -422,6 +422,67 @@ class JeitoDaResposta(unittest.TestCase):
         self.assertTrue(any("1969" in j["trecho"] for j in fontes.trechos(f, "quando o homem pisou na lua?", letras=1500, crua="quando o homem pisou na lua?", assunto="Apollo 11")))
 
 
+class AoMesmoTempo(unittest.TestCase):
+    """Várias conversas respondendo juntas: cada uma com o seu Parar, e nada de uma aparece na outra."""
+    def setUp(self):
+        self.d = pathlib.Path(tempfile.mkdtemp()); chat.iniciar(self.d, {"cerebro": "local", "modelo_local": "qwen3.5:4b"}); self.b = chat.disco()
+        def fim(): chat.para(); self.junta(); chat.PARAR.clear(); self.b.fecha(); chat.DISCO[0] = None; shutil.rmtree(self.d, ignore_errors=True)
+        self.ts = []; self.sai = {}; self.fim = {}; self.addCleanup(fim)
+    def junta(self): [t.join(5) for t in self.ts]
+    def manda(self, nome):
+        c = self.b.nova_conversa(nome); self.sai[nome] = []
+        t = threading.Thread(target=lambda: self.fim.update({nome: chat.responde(self.b, c, "escreve " + nome, emite=self.sai[nome].append)})); t.start(); self.ts.append(t); return c
+    def espera(self, f, s=4):
+        t = time.time()
+        while not f() and time.time() - t < s: time.sleep(0.01)
+        self.assertTrue(f())
+    def test_duas_andam_juntas_e_o_parar_e_so_de_uma(self):
+        solta = threading.Event(); juntas = threading.Barrier(2, timeout=4); viu = {}
+        def faz(banco, c, texto, *a):
+            r = a[5]; juntas.wait()  # se uma esperasse a outra acabar, isto estourava
+            while not solta.is_set() and not chat.PARAR.is_set(): time.sleep(0.01)
+            viu[c["nome"]] = chat.PARAR.is_set()
+            if chat.PARAR.is_set(): raise chat.Parou
+            r["texto"] = "fim de " + c["nome"]
+        with mock.patch.object(chat, "_responde", faz):
+            a, b = self.manda("A"), self.manda("B"); self.espera(lambda: len(chat.ANDANDO) == 2); self.assertTrue(chat.ocupado()); chat.para(a); self.espera(lambda: "A" in self.fim); self.assertNotIn("B", self.fim); solta.set(); self.junta()
+        self.assertTrue(self.fim["A"]["extra"]["parou"]); self.assertEqual(self.fim["B"]["texto"], "fim de B"); self.assertNotIn("parou", self.fim["B"]["extra"]); self.assertEqual(viu, {"A": True, "B": False}); self.assertFalse(chat.ocupado()); self.assertEqual(cerebro.CTX_VIVO[0], 0)
+    def test_a_ia_atende_duas_e_o_chat_passa_na_frente_do_code(self):
+        dentro, maximo, ordem, trava, solta = [], [0], [], threading.Lock(), threading.Semaphore(0)
+        def ia(corpo, espera, ev):
+            with trava: dentro.append(1); maximo[0] = max(maximo[0], len(dentro)); ordem.append(corpo["quem"])
+            solta.acquire(timeout=4)
+            with trava: dentro.pop()
+            yield {"done": True}
+        def roda(nome, pasta=""):
+            v = chat.Resposta(nome, nome, pasta)
+            def f(): chat._AQUI.set(v); list(chat.ia({"quem": nome, "options": {"num_ctx": 16384 if pasta else 8192}}))
+            t = threading.Thread(target=f); t.start(); self.ts.append(t)
+        with mock.patch.object(chat, "_ia", ia), mock.patch.object(cerebro, "JUNTAS", [2]):
+            roda("code1", "C:/a"); self.espera(lambda: len(ordem) == 1); roda("code2", "C:/b"); self.espera(lambda: len(ordem) == 2); roda("code3", "C:/c"); self.espera(lambda: len(chat.FILA.espera) == 1); roda("papo"); self.espera(lambda: len(chat.FILA.espera) == 2); time.sleep(0.2); self.assertEqual(len(ordem), 2)
+            solta.release(); self.espera(lambda: len(ordem) == 3); self.assertEqual(ordem[2], "papo"); [solta.release() for _ in range(5)]; self.junta()
+        self.assertEqual(ordem[3], "code3"); self.assertEqual(maximo[0], 2); self.assertEqual((chat.FILA.dentro, chat.FILA.espera), ([], [])); cerebro.CTX_VIVO[0] = 0
+    def test_o_contexto_maior_vale_pra_todas(self):
+        """Pedir contexto menor faz o Ollama descarregar e carregar a IA de novo: com o Code aberto, o chat usa o dele."""
+        v = chat.Resposta("1", "Code", "C:/a"); chat.ANDANDO[v] = v; v.ctx = cerebro.CTX_VIVO[0] = 16384
+        try: self.assertEqual(cerebro.opcoes({"modelo_local": "x", "placa": "cpu"}, num_ctx=4096)["num_ctx"], 16384)
+        finally: chat._sai(v)
+        self.assertEqual(cerebro.CTX_VIVO[0], 0); self.assertEqual(cerebro.opcoes({"modelo_local": "x", "placa": "cpu"}, num_ctx=4096)["num_ctx"], 4096)
+    def test_o_aviso_da_pesquisa_sai_na_conversa_certa(self):
+        import web; ouviu = {"A": [], "B": []}; juntas = threading.Barrier(2, timeout=4)
+        def f(n):
+            web.AVISA.set(ouviu[n].append); juntas.wait()
+            with web.Piscina(3) as ex: [x.result() for x in [ex.submit(web._avisa, n) for _ in range(4)]]
+        ts = [threading.Thread(target=f, args=(n,)) for n in "AB"]; [t.start() for t in ts]; [t.join(5) for t in ts]; self.assertEqual(ouviu, {"A": ["A"] * 4, "B": ["B"] * 4})
+    def test_so_uma_conversa_mexe_no_pc_por_vez(self):
+        import caixa; dito = []; a, b = caixa.Ctx(), caixa.Ctx(emite=dito.append); caixa.pega_mao(a); caixa.pega_mao(a); t = threading.Thread(target=caixa.pega_mao, args=(b,)); t.start(); self.ts.append(t); self.espera(lambda: dito); self.assertIn("Esperando a outra conversa", dito[0]["x"]); self.assertIs(caixa._MAO[0], a)
+        a.guarda["fim"].append(lambda: 1 / 0); caixa.encerra(a)  # um passo do encerramento que falha não deixa o navegador preso
+        self.junta(); self.assertIs(caixa._MAO[0], b); parou = []; b.para = lambda: parou.append(1); self.assertTrue(caixa.para_mao()); self.assertEqual(parou, [1]); caixa.solta_mao(b); self.assertFalse(caixa.para_mao())
+        c = caixa.Ctx(parou=lambda: True); caixa.pega_mao(a)
+        with self.assertRaises(caixa.Recusado): caixa.pega_mao(c)
+        caixa.solta_mao(a)
+
+
 class Parar(unittest.TestCase):
     """O botão Parar para na hora, esteja a IA carregando, lendo, escrevendo ou esperando uma página."""
     def setUp(self):
@@ -438,7 +499,11 @@ class Parar(unittest.TestCase):
         threading.Thread(target=mudo, daemon=True).start(); self.ps = [mock.patch.object(cerebro, "OLLAMA", f"http://127.0.0.1:{self.s.getsockname()[1]}"), mock.patch.object(cerebro, "_subir_ollama", lambda c=None: True), mock.patch.object(cerebro, "_rebaixar", lambda p: None), mock.patch.object(cerebro, "usa_gpu", lambda c: False)]
         [p.start() for p in self.ps]; chat.iniciar(self.d, {"cerebro": "local", "modelo_local": "qwen3.5:4b"}); self.b = chat.disco(); self.c = self.b.nova_conversa()
     def tearDown(self):
-        self.s.close(); chat.VEZ.acquire(timeout=5) and chat.VEZ.release(); chat.PARAR.clear(); [p.stop() for p in self.ps]; self.b.fecha(); chat.DISCO[0] = None; shutil.rmtree(self.d, ignore_errors=True)
+        self.s.close(); chat.para(); self.livre(5); chat.PARAR.clear(); [p.stop() for p in self.ps]; self.b.fecha(); chat.DISCO[0] = None; shutil.rmtree(self.d, ignore_errors=True)
+    def livre(self, s):
+        fim = time.time() + s
+        while chat.ocupado() and time.time() < fim: time.sleep(0.01)
+        return not chat.ocupado()
     def manda(self, t="escreve um texto sobre o mar"): return chat.responde(self.b, self.c, t, emite=self.sai.append)
     def test_para_com_a_ia_calada(self):
         threading.Thread(target=lambda: (self.chegou.wait(5), chat.para())).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 2); self.assertTrue(r["extra"]["parou"]); self.assertNotIn("erro", r["extra"])
@@ -448,11 +513,13 @@ class Parar(unittest.TestCase):
         def lenta(*a, **k): entrou.set(); solta.wait(6); a[5]({"t": "p", "x": "fora de hora"})
         with mock.patch.object(chat, "_responde", lenta):
             threading.Thread(target=lambda: (entrou.wait(5), chat.para())).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 2); self.assertTrue(r["extra"]["parou"]); n = len(self.sai)
-            solta.set(); self.assertTrue(chat.VEZ.acquire(timeout=3)); chat.VEZ.release(); self.assertEqual(len(self.sai), n, "resposta parada continuou escrevendo")
+            solta.set(); self.assertTrue(self.livre(3)); self.assertEqual(len(self.sai), n, "resposta parada continuou escrevendo")
     def test_para_quem_esta_na_fila(self):
-        chat.VEZ.acquire()
-        try: threading.Timer(0.3, chat.para).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 2); self.assertTrue(r["extra"]["parou"])
-        finally: chat.VEZ.release()
+        """As vagas da IA estão tomadas: quem espera diz por quem está esperando, e para na hora se a pessoa clicar."""
+        outras = [chat.Resposta("x1", "Site da loja", "C:/loja"), chat.Resposta("x2", "Receita")]; chat.FILA.dentro.extend(outras); c = self.b.nova_conversa()
+        try: threading.Timer(1.2, chat.para, [self.c]).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 3); self.assertTrue(r["extra"]["parou"]); self.assertTrue(any("“Site da loja” e “Receita”" in d.get("x", "") for d in self.sai if d["t"] == "etapa"), self.sai)
+        finally: chat.FILA.dentro.clear()
+        self.assertEqual(chat.FILA.espera, []); self.assertFalse(self.chegou.is_set())
     def test_parar_parado_nao_estraga_a_proxima(self):
         chat.para(); self.assertFalse(chat.PARAR.is_set())
         with mock.patch.object(chat, "_responde", lambda *a: a[8].update(texto="oi")): self.assertEqual(self.manda()["texto"], "oi")

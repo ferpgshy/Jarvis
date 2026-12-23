@@ -1,5 +1,33 @@
 [
  {
+  "versao": "2.6.1",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Com uma conversa respondendo, não dava pra mandar mensagem em outra",
+  "agora": "Agora dá. Cada conversa anda sozinha, e o botão de parar vale só pra que está na tela."
+ },
+ {
+  "versao": "2.6.1",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "A janela do Jarvis sumia no meio de uma pesquisa",
+  "agora": "Era o seu navegador subindo por cima dela. Agora a janela da pesquisa já nasce minimizada e nada sai do lugar."
+ },
+ {
+  "versao": "2.6.1",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Code dizia que terminou, e a página nem abria",
+  "agora": "Página que não abre não sai mais como pronta. Ele mostra o motivo, em português, e continua consertando."
+ },
+ {
+  "versao": "2.6.1",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Não dava pra clicar na imagem do chat pra ver grande",
+  "agora": "Clica e ela abre com zoom. Cada imagem também ganhou copiar, salvar e perguntar de novo."
+ },
+ {
   "versao": "2.6.0",
   "contado": "23/12/2026",
   "resolvido": "23/12/2026",

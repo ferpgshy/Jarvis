@@ -1,5 +1,5 @@
 """A porta do chat: quem não é a janela do Jarvis não entra, e a janela consegue fazer tudo. Sem internet e sem modelo."""
-import http.client, json, pathlib, shutil, sys, tempfile, time, unittest
+import http.client, json, pathlib, shutil, sys, tempfile, threading, time, unittest
 from unittest import mock
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
 import cerebro, chat, chat_servidor as cs, fontes, web
@@ -24,6 +24,23 @@ class Porta(unittest.TestCase):
         c.request(metodo, rota, corpo if isinstance(corpo, (bytes, type(None))) else json.dumps(corpo), h); r = c.getresponse(); d = r.read(); c.close(); return r, d
     def api(self, rota, corpo=None):
         r, d = self.pede("POST" if corpo is not None else "GET", "/api/" + rota, corpo); self.assertEqual(r.status, 200, d); return json.loads(d)
+    def test_a_que_espera_a_pessoa_aparece_na_lista(self):
+        """Estou vendo outra conversa e uma delas parou numa pergunta: a lista do lado precisa contar."""
+        import palco; solta = threading.Event(); b = chat.disco(); i = b.nova_conversa("A"); p = palco.comeca(i, lambda q: (q.emite({"t": "pede", "id": "x", "titulo": "Rodar?", "detalhe": ""}), solta.wait(5), q.emite({"t": "pediu", "id": "x", "r": "sim"}), q.emite({"t": "etapa", "x": "Seguindo"})))
+        fim = time.time() + 3
+        while not self.api("pulso")["esperando"] and time.time() < fim: time.sleep(0.02)
+        self.assertEqual(self.api("pulso")["esperando"], [str(i)]); solta.set()
+        while not p.acabou and time.time() < fim: time.sleep(0.02)
+        self.assertEqual(self.api("pulso")["esperando"], [])
+    def test_salvar_a_imagem(self):
+        """Vai pra pasta Downloads com um nome limpo, sem passar por cima de nada, e só imagem desta conversa."""
+        import arquivos, base64, tempfile, pathlib, shutil
+        d = pathlib.Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, d, True); png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+        with mock.patch.object(arquivos, "downloads", lambda: d):
+            a = json.loads(self.pede("POST", "/api/arquivo/novo?nome=foto..%5C..%2Fda%20praia%3A.png", png)[1])["arquivo"]; x = self.api("imagem/salva", {"id": a["id"]}); y = self.api("imagem/salva", {"id": a["id"]}); self.assertNotEqual(x["nome"], y["nome"]); fs = sorted(p.name for p in d.iterdir()); self.assertEqual(len(fs), 2, fs); self.assertEqual(sorted((x["nome"], y["nome"])), fs)
+            for n in fs: self.assertNotRegex(n, r'[\\/:*?"<>|]'); self.assertTrue((d / n).read_bytes())
+            t = json.loads(self.pede("POST", "/api/arquivo/novo?nome=a.txt", b"oi")[1])["arquivo"]; self.assertIn(self.pede("POST", "/api/imagem/salva", {"id": t["id"]})[0].status, (400, 404, 422)); self.assertIn(self.pede("POST", "/api/imagem/salva", {"id": 9999})[0].status, (400, 404)); self.assertEqual(len(list(d.iterdir())), 2)
+            self.assertIn(self.pede("POST", "/api/imagem/salva", {"id": a["id"]}, cookie=False)[0].status, (401, 403)); self.assertEqual(len(list(d.iterdir())), 2)
     def manda(self, **k): r, d = self.pede("POST", "/api/manda", k); self.assertEqual(r.status, 200, d); ls = [json.loads(x) for x in d.splitlines()]; return next(x["id"] for x in ls if x["t"] == "conversa"), ls[-1]["m"]
 
     # ---------- o menu do botão direito ----------

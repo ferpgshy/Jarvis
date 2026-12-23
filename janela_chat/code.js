@@ -80,11 +80,11 @@ function abreBranch() {
 }
 
 // ---------- os prints que ele tirou da página, antes e depois ----------
-const urlPrint = (p) => '/api/imagem?id=' + (S.temp ? 't' : '') + p.id, VEZES = { antes: 'Antes', depois: 'Depois' };
+const fotoPrint = (p) => ({ id: idFoto(p.id), nome: 'Print ' + p.nome, url: urlPrint(p) }), urlPrint = (p) => '/api/imagem?id=' + (S.temp ? 't' : '') + p.id, VEZES = { antes: 'Antes', depois: 'Depois' };
 function galeria(ps, vivo) {
   const vs = ['antes', 'depois'].filter((v) => ps.some((p) => p.vez === v)); if (!vs.length) return '';
   return h('.prints' + (vivo ? '.vivo' : ''), null, vs.map((v) => h('div', null, h('b', null, vs.length > 1 ? VEZES[v] : 'O que ele viu'), h('.filap', null, ps.filter((p) => p.vez === v).map((p) => {
-    const im = h('img', { src: urlPrint(p), alt: 'Print: ' + p.nome + ', ' + VEZES[v].toLowerCase(), loading: 'lazy' }), b = h('button.print' + (p.w < 500 ? '.cel' : ''), { type: 'button', onclick: () => verPrint(ps, p.nome, v) }, im, h('span', null, p.nome)); im.addEventListener('error', () => b.remove()); return b;
+    const im = h('img', { src: urlPrint(p), alt: 'Print: ' + p.nome + ', ' + VEZES[v].toLowerCase(), loading: 'lazy' }), b = h('button.print' + (p.w < 500 ? '.cel' : ''), { type: 'button', onclick: () => verPrint(ps, p.nome, v) }, im, h('span', null, p.nome)); im.addEventListener('error', () => b.remove()); return marcaFoto(b, { ...fotoPrint(p), abre: () => verPrint(ps, p.nome, v) });
   })))));
 }
 /** O print grande, com troca de tela e de antes pra depois sem perder o lugar da rolagem. */
@@ -92,8 +92,8 @@ function verPrint(ps, nome, vez) {
   const nomes = [...new Set(ps.map((p) => p.nome))], acha = () => ps.find((p) => p.nome === nome && p.vez === vez) || ps.find((p) => p.nome === nome), im = h('img'), folha = h('.folha', { tabindex: '0', 'aria-label': 'Print da página' }, im), cab = h('.cabp');
   const grupo = (rot, xs, on, vai) => (xs.length > 1 ? h('.abas', { role: 'group', 'aria-label': rot }, xs.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === on), onclick: () => { vai(k); poe(); } }, t))) : null);
   const poe = () => {
-    const p = acha(); vez = p.vez; im.src = urlPrint(p); im.alt = 'Print: ' + p.nome + ', ' + VEZES[vez].toLowerCase(); im.className = p.w < 500 ? 'cel' : '';
-    cab.replaceChildren(...[grupo('Tela', nomes.map((n) => [n, n]), nome, (k) => { nome = k; folha.scrollTop = 0; }), grupo('Antes ou depois', ['antes', 'depois'].filter((v) => ps.some((q) => q.nome === nome && q.vez === v)).map((v) => [v, VEZES[v]]), vez, (k) => { vez = k; }), h('button.quadrado', { type: 'button', 'aria-label': 'Fechar', onclick: fecha }, ic('fechar', 18))].filter(Boolean));
+    const p = acha(); vez = p.vez; im.src = urlPrint(p); im.alt = 'Print: ' + p.nome + ', ' + VEZES[vez].toLowerCase(); im.className = p.w < 500 ? 'cel' : ''; marcaFoto(im, fotoPrint(p));
+    cab.replaceChildren(...[grupo('Tela', nomes.map((n) => [n, n]), nome, (k) => { nome = k; folha.scrollTop = 0; }), grupo('Antes ou depois', ['antes', 'depois'].filter((v) => ps.some((q) => q.nome === nome && q.vez === v)).map((v) => [v, VEZES[v]]), vez, (k) => { vez = k; }), ...barraFoto(fotoPrint(p))].filter(Boolean));
   };
   poe(); dlg.classList.add('foto'); dlg.addEventListener('close', () => dlg.classList.remove('foto'), { once: true }); janelinha(cab, folha); folha.focus();
 }
@@ -104,7 +104,7 @@ function resumoCode(m) {
   const x = m.extra.code; if (!x) return ''; const ms = x.mudou || [], f = []; if ((x.prints || []).length) f.push(galeria(x.prints));
   if (ms.length) f.push(h('.mudou', null, h('.cabm', null, h('b', null, quantos(ms.length, 'arquivo mudado', 'arquivos mudados')), h('button.cinza', { type: 'button', onclick: () => abreLado('mudancas') }, 'Ver mudanças'), x.desfeito ? h('span.desf', null, x.desfeito === 'tudo' ? 'Desfeito' : 'Desfeito em parte') : m.id ? h('button.cinza', { type: 'button', onclick: () => desfazCode(m) }, 'Desfazer') : null),
     ms.slice(0, 8).map((y) => h('button.arqm', { type: 'button', onclick: () => abreLado('mudancas', y.arq) }, h('span', null, y.arq), y.como === 'novo' ? h('small', null, 'novo') : y.como === 'apagado' ? h('small.sai', null, 'apagado') : null, pontoMais(y))), ms.length > 8 ? h('small.resto', null, 'e mais ' + (ms.length - 8)) : null));
-  if (m.extra.volta && ultima(m) && !S.ocupado) f.push(h('.botoes.plano', null, h('button.forte', { type: 'button', onclick: () => continua(m) }, 'Continuar de onde parei'), h('small', null, 'Não refaz o que já está pronto.')));
+  if (m.extra.volta && ultima(m) && !S.ocupado) f.push(h('.botoes.plano', null, h('button.forte', { type: 'button', onclick: () => continua(m) }, x.quebrou ? 'Continuar consertando' : 'Continuar de onde parei'), h('small', null, x.quebrou ? 'Ele sabe qual é o erro e tenta de outro jeito.' : 'Não refaz o que já está pronto.')));
   if (x.previa) f.push(h('button.cinza.verpag', { type: 'button', onclick: () => abreLado('previa', x.previa) }, ic('pc', 17), 'Abrir ' + x.previa));
   if (x.plano && ultima(m) && !S.ocupado) f.push(h('.botoes.plano', null, h('button.forte', { type: 'button', onclick: async () => { await mudaCfg({ perm: 'edita' }); const t = $('#msg'); t.value = 'Pode fazer esse plano.'; envia(); } }, 'Fazer isso'), h('small', null, 'Muda a permissão pra "Editar sozinho".')));
   if (x.cortei) f.push(h('small.olho', null, 'Tirei da resposta uma coisa que ele disse que fez e os arquivos não confirmam.'));

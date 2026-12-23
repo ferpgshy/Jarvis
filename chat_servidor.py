@@ -2,7 +2,7 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, palco, skills, web
+import agentes_chat, arquivos, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, palco, skills, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
@@ -221,7 +221,7 @@ def _tudo(q):
 @rota(GETS, "pulso")
 def _pulso(q):
     _E["pulsos"] = time.time(); ir, _E["abrir"] = _E["abrir"], None; palco.retoma_tudo()
-    return {"mudou": chat.disco().mudou, "abrir": ir, "onde": _onde(), "andando": palco.andando()}
+    return {"mudou": chat.disco().mudou, "abrir": ir, "onde": _onde(), "andando": palco.andando(), "esperando": palco.esperando()}
 @rota(GETS, "conversa")
 def _conversa(q):
     b, i, t = _id(q["id"]); c = b.conversa(i)
@@ -253,6 +253,21 @@ def _imagem(q):
     b, i, _ = _id(q["id"]); x = b.imagem(i)
     if not x: raise Erro("não tem", 404)
     return x
+@rota(POSTS, "imagem/salva")
+def _i_salva(d):
+    """O "Salvar" de uma imagem da conversa: vai pra Downloads da pessoa. Nunca por cima de um arquivo que já está lá."""
+    b, i, _ = _id(d["id"]); x = b.imagem(i)
+    if not x: raise Erro("Essa imagem não está mais guardada.", 404)
+    nome = re.sub(r"[\x00-\x1f\\/:*?\"<>|]", "_", pathlib.PurePath(b.arquivo(i)["nome"]).stem).strip(" .")[:80].rstrip(" ."); casa = arquivos.downloads()
+    if not nome or re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", nome.split(".")[0].strip()): nome = "imagem"
+    for n in range(1, 1000):
+        p = casa / (nome + (f" ({n})" if n > 1 else "") + (".png" if x[:4] == b"\x89PNG" else ".jpg"))
+        try:
+            with open(p, "xb") as f: f.write(x)
+            return {"nome": p.name}
+        except FileExistsError: continue
+        except OSError: break
+    raise Erro("Não consegui salvar na pasta Downloads.", 422)
 
 @rota(POSTS, "manda")
 def _manda(d, emite):
@@ -302,7 +317,7 @@ def _refaz(d, emite):
     ex = json.loads(eu["extra"]); b.andando_tira(c)
     _no_palco(d["conversa"], lambda p: chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True, alguem=p.alguem), emite)
 @rota(POSTS, "para")
-def _para(d): chat.para()
+def _para(d): chat.para(str(d["conversa"]) if d.get("conversa") else None)  # só a conversa que a pessoa está vendo: as outras seguem
 
 @rota(POSTS, "decide")
 def _decide(d):
@@ -415,10 +430,10 @@ def _cola(d):
     import acoes; return {"texto": (acoes.colado() or "")[:20_000]}
 @rota(POSTS, "conversa/apaga")
 def _c_apaga(d):
-    if palco.agora(d["id"]): chat.para()
+    chat.para(d["id"])
     b, i, _ = _id(d["id"]); b.apaga_conversa(i)
 @rota(POSTS, "temp/some")
-def _t_some(d): chat.para(); chat.esvazia_temp()
+def _t_some(d): chat.para("t"); chat.esvazia_temp()
 @rota(POSTS, "projeto/novo")
 def _p_novo(d): return {"id": chat.disco().novo_projeto(str(d.get("nome") or ""), str(d.get("cor") or ""))}
 @rota(POSTS, "projeto/muda")

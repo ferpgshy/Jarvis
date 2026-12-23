@@ -1,7 +1,7 @@
 """A internet inteira pro chat, sem lista de sites. Buscadores feitos pra programas, sem chave e sem conta (Exa, Parallel e Tavily), que devolvem o texto
 das páginas achadas em qualquer site. Um cobre o outro: quem está no limite é pulado na hora, e quem demora ganha um colega correndo junto. O que já foi
 pesquisado fica guardado neste PC e não gasta de novo. Sai do PC só o assunto da pesquisa."""
-import concurrent.futures as F, hashlib, json, pathlib, re, threading, time, urllib.parse
+import concurrent.futures as F, contextvars, hashlib, json, pathlib, re, threading, time, urllib.parse
 import requests
 import cerebro
 
@@ -126,9 +126,12 @@ def _navegador(q, n):
     if not its: raise ValueError("nenhum resultado")  # aí o próximo tenta
     ts = _tenta(nav.folheia, [i["url"] for i in its[:3]], 7) or {}
     return [x for x in (_fonte(i["titulo"], i["url"], i["trecho"] + "\n" + ts.get(i["url"], "")) for i in its) if x][:n]
-AVISA = [None]
+AVISA = contextvars.ContextVar("avisa", default=None)  # quem ouve que a pesquisa mudou de caminho: cada conversa tem o seu, senão o aviso de uma saía na outra
+class Piscina(F.ThreadPoolExecutor):
+    """As tarefas que uma resposta põe pra andar junto sabem de que resposta elas são."""
+    def submit(s, f, /, *a, **k): return super().submit(contextvars.copy_context().run, f, *a, **k)
 def _avisa(t):
-    try: AVISA[0] and AVISA[0](t)
+    try: (f := AVISA.get()) and f(t)
     except Exception as e: print("[web] aviso:", type(e).__name__)
 def configurou():
     """Por onde a pessoa escolheu pesquisar: "chave", "navegador", ou "" quando não ligou nada (aí o chat mostra o aviso)."""
@@ -249,7 +252,7 @@ def _um(q, n, ordem, disco=True, marca="", avisa=True):
     None: nenhum respondeu."""
     c = _guardada(marca + q, n)
     if c is not None: return c
-    fila = [f for f in ordem if _PAUSA.get(_casa_de(f), 0) <= time.time()]; ex = F.ThreadPoolExecutor(max(1, len(fila))); indo = set()
+    fila = [f for f in ordem if _PAUSA.get(_casa_de(f), 0) <= time.time()]; ex = Piscina(max(1, len(fila))); indo = set()
     try:
         while fila or indo:
             if fila:
@@ -278,7 +281,7 @@ def busca(consultas, n=6, disco=True):
     return [p for _, p in sorted(juntas.values(), key=lambda c: -c[0])], any(r is not None for r in rs)
 def _juntos(qs, n, disco):
     """O navegador é um só e abre uma guia por vez: com 4 perguntas nele, a pessoa esperava 1 minuto. Ele faz a principal, os buscadores fazem todas ao mesmo tempo, e quem demora demais fica de fora."""
-    t0 = time.time(); ex = F.ThreadPoolExecutor(6); ordens = ((_exa, _paralelo, _tavily), (_paralelo, _exa, _tavily))
+    t0 = time.time(); ex = Piscina(6); ordens = ((_exa, _paralelo, _tavily), (_paralelo, _exa, _tavily))
     dele = ex.submit(_um, qs[0], n, (_navegador,), disco, "nav|"); outros = [ex.submit(_um, q, n, ordens[i % 2], disco, avisa=False) for i, q in enumerate(qs)]
     try:
         rs = [x.result() for x in outros]; achou = sum(len(r or []) for r in rs)
@@ -289,7 +292,7 @@ def _juntos(qs, n, disco):
     finally: ex.shutdown(wait=False)
 def _cada_um(qs, n, disco, nav):
     minhas = (*_com_as_minhas(), *((_navegador,) if nav else ())); ordens = ((*minhas, _exa, _paralelo, _tavily), (*minhas, _paralelo, _exa, _tavily))  # a chave da pessoa, o navegador dela, e só então os sem conta
-    with F.ThreadPoolExecutor(4) as ex: return [x.result() for x in [ex.submit(_um, q, n, ordens[i % 2], disco) for i, q in enumerate(qs)]]
+    with Piscina(4) as ex: return [x.result() for x in [ex.submit(_um, q, n, ordens[i % 2], disco) for i, q in enumerate(qs)]]
 
 def no_limite():
     """Todos os buscadores pediram um tempo (o uso grátis tem limite)."""
@@ -319,7 +322,7 @@ def le(urls, letras=12_000):
     try: r = {x["url"]: limpa("\n".join(x.get("excerpts") or []) or x.get("full_content") or "")[:letras] for x in json.loads(t or "{}").get("results", []) if x.get("url")}
     except ValueError: r = {}
     if r or _PAUSA.get(LEITOR, 0) > time.time(): return r
-    with F.ThreadPoolExecutor(4) as ex: ts = list(ex.map(lambda u: _tenta(_leitor, u), urls))  # os dois cansaram: o leitor de páginas da Jina (20 por minuto, sem chave)
+    with Piscina(4) as ex: ts = list(ex.map(lambda u: _tenta(_leitor, u), urls))  # os dois cansaram: o leitor de páginas da Jina (20 por minuto, sem chave)
     return {u: limpa(t)[:letras] for u, t in zip(urls, ts) if t and len(t) > 40}
 
 def _leitor(u):

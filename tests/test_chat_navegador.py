@@ -35,7 +35,7 @@ class Navegador(unittest.TestCase):
         self.d = pathlib.Path(tempfile.mkdtemp()); self.ps = [mock.patch.object(chat, "_PASTA", [self.d / "chat"]), mock.patch.dict(chat.GANCHO, {"jogo": lambda: False})]; [p.start() for p in self.ps]; self.r = nav.prepara(); self.c = Chrome(self.r["codigo"]); self.fim = time.time() + 5
         while not nav.ligado() and time.time() < self.fim: time.sleep(0.02)
         self.perg = []; self.resp = "sim"; nav._E.update(itens={}, site="", usando=0); self.ctx = caixa.Ctx(self.emite)
-    def tearDown(self): self.c.vivo = False; nav.esquece(); [p.stop() for p in self.ps]; shutil.rmtree(self.d, ignore_errors=True)
+    def tearDown(self): caixa.encerra(self.ctx); self.c.vivo = False; nav.esquece(); [p.stop() for p in self.ps]; shutil.rmtree(self.d, ignore_errors=True)
     def emite(self, x):
         if x["t"] == "pede": self.perg.append(x); threading.Timer(0.01, caixa.decide, (x["id"], self.resp(x) if callable(self.resp) else self.resp)).start()
     def usa(self, nome, **a): return caixa.usa(next(f for f in nav.ferramentas([]) if f.nome == nome), a, self.ctx)
@@ -107,7 +107,11 @@ class Navegador(unittest.TestCase):
     def test_jogo_e_desligado(self):
         with mock.patch.dict(chat.GANCHO, {"jogo": lambda: True}): self.assertIn("jogo", self.usa("nav_abrir", endereco="https://a.com")[1])
         nav.esquece(); self.assertIn("não está ligado", self.usa("nav_abrir", endereco="https://a.com")[1]); self.assertFalse((self.d / "chat" / "chrome.json").exists())
-    def test_o_botao_parar_da_extensao(self): chat.PARAR.clear(); self.c.fala("para"); self.assertTrue(chat.PARAR.is_set()); chat.PARAR.clear()
+    def test_o_botao_parar_da_extensao(self):
+        """Para a conversa que está usando o navegador, e só ela."""
+        a, b = chat.Resposta("1", "A"), chat.Resposta("2", "B"); chat.ANDANDO.update({a: a, b: b}); ctx = caixa.Ctx(); ctx.para = a.ev.set
+        try: caixa.pega_mao(ctx); self.c.fala("para"); self.assertTrue(a.ev.is_set()); self.assertFalse(b.ev.is_set()); caixa.solta_mao(ctx); self.c.fala("para"); self.assertTrue(b.ev.is_set())
+        finally: chat.ANDANDO.clear(); caixa.solta_mao(ctx)
     def test_a_pasta_e_o_id(self):
         import base64
         m = json.loads((nav.AQUI / "manifest.json").read_text("utf-8")); self.assertEqual("".join(chr(97 + int(c, 16)) for c in hashlib.sha256(base64.b64decode(m["key"])).hexdigest()[:32]), nav.ID); self.assertEqual({a.name for a in pathlib.Path(self.r["pasta"]).iterdir()}, {a.name for a in nav.AQUI.iterdir()})

@@ -52,11 +52,12 @@ class Palco:
                 for d in ds or [{"t": "vivo"}]: emite(d)
         finally:
             with s.trava: s.fios.remove(fio)
-            if s.temp and not s.fios and not s.acabou: chat.para()  # conversa temporária some com a janela
+            if s.temp and not s.fios and not s.acabou: chat.para(s.id)  # conversa temporária some com a janela
 
 
 def agora(id): p = PALCOS.get(str(id)); return p if p and not p.acabou else None
 def andando(): return [k for k, p in list(PALCOS.items()) if not p.acabou]
+def esperando(): return [k for k, p in list(PALCOS.items()) if not p.acabou and any(x.startswith("pede") for x in list(p.ja))]  # paradas numa pergunta que a pessoa precisa responder
 
 def comeca(id, faz):
     """Põe um trabalho pra andar e devolve o palco dele. faz(palco) é quem responde."""

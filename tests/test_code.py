@@ -131,4 +131,18 @@ class Pasta(unittest.TestCase):
         s.assertEqual(abre(v.rsplit("/", 1)[0] + "/sw.js").read(), b"1")
 
 
+class DuasVezes(unittest.TestCase):
+    """O que foi criado duas vezes no mesmo arquivo: o navegador recusa tudo e nem diz onde foi."""
+    def test_acha_e_diz_as_duas_linhas(s):
+        for t, quer in (("const a = 1;\nlet b;\nconst a = 2;\n", [("a", 1, 3)]), ("import A from 'a';\nexport default function A() {}\n", [("A", 1, 2)]), ("import React, { useState as x } from 'react';\nconst x = 1;\n", [("x", 1, 2)]), ("import * as T from 't';\nclass T {}\n", [("T", 1, 2)]),
+                        ("const App = () => <p>it's {a} l'eau</p>;\nasync function App() {}\n", [("App", 1, 2)]), ("/* a\nb\n*/\nconst s = `x\n${1}\ny`;\nconst s = 2;\n", [("s", 4, 7)]), ("import {\n  a,\n  b\n} from 'x';\nlet b;\n", [("b", 1, 5)])): s.assertEqual(pc.repetidos(t), quer, t)
+    def test_nao_acusa_o_que_e_certo(s):
+        for t, n in (("function a() { const x = 1; }\nfunction b() { const x = 1; }\n", "a.jsx"), ("// const a = 1;\nconst a = 1;\nconst t = 'const a = 2;';\n", "a.jsx"), ("function f(){}\nfunction f(){}\n", "velho.js"), ("export function f(a: string): void;\nexport function f(a: any) {}\n", "a.ts"), ("type A = 1;\nconst A = 1;\n", "a.ts"), ("import type { A } from 'x';\nconst A = 1;\n", "a.ts"),
+                     ("var a;\nvar a;\n", "a.js"), ("const r = /[{`'\"]/;\nif (1) { const r = 2; }\n", "a.js"), ("const a = {\nconst a = 1;\n", "a.jsx"), ("const a = 1\nconst a = 2", "a.txt"), ("a = 1\na = 2\n", "a.py"), ("const {\n a } = b;\nconst c = 1;\n", "a.jsx")): s.assertEqual(pc.repetidos(t, n), [], t)
+    def test_separa_as_versoes(s):
+        v = lambda n: f"// versão {n}\nimport React from 'react';\nconst lista = [{n}];\nexport default function App() {{ return <p>{{lista}}</p>; }}\n"; s.assertEqual(pc.versoes(v(1) + v(2)), [v(2), v(1)]); s.assertEqual(pc.versoes(v(1)), [])
+        bloco = "const lista = [\n  1,\n];\n"; s.assertEqual(pc.versoes(bloco + "const a = lista;\n" + bloco)[-1], bloco + "const a = lista;\n"); s.assertEqual(pc.versoes("const a = 1;\nlet c;\nconst a = 2;\n"), [])  # diferentes e soltos: não dá pra saber qual vale
+        d = pathlib.Path(tempfile.mkdtemp()); s.addCleanup(shutil.rmtree, d, True); p = d / "App.jsx"; p.write_text(v(1) + v(2), "utf-8"); s.assertIn("duas versões coladas", pc.confere(p, v(1) + v(2))); s.assertIn("linhas 2 e 6", pc.confere(p, v(1) + v(2))); s.assertEqual(pc.confere(p, v(1)), "")
+
+
 if __name__ == "__main__": unittest.main()

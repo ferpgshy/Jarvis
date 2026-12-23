@@ -61,6 +61,7 @@ function itensDe(alvo) {
   const campo = alvo.closest('textarea,input:not([type=file])'); if (campo) return [itensTexto(campo)];
   const l = alvo.closest('[data-conv]'); if (l) { const c = S.d.conversas.find((x) => x.id === +l.dataset.conv); return c ? [itensConversa(c), l] : null; }
   const j = alvo.closest('[data-proj]'); if (j) { const p = S.d.projetos.find((x) => x.id === +j.dataset.proj); return p ? [itensProjeto(p), j] : null; }
+  const ft = alvo.closest('[data-foto]'), fotoAqui = ft && _fotos.get(ft); if (fotoAqui) return [itensFoto(fotoAqui)];
   const sel = String(getSelection()).trim(), link = alvo.closest('button[title^="http"]'), it = []; if (sel) it.push({ t: 'Copiar', k: 'c', f: () => copia(sel) }); if (link) it.push({ t: 'Copiar o link', k: 'l', f: () => copia(link.title) });
   const b = alvo.closest('.ele[data-id],.eu'), m = b && S.v === 'conversa' && S.conv.mensagens.find((x) => String(x.id) === b.dataset.id); if (m && m.texto) { it.push({ t: m.papel === 'eu' ? 'Copiar a mensagem' : 'Copiar a resposta', k: sel ? 't' : 'c', f: () => copia(m.texto.replace(/\s*\[\d+\]/g, '')) }); if (m.papel === 'eu' && m.id && !S.ocupado) it.push(...(S.temp ? [] : [{ t: 'Seguir daqui em outra conversa', k: 's', f: () => ramifica(m) }]), { t: 'Voltar pra cá e editar', k: 'v', f: () => volta(m) }); if (m.papel !== 'eu' && ultima(m) && !S.ocupado) it.push({ t: 'Refazer', k: 'r', f: refaz }); }
   return it.length ? [it] : null;

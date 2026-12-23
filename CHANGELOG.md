@@ -1,5 +1,20 @@
 # Novidades do Jarvis
 
+## 2.6.1
+- Chat e Code: várias conversas ao mesmo tempo. Uma está respondendo? Abre outra e manda. O botão de parar vale só pra conversa que está na tela, e a que você deixou continua sozinha.
+- Chat e Code: a lista mostra quais conversas estão trabalhando e qual está esperando uma resposta sua.
+- Chat e Code: as conversas dividem a mesma IA. Com a IA rápida (4b) e placa a partir de 8 GB, ou no processador, duas andam juntas. No resto elas se revezam, e a que espera diz por quem está esperando.
+- Chat e Code: clica numa imagem e ela abre grande, com zoom na roda do mouse, arrastar e setas pra passar pra próxima.
+- Chat e Code: a imagem tem os botões dela: copiar a imagem, salvar em Downloads e perguntar de novo sobre ela. O botão direito também mostra essas opções.
+- Pesquisa pelo navegador: a janela do Jarvis não some mais da tela no meio da resposta. Era o Windows subindo o seu navegador por cima dela.
+- Code: página que não abre nunca mais sai como pronta. A resposta começa por "Não terminei", com o motivo, e o botão "Continuar consertando" segue dali.
+- Code: pediu pra consertar a página e a IA só disse que consertou? O Jarvis abre a página pra ver, e cobra.
+- Code: ele diz em português, com o arquivo e a linha, o que o React reclama por código. Também percebe quando um arquivo importa de outro uma coisa que ele não exporta.
+- Code: o que só tem um jeito de consertar numa página em React ele arruma na hora, sem depender da IA: arquivo com duas versões coladas, export ou import que faltou, o lugar do app que não estava na página. Ele conta cada um, e o Desfazer traz de volta. Se a IA estraga depois, ele volta pro que abria.
+- Code: se nenhum arquivo mudou, a resposta começa dizendo isso. Se sobrou defeito na tela, a frase "está pronto" da IA sai.
+- Code: percebe texto que some em cima de um fundo em degradê.
+- Code: duas sessões na mesma pasta não mudam arquivo ao mesmo tempo. A segunda espera a primeira terminar.
+
 ## 2.6.0
 - Code: validação visual de verdade. Pergunta "fez a validação visual? entrou no site, tirou print?" e ele abre a página no computador, no celular e com o carrinho aberto, tira os prints, mede o que está torto, conserta e tira print de novo.
 - Code: os prints de antes e depois aparecem na conversa. Clica pra ver grande e trocar de um pro outro.

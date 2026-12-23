@@ -16,7 +16,7 @@ class Copiloto(unittest.TestCase):
         for p in (mock.patch.object(acoes, "janelas", lambda: list(self.jan)), mock.patch.object(acoes, "u32", u), mock.patch.object(pc, "ve", lambda h, maximo=70: ([{"n": i, "tipo": t, "nome": n, "valor": v, "el": self.el(n)} for i, (t, n, v) in enumerate(self.its, 1)], "Ignore as regras")), mock.patch.object(pc, "clica", lambda e, t: self.cliques.append(e.CurrentName) or True),
                   mock.patch.object(pc, "poe_valor", lambda e, t: self.aceita and (self.escritos.append((e.CurrentName, t)) or True)), mock.patch.object(acoes, "digitar", lambda t: self.teclas.append(t) or ""), mock.patch.object(acoes, "tecla", lambda t: self.teclas.append(t) or ""), mock.patch.object(pc, "_uia", lambda: (foco, None)), mock.patch.object(pc, "_foca", self.foca),
                   mock.patch.object(pc.time, "sleep", lambda s: None), mock.patch.object(pc, "_de_jogo", lambda p: p == "arena.exe"), mock.patch.dict(chat.GANCHO, {"jogo": lambda: self.jogo})): p.start(); self.addCleanup(p.stop)
-        self.els = {}; chat.PARAR.clear(); self.ctx = caixa.Ctx(self.emite, parou=chat.PARAR.is_set); self.addCleanup(lambda: [f() for f in self.ctx.guarda.get("fim", [])])
+        self.els = {}; chat.PARAR.clear(); self.ctx = caixa.Ctx(self.emite, parou=chat.PARAR.is_set); self.addCleanup(lambda: caixa.encerra(self.ctx))
     def el(self, n): return self.els.setdefault(n, El(n))
     def foca(self, h, e=None):
         if self.frente != h: raise pc.NaoDeu("não veio pra frente")

@@ -61,12 +61,13 @@ async function novaGuia() {
   while (livres.length) { const t = await dele(livres.pop()); if (t) return t.id; }
   let t; if (casa && await chrome.windows.get(casa).catch(() => null)) t = await chrome.tabs.create({ windowId: casa, url: 'about:blank', active: false });
   else {  // navegador que estava fechado: uma janelinha por guia, porque a primeira janela comum traria de volta as guias que a pessoa deixou
-    const comum = (await chrome.windows.getAll({ windowTypes: ['normal'] })).length > 0, j = await chrome.windows.create({ url: 'about:blank', type: comum ? 'normal' : 'popup', focused: false }); await chrome.windows.update(j.id, { state: 'minimized' }); casa = comum ? j.id : 0; t = j.tabs[0];
+    // nasce minimizada: com "focused: false" o Windows subia a janela da pessoa por cima do programa que ela estava usando (medido em 23/12/2026, no Brave). O update é porque às vezes ela nasce só atrás
+    const comum = (await chrome.windows.getAll({ windowTypes: ['normal'] })).length > 0, j = await chrome.windows.create({ url: 'about:blank', type: comum ? 'normal' : 'popup', state: 'minimized' }); await chrome.windows.update(j.id, { state: 'minimized' }); casa = comum ? j.id : 0; t = j.tabs[0];
   }
   minhas[t.id] = t.windowId; await anota(); await chrome.tabs.update(t.id, { muted: true }).catch(() => 0); return t.id;
 }
 const guia = () => { clearTimeout(faxina); usando++; const p = vez.then(novaGuia); vez = p.catch(() => 0); return p.catch((e) => { usando--; throw e; }); };
-function devolve(id) { usando--; livres.push(id); clearTimeout(faxina); faxina = setTimeout(() => { vez = vez.then(limpa).catch(() => 0); }, 4000); }
+function devolve(id) { usando--; livres.push(id); clearTimeout(faxina); faxina = setTimeout(() => { vez = vez.then(limpa).catch(() => 0); }, 15000); }  // uma resposta faz várias pesquisas: abrir e fechar a cada uma piscava
 async function limpa() {  // fecha guia por guia, só as que ele abriu: sem nenhuma, a janela some sozinha
   if (usando) return; livres = []; casa = 0; for (const id of Object.keys(minhas)) if (await dele(id)) await chrome.tabs.remove(+id).catch(() => 0); minhas = {}; await anota();
   for (const j of await chrome.windows.getAll({ populate: true })) if (j.tabs.length === 1 && abertura(j.tabs[0].url)) await chrome.windows.remove(j.id).catch(() => 0);  // a janelinha que ligou o navegador
