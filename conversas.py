@@ -10,6 +10,7 @@ create table if not exists conversas(id integer primary key, nome text not null,
 create table if not exists mensagens(id integer primary key, conversa integer not null, papel text not null, texto text not null, extra text not null default '{}', quando real not null);
 create table if not exists memorias(id integer primary key, texto text not null, projeto integer, origem text not null default '', quando real not null);
 create table if not exists arquivos(id integer primary key, projeto integer, conversa integer, nome text not null, tipo text not null, detalhe text not null default '', texto text not null default '', imagem blob, quando real not null);
+create table if not exists code_antes(id integer primary key, conversa integer not null, mensagem integer not null, caminho text not null, antes blob, depois text not null default '', quando real not null, unique(mensagem, caminho));
 create table if not exists recusadas(texto text primary key, quando real not null);
 create table if not exists agentes(id integer primary key, chave text unique, nome text not null, descricao text not null default '', instrucoes text not null default '', metodo text not null default 'agir', ferramentas text not null default '[]', cor text not null, criado real not null);
 create index if not exists i_msg on mensagens(conversa, id);
@@ -59,7 +60,7 @@ class Banco:
         if self.onde: self.c.execute("pragma journal_mode=wal")
         self.c.executescript(TABELAS)
         tem = {x[1] for x in self.c.execute("pragma table_info(conversas)")}  # banco de uma versão mais velha: ganha as colunas que faltam
-        for col, tipo in (("agente", "integer"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0")):
+        for col, tipo in (("agente", "integer"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0"), ("pasta", "text not null default ''"), ("code", "text not null default ''")):
             if col not in tem: self.c.execute(f"alter table conversas add column {col} {tipo}")
         for t in ("busca", "pedacos"):
             try: self.c.execute(f"insert into {t}({t}, rank) values('secure-delete', 1)")
@@ -108,9 +109,10 @@ class Banco:
         if projeto == "todas": return self._le("select * from conversas order by fixada desc, mexida desc limit ?", limite)
         return self._le("select * from conversas where projeto is ? order by fixada desc, mexida desc limit ?", projeto, limite)
     def conversa(self, id): r = self._le("select * from conversas where id=?", id); return r[0] if r else None
-    def nova_conversa(self, nome="Conversa nova", projeto=None, voz=False):
-        t = time.time(); return self._faz("insert into conversas(nome,projeto,voz,criada,mexida) values(?,?,?,?,?)", nome[:90], projeto, int(voz), t, t).lastrowid
-    def muda_conversa(self, id, nome=None, projeto="igual", batizada=None, fixada=None, arquivada=None, nao_lida=None):
+    def nova_conversa(self, nome="Conversa nova", projeto=None, voz=False, pasta="", code=""):
+        t = time.time(); return self._faz("insert into conversas(nome,projeto,voz,criada,mexida,pasta,code) values(?,?,?,?,?,?,?)", nome[:90], projeto, int(voz), t, t, pasta, code).lastrowid
+    def muda_conversa(self, id, nome=None, projeto="igual", batizada=None, fixada=None, arquivada=None, nao_lida=None, code=None):
+        if code is not None: self._faz("update conversas set code=? where id=?", code, id)
         if nome is not None and nome.strip(): self._faz("update conversas set nome=? where id=?", nome.strip()[:90], id)
         if projeto != "igual": self._faz("update conversas set projeto=? where id=?", projeto if projeto and self.projeto(projeto) else None, id)
         if batizada is not None: self._faz("update conversas set batizada=? where id=?", int(batizada), id)
@@ -129,7 +131,7 @@ class Banco:
         with self.trava:
             c = self.conversa(id)
             if not c: return None
-            novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"])); self._faz("update conversas set agente=?, batizada=1 where id=?", c["agente"], novo); troca = {} if troca is None else troca
+            novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"]), c["pasta"], c["code"]); self._faz("update conversas set agente=?, batizada=1 where id=?", c["agente"], novo); troca = {} if troca is None else troca
             depois = {a for m in self.mensagens(id) if ate and m["id"] > ate for a in json.loads(m["extra"] or "{}").get("arquivos", [])}
             for a in self._le("select id, nome, tipo, detalhe, texto, imagem from arquivos where conversa=? and projeto is null", id):
                 if a["id"] not in depois: troca[a["id"]] = self.novo_arquivo(a["nome"], a["tipo"], a["detalhe"], a["texto"], a["imagem"], conversa=novo)
@@ -143,8 +145,14 @@ class Banco:
     def apaga_conversa(self, id):
         with self.trava:
             for a in self._le("select id from arquivos where conversa=? and projeto is null", id): self.apaga_arquivo(a["id"])
-            self._faz("delete from busca where conversa=?", id); self._faz("delete from mensagens where conversa=?", id); self._faz("delete from conversas where id=?", id)
+            self._faz("delete from busca where conversa=?", id); self._faz("delete from mensagens where conversa=?", id); self._faz("delete from code_antes where conversa=?", id); self._faz("delete from conversas where id=?", id)
         self._limpa()
+
+    # ---------- Code: como cada arquivo era antes de ele mexer ----------
+    def code_guarda(self, conversa, mensagem, caminho, antes): self._faz("insert or ignore into code_antes(conversa,mensagem,caminho,antes,quando) values(?,?,?,?,?)", conversa, mensagem, caminho, antes, time.time())
+    def code_depois(self, mensagem, caminho, sha): self._faz("update code_antes set depois=? where mensagem=? and caminho=?", sha, mensagem, caminho)
+    def code_antes(self, conversa, mensagem=None): return self._le("select * from code_antes where conversa=? and (? is null or mensagem=?) order by id", conversa, mensagem, mensagem)
+    def code_tira(self, id): self._faz("delete from code_antes where id=?", id)
 
     # ---------- agentes ----------
     def _agente(self, a): return {**a, "ferramentas": json.loads(a["ferramentas"] or "[]")}

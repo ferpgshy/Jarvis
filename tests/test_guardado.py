@@ -82,9 +82,9 @@ class Guardado(unittest.TestCase):
                 if velha or "v2" in p: (o / p / onde).parent.mkdir(parents=True, exist_ok=True); (o / p / onde).write_text(t, "utf-8")
         limpa = lambda **e: subprocess.run([str(s.exe), "limpa"], capture_output=True, text=True, encoding="utf-8", timeout=40, env={**os.environ, "JARVIS_LAUNCHER_RAIZ": str(s.a.raiz), "JARVIS_TELEMETRIA_URL": "http://127.0.0.1:9/", **e}); aqui = {"JARVIS_LAUNCHER_OLLAMA": str(o)}
         tem = lambda: sorted(a.relative_to(o).as_posix() for a in o.glob("manifests*/**/*") if a.is_file())
-        modelo("library/qwen3.5/4b", b"4" * 30000); modelo("library/qwen3.5/9b", b"9" * 50000, velha=False); modelo("huihui_ai/qwen3.5-abliterated/9b", b"l" * 70000); modelo("library/da-pessoa/latest", b"p" * 40000); tudo = tem()
+        modelo("library/qwen3.5/4b", b"4" * 30000); modelo("library/qwen3.5/9b", b"9" * 50000, velha=False); modelo("huihui_ai/qwen3.5-abliterated/9b", b"l" * 70000); modelo("../hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF/Q4_K_M", b"h" * 10000); modelo("library/da-pessoa/latest", b"p" * 40000); tudo = tem()
         s.a.cfg(modelo_local="nao-instalado:1b"); limpa(**aqui); s.assertEqual(tem(), tudo)  # o escolhido ainda não chegou: não tira nada
         s.a.cfg(modelo_local="qwen3.5:4b", modelos_baixados=["huihui_ai/qwen3.5-abliterated:9b"]); r = limpa(**aqui); s.assertEqual(r.returncode, 0, r.stderr)
         s.assertEqual(tem(), ["manifests-v2/ollama.com/library/da-pessoa/latest", "manifests-v2/ollama.com/library/qwen3.5/4b", "manifests/registry.ollama.ai/library/da-pessoa/latest", "manifests/registry.ollama.ai/library/qwen3.5/4b"])
-        s.assertTrue(120000 < float(r.stdout) < 122000, r.stdout); s.assertEqual(s.a.cfg()["modelos_baixados"], []); s.assertEqual(float(limpa(**aqui).stdout), 0)
+        s.assertTrue(130000 < float(r.stdout) < 133000, r.stdout); s.assertEqual(s.a.cfg()["modelos_baixados"], []); s.assertEqual(float(limpa(**aqui).stdout), 0)
 if __name__ == "__main__": unittest.main()

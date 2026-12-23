@@ -9,6 +9,7 @@ PAGINAS = [
     ("inicio", "", "Início", "", "", "mundo secoes", "Jarvis · assistente de voz para Windows", "Assistente de voz em português pro Windows. Fala e ele faz: abre programas, toca música, clipa o jogo, cuida da call do Discord e responde. Em português, rodando no seu computador."),
     ("recursos", "recursos", "Recursos", "Recursos", "", "secoes", "Recursos · Jarvis", "O que o Jarvis faz, separado pelo que você está usando: clipes, Spotify, Discord, WhatsApp, Valorant e o dia a dia no PC."),
     ("chat", "chat", "Chat", "Chat", "#7dd3fc", "", "Chat com IA no seu PC · Jarvis", "Conversas, projetos, arquivos, memória e agentes com uma IA que roda no seu computador, pesquisa e mostra a fonte de cada resposta."),
+    ("code", "code", "Code", "Code", "#ffb454", "", "Code: um programador no seu PC · Jarvis", "Escolhe uma pasta e pede: ele lê o projeto, muda os arquivos, roda os testes e mostra a página do lado. A IA roda no seu computador e o código não sai dele."),
     ("clipes", "recursos/clipes", "Clipes", "Recursos", "", "secoes", "Clipes por voz · Jarvis", "Fala “clipa isso” e o Jarvis aperta a tecla do Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam. Só diz que salvou se o vídeo existe."),
     ("spotify", "recursos/spotify", "Spotify", "Recursos", "#1ed760", "secoes", "Spotify por voz · Jarvis", "Pede a música e ela toca. A ilha pega a cor da capa, e dá pra curtir, pular e mexer só no volume do Spotify."),
     ("discord", "recursos/discord", "Discord", "Recursos", "#949cf7", "secoes", "Discord por voz · Jarvis", "Entra e sai de call, muta você e abaixa uma pessoa só, falando, sem abrir janela e no meio do jogo."),
@@ -23,11 +24,11 @@ PAGINAS = [
     ("conta", "conta", "Minha conta", "", "", "", "Minha conta · Jarvis", "A conta opcional do Jarvis: o que ela guarda, o que nunca vai pra ela e como ligar o seu PC com um código."),
     ("404", "404", "Página 404", "", "", "", "Página não encontrada · Jarvis", "Esse endereço não existe no site do Jarvis."),
 ]
-MENU = [("Recursos", "/recursos/"), ("Chat", "/chat/"), ("Comandos", "/comandos/"), ("Desempenho", "/desempenho/"), ("Novidades", "/novidades/"), ("Ajuda", "/ajuda/")]
+MENU = [("Recursos", "/recursos/"), ("Chat", "/chat/"), ("Code", "/code/"), ("Comandos", "/comandos/"), ("Desempenho", "/desempenho/"), ("Novidades", "/novidades/"), ("Ajuda", "/ajuda/")]
 # a última prova do chat (ferramentas/medir_chat.py): só muda depois de rodar de novo e ler as respostas uma por uma
 FORA_DA_BUSCA = ("404", "conta")
 ACERTO = "A prova mais recente, em 22/12/2026, foi a primeira com a pesquisa aberta: 75 perguntas, com a IA leve na placa de vídeo, misturando coisa recente e pegadinha sem resposta. Foram 69 certas e 6 erradas. Uma das 6 era defeito do Jarvis, já corrigido. Ainda não são os 99% que a gente quer. Por isso a fonte fica sempre ali pra você abrir."
-APPS = [("Chat", "chat", "#7dd3fc"), ("Clipes", "clipes", "#22d3ee"), ("Spotify", "spotify", "#1ed760"), ("Discord", "discord", "#949cf7"), ("WhatsApp", "whatsapp", "#25d366"), ("Valorant", "valorant", "#ff5c69")]
+APPS = [("Chat", "chat", "#7dd3fc"), ("Code", "code", "#ffb454"), ("Clipes", "clipes", "#22d3ee"), ("Spotify", "spotify", "#1ed760"), ("Discord", "discord", "#949cf7"), ("WhatsApp", "whatsapp", "#25d366"), ("Valorant", "valorant", "#ff5c69")]
 # endereços de quando o site era uma página só: o launcher, o README e links já mandados por aí usam
 ANTIGOS = {"chat": "/chat/", "clipes": "/recursos/clipes/", "musica": "/recursos/spotify/", "discord": "/recursos/discord/", "whatsapp": "/recursos/whatsapp/", "valorant": "/recursos/valorant/", "leve": "/desempenho/#leve", "desempenho": "/desempenho/",
     "launcher": "/baixar/#launcher", "comandos": "/comandos/", "nucleo": "/como-funciona/#nucleo", "como": "/como-funciona/", "voces": "/novidades/#voces", "contar": "/ajuda/#contar", "ajuda": "/ajuda/", "tutoriais": "/ajuda/#tutoriais",
@@ -51,7 +52,7 @@ def barra(nome, aceso, cor):
     links = "".join(f'<a href="{u}"{" aria-current=" + chr(34) + "page" + chr(34) if n == aceso else ""}>{n}</a>' for n, u in MENU); estilo = f' style="--ac:{cor}"' if cor else ""
     return (f'<nav class="barra{" casa" if nome == "Início" else ""}" id="barra" aria-label="Principal"{estilo}><a class="marca" href="/"><i class="orb"></i><b>Jarvis</b></a><button class="aqui" id="aqui" type="button" aria-expanded="false" aria-controls="barra-links"><span>{nome}</span>{SETA}</button>'
             f'<div class="links" id="barra-links"><i class="pilula"></i>{links}</div><a class="entrar" href="/entrar/">Entrar</a><a class="baixar" href="/baixar/">Baixar</a><i class="fio"></i></nav>')
-def do_app(u): return "/chat/" if u == "chat" else f"/recursos/{u}/"
+def do_app(u): return f"/{u}/" if u in ("chat", "code") else f"/recursos/{u}/"
 def rodape():
     col = lambda t, l: f'<div><h2>{t}</h2>' + "".join(f'<a href="{u}">{n}</a>' for n, u in l) + "</div>"
     return ('<footer class="rodape"><div class="wrap"><div class="rod-topo"><div class="rod-marca"><p class="frase">O SEU PC OBEDECE</p><a class="btn" href="/baixar/">Baixar para Windows</a></div><nav aria-label="Rodapé">'

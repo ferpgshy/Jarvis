@@ -49,7 +49,7 @@ def pergunta(ctx, texto, detalhe="", chave="", libera=True):
     if len(detalhe) > MAX_DETALHE: raise ValueError("isso é grande demais pra pessoa conferir antes de deixar; faz em partes menores")
     i = uuid.uuid4().hex; p = PEDIDOS[i] = {"ev": threading.Event(), "r": "nao"}
     try:
-        ctx.emite({"t": "pede", "id": i, "titulo": texto, "detalhe": detalhe, "libera": bool(libera and chave)}); fim = time.time() + ESPERA
+        ctx.emite({"t": "pede", "id": i, "titulo": texto, "detalhe": detalhe, "libera": bool(chave) and libera}); fim = time.time() + ESPERA
         while not p["ev"].wait(0.3):
             if ctx.parou() or time.time() > fim: break
             if int(time.time() * 2) % 20 == 0: ctx.emite({"t": "vivo"})  # janela fechada: o envio falha e a tarefa para

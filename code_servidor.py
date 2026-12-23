@@ -1,0 +1,112 @@
+"""As rotas do Code na janela do chat: pasta, branch, escolhas, modelo, o que mudou, os arquivos e a página do lado. Quem trabalha é o codigo.py; a pasta é o pasta_code.py."""
+import json, os, pathlib, subprocess
+import chat, codigo, modelos_ia, pasta_code as pasta
+from chat_servidor import GETS, POSTS, Erro, rota
+
+def _erro(f):
+    """O que a pasta não deixa vira recado pra pessoa, e não "deu ruim"."""
+    def g(*a):
+        try: return f(*a)
+        except (pasta.Erro, modelos_ia.Erro) as e: t = str(e); raise Erro(t[:1].upper() + t[1:] + ("" if t.endswith((".", "?", "!")) else "."), 422)
+        except OSError as e: raise Erro(f"O Windows não deixou: {e.strerror or type(e).__name__}.", 422)
+    return g
+def _conv(v):
+    b, i, t = chat.acha(v); c = b.conversa(i)
+    if not c or not c.get("pasta"): raise Erro("Essa sessão do Code não existe mais.", 404)
+    return b, c, pasta.valida(c["pasta"])
+
+# ---------- o que fica guardado: as pastas usadas e as últimas escolhas ----------
+def _arq(): return chat._PASTA[0] / "code.json"
+def _guardado():
+    try: d = json.loads(_arq().read_text("utf-8")); return d if isinstance(d, dict) else {}
+    except (OSError, ValueError, TypeError): return {}
+def _guarda(**k):
+    d = {**_guardado(), **k}; a = _arq(); a.parent.mkdir(parents=True, exist_ok=True); tmp = a.with_suffix(".tmp"); tmp.write_text(json.dumps(d, ensure_ascii=False), "utf-8"); os.replace(tmp, a)
+def lembra(p): p = str(p); _guarda(recentes=[p] + [x for x in _guardado().get("recentes", []) if os.path.normcase(x) != os.path.normcase(p)][:11])
+def padrao(): return codigo.arruma({**codigo.PADRAO, **(_guardado().get("padrao") or {})})
+def _ficha(p):
+    q = pathlib.Path(p); ok = q.is_dir(); return {"pasta": str(q), "nome": q.name or str(q), "onde": str(q.parent), "existe": ok}
+
+def prepara(d):
+    """Uma sessão nova: a pasta e as escolhas que vieram da tela. -> (pasta, escolhas em JSON)"""
+    p = _erro(pasta.valida)(d.get("pasta")); lembra(p); return str(p), json.dumps(codigo.arruma(d.get("code")))
+
+@rota(GETS, "code/tudo")
+def _tudo(q): return {"forcas": codigo.FORCAS, "permissoes": codigo.PERMISSOES, "agil": codigo.AGIL, "ultra": codigo.ULTRA, "padrao": padrao(), "recentes": [_ficha(x) for x in _guardado().get("recentes", [])[:12]], "modelos": modelos_ia.lista(chat.CFG)}
+@rota(GETS, "code/pasta")
+@_erro
+def _pasta(q): p = pasta.valida(q.get("pasta")); return {**_ficha(p), "git": pasta.branches(p), "vazia": not any(True for _ in pasta.arquivos(p, 1))}
+@rota(POSTS, "code/escolhe")
+@_erro
+def _escolhe(d):
+    x = pasta.escolhe()
+    if not x: return {"pasta": ""}
+    p = pasta.valida(x); lembra(p); return {**_ficha(p), "git": pasta.branches(p), "vazia": not any(True for _ in pasta.arquivos(p, 1))}
+@rota(POSTS, "code/esquece")
+def _esquece(d): _guarda(recentes=[x for x in _guardado().get("recentes", []) if x != d["pasta"]])
+@rota(POSTS, "code/muda")
+def _muda(d):
+    """Uma escolha nova: vale pra esta sessão e vira a de partida das próximas. "Sem perguntar" nunca vira a de partida: cada sessão liga de novo."""
+    cfg = codigo.arruma(d["code"]); _guarda(padrao={**cfg, "perm": padrao()["perm"] if cfg["perm"] == "livre" else cfg["perm"]})
+    if d.get("id"): b, c, _ = _conv(d["id"]); b.muda_conversa(c["id"], code=json.dumps(cfg))
+    return {"code": cfg}
+@rota(POSTS, "code/branch")
+@_erro
+def _branch(d):
+    if chat.VEZ.locked(): raise Erro("Espera ele terminar antes de trocar de branch.")
+    p = _conv(d["id"])[2] if d.get("id") else pasta.valida(d.get("pasta")); pasta.troca_branch(p, d["nome"], bool(d.get("nova"))); return {"git": pasta.branches(p)}
+
+@rota(GETS, "code/mudancas")
+@_erro
+def _mudancas(q):
+    b, c, p = _conv(q["id"]); ms = codigo.mudancas(b, c["id"], p)
+    return {"mudancas": [{**m, "linhas": m["linhas"][:1500], "cortou": max(0, len(m["linhas"]) - 1500)} for m in ms[:200]], "git": pasta.branches(p), "rodando": pasta.rodando(c["id"])}
+@rota(POSTS, "code/desfaz")
+@_erro
+def _desfaz(d):
+    if chat.VEZ.locked(): raise Erro("Espera ele terminar antes de desfazer.")
+    b, c, p = _conv(d["id"]); q = int(d["mensagem"]) if d.get("mensagem") else None; v, f = codigo.desfaz(b, c["id"], p, q, d.get("arq") or None); quais = []
+    if not d.get("arq") and v:  # a resposta que mudou os arquivos passa a dizer "desfeito", mesmo depois de reabrir
+        dona = None
+        for m in b.mensagens(c["id"]):
+            if m["papel"] == "eu": dona = m["id"]; continue
+            x = m["extra"] if isinstance(m["extra"], dict) else json.loads(m["extra"] or "{}")
+            if q in (None, dona) and (x.get("code") or {}).get("mudou"): x["code"]["desfeito"] = "parte" if f else "tudo"; b.muda_mensagem(m["id"], json.dumps(x, ensure_ascii=False)); quais.append(m["id"])
+    return {"voltaram": v, "ficaram": f, "desfeitas": quais, "como": "parte" if f else "tudo"}
+@rota(GETS, "code/arquivos")
+@_erro
+def _arquivos(q):
+    _, c, p = _conv(q["id"]); xs = [pasta.curto(p, x) for x in pasta.arquivos(p, 3000)]; return {"arquivos": xs, "cortou": len(xs) >= 3000}
+@rota(GETS, "code/arquivo")
+@_erro
+def _arquivo(q):
+    _, c, p = _conv(q["id"]); a = pasta.dentro(p, q["nome"], True); t = pasta.le(a)[0]; ls = t.split("\n"); return {"nome": pasta.curto(p, a), "texto": "\n".join(ls[:4000])[:400_000], "linhas": len(ls), "cortou": len(ls) > 4000 or len(t) > 400_000}
+@rota(POSTS, "code/previa")
+@_erro
+def _previa(d):
+    """O endereço pra pôr do lado: uma página da pasta, ou um servidor deste PC (sempre por "localhost", que pro navegador é outro site e não enxerga o chat)."""
+    _, c, p = _conv(d["id"]); n = str(d.get("nome") or "").strip()
+    if n.lower().startswith(("http://", "https://")): return {"url": pasta.local(n), "nome": n}
+    if not n:
+        n = next((pasta.curto(p, x) for x in sorted((x for x in pasta.arquivos(p, 3000) if x.suffix.lower() in (".html", ".htm")), key=lambda x: (x.name.lower() != "index.html", len(x.parts)))), "")
+        if not n: return {"url": "", "nome": ""}
+    return {"url": pasta.previa(p, n), "nome": n}
+@rota(POSTS, "code/para")
+def _para(d): b, c, _ = _conv(d["id"]); pasta.para(d.get("tarefa"), None if d.get("tarefa") else c["id"]); return {"rodando": pasta.rodando(c["id"])}
+@rota(POSTS, "code/abre")
+@_erro
+def _abre(d):
+    """Mostra a pasta (ou um arquivo dela) no Explorador."""
+    _, c, p = _conv(d["id"]); a = pasta.dentro(p, d["arq"], True) if d.get("arq") else None
+    subprocess.Popen(["explorer.exe", "/select,", str(a)] if a else ["explorer.exe", str(p)])
+
+@rota(POSTS, "code/modelo")
+def _modelo(d, emite):
+    if chat.VEZ.locked(): raise Erro("Espera ele terminar antes de trocar a IA.")
+    parar = _BAIXA; parar[0] = False
+    try: m = modelos_ia.usa(chat.CFG, str(d["modelo"]), emite, lambda: parar[0]); emite({"t": "fim", "modelo": m["id"], "nome": m["nome"]})
+    except modelos_ia.Erro as e: emite({"t": "erro", "x": str(e)})
+    except (BrokenPipeError, ConnectionError): pass
+_BAIXA = [False]
+@rota(POSTS, "code/modelo/para")
+def _modelo_para(d): _BAIXA[0] = True

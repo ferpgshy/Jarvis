@@ -1,5 +1,19 @@
 # Novidades do Jarvis
 
+## 2.5.8
+- Code: chegou um programador no Jarvis, do lado do Chat. Você escolhe uma pasta do PC e pede: ele lê o projeto, muda os arquivos, roda e mostra o resultado. Tudo com a IA do seu PC.
+- Code: a página que ele fez abre do lado direito, no tamanho do PC ou do celular. Ali também ficam as mudanças, linha por linha, e os arquivos.
+- Code: quatro permissões, cada uma dizendo o que você ganha e o que perde: perguntar sempre, editar sozinho, só planejar e sem perguntar. Apagar, mandar pro Git e mexer fora da pasta ele pergunta até no "sem perguntar", e a tela conta o que pode escapar disso.
+- Code: escolhe a branch, a capacidade (baixa, média, alta ou máxima), o modo ágil e o Ultracode ali mesmo, embaixo de onde você escreve.
+- Code: troca a IA sem sair da tela. Se ela ainda não está no PC, ele mostra o tamanho, pede o seu sim e baixa. A troca vale pro Jarvis inteiro.
+- Code: na capacidade alta ele experimenta o que fez numa cópia da pasta, olha o que saiu na tela e conserta o que deu errado. Quando percebe que não conseguiu, ele avisa. Ainda pode deixar passar erro em pedido grande, então olha antes de usar.
+- Code: desfaz tudo, só o último pedido ou um arquivo só. Se você mexeu num arquivo depois, ele avisa e não passa por cima.
+- Code: se o projeto tem teste, o Jarvis roda sozinho e conta a verdade: passou ou ainda falha.
+- Code: abrir uma pasta baixada da internet não roda nada que venha escondido nela. Arquivo que costuma guardar senha ele só lê com o seu sim, e a prévia de um projeto não enxerga o outro.
+- IA nova pra escolher em Configurações: Sem trava (4b), que não recusa pedido por causa do assunto e é leve, com 3,1 GB. É uma versão do Qwen feita por terceiros, e o Jarvis só aceita o arquivo exato que foi testado.
+- Chat: a janela não abre mais pela metade quando um pedaço da tela demora a carregar.
+- Site: página do Code.
+
 ## 2.5.7
 - Chat: enquanto ele responde, um cartão mostra ao vivo a lista de tarefas, os sites que abriu e o que pensou. Terminou, vira uma linha que você abre de novo.
 - Chat: passa o mouse numa mensagem sua e aparecem os botões: copiar, voltar pra ela e editar, ou seguir dali em outra conversa. Também estão no botão direito.

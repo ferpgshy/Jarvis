@@ -104,7 +104,7 @@ class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV
     void Falhou(Exception e) { N.Log("chat: " + e.GetType().Name + " " + e.Message); Solta(); Avisa("O chat não abriu aqui dentro.", "Abrir pelo Edge"); Mudou(); }
     public void Solta() { try { if (controle != null) controle.Fecha(); } catch (COMException) { } catch (InvalidComObjectException) { } controle = null; pagina = null; falou = criando = false; }
     /// Em que conversa a pessoa estava (o pedaço depois do #), pra voltar nela.
-    public string Onde() { try { var u = pagina == null ? "" : pagina.Endereco(); int i = u.IndexOf('#'); var r = i < 0 ? "" : u.Substring(i + 1); return System.Text.RegularExpressions.Regex.IsMatch(r, @"^(?:c\d+|p\d+|memoria|ferramentas)$") ? r : ""; } catch (COMException) { return ""; } }
+    public string Onde() { try { var u = pagina == null ? "" : pagina.Endereco(); int i = u.IndexOf('#'); var r = i < 0 ? "" : u.Substring(i + 1); return System.Text.RegularExpressions.Regex.IsMatch(r, @"^(?:c\d+|p\d+|memoria|ferramentas|code)$") ? r : ""; } catch (COMException) { return ""; } }
     public void Diz(string t) { if (Pronto) try { pagina.Fala(t); } catch (COMException) { } }
     public void Foco() { if (controle != null && Visible) try { controle.Foco(0); } catch (COMException) { } catch (ArgumentException) { } }
     public void Mexeu() { if (controle != null) try { controle.MaeMexeu(); } catch (COMException) { } }
@@ -125,12 +125,14 @@ class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV
         {
             controle = c; pagina = c.Pagina(); var a = (WV.IAjustes3)pagina.Ajustes(); bool teste = Environment.GetEnvironmentVariable("JARVIS_CHAT_TESTE") == "1";
             a.MenuDoNavegador(0); a.AtalhosDoNavegador(0); a.BarraDeStatus(0); a.Objetos(0); a.DevTools(teste ? 1 : 0);
-            WV.Ficha f; pagina.AoNavegar(this, out f); pagina.AoNavegarQuadro(this, out f); pagina.AoAbrirJanela(this, out f); pagina.AoFalar(this, out f); pagina.AoCair(this, out f);
+            WV.Ficha f; pagina.AoNavegar(this, out f); pagina.AoNavegarQuadro(new Quadro(), out f); pagina.AoAbrirJanela(this, out f); pagina.AoFalar(this, out f); pagina.AoCair(this, out f);
             controle.Lugar(new WV.Caixa { l = 0, t = 0, r = Math.Max(1, Width), b = Math.Max(1, Height) }); Encaixa(); pagina.Vai(endereco);
         }
         catch (Exception x) { Falhou(x); }
     }
     void WV.IVaiNavegar.Invoke(WV.IPagina p, WV.IVaiNavegarArgs a) { if (!a.Uri().StartsWith(raiz, StringComparison.Ordinal)) a.Cancela(1); }  // aqui só abre o chat
+    /// O quadro da prévia do Code. Qual endereço cabe nele quem diz é a página do chat (frame-src: só localhost); aqui para o que abriria outro programa ou um arquivo do PC.
+    class Quadro : WV.IVaiNavegar { void WV.IVaiNavegar.Invoke(WV.IPagina p, WV.IVaiNavegarArgs a) { if (!System.Text.RegularExpressions.Regex.IsMatch(a.Uri(), "^(?:https?|about|data|blob):", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) a.Cancela(1); } }
     void WV.IJanelaNova.Invoke(WV.IPagina p, WV.IJanelaNovaArgs a) { a.Tratei(1); }
     void WV.ICaiu.Invoke(WV.IPagina p, WV.ICaiuArgs a) { int t = a.Tipo(); N.Log("chat: a página caiu " + t); BeginInvoke((Action)(() => { if (t == 0) { Solta(); Avisa("O chat parou de responder.", "Abrir de novo"); Encaixa(); Mudou(); } else if (t == 1 && pagina != null) try { pagina.Recarrega(); } catch (COMException) { } })); }
     void WV.IRecado.Invoke(WV.IPagina p, WV.IRecadoArgs a)

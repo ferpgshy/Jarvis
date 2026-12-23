@@ -1363,8 +1363,8 @@ partial class Janela : Form
         int x2 = col + S(16);
         grupo("Privacidade e IA", x2, y1, col, alto1);
         chave("Ajudar a melhorar o Jarvis", "Problema no seu PC vira conserto sem você contar", "Envia o erro e dados técnicos do PC. Nunca a sua voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
-        {   // a IA: modelo (4b leve, padrão; 9b mais esperta; 9b sem trava) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
-            var bMod = escolha("IA", S(130), () => N.ModeloAtual() == N.MODELO_IA_LIVRE ? new[] { "Não recusa pedido nem dá sermão", "É de terceiros, e bem mais lenta sem a placa" } : N.ModeloAtual() == N.MODELO_IA_GRANDE ? new[] { "Entende melhor os pedidos complicados", "Bem mais lenta sem a placa, e baixa 6,6 GB" } : new[] { "Responde mais rápido e usa menos memória", "Entende menos os pedidos complicados" });
+        {   // a IA: modelo (4b leve, padrão; 9b mais esperta; 4b e 9b sem trava) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
+            var bMod = escolha("IA", S(130), () => N.ModeloAtual() == N.MODELO_IA_LIVRE ? new[] { "Não recusa pedido nem dá sermão", "É de terceiros, e bem mais lenta sem a placa" } : N.ModeloAtual() == N.MODELO_IA_LIVRE_4B ? new[] { "Não recusa pedido, e responde rápido", "É de terceiros, e entende menos que a 9b" } : N.ModeloAtual() == N.MODELO_IA_GRANDE ? new[] { "Entende melhor os pedidos complicados", "Bem mais lenta sem a placa, e baixa 6,6 GB" } : new[] { "Responde mais rápido e usa menos memória", "Entende menos os pedidos complicados" });
             string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
             Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
             var gP = new[] { new[] { "A placa de vídeo fica livre o tempo todo", "IA e voz mais lentas, e pesam no processador" }, new[] { "Rápido com a placa livre, e no jogo a placa é do jogo", "Com jogo aberto, a IA responde mais devagar" }, new[] { "IA e voz rápidas até no meio do jogo", "Ocupa a memória da placa e pode baixar o FPS" } };
@@ -1390,14 +1390,15 @@ partial class Janela : Form
             bMod.Click += (s2, e2) =>
             {
                 var menu = new ContextMenuStrip { Renderer = new MenuEscuro(), ShowImageMargin = true, Font = Desenho.Fonte(9.5f, false) };
-                foreach (var o in new[] { N.MODELO_IA, N.MODELO_IA_GRANDE, N.MODELO_IA_LIVRE })
+                foreach (var o in new[] { N.MODELO_IA, N.MODELO_IA_GRANDE, N.MODELO_IA_LIVRE_4B, N.MODELO_IA_LIVRE })
                 {
-                    var novo = o; var it = new ToolStripMenuItem(N.NomeModelo(novo) + (novo == N.MODELO_IA ? " · responde mais rápido" : novo == N.MODELO_IA_GRANDE ? " · entende melhor" : " · não recusa pedido")) { Checked = novo == N.ModeloAtual(), AutoSize = false, Size = new Size(S(280), S(32)) };
+                    var novo = o; var it = new ToolStripMenuItem(N.NomeModelo(novo) + (novo == N.MODELO_IA ? " · responde mais rápido" : novo == N.MODELO_IA_GRANDE ? " · entende melhor" : novo == N.MODELO_IA_LIVRE_4B ? " · leve, não recusa" : " · não recusa pedido")) { Checked = novo == N.ModeloAtual(), AutoSize = false, Size = new Size(S(280), S(32)) };
                     it.Click += (s3, e3) =>
                     {
                         if (novo == N.ModeloAtual()) return;
                         var texto = "Trocar pra IA " + N.NomeModelo(novo) + "?\n\n" + (novo == N.MODELO_IA ? "Ganha: responde mais rápido e usa menos memória.\nPerde: entende menos os pedidos complicados."
                             : novo == N.MODELO_IA_GRANDE ? "Ganha: entende melhor os pedidos complicados.\nPerde: na CPU, responde bem mais devagar."
+                            : novo == N.MODELO_IA_LIVRE_4B ? "Ganha: não recusa pedido por causa do assunto, responde rápido e usa menos memória.\nPerde: é uma versão do Qwen feita por terceiros (coder3101) e entende menos os pedidos complicados."
                             : "Ganha: não recusa pedido por causa do assunto e não dá sermão.\nPerde: é uma versão do Qwen feita por terceiros (huihui-ai), cai mais em pergunta com pegadinha e, na CPU, responde bem mais devagar.")
                             + "\n\nBaixa " + N.TamanhoModelo(novo) + " se precisar. A que você usa hoje é apagada depois que a nova estiver pronta.";
                         if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;

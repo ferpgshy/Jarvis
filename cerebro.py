@@ -87,11 +87,11 @@ def usa_gpu(cfg):
     return _SRV_GPU[0] is True and placa.usar(cfg)
 
 def modelo(cfg):
-    """Um modelo só (config "modelo_local": qwen3.5:4b padrão, ou o 9b ou o 9b sem trava se a pessoa escolher no launcher), na placa ou na CPU."""
+    """Um modelo só (config "modelo_local": qwen3.5:4b padrão, ou o 9b ou um dos sem trava se a pessoa escolher no launcher), na placa ou na CPU."""
     return cfg["modelo_local"]
 
 def nome_modelo(cfg):
-    m = cfg.get("modelo_local", ""); return "Qwen 3.5 de 9B sem trava" if "abliterated" in m else "Qwen 3.5 de 9B" if "9b" in m else "Qwen 3.5 de 4B"
+    m = cfg.get("modelo_local", ""); return "Qwen 3.5 de 9B sem trava" if "abliterated" in m else "Qwen 3.5 de 4B sem trava" if "heretic" in m else "Qwen 3.5 de 9B" if "9b" in m else "Qwen 3.5 de 4B"
 
 def fica(cfg):
     """Quanto tempo a IA fica carregada depois de responder. Na placa livre, 30 min. Na RAM (modo CPU, ou jogo aberto), 15 se sobra RAM

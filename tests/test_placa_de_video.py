@@ -15,7 +15,7 @@ class Placa(unittest.TestCase):
         """"dono/nome:versao" fica na pasta do dono, e não na "library" do Ollama: sem isso, a IA sem trava parecia não instalada."""
         import pathlib, shutil, tempfile; caminhos.ia_local_instalada = self.velhos[2]
         with tempfile.TemporaryDirectory() as d, mock.patch.object(caminhos.pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(shutil, "which", lambda n: __file__):
-            for m, onde in (("qwen3.5:4b", "library/qwen3.5/4b"), ("huihui_ai/qwen3.5-abliterated:9b", "huihui_ai/qwen3.5-abliterated/9b")):
+            for m, onde in (("qwen3.5:4b", "library/qwen3.5/4b"), ("huihui_ai/qwen3.5-abliterated:9b", "huihui_ai/qwen3.5-abliterated/9b"), ("hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF:Q4_K_M", "../hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF/Q4_K_M")):
                 self.assertFalse(caminhos.ia_local_instalada(m)); a = pathlib.Path(d) / ".ollama/models/manifests/registry.ollama.ai" / onde; a.parent.mkdir(parents=True); a.write_text("{}"); self.assertTrue(caminhos.ia_local_instalada(m), m)
     def cfg(self, gpu, modo=None): return {"processamento": modo or ("misto" if gpu else "cpu"), "modelo_local": "qwen3.5:4b", "modelo_local_gpu": "qwen3.5:9b"}
     def test_desligada_zero_vram(self):

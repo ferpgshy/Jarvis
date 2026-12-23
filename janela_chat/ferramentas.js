@@ -27,7 +27,8 @@ function teclaSkill(e) {
 function quemFez(x) { return h('.selo', null, x.agente ? h('span', null, h('i.bola', { fundo: x.agente.cor }), x.agente.nome + ' · ' + x.agente.metodo.toLowerCase() + (x.demorou ? ' · ' + x.demorou + ' s' : '')) : null, x.skill ? h('span', null, 'Skill: ' + x.skill.nome) : null); }
 function perguntaPasso(d) {
   const diz = (r) => tenta(async () => { await manda('decide', { id: d.id, r }); });
-  return h('.cartao.permissao', { role: 'alertdialog', 'aria-label': 'Ele quer permissão' }, h('div', null, h('b', null, d.titulo), d.detalhe ? h('small.detalhe', null, d.detalhe) : null), h('button.forte', { type: 'button', onclick: diz('sim') }, 'Permitir'), d.libera ? h('button.cinza', { type: 'button', title: 'Não pergunta de novo sobre isto até esta tarefa acabar', onclick: diz('tarefa') }, 'Permitir nesta tarefa') : null, h('button.cinza', { type: 'button', onclick: diz('nao') }, 'Não'));
+  const dif = /^@@ /.test(d.detalhe || '');
+  return h('.cartao.permissao' + (dif || emCode() ? '.alta' : ''), { role: 'alertdialog', 'aria-label': 'Ele quer permissão' }, h('div', null, h('b', null, d.titulo), !d.detalhe ? null : dif ? linhasDiff(d.detalhe.split('\n')) : h('small.detalhe', null, d.detalhe)), h('button.forte', { type: 'button', onclick: diz('sim') }, 'Permitir'), d.libera ? h('button.cinza', { type: 'button', title: 'Não pergunta de novo sobre isto até esta tarefa acabar', onclick: diz('tarefa') }, 'Permitir ' + (typeof d.libera === 'string' ? d.libera + ' ' : '') + 'nesta tarefa') : null, h('button.cinza', { type: 'button', onclick: diz('nao') }, 'Não'));
 }
 
 // ---------- a página ----------

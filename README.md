@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`D2B2E6544820B0D18222789BF71FC7AE3E009AC28224A61D41CB63F68D62F0A9` (versão 2.5.7)<!--/sha-->
+<!--sha-->`F8C464129301EDDFC2D02EBC44BCA66767F604BAADC4489D04FDC1D8AE2233E4` (versão 2.5.8)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -30,6 +30,21 @@ Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu compu
 - **Skills** no formato `SKILL.md` e **servidores MCP** (no PC ou por endereço), com permissão por ferramenta.
 - **Fica no seu PC**: conversa, arquivo e memória não vão pra conta nem pros relatos de problema. Pra internet sai o assunto da pesquisa, e o que você liberar num site ou servidor MCP.
 
+## Code: um programador no seu PC
+
+Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. Ele lê o projeto, muda os arquivos, roda e mostra o resultado, com a IA do seu computador ([ver no site](https://ei-jarvis.vercel.app/code/)).
+
+- **Do lado direito**: a prévia da página (tamanho de PC ou de celular) ou do servidor que ele ligou, as mudanças linha por linha e os arquivos do projeto.
+- **Permissões**: perguntar sempre (o padrão), editar sozinho, só planejar ou sem perguntar. Apagar, mandar pro Git, publicar, mexer no Windows ou fora da pasta ele pergunta em todas. Só um programa que ele escreve e roda pode escapar disso: "sem perguntar" é pra pasta de confiança.
+- **Capacidade**: baixa, média, alta ou máxima, mais o **modo ágil** (não para pra pensar) e o **Ultracode** (pensa mais, revisa até duas vezes). Cada opção mostra o que você ganha e o que perde. Na alta pra cima, programa de terminal em Python ou Node é experimentado numa cópia da pasta, e o erro que ele percebe volta pra conserto (ele não percebe todos). Conserto que piora o que já estava pronto é desfeito.
+- **Branch e IA na mesma barra**: troca ou cria a branch, e troca a IA. Se ela não está no PC, mostra o tamanho, pede o sim e baixa; a troca vale pro Jarvis inteiro.
+- **Pasta baixada da internet**: abrir não roda nada escondido no Git dela, arquivo com cara de senha só é lido com o seu sim, e a prévia de um projeto não enxerga o outro.
+- **Desfazer**: tudo, só o último pedido ou um arquivo. Arquivo que você mexeu depois não é tocado.
+- **Testes**: se o projeto tem (npm test, unittest, pytest ou go test), quem roda é o Jarvis, e ele conta quando falha.
+- **Notas do projeto**: um `JARVIS.md` na pasta diz como o projeto funciona. Ele também lê `CLAUDE.md` e `AGENTS.md`.
+- **Fica no seu PC**: o código e as sessões não vão pra internet, nem pra conta, nem pros relatos de problema. Só sai o assunto de uma pesquisa, e o que um comando que você liberou fizer.
+- **O limite**: é uma IA pequena. Página simples e conserto ela costuma acertar; pedido grande ou difícil pode sair errado, então olhe as mudanças antes de usar.
+
 ## O que o launcher faz
 
 - **Instalar / Abrir / Atualizar e abrir**: o botão muda conforme o estado e mostra as novidades da versão nova.
@@ -44,7 +59,7 @@ Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu compu
 - **Ilha com a cara de cada app**: no Spotify a ilha pega a cor da capa, com barras que seguem o som de verdade, progresso, coração e volume; na call do Discord mostra quem está nela e quem está mudo; na pesquisa, as páginas lidas e a resposta. Com jogo aberto, tudo vira uma linha só.
 - **IA local (parte do Jarvis)**: vem junto na instalação (uns 4 GB, uma vez só) e quem já tinha o Jarvis recebe na próxima atualização. Roda só no processador, pra perguntas e pedidos fora do comum.
 - **Abrir o Jarvis**: "abre o Jarvis", "abre o app do Jarvis" ou "abre suas configurações" abrem o launcher.
-- **Cérebro e placa de vídeo**: em Configurações → Cérebro você escolhe a IA (**Rápida, 4b**, o padrão, 3,3 GB; **Inteligente, 9b**, 6,6 GB; ou **Sem trava, 9b**, 6,6 GB, que não recusa pedido por causa do assunto) e onde ela roda: **Misto** (padrão: usa a placa NVIDIA quando ela está livre e volta pra CPU com jogo ou placa ocupada), Só placa ou Só CPU (zero VRAM). Sem placa NVIDIA, fica tudo na CPU. Na placa, a primeira palavra sai em 0,2 s (1,7 s na CPU). O launcher mantém só o que está em uso: trocou de 4b pra 9b, ele apaga a 4b (e vice-versa); saiu da placa, apaga o que era só dela (`modelo_local`, `processamento`: cpu, misto ou gpu). A Sem trava é o [qwen3.5-abliterated](https://ollama.com/huihui_ai/qwen3.5-abliterated), feito por terceiros: o launcher confere o SHA-256 de cada parte e só usa o arquivo que foi testado.
+- **Cérebro e placa de vídeo**: em Configurações → Cérebro você escolhe a IA (**Rápida, 4b**, o padrão, 3,3 GB; **Inteligente, 9b**, 6,6 GB; ou uma **Sem trava**, de 4b (3,1 GB) ou 9b (6,6 GB), que não recusa pedido por causa do assunto) e onde ela roda: **Misto** (padrão: usa a placa NVIDIA quando ela está livre e volta pra CPU com jogo ou placa ocupada), Só placa ou Só CPU (zero VRAM). Sem placa NVIDIA, fica tudo na CPU. Na placa, a primeira palavra sai em 0,2 s (1,7 s na CPU). O launcher mantém só o que está em uso: trocou de 4b pra 9b, ele apaga a 4b (e vice-versa); saiu da placa, apaga o que era só dela (`modelo_local`, `processamento`: cpu, misto ou gpu). As Sem trava são o [qwen3.5-abliterated](https://ollama.com/huihui_ai/qwen3.5-abliterated) (9b) e o [Qwen3.5-4B-heretic](https://huggingface.co/coder3101/Qwen3.5-4B-heretic) (4b), feitos por terceiros: o launcher confere o SHA-256 de cada parte e só usa o arquivo que foi testado.
 - **Portão**: ao abrir um programa, a ilha vira um portão com a luz da cor do ícone vazando pela fresta, e só escancara quando a janela aparece mesmo. Nos jogos da Riot, espera o clique em Jogar.
 - **Abrir jogos por voz**: "abre o Rocket League", "abre o Forza": jogos da Epic e da Steam abrem pela própria loja, mesmo sem atalho no Menu Iniciar.
 - **Memória com jogo aberto**: a IA só carrega quando a pergunta precisa dela. Abriu um jogo, ela sai da placa de vídeo na hora. Na RAM, com 8 GB livres ou mais, fica pronta por 15 minutos (segura uns 3,5 GB) e sai sozinha se a RAM cair de 6 GB; sem folga, sai em 2 minutos. Dá pra desligar em Configurações → IA pronta quando sobra RAM (`ia_com_ram_sobrando`).

@@ -41,6 +41,9 @@ def ia(corpo, espera=240):
 
 
 # ---------- os dois bancos ----------
+def sem_conteudo(e):
+    """O mesmo erro sem o texto dele, que pode ter um pedaço do projeto da pessoa: só o tipo e a linha do Jarvis que quebrou."""
+    x = RuntimeError(type(e).__name__); x.__traceback__ = e.__traceback__; return x
 def iniciar(pasta, cfg):
     global CFG
     CFG = cfg; _PASTA[0] = pasta; web.PASTA[0] = pathlib.Path(pasta) / "buscas"
@@ -416,7 +419,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
             elif isinstance(e, requests.RequestException): print("[chat]", type(e).__name__); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "A IA local não respondeu. Vê no launcher, em Conexões, se a IA está instalada."
             else: r["extra"]["parou"] = True  # a janela fechou no meio: guarda o que já tinha
         except Exception as e:
-            if not calado[0]: print("[chat] erro:", repr(e)); GANCHO["erro"](e, "chat"); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "Deu ruim aqui dentro e eu não terminei. Tenta de novo."
+            if not calado[0]: print("[chat] erro:", repr(e)); GANCHO["erro"](sem_conteudo(e) if c.get("pasta") else e, "code" if c.get("pasta") else "chat"); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "Deu ruim aqui dentro e eu não terminei. Tenta de novo."
         finally: PARAR.clear(); VEZ.release(); acabou.set()
     try:
         if minha: PARAR.clear()
@@ -491,6 +494,7 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
     # 2) mexer no PC: só por regra ("/skill" não é comando)
     skill, resto = skills.pedida(texto)
     if skill: texto = resto or "Faz o que essa skill manda com o que está nesta conversa."
+    if c.get("pasta"): _code(banco, c, texto, arquivos, emite, id_eu, r, pode, skill); return
     # agente que sabe mexer nas coisas recebe o pedido inteiro: "me lembra X e quanto é Y" são duas tarefas, e a regra pegaria tudo como uma
     faz_sozinho = ag and any(g in ("jarvis", "navegador", "pc") or g.startswith("mcp") for g in ag["ferramentas"])
     if not arquivos and not marcado and not skill and not faz_sozinho:
@@ -518,6 +522,15 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
         if f and not ja_sei(banco, f, projeto):
             f = como_fato(f)
             if not ja_sei(banco, f, projeto): _cartao(r, emite, tipo="memoria", estado="pergunta", texto=f, projeto=projeto)
+
+def _code(banco, c, texto, arquivos, emite, id_eu, r, pode, skill):
+    """A conversa está ligada numa pasta: quem responde é o Code."""
+    import codigo
+    if CFG.get("cerebro") != "local" or not cerebro._subir_ollama(CFG): _diz(r, emite, "O Code usa a IA local, e ela não está instalada ou está desligada. No launcher, vai em **Conexões**, instala a **IA local** e volta aqui."); return
+    if skill: r["extra"]["skill"] = {"id": skill["id"], "nome": skill["nome"]}
+    parar = threading.Event(); threading.Thread(target=cerebro._rebaixar, args=(parar,), daemon=True).start()
+    try: codigo.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, skills.instrucao(skill) if skill else "")
+    finally: parar.set()
 
 def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     """Um agente trabalhando: a mesma memória, o mesmo projeto e a mesma conferência do chat, com ferramentas no meio."""

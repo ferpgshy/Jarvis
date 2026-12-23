@@ -8,7 +8,7 @@ from cerebro import sem_acento as sa
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
 _E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
-CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src http://localhost:* http://*.localhost:*; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 AJUSTES = {"chat_memoria": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
 POSTS, GETS = {}, {}; CRUS = ("/api/arquivo/novo", "/api/skill/importa")  # estes recebem o arquivo puro, não JSON
 
@@ -47,7 +47,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             if not self._e_daqui(): raise Erro("não", 403)
             if u.path == "/entrar":
                 if not usa_bilhete(q.get("b", "")): raise Erro("Esse convite já foi usado. Abre o chat pelo Jarvis de novo.", 403)
-                para = "/" + ("#" + q["ir"] if re.fullmatch(r"c\d+|memoria|p\d+|ferramentas", q.get("ir", "")) else "")
+                para = "/" + ("#" + q["ir"] if re.fullmatch(r"c\d+|memoria|p\d+|ferramentas|code", q.get("ir", "")) else "")
                 self._cabeca(303, "text/plain", 0, Location=para, Set_Cookie=f"jarvis_chat={_E['segredo']}; HttpOnly; SameSite=Strict; Path=/"); return
             if not self._entrou(): raise Erro("Abre o chat pelo Jarvis: ícone perto do relógio, launcher, ou fala \"Ei Jarvis, abre o chat\".", 403)
             if u.path.startswith("/api/"):
@@ -62,7 +62,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             b = (AQUI / nome).read_bytes(); self._cabeca(200, TIPOS[pathlib.Path(nome).suffix], len(b)); self.wfile.write(b)
         except Erro as e: self._erro(e)
         except (BrokenPipeError, ConnectionError): pass
-        except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
+        except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](chat.sem_conteudo(e) if u.path.startswith("/api/code/") else e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
 
     def _erro(self, e):
         try:
@@ -87,13 +87,13 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             try: d = json.loads(corpo or b"{}")
             except ValueError: raise Erro("isso não é JSON")
             if not isinstance(d, dict): raise Erro("isso não é JSON")
-            if u.path in ("/api/manda", "/api/refaz"): self._ao_vivo(f, d); return
+            if u.path in ("/api/manda", "/api/refaz", "/api/code/modelo"): self._ao_vivo(f, d); return
             self._json(f(d) or {"ok": True})
         except Erro as e: self._erro(e)
         except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu) as e: self._erro(Erro(str(e), 422))
         except (BrokenPipeError, ConnectionError): pass
         except (KeyError, TypeError, ValueError) as e: print("[chat] pedido torto:", u.path, type(e).__name__); self._erro(Erro("pedido incompleto"))
-        except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
+        except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](chat.sem_conteudo(e) if u.path.startswith("/api/code/") else e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
 
     def _ao_vivo(self, f, d):
         """Uma linha de JSON por novidade, na hora que acontece."""
@@ -105,7 +105,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
 
 
 class Servidor(http.server.ThreadingHTTPServer):
-    daemon_threads = True; allow_reuse_address = False  # no Windows, "reusar" deixaria outro programa sentar na mesma porta
+    daemon_threads = True; request_queue_size = 128; allow_reuse_address = False  # fila de 5 (a de fábrica): o Windows derrubava pedido quando a janela abria tudo de uma vez. no Windows, "reusar" deixaria outro programa sentar na mesma porta
     def server_bind(self): self.socket.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", ~socket.SO_REUSEADDR), 1); super().server_bind()
     def handle_error(self, *a): pass
 
@@ -260,7 +260,8 @@ def _manda(d, emite):
     if not texto and not arqs: raise Erro("Escreve alguma coisa.")
     if d.get("conversa"): b, c, t = _id(d["conversa"])
     else:
-        t = bool(d.get("temp")); b = chat.temp() if t else chat.disco(); p = None if t else _proj(d.get("projeto")); c = b.nova_conversa(projeto=p if p and b.projeto(p) else None)
+        t = bool(d.get("temp")); b = chat.temp() if t else chat.disco(); p = None if t else _proj(d.get("projeto")); pc, cc = code_servidor.prepara(d) if d.get("pasta") else ("", "")
+        c = b.nova_conversa(projeto=p if p and b.projeto(p) else None, pasta=pc, code=cc)
     if not b.conversa(c): raise Erro("Essa conversa não existe mais.", 404)
     ids = [_id(a)[1] for a in arqs if _id(a)[2] == t][:10]
     if d.get("desde"):  # "Voltar pra cá": a mensagem escolhida e as de depois saem, e esta entra no lugar
@@ -439,3 +440,5 @@ def _link(d):
     u = str(d["url"])
     if not re.match(r"https?://[^\s\"'<>\\]+$", u) or len(u) > 2000: raise Erro("Esse link eu não abro.")
     webbrowser.open(u)
+
+import code_servidor  # as rotas do Code (no fim: elas usam o que está em cima)

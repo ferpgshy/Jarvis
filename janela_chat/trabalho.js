@@ -49,7 +49,7 @@ function cartaoTrabalho(x, vivo) {
 }
 
 // ---------- os botões da sua mensagem ----------
-const jaFez = (m) => !!(m.extra && (m.extra.fez || (m.extra.cartoes || []).some((c) => c.tipo === 'feito' || ['feito', 'guardada'].includes(c.estado))));
+const jaFez = (m) => !!(m.extra && (m.extra.fez || ((m.extra.code || {}).mudou || []).length || (m.extra.cartoes || []).some((c) => c.tipo === 'feito' || ['feito', 'guardada'].includes(c.estado))));
 function poeNoCampo(texto, arqs) { S.anexos = (arqs || []).map((a) => ({ ...a, id: (S.temp ? 't' : '') + String(a.id).replace('t', ''), url: a.tipo === 'IMG' ? '/api/imagem?id=' + (S.temp ? 't' : '') + String(a.id).replace('t', '') : null })); pintaAnexos(); const t = $('#msg'); t.value = texto || ''; cresce(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
 const arquivosDa = (m) => (m.extra.arquivos || []).map((id) => (S.conv.arquivos || []).find((y) => y.id === id)).filter(Boolean);
 const ramifica = tenta(async (m) => {

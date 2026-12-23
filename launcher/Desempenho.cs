@@ -248,7 +248,7 @@ class Medidor
         {
             var raiz = Environment.GetEnvironmentVariable("OLLAMA_MODELS");
             if (string.IsNullOrEmpty(raiz)) raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models");
-            var partes = modelo.Split(':'); var arq = Path.Combine(raiz, "manifests", "registry.ollama.ai", partes[0].Contains("/") ? partes[0].Replace('/', Path.DirectorySeparatorChar) : Path.Combine("library", partes[0]), partes.Length > 1 ? partes[1] : "latest");
+            var partes = modelo.Split(':'); var arq = Path.Combine(raiz, "manifests", N.CasaDoModelo(partes[0]), partes.Length > 1 ? partes[1] : "latest");
             if (!File.Exists(arq)) return 0;
             var js = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(arq)); long t = 0;
             var lista = new List<object>(); object cfg;
