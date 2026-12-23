@@ -15,7 +15,7 @@ def ia_local_instalada(modelo):
     import shutil
     exe = shutil.which("ollama") or os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
     nome, _, tag = str(modelo).partition(":")
-    manifesto = pathlib.Path.home() / ".ollama" / "models" / "manifests" / "registry.ollama.ai" / "library" / nome / (tag or "latest")
+    manifesto = pathlib.Path.home() / ".ollama" / "models" / "manifests" / "registry.ollama.ai" / (nome if "/" in nome else "library/" + nome) / (tag or "latest")  # "dono/nome" é modelo de terceiros
     return pathlib.Path(exe).exists() and manifesto.exists()
 
 def config():

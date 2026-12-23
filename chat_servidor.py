@@ -2,7 +2,7 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, skills
+import agentes_chat, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, skills, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
@@ -286,7 +286,7 @@ def _decide(d):
 @rota(GETS, "ferramentas")
 def _ferramentas(q):
     b = chat.disco()
-    return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(), "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
+    return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(), "buscadores": web.pra_janela(), "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
 def _falta(g):
     if g == "mcp": return "" if any(s["ligado"] for s in mcp.pra_janela()) else "Nenhum servidor MCP ligado ainda."  # não acorda os programas só pra desenhar a tela
     if g == "navegador": return "" if navegador.ligado() else "O Chrome está fechado ou desligado." if navegador.configurado() else "Falta ligar o Chrome, aqui embaixo."
@@ -311,6 +311,15 @@ def _sk_muda(d):
     skills.muda(str(d["id"]), **{k: d[k] for k in ("ligada", "sozinha") if k in d})
 @rota(POSTS, "skill/apaga")
 def _sk_apaga(d): skills.apaga(str(d["id"]))
+
+@rota(POSTS, "buscador/poe")
+def _bus_poe(d):
+    e = web.poe_chave(str(d["id"]), d.get("chave"))
+    if e: raise Erro(e)
+@rota(POSTS, "buscador/tira")
+def _bus_tira(d): web.tira_chave(str(d["id"]))
+@rota(POSTS, "buscador/esquece")
+def _bus_esquece(d): web.esquece()
 
 @rota(GETS, "chrome")
 def _chrome(q): return {"configurado": navegador.configurado(), "ligado": navegador.ligado()}

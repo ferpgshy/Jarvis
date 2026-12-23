@@ -158,14 +158,14 @@ CODIGO = re.compile(r"\b(?:python|javascript|java|c#|c\+\+|typescript|sql|html|c
 WEB = re.compile(r"\b(?:html|css|javascript|dom|fetch|flexbox|grid|navegador|svg|canvas)\b")
 _CACHE = {}  # o mesmo assunto em 10 min não busca de novo
 
-def pesquisa(pt, en="", assunto="", codigo=False, avisa=lambda t: None, pergunta="", na_web=()):
+def pesquisa(pt, en="", assunto="", codigo=False, avisa=lambda t: None, pergunta="", na_web=(), guarda=True):
     """O _pesquisa, e se a Wikipédia pedir um tempo curto: mostra quanto falta, espera e tenta mais uma vez."""
-    saida, ok = _pesquisa(pt, en, assunto, codigo, avisa, pergunta, tuple(na_web)); falta = _PAUSA.get("wiki", 0) - time.time()
+    saida, ok = _pesquisa(pt, en, assunto, codigo, avisa, pergunta, tuple(na_web), guarda); falta = _PAUSA.get("wiki", 0) - time.time()
     if not 0 < falta <= 40 or any(f.get("web") for f in saida): return saida, ok  # a internet aberta já respondeu: não faz a pessoa esperar a Wikipédia
     while _PAUSA["wiki"] > time.time(): avisa(f"A Wikipédia pediu pra esperar {int(_PAUSA['wiki'] - time.time()) + 1} s"); time.sleep(min(1, max(0.05, _PAUSA["wiki"] - time.time())))
-    return _pesquisa(pt, en, assunto, codigo, avisa, pergunta, tuple(na_web))
+    return _pesquisa(pt, en, assunto, codigo, avisa, pergunta, tuple(na_web), guarda)
 
-def pesquisa_mais(pergunta, en="", ja=(), n=4, abertas=()):
+def pesquisa_mais(pergunta, en="", ja=(), n=4, abertas=(), guarda=True):
     """A segunda tentativa, só quando a primeira não respondeu: abre por inteiro as páginas mais promissoras da internet (a busca só trouxe pedaços delas)
     e procura as próprias palavras da pergunta no texto da Wikipédia, só em páginas que ainda não foram lidas."""
     def tenta(f, *a):
@@ -174,7 +174,7 @@ def pesquisa_mais(pergunta, en="", ja=(), n=4, abertas=()):
     q = palavras_chave(pergunta); vistos = {(l, t) for l, t in ja}
     if not q: return []
     with F.ThreadPoolExecutor(6) as ex:
-        t_le, t_web = ex.submit(tenta, web.le, [f["url"] for f in abertas[:4]]), ex.submit(tenta, web.busca, [pergunta if not _DELA.search(sa(pergunta)) else q])
+        t_le, t_web = ex.submit(tenta, web.le, [f["url"] for f in abertas[:4]]), ex.submit(tenta, web.busca, [pergunta if not _DELA.search(sa(pergunta)) else q], 6, guarda)
         a, b = ex.submit(tenta, _acha_paginas, q, "pt", 10), ex.submit(tenta, _acha_paginas, en, "en", 4) if en else None
         quer = [("pt", t) for t in a.result() or [] if ("pt", t) not in vistos][:n] + [("en", t) for t in (b.result() or [] if b else []) if ("en", t) not in vistos][:2]
         wiki = sem_recorte([p for p in (x.result() for x in [ex.submit(tenta, _pagina, t, l) for l, t in quer]) if p], pergunta + " " + en)
@@ -186,7 +186,7 @@ def sem_recorte(pgs, pergunta):
     """Perguntou da Champions League, não da feminina nem da sub-20: a página do recorte só entra se a pessoa falou dele, ou se não tem outra."""
     q = set(RECORTE.findall(sa(pergunta))); boas = [p for p in pgs if set(RECORTE.findall(sa(p["titulo"]))) <= q]; return boas or pgs
 
-def _pesquisa(pt, en, assunto, codigo, avisa, pergunta, na_web=()):
+def _pesquisa(pt, en, assunto, codigo, avisa, pergunta, na_web=(), guarda=True):
     """Todas as fontes ao mesmo tempo. Devolve ([{titulo, site, url, texto, lingua}], deu_pra_consultar). Primeiro as páginas com o nome do que a pessoa perguntou,
     depois a relevância que cada site deu."""
     chave = (pt, en, assunto, codigo, pergunta, na_web); c = _CACHE.get(chave)
@@ -197,7 +197,7 @@ def _pesquisa(pt, en, assunto, codigo, avisa, pergunta, na_web=()):
         try: return f(*a)
         except Exception as e: caiu[0] += 1; print("[fontes]", f.__name__.strip("_"), type(e).__name__); return None
     with F.ThreadPoolExecutor(9) as ex:
-        t_web = ex.submit(tenta, web.busca, na_web or (pt, en))
+        t_web = ex.submit(tenta, web.busca, na_web or (pt, en), 6, guarda)
         t_nome = ex.submit(tenta, _titulos_da, pergunta or pt)
         t_pt, t_en = ex.submit(tenta, _acha_paginas, pt, "pt", 4), ex.submit(tenta, _acha_paginas, en, "en", 1) if en else None
         t_as = ex.submit(tenta, _acha_paginas, assunto, "pt", 2) if assunto and sa(assunto) != sa(pt) else None

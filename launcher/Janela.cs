@@ -1083,7 +1083,7 @@ partial class Janela : Form
     // ---------- IA local ----------
     Label lIA, lAgente; Botao bIAacao, bLogin; Barra barraIA; readonly Dictionary<string, Botao> bAgente = new Dictionary<string, Botao>();
     readonly Label[] lEtapa = new Label[4]; int etapaIA = -1; bool erroIA;
-    static readonly string[] ETAPAS = { "Baixar e instalar o motor de IA (Ollama)", "Ligar o motor", "Baixar o modelo qwen3.5:4b (3,3 GB)", "Pronta pra usar" };
+    static readonly string[] ETAPAS = { "Baixar e instalar o motor de IA (Ollama)", "Ligar o motor", "Baixar o modelo de IA", "Pronta pra usar" };
     void MontaIA()
     {
         pIA = Pagina(); var W = pIA.Width;
@@ -1359,13 +1359,13 @@ partial class Janela : Form
         int x2 = col + S(16);
         grupo("Privacidade e IA", x2, y1, col, alto1);
         chave("Ajudar a melhorar o Jarvis", "Problema no seu PC vira conserto sem você contar", "Envia o erro e dados técnicos do PC. Nunca a sua voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
-        {   // a IA: modelo (4b leve, padrão; 9b mais esperta) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
-            var bMod = escolha("IA", S(130), () => N.ModeloAtual() == N.MODELO_IA_GRANDE ? new[] { "Entende melhor os pedidos complicados", "Bem mais lenta sem a placa, e baixa 6,6 GB" } : new[] { "Responde mais rápido e usa menos memória", "Entende menos os pedidos complicados" });
+        {   // a IA: modelo (4b leve, padrão; 9b mais esperta; 9b sem trava) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
+            var bMod = escolha("IA", S(130), () => N.ModeloAtual() == N.MODELO_IA_LIVRE ? new[] { "Não recusa pedido nem dá sermão", "É de terceiros, e bem mais lenta sem a placa" } : N.ModeloAtual() == N.MODELO_IA_GRANDE ? new[] { "Entende melhor os pedidos complicados", "Bem mais lenta sem a placa, e baixa 6,6 GB" } : new[] { "Responde mais rápido e usa menos memória", "Entende menos os pedidos complicados" });
             string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
             Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
             var gP = new[] { new[] { "A placa de vídeo fica livre o tempo todo", "IA e voz mais lentas, e pesam no processador" }, new[] { "Rápido com a placa livre, e no jogo a placa é do jogo", "Com jogo aberto, a IA responde mais devagar" }, new[] { "IA e voz rápidas até no meio do jogo", "Ocupa a memória da placa e pode baixar o FPS" } };
             var bProc = escolha("Processamento", S(130), () => gP[atual()]);
-            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.ModeloAtual() == N.MODELO_IA_GRANDE ? "Inteligente (9b)" : "Rápida (4b)"; bMod.Invalidate(); };
+            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.NomeModelo(N.ModeloAtual()) + "  ▾"; bMod.Invalidate(); };
             Action prepara = () =>  // baixa o que falta (se falta) e apaga o que deixou de ser usado
             {
                 if (ocupado || !N.Instalado()) return;
@@ -1385,12 +1385,24 @@ partial class Janela : Form
             };
             bMod.Click += (s2, e2) =>
             {
-                var novo = N.ModeloAtual() == N.MODELO_IA_GRANDE ? N.MODELO_IA : N.MODELO_IA_GRANDE;
-                var texto = novo == N.MODELO_IA_GRANDE
-                    ? "Trocar pra IA Inteligente (9b)? Ela entende melhor, mas baixa 6,6 GB e, na CPU, responde bem mais devagar. A Rápida (4b) é apagada depois que a Inteligente estiver pronta."
-                    : "Voltar pra IA Rápida (4b)? Ela baixa 3,3 GB se precisar, e a Inteligente (9b) é apagada depois que a Rápida estiver pronta.";
-                if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                N.SalvarConfig("modelo_local", novo); mostraProc(); prepara();
+                var menu = new ContextMenuStrip { Renderer = new MenuEscuro(), ShowImageMargin = true, Font = Desenho.Fonte(9.5f, false) };
+                foreach (var o in new[] { N.MODELO_IA, N.MODELO_IA_GRANDE, N.MODELO_IA_LIVRE })
+                {
+                    var novo = o; var it = new ToolStripMenuItem(N.NomeModelo(novo) + (novo == N.MODELO_IA ? " · responde mais rápido" : novo == N.MODELO_IA_GRANDE ? " · entende melhor" : " · não recusa pedido")) { Checked = novo == N.ModeloAtual(), AutoSize = false, Size = new Size(S(280), S(32)) };
+                    it.Click += (s3, e3) =>
+                    {
+                        if (novo == N.ModeloAtual()) return;
+                        var texto = "Trocar pra IA " + N.NomeModelo(novo) + "?\n\n" + (novo == N.MODELO_IA ? "Ganha: responde mais rápido e usa menos memória.\nPerde: entende menos os pedidos complicados."
+                            : novo == N.MODELO_IA_GRANDE ? "Ganha: entende melhor os pedidos complicados.\nPerde: na CPU, responde bem mais devagar."
+                            : "Ganha: não recusa pedido por causa do assunto e não dá sermão.\nPerde: é uma versão do Qwen feita por terceiros (huihui-ai), cai mais em pergunta com pegadinha e, na CPU, responde bem mais devagar.")
+                            + "\n\nBaixa " + N.TamanhoModelo(novo) + " se precisar. A que você usa hoje é apagada depois que a nova estiver pronta.";
+                        if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        N.SalvarConfig("modelo_local", novo); mostraProc(); prepara();
+                    };
+                    menu.Items.Add(it);
+                }
+                menu.Closed += (s3, e3) => BeginInvoke((Action)(() => menu.Dispose()));
+                menu.Show(bMod, new Point(0, bMod.Height + S(2)));
             };
             atualizaConfig.Add(mostraProc);
         }

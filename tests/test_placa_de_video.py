@@ -11,6 +11,12 @@ def tearDownModule(): placa.ia_na_placa = _velho
 class Placa(unittest.TestCase):
     def setUp(self): self.velhos = (cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada, placa.estado); caminhos.ia_local_instalada = lambda m: True; placa.estado = lambda: (10, 8.0)
     def tearDown(self): cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada, placa.estado = self.velhos
+    def test_modelo_de_terceiros_tem_dono(self):
+        """"dono/nome:versao" fica na pasta do dono, e não na "library" do Ollama: sem isso, a IA sem trava parecia não instalada."""
+        import pathlib, shutil, tempfile; caminhos.ia_local_instalada = self.velhos[2]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(caminhos.pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(shutil, "which", lambda n: __file__):
+            for m, onde in (("qwen3.5:4b", "library/qwen3.5/4b"), ("huihui_ai/qwen3.5-abliterated:9b", "huihui_ai/qwen3.5-abliterated/9b")):
+                self.assertFalse(caminhos.ia_local_instalada(m)); a = pathlib.Path(d) / ".ollama/models/manifests/registry.ollama.ai" / onde; a.parent.mkdir(parents=True); a.write_text("{}"); self.assertTrue(caminhos.ia_local_instalada(m), m)
     def cfg(self, gpu, modo=None): return {"processamento": modo or ("misto" if gpu else "cpu"), "modelo_local": "qwen3.5:4b", "modelo_local_gpu": "qwen3.5:9b"}
     def test_desligada_zero_vram(self):
         cerebro._SRV_GPU[0] = True; acoes.em_jogo = lambda: False

@@ -44,7 +44,7 @@ async function telaFerramentas() {
     h('.pecas', null, F.agentes.map((a) => { const falta = a.ferramentas.map((g) => F.grupos.find((x) => x.id === g)).find((g) => g && g.falta); return h('.peca', null, h('b', null, h('i.bola', { fundo: a.cor }), a.nome), h('p', null, a.descricao), h('small', null, F.metodos[a.metodo] + '. Usa: ' + a.ferramentas.map(grupo).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ') + '.'), falta ? h('small.falta', null, falta.falta) : null, h('.fim', null, h('button.forte', { type: 'button', onclick: () => { nova(); usaAgente(a.id); } }, 'Usar'), h('button.cinza', { type: 'button', onclick: () => editaAgente(a) }, a.chave ? 'Copiar e mudar' : 'Editar'))); })),
     h('.sec', null, h('div', null, h('h2', null, 'Skills'), h('p.sub', null, 'Um jeito pronto de fazer uma coisa. Entra sozinha quando tem a ver, ou você chama com / no começo da mensagem.')), ent, h('button.cinza', { type: 'button', onclick: () => ent.click() }, 'Importar SKILL.md ou .zip'), h('button.claro', { type: 'button', onclick: () => editaSkill(null) }, ic('mais', 18), 'Criar skill')),
     h('.pecas', null, F.skills.map((s) => h('button.peca' + (s.ligada ? '' : '.off'), { type: 'button', onclick: () => editaSkill(s) }, h('b', null, s.nome), h('p', null, s.descricao), h('small', null, !s.ligada ? 'Desligada' : (s.sozinha ? 'Entra sozinha ou com /' : 'Só com /') + s.id)))),
-    secaoChrome(), secaoMcp())); $('.pagina', meio).scrollTop = rola;
+    secaoBuscadores(), secaoChrome(), secaoMcp())); $('.pagina', meio).scrollTop = rola;
 }
 const rotulo = (t, e) => h('label.rot', null, t, e);
 function areaDe(v, ph, linhas, max) { const t = h('textarea.campo', { rows: String(linhas), maxlength: String(max), placeholder: ph }); t.value = v || ''; return t; }
@@ -94,6 +94,24 @@ function abreMcp(s) {
       le.length ? chaveDe(le.every((f) => sempre.has(f.nome)), 'Não perguntar nas que só leem', 'anda mais rápido, sem parar pra pedir', 'quem diz que ela só lê é o próprio servidor', async (v) => { await manda('mcp/muda', { nome: s.nome, sempre: v ? le.map((f) => f.nome) : [] }); telaFerramentas(); }) : null),
     ...s.ferramentas.map((f) => h('.linha', null, h('div', null, h('b', null, f.nome), h('small', null, f.desc)), h('span.vale', null, f.le ? 'Só lê' : 'Mexe: sempre pergunta'))),
     h('.fim', null, h('button.perigo', { type: 'button', onclick: tenta(async () => { await manda('mcp/tira', { nome: s.nome }); fecha(); telaFerramentas(); }) }, 'Tirar'), h('button.cinza', { type: 'button', onclick: () => { fecha(); editaMcp(s); } }, 'Mudar'), h('button.cinza', { type: 'button', onclick: fecha }, 'Fechar')));
+}
+
+// ---------- buscadores ----------
+const SITUACAO = { recusou: 'O site não aceita mais essa chave. Cola uma nova.', acabou: 'A cota grátis acabou. Ele volta sozinho quando renovar.', descansa: 'No limite por agora. Volta sozinho.' };
+function secaoBuscadores() {
+  const b = F.buscadores;
+  return [h('.sec', null, h('div', null, h('h2', null, 'Buscadores'), h('p.sub', null, 'O Jarvis já pesquisa sem conta nenhuma, revezando três buscadores. Eles têm limite: pra pesquisa pesada, coloca uma chave grátis sua. Quanto mais chaves, mais longe ele vai.')), b.guardadas ? h('button.cinza', { type: 'button', onclick: tenta(async () => { await manda('buscador/esquece', {}); avisa('Pesquisas guardadas apagadas.'); telaFerramentas(); }) }, 'Apagar as pesquisas guardadas (' + b.guardadas + ')') : null),
+    h('.pecas', null, b.lista.map((s) => h('button.peca', { type: 'button', onclick: () => abreBuscador(s) }, h('b', null, s.nome), h('p', null, s.cota[0].toUpperCase() + s.cota.slice(1) + '.'), s.situacao ? h('small.falta', null, SITUACAO[s.situacao]) : h('small', null, s.tem ? h('span.ganha', null, 'Ligado com a sua chave') : 'Sem chave. Clica pra colocar a sua.'))))];
+}
+function abreBuscador(s) {
+  const k = h('input.campo', { type: 'password', autocomplete: 'off', spellcheck: 'false', maxlength: '300', placeholder: s.tem ? 'Cola uma chave nova pra trocar' : 'Cola a chave aqui' }), passo = (n, t, ...b) => h('.linha', null, h('b.vale', null, n), h('div', null, t), ...b);
+  const b = h('button.forte', { type: 'button', onclick: tenta(async () => { b.disabled = true; b.textContent = 'Testando'; try { await manda('buscador/poe', { id: s.id, chave: k.value }); k.value = ''; fecha(); avisa(s.nome + ' ligado.'); await telaFerramentas(); } finally { b.disabled = false; b.textContent = 'Testar e ligar'; } }) }, 'Testar e ligar');
+  dlgLargo(h('h2', null, s.nome), h('p', null, s.cota[0].toUpperCase() + s.cota.slice(1) + '. Quem define a cota é o site, e ela pode mudar.'),
+    passo('1', 'Entra no site e cria a sua conta grátis.', h('button.cinza', { type: 'button', onclick: tenta(() => manda('link', { url: s.site })) }, 'Abrir o site')),
+    passo('2', 'Procura por “API Keys” e copia a chave.'), passo('3', ['Cola aqui. O Jarvis faz uma busca de teste pra conferir.', k]),
+    h('.chaves.solta', null, h('.chave', null, h('span', null, h('strong', null, 'O que muda ligando'), h('span.ganha', null, h('b', null, 'Ganha '), s.ganha), h('span.perde', null, h('b', null, 'Perde '), s.perde + '. O site sabe que a pesquisa veio da sua conta')))),
+    h('p', null, 'A chave fica cifrada pelo Windows neste PC e só vai pro ' + s.nome + '. Ela só é usada quando os buscadores sem conta cansam, pra sua cota durar.'),
+    h('.fim', null, s.tem ? h('button.perigo', { type: 'button', onclick: tenta(async () => { await manda('buscador/tira', { id: s.id }); fecha(); telaFerramentas(); }) }, 'Tirar a chave') : null, h('button.cinza', { type: 'button', onclick: fecha }, 'Cancelar'), b)); k.focus();
 }
 
 // ---------- Chrome ----------

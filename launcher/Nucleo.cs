@@ -880,11 +880,7 @@ static class N
         }
         catch { return false; }
     }
-    static bool ModeloInstalado(string modelo)
-    {
-        var p = (modelo + ":latest").Split(':');
-        return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", "library", p[0], p[1]));
-    }
+    static bool ModeloInstalado(string modelo) { return File.Exists(Manifesto(modelo)); }
     // modo placa de vídeo: IA maior na placa e a voz completa (melhor pronúncia)
     public static string Processamento()
     {
@@ -898,7 +894,19 @@ static class N
     /// Um modelo de IA só (config "modelo_local"): o 4b é o padrão; o 9b, se a pessoa escolher. O outro é apagado.
     public const string MODELO_IA_GRANDE = "qwen3.5:9b";
     public static string ModeloAtual() { var m = Convert.ToString(ConfigEfetiva("modelo_local") ?? ""); return m == "" ? MODELO_IA : m; }
-    public static string TamanhoModelo(string m) { return m == MODELO_IA_GRANDE ? "6,6 GB" : "3,3 GB"; }
+    /// A 9b sem as recusas de fábrica, feita por terceiros (huihui-ai) em cima do mesmo Qwen. Só entra se for exatamente a que foi testada: os números são o SHA-256 de cada parte.
+    public const string MODELO_IA_LIVRE = "huihui_ai/qwen3.5-abliterated:9b";
+    static readonly string[] LIVRE_TESTADA = { "62387fdc497bb2f700b9fc2cd81125d89d163c5dc12c14c7e15668fe1f40731f", "afb54ad43a39f947407f5cabc59856348d70e072baa5c62d436332157c151bcd", "b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315", "7339fa418c9ad3e8e12e74ad0fd26a9cc4be8703f9c110728a992b193be85cb2", "f6417cb1e26962991f8e875a93f3cb0f92bc9b4955e004881251ccbf934a19d2" };
+    const string LIVRE_LISTA = "92a443adb124f5e805bbdee23fdb38fcd22a7bf00a1016b53f764e741369c600";  // a própria lista de partes, que o Ollama novo anota junto
+    public static bool ModeloGrande(string m) { return m == MODELO_IA_GRANDE || m == MODELO_IA_LIVRE; }
+    public static string TamanhoModelo(string m) { return ModeloGrande(m) ? "6,6 GB" : "3,3 GB"; }
+    public static string NomeModelo(string m) { return m == MODELO_IA ? "Rápida (4b)" : m == MODELO_IA_GRANDE ? "Inteligente (9b)" : m == MODELO_IA_LIVRE ? "Sem trava (9b)" : m; }
+    /// O que foi baixado é o mesmo que foi testado? O Ollama confere cada parte com o número dela; aqui se confere se os números são os de sempre.
+    public static bool EhATestada(string manifesto)
+    {
+        var achou = Regex.Matches(manifesto, "sha256:([0-9a-f]{64})").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+        return LIVRE_TESTADA.All(achou.Contains) && achou.All(x => x == LIVRE_LISTA || LIVRE_TESTADA.Contains(x));
+    }
     static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }  // obsoleta (a voz completa do Kokoro): só pra apagar
     /// Voz perfeita na placa (a voz que a pessoa criou, com PyTorch): processo Python à parte, bibliotecas e modelo numa pasta só dela.
     static string VozPlaca { get { return Path.Combine(Modelos, "voz_placa"); } }
@@ -946,8 +954,8 @@ static class N
     }
     static string Manifesto(string modelo)
     {
-        var p = (modelo + ":latest").Split(':');
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", "library", p[0], p[1]);
+        var p = (modelo + ":latest").Split(':'); var dono = p[0].Contains("/") ? p[0].Replace('/', Path.DirectorySeparatorChar) : Path.Combine("library", p[0]);  // modelo de terceiros: "dono/nome"
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "manifests", "registry.ollama.ai", dono, p[1]);
     }
     static List<string> BaixadosPeloJarvis()
     {
@@ -972,7 +980,7 @@ static class N
         if (ModeloInstalado(atual))  // nunca apaga o velho antes do novo estar pronto
         {
             var baixados = BaixadosPeloJarvis();
-            var doJarvis = new HashSet<string>(baixados) { MODELO_IA, MODELO_IA_GRANDE };
+            var doJarvis = new HashSet<string>(baixados) { MODELO_IA, MODELO_IA_GRANDE, MODELO_IA_LIVRE };
             var velhoGpu = Convert.ToString(ConfigEfetiva("modelo_local_gpu") ?? ""); if (velhoGpu != "") doJarvis.Add(velhoGpu);  // config da 1.0.91 a 1.0.98
             foreach (var m in doJarvis)
             {
@@ -1070,6 +1078,11 @@ static class N
                 if (servidor != null) try { servidor.Kill(); } catch { }
                 foreach (var p in Process.GetProcessesByName("ollama")) try { p.Kill(); } catch { }
             }
+        }
+        if (ModeloAtual() == MODELO_IA_LIVRE && ModeloInstalado(MODELO_IA_LIVRE) && !EhATestada(File.ReadAllText(Manifesto(MODELO_IA_LIVRE))))
+        {
+            File.Delete(Manifesto(MODELO_IA_LIVRE)); var volta = ModeloInstalado(MODELO_IA_GRANDE) ? MODELO_IA_GRANDE : MODELO_IA; SalvarConfig("modelo_local", volta); Log("a IA sem trava do site não é a que foi testada: apaguei e voltei pra " + volta);
+            throw new Exception("A IA sem trava mudou no site desde o nosso teste, então não usei. Voltei pra " + NomeModelo(volta) + ".");
         }
         if (!ModeloInstalado(ModeloAtual())) throw new Exception("Não consegui baixar o modelo de IA.");
         if (vozPlaca) InstalarVozPlaca(msg, prog, fimIA, 1.0);  // depois da IA: a voz perfeita na placa (só NVIDIA com 8 GB ou mais)

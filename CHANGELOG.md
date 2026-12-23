@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 2.5.3
+- Chat: três buscadores sem conta se revezam (Exa, Parallel e Tavily). Quem está no limite é pulado na hora, e se um demora o próximo corre junto.
+- Chat: em Skills e agentes, Buscadores, dá pra colocar uma chave grátis sua do Exa, Tavily, You.com, Firecrawl ou Serper. O Jarvis testa antes de guardar, ela fica cifrada pelo Windows e só é usada quando os sem conta cansam.
+- Chat: o que ele já pesquisou fica guardado neste PC e não gasta limite de novo: 7 dias, ou 30 minutos pra preço, placar e notícia. Conversa temporária não guarda nada, e dá pra apagar tudo num clique.
+- Agentes: se todos os buscadores cansarem no meio de uma pesquisa grande, ele diz a hora que volta, espera e continua de onde parou.
+- IA nova pra escolher em Configurações: Sem trava (9b), que não recusa pedido por causa do assunto. É uma versão do Qwen feita por terceiros, e o Jarvis só aceita o arquivo exato que foi testado.
+- A escolha da IA virou uma lista, com o que você ganha e o que perde em cada uma.
+
 ## 2.5.2
 - Uma janela só: o chat agora é uma página do próprio Jarvis, junto de Conexões, Clipes, Jogos e Configurações, no menu fino da esquerda. Abrir o chat por voz, pelo atalho ou pelo ícone usa sempre a mesma janela.
 - Se o Jarvis dormir, fechar ou reiniciar, o chat mostra na hora, tem o botão de acordar e volta sozinho na mesma conversa. Depois de uma atualização ele reabre no chat, se você estava nele.

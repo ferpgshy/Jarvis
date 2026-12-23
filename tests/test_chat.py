@@ -14,6 +14,7 @@ def _zip(**f):
 
 
 def setUpModule():
+    import web; web._PAUSA.update({web.TAVILY: 9e12, web.LEITOR: 9e12})  # nenhum teste daqui sai pra internet
     global _SEM_WEB; import web; web._LIDO.clear(); _SEM_WEB = mock.patch.object(web, "_manda", side_effect=OSError("teste não usa a internet")); _SEM_WEB.start()
 def tearDownModule(): _SEM_WEB.stop()
 

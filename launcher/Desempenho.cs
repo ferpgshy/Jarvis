@@ -248,7 +248,7 @@ class Medidor
         {
             var raiz = Environment.GetEnvironmentVariable("OLLAMA_MODELS");
             if (string.IsNullOrEmpty(raiz)) raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models");
-            var partes = modelo.Split(':'); var arq = Path.Combine(raiz, "manifests", "registry.ollama.ai", "library", partes[0], partes.Length > 1 ? partes[1] : "latest");
+            var partes = modelo.Split(':'); var arq = Path.Combine(raiz, "manifests", "registry.ollama.ai", partes[0].Contains("/") ? partes[0].Replace('/', Path.DirectorySeparatorChar) : Path.Combine("library", partes[0]), partes.Length > 1 ? partes[1] : "latest");
             if (!File.Exists(arq)) return 0;
             var js = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(arq)); long t = 0;
             var lista = new List<object>(); object cfg;
@@ -361,7 +361,7 @@ partial class Janela
 
     Label avAgora, avPonto, avPerde; Chave avRam;
     const string IARAM_GANHA = "Por 15 min, a próxima pergunta não espera carregar";
-    static string IaRamPerde() { return "Segura uns " + (N.ModeloAtual() == N.MODELO_IA_GRANDE ? "6,5" : "3,5") + " GB. Só com 8 GB livres, e sai se faltar"; }
+    static string IaRamPerde() { return "Segura uns " + (N.ModeloGrande(N.ModeloAtual()) ? "6,5" : "3,5") + " GB. Só com 8 GB livres, e sai se faltar"; }
     /// Avisos sobre a IA: o que esperar dela, com o estado deste PC agora. Devolve a altura do cartão.
     int MontaAvisos(int y, int W)
     {
@@ -463,7 +463,7 @@ partial class Janela
                 new KeyValuePair<string, long>("Python embutido", Medidor.Tamanho(N.Runtime)),
                 new KeyValuePair<string, long>("Ouvido e voz leve", Medidor.Tamanho(N.Modelos) - vp),
                 new KeyValuePair<string, long>("Voz na placa", vp),
-                new KeyValuePair<string, long>("IA (" + modelo + ")", Medidor.TamanhoIA(modelo)),
+                new KeyValuePair<string, long>("IA " + N.NomeModelo(modelo), Medidor.TamanhoIA(modelo)),
                 new KeyValuePair<string, long>("Seus dados e registros", Medidor.Tamanho(N.Dados)),
             };
             long livre = -1; string disco = ""; try { var d = new DriveInfo(Path.GetPathRoot(N.Raiz)); livre = d.AvailableFreeSpace; disco = d.Name.TrimEnd('\\'); } catch { }

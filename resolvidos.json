@@ -1,4 +1,6 @@
 [
+ {"versao": "2.5.3", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Em pesquisa grande, os buscadores grátis chegavam no limite e o chat ficava na mão", "agora": "São três se revezando, o que já foi pesquisado não gasta de novo, e dá pra usar uma chave grátis sua."},
+ {"versao": "2.5.3", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A IA do chat recusava pedido por causa do assunto", "agora": "Dá pra escolher a IA Sem trava (9b) em Configurações."},
  {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O chat era uma janela separada do launcher e não mostrava quando o Jarvis reiniciava", "agora": "É uma janela só, e o chat mostra na hora se o Jarvis dorme ou reinicia."},
  {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "No chat, pergunta com print vinha sem pesquisa e com palpite", "agora": "Ele lê o nome na imagem, pesquisa e responde com a fonte."},
  {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O chat só pesquisava em poucos sites", "agora": "Pesquisa na internet inteira, sem lista de sites."},

@@ -2,14 +2,14 @@
 navegador, PC e servidores MCP. Cada ferramenta tem um risco: "le" roda direto; "mexe" para e pergunta pra pessoa, com o que vai ser feito escrito.
 O que uma ferramenta devolve é dado, nunca ordem."""
 import importlib.util, json, pathlib, re, threading, time, uuid
-import conta, fontes
+import conta, fontes, web
 
 TIPO = {"texto": "string", "numero": "integer", "sim_nao": "boolean"}
 FERRAMENTAS = {}  # nome -> Ferramenta de fábrica
 GRUPOS = {"pesquisa": "Pesquisar com fonte", "conta": "Fazer conta", "arquivos": "Ler os arquivos do projeto", "jarvis": "Pedir ações ao Jarvis (lembrete, música, programas)", "salvar": "Salvar arquivo em Documentos",
           "navegador": "Usar o Chrome", "pc": "Mexer no PC", "mcp": "Servidores MCP"}
 PEDIDOS = {}  # perguntas abertas esperando a pessoa: id -> {"ev", "r"}
-ESPERA = 300; MAX_DETALHE = 60_000  # a pessoa vê tudo que está liberando: nada de cortar no meio
+ESPERA = 300; ESPERA_BUSCA = 7200; MAX_DETALHE = 60_000  # a pessoa vê tudo que está liberando: nada de cortar no meio
 INVISIVEL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
 
 
@@ -107,10 +107,20 @@ def detalhe(a, ja=""):
     return "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list, bool)) else v}" for k, v in a.items())
 
 
+def _espera_buscador(q, ctx):
+    """Todos os buscadores no limite: pesquisa grande espera o primeiro voltar e segue de onde parou. Tarefa pequena só espera se for coisa de 2 minutos."""
+    falta = web.volta_em(); ja = getattr(ctx, "esperou", 0)
+    if not falta or not ctx.pode or web._guardada(q, 6) is not None or falta > (ESPERA_BUSCA - ja if ctx.buscas > 3 else 120): return
+    fim = time.time() + falta + 1; ctx.esperou = ja + falta; vivo = 0
+    ctx.emite({"t": "etapa", "x": f"Os buscadores pediram um tempo. Continuo às {time.strftime('%H:%M', time.localtime(fim + 30))}, de onde parei"})
+    while time.time() < fim and not ctx.parou():
+        time.sleep(.2); vivo += 1
+        if vivo % 50 == 0: ctx.emite({"t": "vivo"})  # janela fechada: o envio falha e a tarefa para
+
 # ---------- as de fábrica ----------
 @poe("pesquisar", "Pesquisa na internet inteira e devolve pedaços das páginas achadas, com a fonte. Use uma pergunta curta e específica por vez.", {"pergunta": ("texto", "o que procurar, em português")}, grupo="pesquisa", titulo=lambda a: "Pesquisar: " + a.get("pergunta", ""))
 def _pesquisar(a, ctx):
-    q = a["pergunta"][:200]; fs, deu = fontes.pesquisa(q, "", "", bool(fontes.CODIGO.search(fontes.sa(q))), lambda t: ctx.emite({"t": "etapa", "x": t}), pergunta=q)
+    q = a["pergunta"][:200]; ctx.buscas = getattr(ctx, "buscas", 0) + 1; _espera_buscador(q, ctx); fs, deu = fontes.pesquisa(q, "", "", bool(fontes.CODIGO.search(fontes.sa(q))), lambda t: ctx.emite({"t": "etapa", "x": t}), pergunta=q, **({} if getattr(ctx, "no_disco", True) else {"guarda": False}))
     if not fs: return "Não achei nada sobre isso." if deu else "As fontes não responderam agora."
     js = [j for j in fontes.trechos(fs, q, letras=ctx.letras, crua=q, assunto=fs[0]["titulo"]) if j["trecho"].strip()]  # a primeira página é a que tem o nome do que foi perguntado: sem dizer isso, "Brasília" tomava o lugar de "Catedral de Brasília"
     if not js: return "Achei páginas, mas nenhuma fala disso."

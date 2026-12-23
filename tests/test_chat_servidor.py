@@ -2,14 +2,14 @@
 import http.client, json, pathlib, shutil, sys, tempfile, time, unittest
 from unittest import mock
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
-import cerebro, chat, chat_servidor as cs, fontes
+import cerebro, chat, chat_servidor as cs, fontes, web
 from ollama_falso import Falso
 
 
 class Porta(unittest.TestCase):
     def setUp(self):
         self.p = pathlib.Path(tempfile.mkdtemp()); self.q = Falso("Beleza."); self.salvo = {}; self.links = []; self.feito = []
-        self.ps = [mock.patch.object(cerebro, "OLLAMA", self.q.url), mock.patch.object(cerebro, "_subir_ollama", lambda c=None: True), mock.patch.object(cerebro, "_rebaixar", lambda p: None), mock.patch.object(cerebro, "usa_gpu", lambda c: True), mock.patch.object(chat, "_PASTA", [self.p]), mock.patch.object(chat, "DISCO", [None]), mock.patch.object(chat, "TEMP", [None]),
+        self.ps = [mock.patch.object(cerebro, "OLLAMA", self.q.url), mock.patch.object(cerebro, "_subir_ollama", lambda c=None: True), mock.patch.object(cerebro, "_rebaixar", lambda p: None), mock.patch.object(cerebro, "usa_gpu", lambda c: True), mock.patch.object(chat, "_PASTA", [self.p]), mock.patch.object(web, "PASTA", [self.p / "buscas"]), mock.patch.object(chat, "DISCO", [None]), mock.patch.object(chat, "TEMP", [None]),
                    mock.patch.object(chat, "CFG", {"cerebro": "local", "modelo_local": "qwen3.5:4b"}), mock.patch.dict(chat.GANCHO, {"executa": self.executa, "ouve": lambda: "falei isso"}), mock.patch.object(cs.caminhos, "salvar_config", lambda **k: self.salvo.update(k)), mock.patch.object(cs.webbrowser, "open", self.links.append),
                    mock.patch.object(fontes, "pesquisa_mais", lambda *a, **k: []), mock.patch.object(fontes, "pesquisa", lambda *a, **k: ([], True)), mock.patch.dict(cs._E, {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "pulsos": 0.0})]
         [p.start() for p in self.ps]; self.porta = cs.ligar(); self.cookie = None; r, _ = self.pede("GET", cs.endereco().split(str(self.porta), 1)[1]); self.assertEqual(r.status, 303); self.cookie = r.getheader("Set-Cookie").split(";")[0]; self.bruto = r.getheader("Set-Cookie")
@@ -94,6 +94,13 @@ class Porta(unittest.TestCase):
         for rota, corpo in (("manda", b"{"), ("manda", b"[]"), ("manda", {"texto": ""}), ("manda", {"texto": "oi", "conversa": 999}), ("manda", {"texto": "oi", "conversa": "abc"}), ("cartao", {}), ("cartao", {"mensagem": 9, "i": 0, "faz": "sim"}), ("projeto/muda", {}), ("ajuste", {"chave": "acoes_perigosas", "valor": True}), ("link", {"url": "file:///c:/windows/system32/calc.exe"}), ("link", {"url": "javascript:alert(1)"}), ("memoria/nova", {"texto": "minha senha é 123"})):
             self.assertIn(self.pede("POST", "/api/" + rota, corpo)[0].status, (400, 404), (rota, corpo))
         self.assertEqual(self.links, []); self.assertEqual(self.salvo, {}); self.assertEqual(self.pede("POST", "/api/manda", None, Content_Length="99999999")[0].status, 413)
+    def test_chave_de_buscador(self):
+        import web
+        d = self.api("ferramentas")["buscadores"]; self.assertEqual({x["id"] for x in d["lista"]}, set(web.CHAVEIROS)); self.assertFalse(any(x["tem"] for x in d["lista"]))
+        r, d = self.pede("POST", "/api/buscador/poe", {"id": "tavily", "chave": "curta"}); self.assertEqual(r.status, 400); self.assertIn("não parece uma chave", d.decode())
+        with mock.patch.object(web, "_com_chave", lambda *a: []): self.api("buscador/poe", {"id": "tavily", "chave": "tvly-zzz-teste-123"})
+        r, d = self.pede("GET", "/api/ferramentas"); self.assertNotIn(b"zzz", d); self.assertNotIn(b"dpapi", d); self.assertEqual([x["id"] for x in json.loads(d)["buscadores"]["lista"] if x["tem"]], ["tavily"])
+        self.api("buscador/tira", {"id": "tavily"}); self.api("buscador/esquece", {}); self.assertFalse(any(x["tem"] for x in self.api("ferramentas")["buscadores"]["lista"]))
     def test_agente_skill_e_mcp(self):
         import mcp_cliente as mcp
         d = self.api("ferramentas"); self.assertGreaterEqual(len(d["skills"]), 6); a = self.api("agente/grava", {"nome": "Meu", "instrucoes": "faz", "ferramentas": ["conta", "nao_existe", "mcp:nada"], "metodo": "hacker"})["id"]; x = next(y for y in self.api("ferramentas")["agentes"] if y["id"] == a); self.assertEqual((x["ferramentas"], x["metodo"]), (["conta"], "agir"))

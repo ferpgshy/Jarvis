@@ -164,7 +164,7 @@ function compositor() {
   const r = h('.escreve', null, f); setTimeout(() => { cresce(t); pintaAnexos(); pintaOnde(); pintaVai(); pintaAgente(); }, 0); return r;
 }
 function cresce(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.38) + 'px'; }
-function pintaOnde(o = S.d.onde) { const e = $('#onde'); if (!e) return; e.classList.toggle('jogo', o.jogo || !o.ia); const q = o.modelo.includes('9b') ? 'Qwen 3.5 de 9B' : 'Qwen 3.5'; e.textContent = !o.ia ? 'A IA local está desligada: liga no launcher, em Conexões' : o.jogo ? 'Jogo aberto: penso no processador, mais devagar' : o.lugar === 'gpu' ? q + ' na placa de vídeo' : q + ' no processador'; }
+function pintaOnde(o = S.d.onde) { const e = $('#onde'); if (!e) return; e.classList.toggle('jogo', o.jogo || !o.ia); const q = o.modelo.includes('abliterated') ? 'Qwen 3.5 de 9B, sem trava,' : o.modelo.includes('9b') ? 'Qwen 3.5 de 9B' : 'Qwen 3.5'; e.textContent = !o.ia ? 'A IA local está desligada: liga no launcher, em Conexões' : o.jogo ? 'Jogo aberto: penso no processador, mais devagar' : o.lugar === 'gpu' ? q + ' na placa de vídeo' : q + ' no processador'; }
 function pintaVai() { const b = $('#vai'); if (!b) return; b.classList.toggle('para', S.ocupado); b.setAttribute('aria-label', S.ocupado ? 'Parar' : 'Mandar'); b.replaceChildren(ic(S.ocupado ? 'para' : 'manda', 22)); }
 function abreModos() {
   const d = $('#modos'), b = $('#modo'); if (!abrePainel('modo')) return;

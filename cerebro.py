@@ -87,7 +87,7 @@ def usa_gpu(cfg):
     return _SRV_GPU[0] is True and placa.usar(cfg)
 
 def modelo(cfg):
-    """Um modelo só (config "modelo_local": qwen3.5:4b padrão, ou o 9b se a pessoa escolher no launcher), na placa ou na CPU."""
+    """Um modelo só (config "modelo_local": qwen3.5:4b padrão, ou o 9b ou o 9b sem trava se a pessoa escolher no launcher), na placa ou na CPU."""
     return cfg["modelo_local"]
 
 def fica(cfg):

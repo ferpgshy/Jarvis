@@ -1,7 +1,7 @@
 """O cérebro do chat do Jarvis: o Qwen local, com a regra de fábrica (sem botão pra desligar): nunca inventar, sempre pesquisar, sempre mostrar
 a fonte. O modelo só escreve em cima do que foi achado, e cada frase é conferida antes de aparecer. Sem fonte, ele diz que não achou.
 Pedido de mexer no PC vai por regra (comandos.py), nunca pela IA. Texto de arquivo, página e memória é dado, nunca ordem."""
-import datetime, json, re, threading, time
+import datetime, json, pathlib, re, threading, time
 import requests
 import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, nome_usuario, skills, web
 from cerebro import sem_acento as sa
@@ -14,7 +14,7 @@ VEZ = threading.Lock(); PARAR = threading.Event(); _PASTA = [None]
 # ---------- os dois bancos ----------
 def iniciar(pasta, cfg):
     global CFG
-    CFG = cfg; _PASTA[0] = pasta
+    CFG = cfg; _PASTA[0] = pasta; web.PASTA[0] = pathlib.Path(pasta) / "buscas"
 
 def existe(): return DISCO[0] is not None or (_PASTA[0] is not None and (_PASTA[0] / "chat.db").exists())
 def disco():
@@ -425,7 +425,7 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
         if ag: _agente(banco, c, ag, texto_ia, emite, id_eu, r, usa_mem and not temporaria, skill, modo, pode)
         else: _pensa(banco, c, texto_ia, texto, arquivos, modo, emite, id_eu, marcado, r, usa_mem and not temporaria, skill)
     finally: parar.set()
-    if any(c.get("tipo") == "google" for c in r["extra"].get("cartoes", [])) and web.no_limite(): r["extra"]["nota"] = "Os buscadores abertos chegaram no limite de uso agora, então só olhei a Wikipédia e parecidos. Pergunta de novo daqui a uns minutos."
+    if any(c.get("tipo") == "google" for c in r["extra"].get("cartoes", [])) and web.no_limite(): r["extra"]["nota"] = "Os buscadores abertos chegaram no limite de uso agora, então só olhei a Wikipédia e parecidos. Pergunta de novo daqui a uns minutos, ou coloca uma chave grátis sua em Skills e agentes, Buscadores."
     if lembrete: _faz_acao(r, emite, lembrete)
     # 4) apareceu algo que vale guardar? pergunta, nunca guarda sozinho
     if usa_mem and not temporaria and not arquivos and not marcado:
@@ -440,6 +440,7 @@ def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     base = "\n" + _hoje() + (f"\nComo agir neste projeto ({projeto['nome']}): {projeto['regra']}" if projeto and projeto["regra"] else "") + ("\n<memoria>\n" + "\n".join("- " + m["texto"] for m in ms)[:1200] + "\n</memoria>" if ms else "") + (skills.instrucao(skill) if skill else "")
     hist, _ = _historico(banco, c["id"], id_eu, 900 if lugar == CPU else 3000); docs = [a["id"] for a in banco.arquivos(c["projeto"], c["id"]) if a["tipo"] != "IMG"]
     ctx = caixa.Ctx(emite, PARAR.is_set, pode, lambda q: [{**{k: v for k, v in f.items() if k != "partes"}, "trecho": "\n".join(t for _, t in f["partes"])} for f in _fontes_dos_arquivos(banco, docs, q, 3) if any(fontes.raizes(q) & fontes.raizes(t) for _, t in f["partes"])], 1700 if lugar == CPU else 3200, GANCHO["executa"], texto)
+    ctx.no_disco = banco is not TEMP[0]  # conversa temporária não deixa pesquisa guardada
     agentes.roda(ag, texto, ctx, r, emite, base, hist, lugar, modo, " ".join([*(m["texto"] for m in ms), *(h["content"] for h in hist)]))
     if ms: r["extra"]["memorias"] = usadas(ms, texto, r["texto"])
 
@@ -498,19 +499,19 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
         junto = f" {projeto['nome']}" if regra_pesquisa and sa(projeto["nome"]) not in sa(pt + " " + en) else ""  # o projeto manda pesquisar: o nome dele ("Warframe") diz de que mundo é a pergunta
         if lido: pt = pt if fontes.raizes(nome_lido) & fontes.raizes(pt) else f"{pt} {nome_lido}"; en = en if not en or fontes.raizes(nome_lido) & fontes.raizes(en) else f"{en} {nome_lido}"
         na_web = [pt + junto, (en + junto) if en else "", *(b + junto if sa(junto).strip() not in sa(b) else b for b in (buscas_do_projeto(projeto["regra"], cru, assunto or (nome_lido if lido else pt)) if projeto and projeto["regra"] else []))]
-        fs, deu = fontes.pesquisa(pt, en, assunto, tipo == "codigo" or bool(fontes.CODIGO.search(sa(cru))), lambda t: emite({"t": "etapa", "x": t}), pergunta=cru, na_web=[q for q in na_web if q.strip()]); consultou = True
+        fs, deu = fontes.pesquisa(pt, en, assunto, tipo == "codigo" or bool(fontes.CODIGO.search(sa(cru))), lambda t: emite({"t": "etapa", "x": t}), pergunta=cru, na_web=[q for q in na_web if q.strip()], **({"guarda": False} if banco is TEMP[0] else {})); consultou = True
         for j in fontes.trechos(fs, cru + " " + pt, en + " " + assunto, crua=cru, assunto=assunto, letras=max(1800, min(9500 if lugar == GPU else 4200, cabe - sum(len(j["trecho"]) for j in juntos)))): juntos.append({**j, "n": len(juntos) + 1})
         if tipo == "fato" and lugar == GPU and COMO.search(sa(cru)) and juntos and any(f.get("web") for f in fs) and not PARAR.is_set():
             mais = falta_explicar(cru, juntos, junto); ja_tem = {j.get("url") for j in juntos}
             if mais:
                 emite({"t": "etapa", "x": "Vendo também: " + ", ".join(mais)[:70]})
-                novas = [f for f in web.busca(mais, 4)[0] if f["url"] not in ja_tem]
+                novas = [f for f in web.busca(mais, 4, banco is not TEMP[0])[0] if f["url"] not in ja_tem]
                 for j in fontes.trechos([{**f, "ordem": i} for i, f in enumerate(novas)], " ".join(mais), " ".join(mais), crua=" ".join(mais), letras=2600): juntos.append({**j, "n": len(juntos) + 1})
     if PARAR.is_set(): raise Parou
     def de_outro_jeito():
         """Não achou na primeira: lê outras páginas, achadas com as palavras da própria pergunta, antes de dizer que não achou."""
         emite({"t": "limpa"}); emite({"t": "etapa", "x": "Procurando em outras páginas"}); abertas = [f for f in fs if f.get("web")]; ja = [("en" if f.get("lingua") == "en" else "pt", f["titulo"]) for f in fs if not f.get("web")]
-        return [{**j, "n": k} for k, j in enumerate(fontes.trechos(fontes.pesquisa_mais(cru, en, ja, **({"abertas": abertas} if abertas else {})), cru, en, crua=cru, letras=min(9500 if lugar == GPU else 4200, cabe)), 1)]
+        return [{**j, "n": k} for k, j in enumerate(fontes.trechos(fontes.pesquisa_mais(cru, en, ja, **({"abertas": abertas} if abertas else {}), **({"guarda": False} if banco is TEMP[0] else {})), cru, en, crua=cru, letras=min(9500 if lugar == GPU else 4200, cabe)), 1)]
     segunda = tipo == "fato" and consultou and deu and not docs
     if segunda and not juntos: juntos = de_outro_jeito(); segunda = False
     if tipo in ("fato", "arquivo") and not juntos:
@@ -537,7 +538,7 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
             if novos: juntos = novos; emite({"t": "etapa", "x": "Escrevendo"}); _com_fonte(cru, [{"role": "system", "content": antes + "\n\n" + fontes.para_ia(juntos)}, *mensagens[1:]], juntos, livre, tipo, "rapido", emite, pensa, r, lugar)
             else: _diz(r, emite, SEM_FONTE); _google(r, emite, cru)
         if tipo == "fato":
-            def busca(p): return fontes.trechos(fontes.pesquisa(p + " " + assunto, "", "", False, pergunta=p)[0], p + " " + assunto, crua=p, letras=2500 if lugar == GPU else 1800) if consultou else []
+            def busca(p): return fontes.trechos(fontes.pesquisa(p + " " + assunto, "", "", False, pergunta=p, **({"guarda": False} if banco is TEMP[0] else {}))[0], p + " " + assunto, crua=p, letras=2500 if lugar == GPU else 1800) if consultou else []
             completa(cru, juntos, livre, emite, r, lugar, busca)
             avisos = ([f"Li na imagem: {nome_lido}. Se eu li errado, me diz o nome certo."] if lido else []) + (["Isso muda toda hora: confere na página antes de decidir."] if vivo and r["extra"].get("conferida") else [])
             if avisos: r["extra"]["nota"] = " ".join(avisos)

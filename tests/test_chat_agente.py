@@ -29,6 +29,21 @@ class Base(unittest.TestCase):
         return chat.responde(self.b, c, texto, emite=emite, ag=ag, pode=pode), vistos
 
 
+class Espera(unittest.TestCase):
+    """Pesquisa gigante não morre quando todos os buscadores cansam: espera o primeiro voltar e segue."""
+    def roda(self, falta, buscas, parou=lambda: False, pode=True, guardada=None):
+        import web
+        ds = []; c = caixa.Ctx(ds.append, parou, pode); c.buscas = buscas; relogio = [1000.0]
+        def dorme(s): relogio[0] += s
+        with mock.patch.object(web, "volta_em", lambda: falta), mock.patch.object(web, "_guardada", lambda q, n: guardada), mock.patch.object(caixa.time, "time", lambda: relogio[0]), mock.patch.object(caixa.time, "sleep", dorme): caixa._espera_buscador("x", c)
+        return relogio[0] - 1000, ds, c
+    def test_grande_espera(self):
+        t, ds, c = self.roda(1500, 8); self.assertGreaterEqual(t, 1500); self.assertIn("Continuo às", ds[0]["x"]); self.assertGreater(sum(d["t"] == "vivo" for d in ds), 50); self.assertEqual(c.esperou, 1500)
+    def test_nem_sempre_espera(self):
+        for k in (dict(falta=0, buscas=9), dict(falta=1500, buscas=1), dict(falta=1500, buscas=9, pode=False), dict(falta=1500, buscas=9, guardada=[1]), dict(falta=9000, buscas=9)): self.assertEqual(self.roda(**k)[:2], (0, []), k)
+        self.assertGreater(self.roda(60, 1)[0], 59)
+    def test_parar_para(self): self.assertLess(self.roda(1500, 9, parou=lambda: True)[0], 1)
+
 class Partes(Base):
     def test_separa(self):
         for t, n in (("Quem fundou Brasília, quando foi inaugurada e quem projetou a catedral?", 3), ("Quem escreveu Dom Casmurro e em que ano saiu?", 2), ("Qual a capital da França e quantas pessoas moram lá?", 2), ("Onde fica o Everest? Qual a altura dele?", 2), ("quem inventou o avião e onde foi o primeiro voo", 2), ("como funciona o motor e por que esquenta", 2),
