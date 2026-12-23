@@ -9,6 +9,7 @@ sa = cerebro.sem_acento
 EXA, PARALELO, TAVILY, LEITOR = "https://mcp.exa.ai/mcp", "https://search.parallel.ai/mcp", "https://api.tavily.com", "https://r.jina.ai/"
 ESPERA, PACIENCIA = 12, 4; PASTA = [None]; _T = threading.Lock(); _SESSAO = {}; _PAUSA = {}; _LIDO = {}
 NO_NAVEGADOR = 14  # abrir e ler as páginas leva mais tempo que uma chamada
+CORTESIA = 9  # os buscadores já responderam: o navegador tem até aqui, desde o começo, pra somar o que achou
 CAB = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "User-Agent": "JarvisAssistente (assistente de voz; codigo aberto)"}
 
 class Limite(Exception): pass
@@ -123,7 +124,7 @@ def _navegador(q, n):
     try: its = nav.procura(q, n)
     except nav.Cansou: _PAUSA["navegador"] = time.time() + 1800; _avisa("O buscador do seu navegador pediu pra provar que não é robô, então por meia hora pesquiso pelos buscadores sem conta."); raise Limite("verificação")
     if not its: raise ValueError("nenhum resultado")  # aí o próximo tenta
-    ts = _tenta(nav.folheia, [i["url"] for i in its[:3]]) or {}
+    ts = _tenta(nav.folheia, [i["url"] for i in its[:3]], 7) or {}
     return [x for x in (_fonte(i["titulo"], i["url"], i["trecho"] + "\n" + ts.get(i["url"], "")) for i in its) if x][:n]
 AVISA = [None]
 def _avisa(t):
@@ -243,10 +244,10 @@ _DE = {"_exa": EXA, "_paralelo": PARALELO, "_tavily": TAVILY, "_navegador": "nav
 SEM_CONTA = (EXA, PARALELO, TAVILY)
 def _todos(): return (*SEM_CONTA, *("chave:" + b for b in chaves()), *(("navegador",) if _pelo_navegador() else ()))
 def _casa_de(f): return _DE.get(f.__name__, f.__name__)
-def _um(q, n, ordem, disco=True):
+def _um(q, n, ordem, disco=True, marca="", avisa=True):
     """O que já está guardado; senão, o primeiro buscador livre. Quem está no limite nem é chamado, e se um demora o próximo corre junto: vale quem chegar antes.
     None: nenhum respondeu."""
-    c = _guardada(q, n)
+    c = _guardada(marca + q, n)
     if c is not None: return c
     fila = [f for f in ordem if _PAUSA.get(_casa_de(f), 0) <= time.time()]; ex = F.ThreadPoolExecutor(max(1, len(fila))); indo = set()
     try:
@@ -256,7 +257,8 @@ def _um(q, n, ordem, disco=True):
             prontas, indo = F.wait(indo, timeout=(NO_NAVEGADOR if any(x.de == "_navegador" for x in indo) else PACIENCIA) if fila else None, return_when=F.FIRST_COMPLETED)
             x = next((x for x in prontas if x.result() is not None), None)
             if x is not None:
-                _conta_a_troca(x.de); _guarda(q, n, x.result(), disco); return x.result()
+                if avisa: _conta_a_troca(x.de)
+                _guarda(marca + q, n, x.result(), disco); return x.result()
         return None
     finally: ex.shutdown(wait=False)
 
@@ -265,14 +267,29 @@ def busca(consultas, n=6, disco=True):
     """([páginas de qualquer site], deu pra consultar). Uma consulta em cada buscador, ao mesmo tempo; a mesma página achada nos dois entra uma vez, na frente."""
     qs = list(dict.fromkeys(q.strip() for q in consultas if q and q.strip()))[:4]
     if not qs: return [], True
-    minhas = (*_com_as_minhas(), *((_navegador,) if _pelo_navegador() else ())); ordens = ((*minhas, _exa, _paralelo, _tavily), (*minhas, _paralelo, _exa, _tavily))  # a chave da pessoa, o navegador dela, e só então os sem conta
-    with F.ThreadPoolExecutor(4) as ex: rs = [x.result() for x in [ex.submit(_um, q, n, ordens[i % 2], disco) for i, q in enumerate(qs)]]
+    nav = _pelo_navegador(); sem_conta = [f for f in (_exa, _paralelo, _tavily) if _PAUSA.get(_casa_de(f), 0) <= time.time()]
+    if nav and not chaves() and sem_conta: rs = _juntos(qs, n, disco)
+    else: rs = _cada_um(qs, n, disco, nav)
     juntas = {}
     for r in rs:
         for i, p in enumerate(r or []):
             c = juntas.setdefault(_casa(p["url"]), [0.0, p]); c[0] += 1 / (i + 2)
             if len(p["texto"]) > len(c[1]["texto"]): c[1] = p
     return [p for _, p in sorted(juntas.values(), key=lambda c: -c[0])], any(r is not None for r in rs)
+def _juntos(qs, n, disco):
+    """O navegador é um só e abre uma guia por vez: com 4 perguntas nele, a pessoa esperava 1 minuto. Ele faz a principal, os buscadores fazem todas ao mesmo tempo, e quem demora demais fica de fora."""
+    t0 = time.time(); ex = F.ThreadPoolExecutor(6); ordens = ((_exa, _paralelo, _tavily), (_paralelo, _exa, _tavily))
+    dele = ex.submit(_um, qs[0], n, (_navegador,), disco, "nav|"); outros = [ex.submit(_um, q, n, ordens[i % 2], disco, avisa=False) for i, q in enumerate(qs)]
+    try:
+        rs = [x.result() for x in outros]; achou = sum(len(r or []) for r in rs)
+        try: do_nav = dele.result(None if not achou else max(.01, CORTESIA - (time.time() - t0)))
+        except F.TimeoutError: do_nav = None
+        if do_nav is None and not achou and len(qs) > 1: return _cada_um(qs, n, disco, True)
+        return [do_nav, *rs]
+    finally: ex.shutdown(wait=False)
+def _cada_um(qs, n, disco, nav):
+    minhas = (*_com_as_minhas(), *((_navegador,) if nav else ())); ordens = ((*minhas, _exa, _paralelo, _tavily), (*minhas, _paralelo, _exa, _tavily))  # a chave da pessoa, o navegador dela, e só então os sem conta
+    with F.ThreadPoolExecutor(4) as ex: return [x.result() for x in [ex.submit(_um, q, n, ordens[i % 2], disco) for i, q in enumerate(qs)]]
 
 def no_limite():
     """Todos os buscadores pediram um tempo (o uso grátis tem limite)."""
@@ -288,7 +305,7 @@ def le(urls, letras=12_000):
     if not urls: return {}
     if _pelo_navegador():
         import navegador as nav
-        r = {u: limpa(t)[:letras] for u, t in (_tenta(nav.folheia, urls) or {}).items()}
+        r = {u: limpa(t)[:letras] for u, t in (_tenta(nav.folheia, urls, 10) or {}).items()}
         if r: return r
     t = _tenta(_chama, EXA, "web_fetch_exa", {"urls": urls, "maxCharacters": letras})
     if t:

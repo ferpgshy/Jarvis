@@ -50,6 +50,7 @@ const L={
 'abre o zap':()=>r('janela','Abrindo WhatsApp.',{p:'WhatsApp'}),
 'fecha o steam':()=>r('x','Fechando Steam.'),
 'forca o fechamento do chrome':()=>confirma('Forçar o fechamento de Chrome? O que não foi salvo se perde.','Finalizei Chrome.','x'),
+'organiza a pasta downloads':()=>confirma('Tem 8 arquivos soltos na Downloads: 3 imagens, 3 documentos e 2 programas. Separo em pastas por tipo, sem apagar nada?','Pronto, separei 8 arquivos em 3 pastas. Se não gostar, fala: desfaz a organização.','check'),'desfaz a organizacao':()=>r('check','Pronto, 8 arquivos voltaram pro lugar.'),
 'abre a pasta downloads':()=>r('janela','Abrindo Downloads.',{p:'Downloads'}),
 'que horas sao':()=>{const d=new Date(),h=d.getHours(),m=d.getMinutes();return r('relogio',m?`${h} e ${String(m).padStart(2,'0')}.`:`${h} em ponto.`,{p:`${h}:${String(m).padStart(2,'0')}`,vozes:['hora-'+h,m?'minuto-'+m:'em-ponto']})},
 'quanto e 15% de 340':()=>r('check','15 por cento de 340 dá 51.',{p:'51'}),

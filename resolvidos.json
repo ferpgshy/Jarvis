@@ -1,5 +1,54 @@
 [
  {
+  "versao": "2.5.7",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O chat ficava vazio depois de mandar a pergunta",
+  "agora": "A resposta continua na tela, mesmo trocando de conversa no meio."
+ },
+ {
+  "versao": "2.5.7",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O chat demorou mais de 1 minuto e errou o lugar",
+  "agora": "Responde em segundos, e rede social não passa na frente da fonte oficial."
+ },
+ {
+  "versao": "2.5.7",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Enquanto o chat pensava só aparecia “Pesquisando”",
+  "agora": "Um cartão mostra as tarefas, os sites e os pensamentos ao vivo."
+ },
+ {
+  "versao": "2.5.7",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Faltavam botões na mensagem que você mandou",
+  "agora": "Copiar, voltar e editar, ou seguir em outra conversa."
+ },
+ {
+  "versao": "2.5.7",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Pediu pra repetir, disse que ia fazer e não fez",
+  "agora": "Organizar pasta virou comando de verdade, e ele não promete o que não sabe."
+ },
+ {
+  "versao": "2.5.7",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Jarvis abriu o microfone de quem já estava mudo na call",
+  "agora": "Ele olha no Discord se você já está mudo e não mexe."
+ },
+ {
+  "versao": "2.5.7",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Fechar pelo ícone do relógio deixava a janela aberta",
+  "agora": "A janela fecha junto."
+ },
+ {
   "versao": "2.5.6",
   "contado": "22/12/2026",
   "resolvido": "22/12/2026",

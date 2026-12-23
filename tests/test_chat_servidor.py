@@ -41,6 +41,18 @@ class Porta(unittest.TestCase):
         d = self.api(f"conversa?id={n}"); self.assertEqual(d["nome"], "Conversa (cópia)"); self.assertEqual([m["texto"] for m in d["mensagens"]], ["lê isso", "li abacaxi"]); self.assertEqual(d["mensagens"][0]["extra"]["arquivos"], [d["arquivos"][0]["id"]]); self.assertNotEqual(d["arquivos"][0]["id"], arq)
         self.assertEqual(d["mensagens"][1]["extra"]["cartoes"], [{"tipo": "confirma", "estado": "feito", "titulo": "x"}, {"tipo": "feito", "titulo": "Lembrete"}])  # nada que ainda agisse
         self.api("conversa/apaga", {"id": n}); self.assertEqual(len(self.api(f"conversa?id={c}")["arquivos"]), 1); self.assertEqual(len(self.api("busca?q=abacaxi")["achados"]), 1); self.assertEqual(self.pede("POST", "/api/conversa/duplica", {"id": 999})[0].status, 404)
+    def test_ramificar_leva_so_o_que_veio_antes(self):
+        """"Seguir daqui em outra conversa": tudo que veio ANTES da mensagem. O texto dela volta pro campo, com os arquivos."""
+        b = chat.disco(); c = b.nova_conversa("Viagem"); a1, a2, a3 = (b.novo_arquivo(n, "TXT", "", n, conversa=c) for n in ("um.txt", "dois.txt", "tres.txt"))
+        b.nova_mensagem(c, "eu", "lê o um", json.dumps({"arquivos": [a1]})); r1 = b.nova_mensagem(c, "jarvis", "li"); m = b.nova_mensagem(c, "eu", "lê o dois", json.dumps({"arquivos": [a2]})); b.nova_mensagem(c, "jarvis", "li também"); b.nova_mensagem(c, "eu", "e o três", json.dumps({"arquivos": [a3]}))
+        r = self.api("conversa/ramifica", {"id": c, "ate": m}); d = self.api(f"conversa?id={r['id']}"); self.assertEqual([x["texto"] for x in d["mensagens"]], ["lê o um", "li"]); self.assertEqual(d["nome"], "Viagem (outro caminho)")
+        self.assertEqual(sorted(x["nome"] for x in d["arquivos"]), ["dois.txt", "um.txt"]); self.assertEqual([x["nome"] for x in r["arquivos"]], ["dois.txt"]); self.assertNotEqual(r["arquivos"][0]["id"], a2)  # cópia: apagar uma não mexe na outra
+        self.assertEqual(len(self.api(f"conversa?id={c}")["mensagens"]), 5)
+        for ruim in ({"id": c, "ate": r1}, {"id": c, "ate": 9999}, {"id": r["id"], "ate": m}): self.assertEqual(self.pede("POST", "/api/conversa/ramifica", ruim)[0].status, 404)
+    def test_voltar_pra_uma_mensagem_troca_dela_em_diante(self):
+        b = chat.disco(); c = b.nova_conversa("Viagem"); b.nova_mensagem(c, "eu", "oi"); r1 = b.nova_mensagem(c, "jarvis", "olá"); m = b.nova_mensagem(c, "eu", "fala do abacaxi"); b.nova_mensagem(c, "jarvis", "é uma fruta"); textos = lambda: [x["texto"] for x in b.mensagens(c)]
+        for ruim in (r1, 9999): self.assertEqual(self.pede("POST", "/api/manda", {"conversa": c, "texto": "valeu", "desde": ruim})[0].status, 404); self.assertEqual(len(textos()), 4)
+        self.manda(conversa=c, texto="beleza então", desde=m); self.assertEqual(textos()[:3], ["oi", "olá", "beleza então"]); self.assertEqual(len(textos()), 4); self.assertEqual(self.api("busca?q=abacaxi")["achados"], [])
     def test_banco_de_versao_velha_ganha_as_colunas(self):
         import conversas, sqlite3; f = self.p / "velho.db"; k = sqlite3.connect(f); k.execute("create table conversas(id integer primary key, nome text not null, projeto integer, voz integer not null default 0, batizada integer not null default 0, criada real not null, mexida real not null)"); k.execute("insert into conversas values(1,'Antes',null,0,0,1,1)"); k.commit(); k.close()
         for _ in range(2): b = conversas.Banco(f); self.assertEqual([(x["nome"], x["fixada"], x["arquivada"], x["nao_lida"], x["agente"]) for x in b.conversas()], [("Antes", 0, 0, 0, None)]); b.fecha()

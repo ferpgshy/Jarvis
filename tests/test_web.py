@@ -110,12 +110,17 @@ class Web(unittest.TestCase):
             self.no_nav.append(q)
             if isinstance(nav, Exception): raise nav
             return nav
-        for p in (mock.patch.object(web, "chaves", lambda: {"exa": "k" * 20} if chave else {}), mock.patch.object(navegador, "quer_busca", lambda: nav is not None), mock.patch.object(navegador, "por_que_nao", lambda: impede), mock.patch.object(navegador, "procura", procura), mock.patch.object(navegador, "folheia", lambda us: {us[0]: "O texto inteiro da página, lido em segundo plano."})): p.start(); self.addCleanup(p.stop)
+        for p in (mock.patch.object(web, "chaves", lambda: {"exa": "k" * 20} if chave else {}), mock.patch.object(navegador, "quer_busca", lambda: nav is not None), mock.patch.object(navegador, "por_que_nao", lambda: impede), mock.patch.object(navegador, "procura", procura), mock.patch.object(navegador, "folheia", lambda us, limite=25: {us[0]: "O texto inteiro da página, lido em segundo plano."})): p.start(); self.addCleanup(p.stop)
     ACHOU = [{"titulo": "Do navegador", "url": "https://n.exemplo/a", "trecho": "Trecho do buscador com um tamanho bom de texto."}]
     def test_com_chave_vai_por_ela(self):
         self.cena(chave=True, nav=self.ACHOU); self.com_chave(); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "e.exemplo"); self.assertEqual((self.no_nav, self.avisos, self.pedidos, web.configurou()), ([], [], [], "chave"))
     def test_sem_chave_cai_direto_no_navegador(self):
-        self.cena(nav=self.ACHOU); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "n.exemplo"); self.assertIn("texto inteiro", ps[0]["texto"]); self.assertEqual((self.pedidos, self.avisos, web.configurou()), ([], [], "navegador"))
+        self.cena(nav=self.ACHOU); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "n.exemplo"); self.assertIn("texto inteiro", ps[0]["texto"]); self.assertEqual((self.no_nav, self.avisos, web.configurou()), (["syandana"], [], "navegador")); self.assertGreater(len(ps), 1, "os buscadores ajudam ao mesmo tempo")
+    def test_navegador_so_faz_a_principal(self): self.cena(nav=self.ACHOU); web.busca(["syandana", "void syandana", "syandana onde", "syandana preco"]); self.assertEqual(self.no_nav, ["syandana"], "uma guia por vez: 4 perguntas nele levavam 1 minuto")
+    def test_navegador_lento_nao_segura_a_resposta(self):
+        import navegador; self.cena(nav=self.ACHOU)
+        with mock.patch.object(web, "CORTESIA", .3), mock.patch.object(navegador, "procura", lambda q, n: time.sleep(2) or self.ACHOU): t = time.time(); ps, ok = web.busca(["syandana"]); self.assertTrue(ok and ps); self.assertLess(time.time() - t, 1.5); self.assertNotIn("n.exemplo", [p["site"] for p in ps])
+    def test_sem_buscador_livre_o_navegador_faz_tudo(self): self.cena(nav=self.ACHOU); web._PAUSA.update({web.EXA: 9e12, web.PARALELO: 9e12, web.TAVILY: 9e12}); web.busca(["syandana", "void syandana"]); self.assertEqual(sorted(self.no_nav), ["syandana", "void syandana"])
     def test_a_cota_acabou_segue_no_navegador_e_conta(self):
         self.cena(chave=True, nav=self.ACHOU); self.com_chave({"api.exa.ai": 402}); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "n.exemplo"); self.assertEqual(len(self.avisos), 1); self.assertIn("chegou no limite. Continuei pelo seu navegador", self.avisos[0])
     def test_sem_nada_ligado(self): self.cena(); self.assertTrue(web.busca(["syandana"])[1]); self.assertEqual((web.configurou(), self.avisos), ("", []))

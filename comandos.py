@@ -1,6 +1,6 @@
 """Texto falado -> lista de (acao, args). Só regra, zero token. None = manda pro cérebro."""
 import re, unicodedata
-import chat_jarvis, musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, diario, mensagem, spike, discord_local, verbos, relato, vigia
+import chat_jarvis, musica, relogio, resumo_dia, sensores, notas, transferencia, arquivos, organiza, diario, mensagem, spike, discord_local, verbos, relato, vigia
 
 NUM = {"zero":0,"um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,"oito":8,"nove":9,
        "dez":10,"onze":11,"doze":12,"treze":13,"catorze":14,"quatorze":14,"quinze":15,"dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,"trinta":30,"quarenta":40,"cinquenta":50,"sessenta":60,"setenta":70,
@@ -230,7 +230,7 @@ def um(t):
     if r: return r
     r = relogio.regra(t)  # timer, alarme, lembrete, soneca, cronômetro
     if r: return r
-    for mod in (chat_jarvis, spike, mensagem, sensores, notas, transferencia, arquivos, diario):  # mensagem, FPS/ping/temperatura, anotações, área de transferência, arquivos, resumo do dia
+    for mod in (chat_jarvis, spike, mensagem, sensores, notas, transferencia, organiza, arquivos, diario):  # mensagem, FPS/ping/temperatura, anotações, área de transferência, arquivos, resumo do dia
         r = mod.regra(t)
         if r: return r
     if f(DITADO, t): return ("ditado", {})

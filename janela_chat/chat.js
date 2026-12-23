@@ -10,7 +10,7 @@ function h(tag, a, ...f) {
   for (const x of f.flat(3)) if (x != null && x !== false) e.append(x.nodeType ? x : document.createTextNode(x)); return e;
 }
 const NS = 'http://www.w3.org/2000/svg';
-const I = { mais: 'M12 5v14M5 12h14', clipe: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8L9.9 17.2a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5', mic: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3', manda: 'M12 19V5M5.5 11.5L12 5l6.5 6.5', para: 'M7 7h10v10H7z', livro: 'M6 3h12v18l-6-4.5L6 21z', menu: 'M4 7h16M4 12h16M4 17h16', pecas: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6', feito: 'M5 12.5l4.5 4.5L19 7', fechar: 'M6 6l12 12M18 6L6 18', relogio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5.5l3.5 2', visto: 'M5 12.5l4.5 4.5L19 7', tres: 'M5.5 12h.01M12 12h.01M18.500 12h.01', seta: 'M9.500 6l6 6-6 6', pino: 'M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5', caixa: 'M4 5h16v4H4zM5.500 9v10h13V9M10 13h4', menos: 'M6 12h12', grande: 'M6.500 6.500h11v11h-11z', normal: 'M5 9h10v10H5zM9 9V5h10v10h-4', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5' };
+const I = { desce: 'M6 9l6 6 6-6', ramo: 'M7 8v8M9 6a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM9 18a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM19 6a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM17 8c0 4-10 3-10 8', volta: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6', copia: 'M9 9h11v11H9zM5 15H4V4h11v1', mais: 'M12 5v14M5 12h14', clipe: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8L9.9 17.2a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5', mic: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3', manda: 'M12 19V5M5.5 11.5L12 5l6.5 6.5', para: 'M7 7h10v10H7z', livro: 'M6 3h12v18l-6-4.5L6 21z', menu: 'M4 7h16M4 12h16M4 17h16', pecas: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6', feito: 'M5 12.5l4.5 4.5L19 7', fechar: 'M6 6l12 12M18 6L6 18', relogio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5.5l3.5 2', visto: 'M5 12.5l4.5 4.5L19 7', tres: 'M5.5 12h.01M12 12h.01M18.500 12h.01', seta: 'M9.500 6l6 6-6 6', pino: 'M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5', caixa: 'M4 5h16v4H4zM5.500 9v10h13V9M10 13h4', menos: 'M6 12h12', grande: 'M6.500 6.500h11v11h-11z', normal: 'M5 9h10v10H5zM9 9V5h10v10h-4', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5' };
 function ic(n, t = 20, cor) { const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: t, height: t, fill: 'none', stroke: cor || 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v); p.setAttribute('d', I[n]); s.append(p); return s; }
 function pasta(cor, t = 20) { const s = ic('mais', t); s.setAttribute('fill', cor); s.setAttribute('stroke', 'none'); s.firstChild.setAttribute('d', 'M3 6.5A2.5 2.5 0 0 1 5.500 4H9l2.500 2.500h7A2.500 2.500 0 0 1 21 9v8.500a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500z'); return s; }
 let _av; function avisa(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('on'); clearTimeout(_av); _av = setTimeout(() => a.classList.remove('on'), 3600); }
@@ -93,10 +93,12 @@ function topo() {
       S.id && !S.temp ? h('button.cinza', { type: 'button', onclick: () => opcoes({ ...c, id: S.id }) }, 'Organizar') : null,
       h('button.cinza', { type: 'button', 'aria-pressed': String(S.temp), onclick: () => nova(null, !S.temp) }, S.temp ? 'Temporária ligada' : 'Conversa temporária'));
 }
+// a resposta que está saindo é desta conversa? (pelo número: a conversa pode ter sido lida de novo no meio)
+const saindoAqui = () => !!S.saindo && S.v === 'conversa' && (S.saindo.conv === S.conv || (S.saindo.id != null && S.saindo.id === S.id));
 function telaConversa() {
   const c = S.conv, corpo = h('div', { id: 'msgs' });
   meio.replaceChildren(topo(), h('.papo', { id: 'papo' }, corpo), compositor());
-  if (!c.mensagens.length) corpo.append(vazio()); else for (const m of c.mensagens) corpo.append(mensagem(m));
+  const viva = saindoAqui() ? S.saindo : null; for (const m of c.mensagens) if (!viva || m !== viva.m) corpo.append(mensagem(m)); if (viva) corpo.append(viva.e); else if (!c.mensagens.length) corpo.append(vazio());
   ajeitaFontes(); desce(true); $('#msg').focus();
 }
 function vazio() {
@@ -111,13 +113,13 @@ function mensagem(m) {
     const e = h('.eu', { 'data-id': m.id }), aq = m.extra.arquivos || [];
     if (m.extra.marcado) e.append(h('.marcado', null, m.extra.marcado));
     for (const a of aq) { const x = (S.conv.arquivos || []).find((y) => y.id === a); if (x && x.tipo === 'IMG') e.append(h('img', { src: '/api/imagem?id=' + (S.temp ? 't' : '') + a, alt: x.nome })); else if (x) e.append(h('.anexo', null, h('b.tipo.' + x.tipo, null, x.tipo), h('span', null, x.nome))); }
-    if (m.texto) e.append(h('p', null, m.texto)); return e;
+    e.append(h('.fala', null, m.texto ? h('p', null, m.texto) : null, botoesDaMinha(m))); return e;
   }
   const e = h('.ele', { 'data-id': m.id }); pinta(e, m); return e;
 }
 function pinta(e, m) {
   const x = m.extra || {}, fs = fontesDe(m); e.replaceChildren();
-  if (x.agente || x.skill) e.append(quemFez(x)); if (x.passos && x.passos.length) e.append(listaPassos(x.passos, !!m.texto));
+  if (x.agente || x.skill) e.append(quemFez(x)); if (temTrabalho(x)) { const c = cartaoTrabalho(x, false); if (m.aberto) $('.cabt', c.e).click(); e.append(c.e); }
   if (x.memorias && x.memorias.length) e.append(h('button.memo', { type: 'button', onclick: () => abre('memoria') }, ic('livro', 16), (x.memorias.length === 1 ? 'Usei 1 memória: ' : 'Usei ' + x.memorias.length + ' memórias: ') + x.memorias.map((y) => y.texto).join(' · ').slice(0, 140)));
   if (m.texto) e.append(h('.txt', null, md(m.texto, fs)));
   if (fs.length) e.append(h('.fs', null, fs.map((f) => h('button.fch', { type: 'button', title: f.url || f.titulo, onclick: (ev) => mostraFonte(ev.currentTarget, f.n) }, h('b', null, f.n), h('span', null, f.titulo), h('small', null, f.site)))));
@@ -161,7 +163,7 @@ function compositor() {
     h('button.cinza', { type: 'button', id: 'modo', 'aria-expanded': 'false', onclick: abreModos }, S.modo === 'pensar' ? 'Pensar mais' : 'Rápido'), h('button.cinza', { type: 'button', id: 'agente', 'aria-expanded': 'false', onclick: abreAgentes }), h('span.onde', { id: 'onde' }),
     h('button.quadrado', { type: 'button', id: 'mic', 'aria-label': 'Falar em vez de digitar', title: 'Falar em vez de digitar', onclick: fala }, ic('mic', 21)),
     h('button.quadrado.manda', { id: 'vai', type: 'submit', 'aria-label': 'Mandar' }, ic('manda', 22))), h('.modos', { id: 'modos', hidden: true }));
-  const r = h('.escreve', null, h('.sembusca', { id: 'sembusca', role: 'status', hidden: true }), f); setTimeout(() => { cresce(t); pintaAnexos(); pintaOnde(); pintaVai(); pintaAgente(); }, 0); return r;
+  const r = h('.escreve', null, h('.sembusca', { id: 'sembusca', role: 'status', hidden: true }), f); setTimeout(() => { cresce(t); pintaAnexos(); pintaOnde(); pintaVai(); pintaAgente(); pintaVolta(); }, 0); return r;
 }
 function cresce(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.38) + 'px'; }
 function pintaOnde(o = S.d.onde) { const s = $('#sembusca'); if (s && s.hidden === (o.busca === '')) { s.hidden = o.busca !== ''; s.replaceChildren(...(s.hidden ? [] : semBusca())); } const e = $('#onde'); if (!e) return; e.classList.toggle('jogo', o.jogo || !o.ia); const q = o.modelo.includes('abliterated') ? 'Qwen 3.5 de 9B, sem trava,' : o.modelo.includes('9b') ? 'Qwen 3.5 de 9B' : 'Qwen 3.5'; e.textContent = !o.ia ? 'A IA local está desligada: liga no launcher, em Conexões' : o.jogo ? 'Jogo aberto: penso no processador, mais devagar' : o.lugar === 'gpu' ? q + ' na placa de vídeo' : q + ' no processador'; }
@@ -183,8 +185,8 @@ function pintaAnexos() { const d = $('#anexos'); if (!d) return; d.hidden = !S.a
 const fala = tenta(async () => { const b = $('#mic'); if (b.classList.contains('ouvindo')) return; b.classList.add('ouvindo'); try { const r = await manda('ouve'), t = $('#msg'); if (r.texto) { t.value = (t.value ? t.value.trimEnd() + ' ' : '') + r.texto; cresce(t); t.focus(); } else avisa('Não ouvi nada. Clica e fala logo depois do bipe.'); } finally { b.classList.remove('ouvindo'); } });
 
 async function corre(rota, corpo, aoCriar) {
-  S.ocupado = true; pintaVai(); const conv = S.conv, m = { papel: 'jarvis', texto: '', extra: {} }; let passos = null; S.vivo = m; const e = h('.ele.entra'), et = h('.etapa', null, 'Já vou'); e.append(et); $('#msgs').append(e); desce(true); let txt = null, quadro = 0, t0 = Date.now(), rot = 'Já vou';
-  const rel = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (et.isConnected && s >= 4) et.textContent = rot + ' · ' + s + ' s'; }, 1000);
+  S.ocupado = true; pintaVai(); const conv = S.conv, m = { papel: 'jarvis', texto: '', extra: {} }; let trab = null; S.vivo = m; const comTrab = () => { if (!trab) { trab = cartaoTrabalho(m.extra, true); trab.desde(t0); e.prepend(trab.e); et.hidden = true; trab.diz(rot); } return trab; }; const e = h('.ele.entra'), et = h('.etapa', null, 'Já vou'); e.append(et); S.saindo = { conv, id: S.id, e, m }; $('#msgs').append(e); desce(true); let txt = null, quadro = 0, t0 = Date.now(), rot = 'Já vou';
+  const rel = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (trab) trab.tique(); else if (et.isConnected && s >= 4) et.textContent = rot + ' · ' + s + ' s'; }, 1000);
   const pintaTxt = () => { quadro = 0; if (!txt) { txt = h('.txt'); e.insertBefore(txt, et); } txt.replaceChildren(...md(m.texto, null)); desce(); };
   try {
     const r = await fetch('/api/' + rota, { method: 'POST', headers: { 'X-Jarvis': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
@@ -194,23 +196,25 @@ async function corre(rota, corpo, aoCriar) {
       const { done, value } = await leitor.read(); if (done) break; b += dec.decode(value, { stream: true }); let k;
       while ((k = b.indexOf('\n')) >= 0) {
         const d = JSON.parse(b.slice(0, k)); b = b.slice(k + 1);
-        if (d.t === 'conversa') aoCriar && aoCriar(d.id); else if (d.t === 'eu') { const u = conv.mensagens[conv.mensagens.length - 1]; if (u) u.id = d.id; } else if (d.t === 'nome') { conv.nome = d.x; if (S.conv === conv && S.v === 'conversa') $('.topo')?.replaceWith(topo()); atualiza().catch(() => 0); }
-        else if (d.t === 'etapa') { rot = d.x; et.textContent = d.x; } else if (d.t === 'passo') { (m.extra.passos ||= [])[d.i] = d.p; const n = listaPassos(m.extra.passos); if (passos) passos.replaceWith(n); else e.prepend(n); passos = n; desce(); } else if (d.t === 'pede') { e.insertBefore(perguntaPasso(d), et); et.hidden = true; desce(true); } else if (d.t === 'pediu') { $('.permissao', e)?.remove(); et.hidden = false; } else if (d.t === 'p') { m.texto += d.x; if (!quadro) quadro = requestAnimationFrame(pintaTxt); } else if (d.t === 'limpa') { m.texto = ''; }
-        else if (d.t === 'fim') { fim = true; Object.assign(m, d.m); }
+        if (d.t === 'conversa') { S.saindo.id = d.id; aoCriar && aoCriar(d.id, conv); } else if (d.t === 'eu') { const u = conv.mensagens[conv.mensagens.length - 1]; if (u) u.id = d.id; if (e.previousElementSibling) e.previousElementSibling.dataset.id = d.id; } else if (d.t === 'nome') { conv.nome = d.x; if (saindoAqui()) { S.conv.nome = d.x; $('.topo')?.replaceWith(topo()); } atualiza().catch(() => 0); }
+        else if (d.t === 'etapa') { rot = d.x; et.textContent = d.x; if (trab) trab.diz(d.x); } else if (d.t === 'w') { comTrab().novo(d); desce(); } else if (d.t === 'passo') { (m.extra.passos ||= [])[d.i] = d.p; comTrab().passos(); desce(); } else if (d.t === 'pede') { e.insertBefore(perguntaPasso(d), et); et.hidden = true; desce(true); } else if (d.t === 'pediu') { $('.permissao', e)?.remove(); et.hidden = !!trab; } else if (d.t === 'p') { m.texto += d.x; if (!quadro) quadro = requestAnimationFrame(pintaTxt); } else if (d.t === 'limpa') { m.texto = ''; }
+        else if (d.t === 'fim') { fim = true; m.aberto = trab && trab.abertoPelaPessoa(); Object.assign(m, d.m); }
       }
     }
     if (!fim) throw new Error('O Jarvis fechou no meio da resposta.');
   } catch (x) { m.extra.erro = true; m.texto = m.texto || (x instanceof TypeError ? 'O Jarvis não respondeu. Ele está aberto?' : x.message); }
-  clearInterval(rel); cancelAnimationFrame(quadro); S.ocupado = false; S.vivo = null; conv.mensagens.push(m); if (m.id) e.dataset.id = m.id;
-  if (S.conv === conv && S.v === 'conversa') { document.querySelectorAll('.ele .botoes button:nth-child(2)').forEach((x) => x.remove()); pinta(e, m); pintaVai(); ajeitaFontes(); desce(); } atualiza().catch(() => 0);
+  clearInterval(rel); cancelAnimationFrame(quadro); const aqui = saindoAqui(); S.ocupado = false; S.vivo = null; S.saindo = null; conv.mensagens.push(m); if (m.id) e.dataset.id = m.id;
+  if (aqui && S.conv !== conv && !S.conv.mensagens.some((y) => m.id && y.id === m.id)) S.conv.mensagens.push(m);
+  if (aqui && (S.conv !== conv || !e.isConnected)) { guardaRascunho(); telaConversa(); } else if (aqui) { document.querySelectorAll('.ele .botoes button:nth-child(2)').forEach((x) => x.remove()); pinta(e, m); pintaVai(); ajeitaFontes(); desce(); } atualiza().catch(() => 0);
 }
-function paraJa() { const b = $('#vai'); if (b) { b.disabled = true; b.setAttribute('aria-label', 'Parando'); } const e = $('#msgs .ele:last-child .etapa'); if (e) e.textContent = 'Parando'; manda('para').catch(() => { if (b) b.disabled = false; }); }
+function paraJa() { const b = $('#vai'); if (b) { b.disabled = true; b.setAttribute('aria-label', 'Parando'); } const e = $('#msgs .ele:last-child .etapa'); if (e) e.textContent = 'Parando'; $('.trab.vivo')?.classList.add('parando'); manda('para').catch(() => { if (b) b.disabled = false; }); }
 async function envia() {
   if (S.ocupado) { paraJa(); return; }
   const t = $('#msg'), texto = t.value.trim(); if (S.anexos.some((a) => a.lendo)) { avisa('Espera um pouco, ainda estou lendo o arquivo.'); return; } if (!texto && !S.anexos.length) return;
   const n = (x) => +String(x).replace('t', ''), arqs = S.anexos.map((a) => a.id); S.conv.arquivos = [...(S.conv.arquivos || []), ...S.anexos.map((a) => ({ ...a, id: n(a.id) }))]; const m = { papel: 'eu', texto, extra: { arquivos: arqs.map(n) } };
+  const desde = S.volta && S.volta.conv === S.conv ? S.volta.m : null; if (desde) { const i = S.conv.mensagens.indexOf(desde); S.conv.mensagens.splice(i); [...$('#msgs').children].slice(i).forEach((x) => x.remove()); largaVolta(false); }
   $('.vazio')?.remove(); S.conv.mensagens.push(m); $('#msgs').append(mensagem(m)); S.rascunho[chaveR()] = ''; S.anexos = []; pintaAnexos(); t.value = ''; cresce(t); const eraNova = !S.id;
-  await corre('manda', { conversa: S.id, projeto: S.novaNo, temp: S.temp, texto, arquivos: arqs, modo: S.modo, agente: S.agente, janela: true }, (id) => { if (eraNova && !S.id) { S.id = id; if (!S.temp) history.replaceState(null, '', '#c' + id); } });
+  await corre('manda', { conversa: S.id, projeto: S.novaNo, temp: S.temp, texto, arquivos: arqs, modo: S.modo, agente: S.agente, janela: true, desde: desde ? desde.id : null }, (id, conv) => { if (eraNova && !S.id && S.conv === conv) { S.id = id; if (!S.temp) history.replaceState(null, '', '#c' + id); } });
 }
 function refaz() { if (S.ocupado) return; const l = S.conv.mensagens; while (l.length && l[l.length - 1].papel !== 'eu') l.pop(); telaConversa(); corre('refaz', { conversa: S.id, modo: S.modo, janela: true }); }
 
@@ -264,7 +268,7 @@ let _dentro = 0; addEventListener('dragenter', (e) => { if ([...e.dataTransfer.t
 addEventListener('drop', (e) => { e.preventDefault(); _dentro = 0; $('#solta').hidden = true; const fs = [...e.dataTransfer.files]; if (!fs.length) return; const c = $('.comeca')?.getBoundingClientRect(), noTexto = c && e.clientX >= c.left && e.clientX <= c.right && e.clientY >= c.top && e.clientY <= c.bottom; if (S.v === 'projeto' && !noTexto) soltaNoProjeto(fs); else if (S.v === 'conversa' || S.v === 'projeto') fs.forEach((f) => anexa(f)); });
 addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#busca')?.focus(); } if (e.key === 'Escape' && !dlg.open) { if (S.ocupado) paraJa(); painel.classList.remove('aberta'); lado.classList.remove('aberta'); } });
 async function pulso() {
-  try { const r = await pede('pulso'); S.aoPulsar?.(true); if (S.caiu) { S.caiu = false; avisa('O Jarvis voltou.'); await atualiza(); } S.d.onde = r.onde; pintaOnde(r.onde); if (r.abrir) await abre(r.abrir); else if (r.mudou !== S.mudou && !S.ocupado) { await atualiza(); if (S.v === 'conversa' && S.id && !S.temp && !dlg.open) { const c = await pede('conversa', { id: S.id }).catch(() => null); if (c && c.mensagens.length !== S.conv.mensagens.length) { guardaRascunho(); S.conv = c; telaConversa(); } } } }
+  try { const r = await pede('pulso'); S.aoPulsar?.(true); if (S.caiu) { S.caiu = false; avisa('O Jarvis voltou.'); await atualiza(); } S.d.onde = r.onde; pintaOnde(r.onde); if (r.abrir) await abre(r.abrir); else if (r.mudou !== S.mudou && !S.ocupado) { await atualiza(); if (S.v === 'conversa' && S.id && !S.temp && !dlg.open) { const era = S.id, c = await pede('conversa', { id: era }).catch(() => null); if (c && !S.ocupado && S.id === era && S.v === 'conversa' && c.mensagens.length !== S.conv.mensagens.length) { guardaRascunho(); S.conv = c; telaConversa(); } } } }
   catch { S.aoPulsar?.(false); if (!S.caiu) { S.caiu = true; if (!S.aoPulsar) avisa('O Jarvis fechou ou está reiniciando. Assim que ele voltar, eu volto.'); } }
 }
 (async () => { try { await atualiza(); const ir = location.hash.slice(1); if (/^(?:c\d+|p\d+|memoria|ferramentas)$/.test(ir)) await abre(ir); if (!meio.childNodes.length) nova(); setInterval(pulso, 2500); } catch (e) { meio.replaceChildren(h('.pagina', null, h('h1', null, 'Não consegui abrir o chat'), h('p.sub', null, e.message))); } })();

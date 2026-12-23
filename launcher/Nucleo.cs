@@ -304,7 +304,7 @@ static class N
         return true;
     }
 
-    static readonly string EVENTO = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_EVENTO") ?? "";  // só pros testes: não cutucar o Jarvis de verdade
+    public static readonly string EVENTO = Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_EVENTO") ?? "";  // só pros testes: não cutucar o Jarvis de verdade
     /// Sinaliza um evento com nome que o Jarvis escuta. false: ele não está rodando (ou é uma versão que não conhece esse).
     public static bool Sinaliza(string nome) { EventWaitHandle ev; if (!EventWaitHandle.TryOpenExisting(nome + EVENTO, out ev)) return false; using (ev) ev.Set(); return true; }
     [DllImport("user32")] static extern bool AllowSetForegroundWindow(int pid);

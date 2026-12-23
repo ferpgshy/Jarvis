@@ -359,6 +359,16 @@ def _reinicia_pelo_menu():
     global _versao, _visto
     print("Reiniciando pelo menu do ícone."); _versao, _visto = -1.0, 0  # o laço principal vê e reinicia do jeito de sempre
 
+def _sinaliza(nome):
+    """Cutuca uma janela do Jarvis que escuta esse evento. Se ela não está aberta, o evento nem existe."""
+    k = ctypes.WinDLL("kernel32"); k.OpenEventW.restype = ctypes.c_void_p; h = k.OpenEventW(0x0002, False, nome + os.environ.get("JARVIS_LAUNCHER_EVENTO", ""))
+    if h: k.SetEvent(ctypes.c_void_p(h)); k.CloseHandle(ctypes.c_void_p(h))
+    return bool(h)
+
+def _fecha_pelo_menu():
+    """"Fechar o Jarvis" fecha tudo: ele, a janela do launcher (com o chat) e a pergunta rápida."""
+    print("Fechando pelo ícone da bandeja."); _sinaliza("Local\\JarvisLauncherFecha"); _sinaliza("Local\\JarvisRapido"); SAIR.set()
+
 def _atalho_bonito(t): return "+".join(p.strip().capitalize() for p in str(t or "").split("+") if p.strip())
 
 def itens_do_icone():
@@ -369,7 +379,7 @@ def itens_do_icone():
     return [("Abrir o Jarvis", _abre_launcher), ("Abrir o chat", lambda: chat_jarvis._seguro(chat_servidor.abrir)), ("Pergunta rápida" + (f"\t{at}" if at else ""), lambda: chat_jarvis._seguro(chat_jarvis.rapido)), None,
             ("Não estou ouvindo" if SURDO.is_set() else 'Ouvindo, fale "Ei Jarvis"', None), (ia, None), *([("Jogo aberto: a placa é dele", None)] if acoes.em_jogo() else []), None,
             ("Voltar a ouvir", lambda: _surdo(False)) if SURDO.is_set() else ("Parar de ouvir", lambda: _surdo(True)), ("Configurações", lambda: _abre_launcher("/config")), ("Contar um problema", lambda: _abre_launcher("/contar")), None,
-            ("Reiniciar o Jarvis", _reinicia_pelo_menu), ("Fechar o Jarvis", lambda: (print("Fechando pelo ícone da bandeja."), SAIR.set()))]
+            ("Reiniciar o Jarvis", _reinicia_pelo_menu), ("Fechar o Jarvis", _fecha_pelo_menu)]
 
 def _salva_tempo_spike(medidas):
     global _versao, _visto
@@ -635,6 +645,7 @@ def _papo():
                 if sem_resposta >= 2: break
                 continue
         print("Você:", f); sem_resposta = 0
+        if ilha: ilha.entendi(f)  # sem isto a ilha seguia em "ouvindo" enquanto a IA pensava
         if cerebro.OFERTA.get("busca") is None and interpretar(f, CFG["correcoes_de_fala"]) == [("parar", {})]: cerebro.esquece(); executar("parar", {}); break  # "nada", "deixa quieto", "chega": encerra calado
         if encerra_papo(f): cerebro.esquece(); falar(nome_usuario.na_frase("Falou! Qualquer coisa, me chama.", nome_usuario.vez(CFG))); break  # encerrou: a próxima conversa começa do zero
         if interpretar(f, CFG["correcoes_de_fala"]): atender(f, papo=True); break  # pediu um comando: faz e sai do papo
@@ -656,7 +667,9 @@ def _ouve_resposta():
     if not f: print("[resposta] fiquei ouvindo e não veio nada"); return ""
     loc = LOCUTOR[0]
     if loc is not None and audio and (p := loc.parecido(np.concatenate(audio[-40:]).astype(np.float32) / 32768)) < loc.limite: print(f"[resposta] não era a sua voz (parece {p:.2f}): ignorei"); return ""
-    print("Você:", f); return f
+    print("Você:", f)
+    if ilha: ilha.entendi(f)  # sem isto a ilha seguia em "ouvindo" enquanto a IA pensava
+    return f
 
 TENTATIVA = [0]  # quantas vezes seguidas ele já pediu pra repetir
 def atender(frase, papo=False):
@@ -669,6 +682,7 @@ def atender(frase, papo=False):
         if cerebro.OFERTA.get("busca") is None and interpretar(f, CFG["correcoes_de_fala"]) == [("parar", {})]: executar("parar", {}); return  # desistiu: não responde nada
         if encerra_papo(f) and cerebro.OFERTA.get("busca") is None: falar("Beleza."); return
         if q.startswith("Abrir o quê") and not interpretar(f, CFG["correcoes_de_fala"]): f = "abre " + f
+        if q.startswith("Organizar qual") and not interpretar(f, CFG["correcoes_de_fala"]): f = "organiza a pasta " + f
         _atende(f, papo)
 
 def _atende(frase, papo=False):

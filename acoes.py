@@ -4,7 +4,7 @@ from ctypes import wintypes
 import psutil
 from rapidfuzz import fuzz, process
 from comandos import norm
-import spotify, relogio, sensores, notas, transferencia, arquivos, diario, spike
+import spotify, relogio, sensores, notas, transferencia, arquivos, organiza, diario, spike
 
 u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
 u32.GetForegroundWindow.restype = wintypes.HWND
@@ -506,11 +506,29 @@ def mudo_chamada(ligar):
         for v in reversed(_MUDO["teclas"]): _manda_tecla(v, True)
         _MUDO["teclas"] = []
 
+COMO_ESTA = [None]  # quem sabe como o microfone da call está de verdade (o Discord conectado). None: ninguém sabe
+_MUDO_TRAVA = threading.Lock()
 def _mudo_alternar(ligar):
+    """Fora do laço que ouve: perguntar pro Discord não pode atrasar o "pode falar". A trava mantém a ordem (muta, depois desmuta)."""
+    t = threading.Thread(target=_alterna, args=(ligar,), daemon=True); t.start(); t.join(0.4)
+
+def _call_muda():
+    """True/False: o microfone da call está mudo ou aberto AGORA. None: não dá pra saber (sem o Discord conectado)."""
+    try: return COMO_ESTA[0]() if COMO_ESTA[0] else None
+    except Exception as e: print("[mudo] não deu pra ver no Discord:", type(e).__name__); return None
+
+def _alterna(ligar):
+    with _MUDO_TRAVA: _alterna_agora(ligar)
+
+def _alterna_agora(ligar):
     teclas = str(CFG.get("mutar_chamada_teclas") or "").strip()
     vk = [TECLAS.get(p) or (ord(p.upper()) if len(p) == 1 and p.isalnum() else None) for p in norm(teclas.replace("+", " ")).split()] if teclas else []
     if not vk or None in vk: return
     if ligar == _MUDO["alternou"]: return  # já está como pedido (ex.: "Ei Jarvis" duas vezes): não inverte
+    if _call_muda() is ligar:  # a tecla INVERTE: quem já estava mudo na call era desmutado bem na hora de falar com ele
+        _MUDO["alternou"] = False; print("[mudo]", "você já estava mudo na call: não mexi" if ligar else "a call já estava ouvindo: não mexi")
+        if _MUDO["timer"]: _MUDO["timer"].cancel(); _MUDO["timer"] = None
+        return
     for v in vk: _manda_tecla(v, False); time.sleep(0.02)
     time.sleep(0.05)
     for v in reversed(vk): _manda_tecla(v, True); time.sleep(0.02)
@@ -519,7 +537,7 @@ def _mudo_alternar(ligar):
     if ligar:
         t = threading.Timer(60, lambda: _mudo_alternar(False)); t.daemon = True; t.start(); _MUDO["timer"] = t
         import atexit
-        if not _MUDO.get("atexit"): atexit.register(lambda: _mudo_alternar(False)); _MUDO["atexit"] = True
+        if not _MUDO.get("atexit"): atexit.register(lambda: _alterna(False)); _MUDO["atexit"] = True  # fechando, o Python não deixa mais abrir thread
 
 def _manda_tecla(v, solta):
     """Aperta/solta uma tecla pelo CÓDIGO FÍSICO (scan code), como um teclado de verdade: app de jogo e de clipe costuma ler assim."""
@@ -660,14 +678,16 @@ def reuniao(espera=25.0):
     return "Abri o Meet, mas não peguei o link. Se ele pediu login, entra na sua conta Google e me pede de novo."
 
 import cambio, discord_local
+COMO_ESTA[0] = lambda: discord_local.microfone_mudo(CFG.get("discord_client_id"))
 FUNCOES = {"discord": lambda **a: discord_local.comando(CFG, **a), "cotacao": cambio.cotacao, "reuniao": reuniao, "atalho": atalho, "ar": ar, "abrir": abrir, "fechar": fechar, "pesquisar": pesquisar, "youtube": youtube, "site": site, "tocar": tocar, "spotify": spotify_cmd,"midia": midia, "tocando_agora": tocando_agora, "volume": volume, "mudo": mudo, "janela": janela, "print": tirar_print,
            "digitar": digitar, "tecla": tecla, "bloquear": bloquear, "suspender": suspender, "desligar": desligar, "reiniciar": reiniciar, "sair_da_conta": sair_da_conta, "cancelar": cancelar,
-           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "sensor": sensores.comando, "nota": notas.comando, "area": area, "arquivo": arquivos.comando, "diario": diario.comando, "spike": spike.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
+           "esvaziar_lixeira": esvaziar_lixeira, "lembrete": lembrete, "relogio": relogio.comando, "sensor": sensores.comando, "nota": notas.comando, "area": area, "arquivo": arquivos.comando, "organizar": organiza.comando, "diario": diario.comando, "spike": spike.comando, "hora": hora, "data": data, "status_pc": status_pc, "clima": clima, "powershell": powershell}
 
 def pergunta_antes(acao, args, do_cerebro=False):
     """Devolve a pergunta de confirmação, ou None se pode ir direto."""
     if acao in ("desligar", "reiniciar", "sair_da_conta") and CFG["confirmar_desligar"]: return {"desligar": "Desligar o PC", "reiniciar": "Reiniciar o PC", "sair_da_conta": "Sair da conta"}[acao] + ", confirma?"
     if acao == "esvaziar_lixeira": return "Esvaziar a lixeira apaga de vez. Confirma?"
+    if acao == "organizar" and args.get("cmd") != "desfazer": return organiza.pergunta(args.get("pasta") or "")
     if acao == "nota" and args.get("qual") == "todas": return "Apagar todas as anotações? Confirma?"
     if acao == "arquivo" and args.get("cmd") == "ultimo" and args.get("acao") == "abrir":
         p = arquivos.ultimo_download()

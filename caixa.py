@@ -120,7 +120,7 @@ def _espera_buscador(q, ctx):
 # ---------- as de fábrica ----------
 @poe("pesquisar", "Pesquisa na internet inteira e devolve pedaços das páginas achadas, com a fonte. Use uma pergunta curta e específica por vez.", {"pergunta": ("texto", "o que procurar, em português")}, grupo="pesquisa", titulo=lambda a: "Pesquisar: " + a.get("pergunta", ""))
 def _pesquisar(a, ctx):
-    q = a["pergunta"][:200]; ctx.buscas = getattr(ctx, "buscas", 0) + 1; _espera_buscador(q, ctx); fs, deu = fontes.pesquisa(q, "", "", bool(fontes.CODIGO.search(fontes.sa(q))), lambda t: ctx.emite({"t": "etapa", "x": t}), pergunta=q, **({} if getattr(ctx, "no_disco", True) else {"guarda": False}))
+    q = a["pergunta"][:200]; ctx.buscas = getattr(ctx, "buscas", 0) + 1; _espera_buscador(q, ctx); fs, deu = fontes.pesquisa(q, "", "", bool(fontes.CODIGO.search(fontes.sa(q))), lambda t: ctx.emite({"t": "etapa", "x": t}), pergunta=q, viu=getattr(ctx, "viu", lambda e, ps: None), **({} if getattr(ctx, "no_disco", True) else {"guarda": False}))
     if not fs: return "Não achei nada sobre isso." if deu else "As fontes não responderam agora."
     js = [j for j in fontes.trechos(fs, q, letras=ctx.letras, crua=q, assunto=fs[0]["titulo"]) if j["trecho"].strip()]  # a primeira página é a que tem o nome do que foi perguntado: sem dizer isso, "Brasília" tomava o lugar de "Catedral de Brasília"
     if not js: return "Achei páginas, mas nenhuma fala disso."

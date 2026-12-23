@@ -447,7 +447,7 @@ partial class Janela : Form
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         MontaTitulo(); MontaPrincipal(); MontaCalibrar(); MontaSpotify(); MontaDiscord(); MontaIA(); MontaConexoes(); MontaNucleo(); MontaConfig(); MontaAr(); MontaAtalhos(); MontaMudo(); MontaRelato(); MontaClipes(); MontaJogos(); MontaDesempenho(); MontaConta(); MontaDesinstalar();
         AchaLugar(); Mostra(pPrincipal); Arruma();
-        Shown += (s, e) => { Arruma(); ComecaNoChat(); Inicia(); };
+        Shown += (s, e) => { Arruma(); ComecaNoChat(); Inicia(); EscutaFechar(); };
     }
 
     /// Quebra o texto só entre palavras (o Windows cortava "botã|o" no acento com esta fonte).
@@ -1745,6 +1745,22 @@ partial class Janela : Form
                 BeginInvoke((Action)(() => { ocupado = false; nao.Enabled = true; nao.Text = "Fechar"; nao.Click += (s2, e2) => Close(); if (fecharAoTerminar) Close(); }));
             });
         };
+    }
+
+    /// "Fechar o Jarvis" no ícone perto do relógio fecha tudo: esta janela também. No meio de uma instalação ou da calibragem ela fica.
+    void EscutaFechar()
+    {
+        if (N.EVENTO == "" && Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_PRINT") == "1") return;  // teste de tela: não pega o aviso do launcher de verdade
+        var ev = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\JarvisLauncherFecha" + N.EVENTO);
+        new Thread(() =>
+        {
+            while (true)
+            {
+                ev.WaitOne();
+                try { BeginInvoke((Action)(() => { if (ocupado || procCal != null) { N.Log("o Jarvis fechou pela bandeja, mas esta janela está no meio de uma tarefa: fica aberta"); return; } N.Log("fechando junto com o Jarvis (ícone da bandeja)"); Close(); })); }
+                catch (InvalidOperationException) { return; }  // a janela já se foi
+            }
+        }) { IsBackground = true }.Start();
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

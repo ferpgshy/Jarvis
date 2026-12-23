@@ -25,10 +25,6 @@ function teclaSkill(e) {
   if (d.dataset.qual === 'skill' && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) { e.preventDefault(); d.querySelector('button')?.click(); return true; } return false;
 }
 function quemFez(x) { return h('.selo', null, x.agente ? h('span', null, h('i.bola', { fundo: x.agente.cor }), x.agente.nome + ' · ' + x.agente.metodo.toLowerCase() + (x.demorou ? ' · ' + x.demorou + ' s' : '')) : null, x.skill ? h('span', null, 'Skill: ' + x.skill.nome) : null); }
-function listaPassos(ps, pronto) {
-  const li = ps.filter(Boolean).map((p) => h('li.' + p.e, null, h('i', null, p.e === 'feito' ? ic('feito', 15) : p.e === 'fazendo' ? '' : ic('fechar', 13)), h('div', null, p.x, p.d ? h('small', null, p.d) : null)));
-  if (!pronto) return h('ol.passos', null, li); const n = li.length; return h('details.passos', null, h('summary', null, n === 1 ? 'Ver o passo que ele fez' : 'Ver os ' + n + ' passos que ele fez'), h('ol', null, li));
-}
 function perguntaPasso(d) {
   const diz = (r) => tenta(async () => { await manda('decide', { id: d.id, r }); });
   return h('.cartao.permissao', { role: 'alertdialog', 'aria-label': 'Ele quer permissão' }, h('div', null, h('b', null, d.titulo), d.detalhe ? h('small.detalhe', null, d.detalhe) : null), h('button.forte', { type: 'button', onclick: diz('sim') }, 'Permitir'), d.libera ? h('button.cinza', { type: 'button', title: 'Não pergunta de novo sobre isto até esta tarefa acabar', onclick: diz('tarefa') }, 'Permitir nesta tarefa') : null, h('button.cinza', { type: 'button', onclick: diz('nao') }, 'Não'));

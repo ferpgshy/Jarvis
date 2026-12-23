@@ -117,14 +117,24 @@ class Banco:
         if fixada is not None: self._faz("update conversas set fixada=? where id=?", int(bool(fixada)), id)
         if arquivada is not None: self._faz("update conversas set arquivada=?, fixada=case when ? then 0 else fixada end where id=?", int(bool(arquivada)), int(bool(arquivada)), id)
         if nao_lida is not None: self._faz("update conversas set nao_lida=? where id=?", int(bool(nao_lida)), id)
-    def duplica_conversa(self, id):
+    def ramifica(self, id, ate):
+        """(conversa nova com o que veio antes da mensagem `ate`, os arquivos que essa mensagem levava). None se ela não existe."""
+        with self.trava:
+            m = self.mensagem(ate)
+            if not m or m["conversa"] != id or m["papel"] != "eu": return None
+            troca = {}; novo = self.duplica_conversa(id, ate, troca); n = len(self.mensagens(novo)); self.muda_conversa(novo, nome=self.conversa(id)["nome"][:74] + " (outro caminho)" if n else "Conversa nova", batizada=bool(n))
+            return novo, [{k: a[k] for k in ("id", "nome", "tipo", "detalhe")} for a in (self.arquivo(troca[x]) for x in json.loads(m["extra"] or "{}").get("arquivos", []) if x in troca) if a]
+    def duplica_conversa(self, id, ate=None, troca=None):
         """Uma cópia pra seguir por outro caminho, com as mensagens e os arquivos. Botão que ainda ia fazer (ou desfazer) alguma coisa não vai junto: ele só pode valer uma vez."""
         with self.trava:
             c = self.conversa(id)
             if not c: return None
-            novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"])); self._faz("update conversas set agente=?, batizada=1 where id=?", c["agente"], novo); troca = {}
-            for a in self._le("select id, nome, tipo, detalhe, texto, imagem from arquivos where conversa=? and projeto is null", id): troca[a["id"]] = self.novo_arquivo(a["nome"], a["tipo"], a["detalhe"], a["texto"], a["imagem"], conversa=novo)
+            novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"])); self._faz("update conversas set agente=?, batizada=1 where id=?", c["agente"], novo); troca = {} if troca is None else troca
+            depois = {a for m in self.mensagens(id) if ate and m["id"] > ate for a in json.loads(m["extra"] or "{}").get("arquivos", [])}
+            for a in self._le("select id, nome, tipo, detalhe, texto, imagem from arquivos where conversa=? and projeto is null", id):
+                if a["id"] not in depois: troca[a["id"]] = self.novo_arquivo(a["nome"], a["tipo"], a["detalhe"], a["texto"], a["imagem"], conversa=novo)
             for m in self.mensagens(id):
+                if ate and m["id"] >= ate: break
                 ex = json.loads(m["extra"] or "{}")
                 if ex.get("arquivos"): ex["arquivos"] = [troca.get(a, a) for a in ex["arquivos"]]
                 if ex.get("cartoes"): ex["cartoes"] = [{k: v for k, v in x.items() if k != "desfaz"} for x in ex["cartoes"] if x.get("tipo") == "feito" or (x.get("tipo") == "confirma" and x.get("estado") != "aberto")]

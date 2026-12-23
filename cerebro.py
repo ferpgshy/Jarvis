@@ -319,7 +319,7 @@ DADO_VIVO = re.compile(r"\b(?:quanto (?:que )?(?:ta|esta|tava|estava|custa|tao|e
                        r"|\b(?:placar|quem (?:ganhou|venceu|ta ganhando)(?!.*\b(?:1[5-9]|20)\d\d\b)|resultado d\w+ (?:jogo|partida|loteria|mega)|(?:ultimas )?noticias?|manchetes?|taxa selic|mega.?sena)\b"
                        r"|\b(?:que horas|quando) (?:e|eh|vai ser|comeca) (?:o|a) (?:proxim\w+ )?(?:jogo|partida|final|show|live)\b")
 # a IA dizendo que fez, vai fazer ou se oferecendo pra fazer algo que no papo ela não faz
-_FAZ = r"(?:pesquis|busc|procur|verific|chec|confer|consult|atualiz|avis|lembr|mostr|abr|toc|lig|mand|olh)"
+_FAZ = r"(?:pesquis|busc|procur|verific|chec|confer|consult|atualiz|avis|lembr|mostr|abr|toc|lig|mand|olh|organiz|arrum|mexe|ver\b)"
 MENTIRA = re.compile(rf"(?i)\b(?:(?:vou|irei|posso|deixa eu|deixe-me|acabei de|j[aá]) (?:te |lhe |dar uma )?{_FAZ}\w*|(?:quer|prefere|gostaria|avisa se quer) que eu (?:te |lhe )?\w+|"
                      rf"(?:eu )?(?:pesquisei|busquei|procurei|verifiquei|chequei|conferi|consultei|acabei de ver)|(?:estou|t[oô]) (?:pesquis|busc|procur|verific|chec)\w*ndo|segundo (?:o google|a internet))\b")
 NAO_SEI = re.compile(r"(?i)\bn[aã]o (?:sei|tenho (?:certeza|essa|como saber)|fa[cç]o ideia)\b")
@@ -543,7 +543,9 @@ def _pensar(pedido, nivel, cfg, executar, falar, valido):
             def ao_acao(a, g):
                 if not valido(): return
                 if not _permitida(a, g, pedido): barradas.append(a); return
-                feitas.append((a, g)); res.append(f"{a}: {_para_ia(a, executar(a, g, quieto=True))}")
+                r = executar(a, g, quieto=True)
+                if str(r).startswith("ação desconhecida"): print("[cérebro] ignorei ação que não existe:", a); barradas.append(a); return  # contava como feita, e a promessa dela passava
+                feitas.append((a, g)); res.append(f"{a}: {_para_ia(a, r)}")
             def ao_fala(f):
                 if not f or not valido(): return
                 if not feitas and PROMESSA.search(f): f = "Isso eu ainda não sei fazer."  # prometeu sem ação nenhuma

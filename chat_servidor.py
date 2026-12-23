@@ -263,6 +263,11 @@ def _manda(d, emite):
         t = bool(d.get("temp")); b = chat.temp() if t else chat.disco(); p = None if t else _proj(d.get("projeto")); c = b.nova_conversa(projeto=p if p and b.projeto(p) else None)
     if not b.conversa(c): raise Erro("Essa conversa não existe mais.", 404)
     ids = [_id(a)[1] for a in arqs if _id(a)[2] == t][:10]
+    if d.get("desde"):  # "Voltar pra cá": a mensagem escolhida e as de depois saem, e esta entra no lugar
+        ms = b.mensagens(c); k = _id(d["desde"])[1]
+        if not any(m["id"] == k and m["papel"] == "eu" for m in ms): raise Erro("Essa mensagem não existe mais.", 404)
+        for m in ms:
+            if m["id"] >= k: b.apaga_mensagem(m["id"])
     ag = chat.disco().agente(int(d["agente"])) if d.get("agente") else None; b.agente_da_conversa(c, ag["id"] if ag else None)
     emite({"t": "conversa", "id": f"t{c}" if t else c})
     chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True)
@@ -371,6 +376,12 @@ def _cartao(d):
 @rota(POSTS, "conversa/muda")
 def _c_muda(d):
     b, i, _ = _id(d["id"]); b.muda_conversa(i, nome=d.get("nome"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual", **{k: d[k] for k in ("fixada", "arquivada", "nao_lida") if isinstance(d.get(k), bool)})
+@rota(POSTS, "conversa/ramifica")
+def _c_ramifica(d):
+    """"Seguir daqui em outra conversa": uma cópia com tudo que veio ANTES desta mensagem. A janela põe o texto dela no campo."""
+    r = chat.disco().ramifica(int(d["id"]), int(d["ate"]))
+    if not r: raise Erro("Essa mensagem não existe mais.", 404)
+    return {"id": r[0], "arquivos": r[1]}
 @rota(POSTS, "conversa/duplica")
 def _c_duplica(d):
     n = chat.disco().duplica_conversa(int(d["id"]))

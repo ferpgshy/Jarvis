@@ -148,6 +148,13 @@ def _motivo(r):
     try: d = r.json(); return str(d.get("error_description") or d.get("error") or d.get("message") or "sem motivo")[:120]
     except ValueError: return "sem motivo"
 def _guarda(cid, t): ARQ.write_text(json.dumps({"cid": str(cid), "access_token": t["access_token"], "refresh_token": t.get("refresh_token"), "exp": time.time() + int(t.get("expires_in") or 604800) - 120}), "utf-8")
+def microfone_mudo(cid):
+    """O microfone está mudo no Discord agora? (quem está surdo também está mudo). None: sem o Discord conectado, não dá pra saber."""
+    if not cid or not ARQ.exists(): return None
+    try: v = D.pede(cid, "GET_VOICE_SETTINGS", {}, 1.5) or {}
+    except (Erro, OSError, ValueError): return None  # requests.RequestException é um OSError
+    return bool(v.get("mute") or v.get("deaf")) if "mute" in v else None
+
 def _token(cid):
     """A autorização guardada desse app, renovada se venceu. None = tem que autorizar de novo."""
     try: t = json.loads(ARQ.read_text("utf-8"))

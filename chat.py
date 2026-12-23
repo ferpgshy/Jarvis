@@ -3,7 +3,7 @@ a fonte. O modelo só escreve em cima do que foi achado, e cada frase é conferi
 Pedido de mexer no PC vai por regra (comandos.py), nunca pela IA. Texto de arquivo, página e memória é dado, nunca ordem."""
 import datetime, http.client, json, pathlib, re, socket, threading, time
 import requests
-import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, nome_usuario, skills, web
+import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, nome_usuario, skills, web, trabalho
 from cerebro import sem_acento as sa
 
 DISCO, TEMP = [None], [None]  # bancos: o de verdade (dados/chat/chat.db) e o da conversa temporária (só na memória)
@@ -216,14 +216,14 @@ def _curta(sistema, pergunta, n=60, formato=None, fotos=None):
     except Parou: raise
     except Exception as e: print("[chat] pergunta interna:", type(e).__name__); return ""
 
-def _escreve(mensagens, modo, pensa=lambda: None, n=None, solto=False):
+def _escreve(mensagens, modo, pensa=lambda *a: None, n=None, solto=False):
     """Gera pedaço por pedaço. Fechou a janela ou clicou em Parar: para o Qwen também."""
     lugar = onde(); ctx, _, resp = _limites(modo, lugar)
     corpo = {"model": cerebro.modelo(CFG), "stream": True, "think": modo == "pensar", "keep_alive": cerebro.fica(CFG), "messages": mensagens, "options": cerebro.opcoes(CFG, **({"temperature": 0.6, "repeat_penalty": 1.05} if solto else {"temperature": 0.1}), num_predict=n or resp, num_ctx=ctx)}
     escreveu = False
     for d in ia(corpo):
         m = d.get("message") or {}
-        if m.get("thinking"): pensa()
+        if m.get("thinking"): pensa(m["thinking"])
         if m.get("content"): escreveu = True; yield m["content"]
         if d.get("done"): break
     if not escreveu and modo == "pensar":  # gastou tudo pensando e não respondeu: responde direto
@@ -283,10 +283,10 @@ def completa(cru, juntos, livre, emite, r, lugar, busca=None):
     sem = []
     for p in faltou(cru, r["texto"]):
         if PARAR.is_set(): return
-        emite({"t": "etapa", "x": "Vendo o que faltou"}); r2 = {"texto": "", "extra": {}}; alvo = fontes.raizes(p); js = sorted(juntos, key=lambda j: -len(fontes.raizes(j["titulo"] + " " + j["trecho"]) & alvo) - len(fontes.raizes(j["titulo"]) & alvo))
+        emite({"t": "etapa", "x": "Vendo o que faltou"}); (r.get("tr") or trabalho.Trabalho()).vai("faltou", "Responder o que ficou de fora", d=p); r2 = {"texto": "", "extra": {}}; alvo = fontes.raizes(p); js = sorted(juntos, key=lambda j: -len(fontes.raizes(j["titulo"] + " " + j["trecho"]) & alvo) - len(fontes.raizes(j["titulo"]) & alvo))
         def tenta(js):
             ms = [{"role": "system", "content": SIS_FATO + "\n\n" + fontes.para_ia(js)}, {"role": "user", "content": f"A pergunta inteira era: {cru[:300]}\nResponda agora só esta parte, em uma frase: {p}?"}]
-            return _com_fonte(p, ms, js, livre + " " + cru, "fato", "rapido", lambda d: None, lambda: None, r2, lugar, True, False)
+            return _com_fonte(p, ms, js, livre + " " + cru, "fato", "rapido", lambda d: None, lambda *a: None, r2, lugar, True, False)
         ok = bool(js) and tenta(js[:2])
         if not ok and busca and not PARAR.is_set():
             novos = [{**j, "n": len(juntos) + k} for k, j in enumerate(busca(p), 1)]; juntos += novos; r2.update(texto="", extra={}); ok = bool(novos) and tenta(novos)
@@ -295,6 +295,20 @@ def completa(cru, juntos, livre, emite, r, lugar, busca=None):
             if novas: _diz(r, emite, ("" if r["texto"].endswith((" ", "\n")) else " ") + " ".join(novas) + " ")
         else: sem.append(p)
     if sem: _diz(r, emite, f"\n\nNão achei fonte pra esta parte: {sem[0]}." if len(sem) == 1 else "\n\nNão achei fonte pra estas partes:\n\n" + "\n".join("- " + p for p in sem))
+
+
+def explica(cru, juntos, livre, emite, r, lugar, busca, mundo=""):
+    """Depois da resposta de "como consigo isso": onde fica quem vende e de onde vem a moeda, cada um com a sua fonte. O que não tem fonte, ela diz que não achou."""
+    if not r["extra"].get("conferida") or PARAR.is_set(): return
+    sem = []; comecou = False; tr = r.get("tr") or trabalho.Trabalho(); tr.vai("explica", "Explicar onde fica e como consegue"); emite({"t": "etapa", "x": "Vendo se ficou algum nome sem explicar"})
+    for p, en in pontas(cru, r["texto"], "; ".join(j["titulo"] for j in juntos[:4]), mundo):
+        if PARAR.is_set(): return
+        emite({"t": "etapa", "x": p[:70]}); tr.nota("A resposta cita um nome sem explicar. " + p + "?"); tr.det("explica", p + "?"); r2 = {"texto": "", "extra": {}}
+        novos = [{**j, "n": len(juntos) + k} for k, j in enumerate(busca(p, en), 1)]; alvo = fontes.raizes(p); perto = sorted((j for j in juntos if len(fontes.raizes(j["trecho"]) & alvo) > 1), key=lambda j: -len(fontes.raizes(j["trecho"]) & alvo))[:2]; juntos += novos
+        ms = [{"role": "system", "content": SIS_FATO + " Responda em uma ou duas frases, citando o nome: diga o lugar exato (o prédio, a área, o planeta ou a cidade) ou o jeito exato de conseguir.\n\n" + fontes.para_ia(novos + perto)}, {"role": "user", "content": p + "?"}]
+        if (novos or perto) and _com_fonte(p, ms, novos + perto, livre + " " + cru, "fato", "rapido", lambda d: None, lambda *a: None, r2, lugar, False, False) and fontes.raizes(re.sub(r"\[\d+\]", "", r2["texto"])) - fontes.raizes(r["texto"]) - alvo: _diz(r, emite, ("\n" if comecou else "\n\n") + "- " + " ".join(r2["texto"].split())); comecou = True
+        else: sem.append(p)
+    if sem: _diz(r, emite, "\n\nNão achei fonte que diga: " + "; ".join(p[:1].lower() + p[1:] for p in sem) + ".")
 
 
 # ---------- montar o que o Qwen lê ----------
@@ -333,11 +347,28 @@ def buscas_do_projeto(regra, pergunta, assunto):
 FALTA = ("A pessoa quer saber como conseguir ou fazer uma coisa. Leia o que já foi achado e veja se ele cita um passo, uma moeda, um lugar ou um item que ela também precisa saber conseguir ou achar e que NÃO está explicado ali. "
          'Responda só JSON: {"buscas": ["..."]}, em inglês, no máximo 2, cada uma com o nome exato do que falta explicar (ex.: "how to get X"). Se já está tudo explicado, {"buscas": []}.')
 COMO = re.compile(r"\b(?:como|onde|aonde)\b")
+# quer conseguir ou fazer uma coisa (e aí precisa saber onde fica quem vende): "onde fica X" e "como funciona X" já são a pergunta inteira
+CONSEGUE = re.compile(r"\b(?:como|onde|aonde|de que jeito|qual o jeito)\b.{0,40}\b(?:consig|consegu|peg|compr|obt|ganh|farm|arranj|encontr|ach[ao]|liber|desbloque|resgat|troc|tir[ao]|cheg|craft|forj|arrum|descol|invoc|recrut|evolu|vend)\w*|\b(?:how|where) (?:to|do|can)\b.{0,30}\b(?:get|buy|find|farm|unlock|craft)\b")
 def falta_explicar(pergunta, juntos, mundo=""):
     """"Compra com a Fulana por 1 moeda X": e onde fica a Fulana, e como se consegue a moeda X? Procura isso também, antes de responder."""
     try: bs = json.loads(re.search(r"\{.*\}", _curta(FALTA, f"Pergunta: {pergunta[:300]}\n\nAchado:\n" + "\n".join(j["titulo"] + ": " + j["trecho"][:700] for j in juntos[:5]), 100, "json"), re.S).group()).get("buscas") or []
     except (AttributeError, ValueError): return []
     return [(b.strip() + ("" if sa(mundo).strip() in sa(b) else mundo))[:150] for b in bs if isinstance(b, str) and b.strip() and not SEGREDO.search(b)][:2]
+
+PONTAS = ("A pessoa vai seguir a RESPOSTA ao pé da letra e nunca ouviu falar dos nomes que estão nela. Para cada vendedor, loja, lugar, moeda ou item usado pra pagar que a RESPOSTA cita sem explicar, escreva a pergunta que ela faria: \"Onde fica X?\" pra vendedor, loja e lugar, \"Como se consegue X?\" pra moeda e item. "
+          "Não pergunte da própria coisa que ela já perguntou, nem do que a RESPOSTA já explica. Use os nomes exatos da RESPOSTA e diga de que jogo, cidade ou assunto se trata. "
+          'Responda só JSON, no máximo 3: {"faltam": [{"nome": "X", "p": "Onde fica X no jogo Y?", "en": "X location in Y"}]}. Se não falta nada, {"faltam": []}.')
+def pontas(pergunta, texto, titulos="", mundo=""):
+    """"Vá até a Fulana e pague 1 moeda X": quem nunca ouviu falar fica na mesma. Devolve [(pergunta, busca em inglês)] do que a resposta citou e não explicou."""
+    limpo = re.sub(r"\s*\[\d+\]", "", texto).strip()
+    try: d = json.loads(re.search(r"\{.*\}", _curta(PONTAS, f"Assunto: {mundo.strip() or titulos[:300]}\nPERGUNTA: {pergunta[:300]}\nRESPOSTA: {limpo[:1500]}", 220, "json"), re.S).group()).get("faltam") or []
+    except (AttributeError, ValueError): return []
+    saida, ja = [], set()
+    for i in d[:4]:
+        n, p, en = (str(i.get(k) or "").strip()[:150] for k in ("nome", "p", "en")) if isinstance(i, dict) else ("", "", "")
+        if len(n) < 3 or sa(n) not in sa(limpo) or sa(n) in sa(pergunta) or sa(n) not in sa(p) or sa(n) in ja: continue  # só nome que está mesmo na resposta, e que a pessoa não falou
+        ja.add(sa(n)); m = mundo.strip(); p = p.rstrip("?. "); saida.append((p + ("" if not m or sa(m) in sa(p) else " em " + m), (en or n) + ("" if not m or sa(m) in sa(en) else " " + m)))
+    return [y for y in saida if not sa(_curta(RESPONDEU, f"TEXTO: {limpo[:1500]}\nPERGUNTA: {y[0]}?", 4)).startswith("sim")][:3]
 
 BUSCA_SIS = ("Transforme a última pergunta em termos de pesquisa. Use a conversa só pra entender a quem \"ele\", \"isso\" ou \"e a população?\" se refere. Responda só JSON: "
              '{"pt": "termos em português", "en": "same terms in English", "assunto": "nome da pessoa, lugar ou coisa principal, como no título da Wikipédia em português"}. '
@@ -376,6 +407,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
         with trava:
             if calado[0]: raise Parou  # a pessoa já parou esta resposta: nada mais dela aparece
             emite(x)
+    tr = r["tr"] = trabalho.Trabalho(conta)  # o cartão ao vivo: tarefas, sites e pensamentos
     def trabalha():
         try: _responde(banco, c, texto, list(arquivos), modo, conta, id_eu, marcado, r, ag, pode)
         except Parou: r["extra"]["parou"] = True
@@ -405,7 +437,8 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
                 if PARAR.is_set() and not acabou.wait(0.5):  # parou no meio de uma página lenta: a pessoa não espera por ela
                     with trava: calado[0] = True
                     r = {"texto": r["texto"], "extra": {**r["extra"], "parou": True}}; break
-        r["extra"]["onde"] = onde()
+        r["extra"]["onde"] = onde(); tr.fecha(not (r["extra"].get("parou") or r["extra"].get("erro")))
+        if any(tr.d[k] for k in ("tarefas", "sites", "notas", "pensou")): r["extra"]["trabalho"] = json.loads(json.dumps(tr.d))
         m = banco.nova_mensagem(conversa, "jarvis", r["texto"].strip(), json.dumps(r["extra"], ensure_ascii=False))
         fim = {"id": m, "texto": r["texto"].strip(), "extra": r["extra"], "papel": "jarvis"}
         try: emite({"t": "fim", "m": fim})
@@ -492,6 +525,7 @@ def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     base = "\n" + _hoje() + (f"\nComo agir neste projeto ({projeto['nome']}): {projeto['regra']}" if projeto and projeto["regra"] else "") + ("\n<memoria>\n" + "\n".join("- " + m["texto"] for m in ms)[:1200] + "\n</memoria>" if ms else "") + (skills.instrucao(skill) if skill else "")
     hist, _ = _historico(banco, c["id"], id_eu, 900 if lugar == CPU else 3000); docs = [a["id"] for a in banco.arquivos(c["projeto"], c["id"]) if a["tipo"] != "IMG"]
     ctx = caixa.Ctx(emite, PARAR.is_set, pode, lambda q: [{**{k: v for k, v in f.items() if k != "partes"}, "trecho": "\n".join(t for _, t in f["partes"])} for f in _fontes_dos_arquivos(banco, docs, q, 3) if any(fontes.raizes(q) & fontes.raizes(t) for _, t in f["partes"])], 1700 if lugar == CPU else 3200, GANCHO["executa"], texto)
+    ctx.viu = (r.get("tr") or trabalho.Trabalho()).site  # os sites que o agente abre entram no cartão
     ctx.no_disco = banco is not TEMP[0]  # conversa temporária não deixa pesquisa guardada
     agentes.roda(ag, texto, ctx, r, emite, base, hist, lugar, modo, " ".join([*(m["texto"] for m in ms), *(h["content"] for h in hist)]))
     if ms: r["extra"]["memorias"] = usadas(ms, texto, r["texto"])
@@ -520,11 +554,15 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     if skill and tipo in ("fato", "papo", "pessoal", "criar", "sobre_mim"): tipo = "escrever"
     regra_pesquisa = bool(projeto and projeto["regra"] and PEDE_PESQUISA.search(sa(projeto["regra"])))
     if regra_pesquisa and tipo in ("papo", "pessoal") and not SOCIAL.fullmatch(sa(cru).strip()) and ("?" in cru or _INDAGA.match(sa(cru)) or re.match(r"como\b", sa(cru))): tipo = "fato"  # a pessoa mandou pesquisar sempre neste projeto
-    fotos = [x for x in (banco.imagem64(i) for i in imagens[:3]) if x] if imagens else []; lido = {}
+    fotos = [x for x in (banco.imagem64(i) for i in imagens[:3]) if x] if imagens else []; lido = {}; tr = r.get("tr") or trabalho.Trabalho()
+    if tipo in ("fato", "codigo", "arquivo", "escrever"):
+        vai_buscar = tipo in ("fato", "codigo") or (tipo == "escrever" and _quer_fato(cru)); le_docs = [(banco.arquivo(i) or {}).get("nome", "") for i in (novos_docs or docs)[:2]] if tipo == "arquivo" or novos_docs else []
+        tr.lista(*([("ler", "Ler a imagem")] if fotos and tipo == "fato" else [("ler", "Ler " + " e ".join(le_docs))] if le_docs else []), *([("entende", "Entender a pergunta"), ("busca", "Pesquisar na internet")] if vai_buscar else []),
+                 ("escreve", "Escrever só com o que está na fonte e conferir cada frase" if tipo in ("fato", "arquivo") else "Escrever"), *([("explica", "Explicar onde fica e como consegue")] if tipo == "fato" and CONSEGUE.search(sa(cru)) else []))
     if tipo == "fato" and fotos:
-        emite({"t": "etapa", "x": "Lendo a imagem"}); lido = le_imagem(fotos); nome_lido = lido.get("nome") or lido.get("texto", "")[:120]
+        emite({"t": "etapa", "x": "Lendo a imagem"}); tr.vai("ler"); lido = le_imagem(fotos); nome_lido = lido.get("nome") or lido.get("texto", "")[:120]
         if PARAR.is_set(): raise Parou
-        if nome_lido: emite({"t": "etapa", "x": "Li: " + nome_lido[:60]}); cru = f"{cru.strip()} (na imagem: {nome_lido})"
+        if nome_lido: emite({"t": "etapa", "x": "Li: " + nome_lido[:60]}); tr.feito("ler", nome_lido); tr.nota(f"Na imagem está escrito: {nome_lido}"); cru = f"{cru.strip()} (na imagem: {nome_lido})"
         else: tipo = "imagem"  # não tem nome nem letra pra pesquisar: responde pelo que dá pra ver
     if tipo == "sobre_mim": _diz(r, emite, EU_SOU); return
     vivo = tipo == "fato" and bool(VIVO.search(sa(cru)))
@@ -540,30 +578,35 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     # ---------- fontes ----------
     juntos, consultou, deu = [], False, True
     if docs and tipo in ("arquivo", "fato", "escrever", "mexer", "pessoal"):
-        alvo = novos_docs or docs; emite({"t": "etapa", "x": "Lendo " + ", ".join((banco.arquivo(i) or {}).get("nome", "") for i in alvo[:2])})
+        alvo = novos_docs or docs; tr.vai("ler", "Ler " + " e ".join((banco.arquivo(i) or {}).get("nome", "") for i in alvo[:2])); emite({"t": "etapa", "x": "Lendo " + ", ".join((banco.arquivo(i) or {}).get("nome", "") for i in alvo[:2])})
         for f in _fontes_dos_arquivos(banco, alvo, cru, max(3, cabe // 2 // conversas.PEDACO // max(1, min(len(alvo), 4)))):
             tem = tipo == "arquivo" or f["arquivo"] in novos_docs or any(fontes.raizes(cru) & fontes.raizes(t) for _, t in f["partes"])
             if tem and sum(len(t) for _, t in f["partes"]) + sum(len(j["trecho"]) for j in juntos) <= cabe: juntos.append({**{k: v for k, v in f.items() if k != "partes"}, "n": len(juntos) + 1, "trecho": "\n".join(t for _, t in f["partes"])})
-    pesquisa = tipo in ("fato", "codigo") or (tipo == "escrever" and _quer_fato(cru))
+    pesquisa = tipo in ("fato", "codigo") or (tipo == "escrever" and _quer_fato(cru)); segue = tipo == "fato" and bool(hist) and not lido and bool(_LIGA.search(sa(cru))); de_antes, inteira = _fontes_da_ultima(banco, c["id"], id_eu) if segue else [], ""
+    juntos += [{**j, "n": len(juntos) + k} for k, j in enumerate(de_antes, 1)]  # "e em qual planeta?": o que ele acabou de citar continua valendo
     if pesquisa:
-        emite({"t": "etapa", "x": "Pesquisando"}); pt, en, assunto = termos_de_busca(cru, hist)
+        emite({"t": "etapa", "x": "Entendendo a pergunta"}); tr.vai("entende"); pt, en, assunto = termos_de_busca(cru, hist)
         if PARAR.is_set(): raise Parou
         junto = f" {projeto['nome']}" if regra_pesquisa and sa(projeto["nome"]) not in sa(pt + " " + en) else ""  # o projeto manda pesquisar: o nome dele ("Warframe") diz de que mundo é a pergunta
         if lido: pt = pt if fontes.raizes(nome_lido) & fontes.raizes(pt) else f"{pt} {nome_lido}"; en = en if not en or fontes.raizes(nome_lido) & fontes.raizes(en) else f"{en} {nome_lido}"
+        if segue: inteira = pt
         na_web = [pt + junto, (en + junto) if en else "", *(b + junto if sa(junto).strip() not in sa(b) else b for b in (buscas_do_projeto(projeto["regra"], cru, assunto or (nome_lido if lido else pt)) if projeto and projeto["regra"] else []))]
-        fs, deu = fontes.pesquisa(pt, en, assunto, tipo == "codigo" or bool(fontes.CODIGO.search(sa(cru))), lambda t: emite({"t": "etapa", "x": t}), pergunta=cru, na_web=[q for q in na_web if q.strip()], **({"guarda": False} if banco is TEMP[0] else {})); consultou = True
-        for j in fontes.trechos(fs, cru + " " + pt, en + " " + assunto, crua=cru, assunto=assunto, letras=max(1800, min(9500 if lugar == GPU else 4200, cabe - sum(len(j["trecho"]) for j in juntos)))): juntos.append({**j, "n": len(juntos) + 1})
+        buscas_ = list(dict.fromkeys(q.strip() for q in na_web if q.strip())); tr.nota("Vou procurar por " + ", ".join(f"“{q}”" for q in buscas_[:3])); tr.vai("busca", d=" · ".join(buscas_[:3])); emite({"t": "etapa", "x": "Pesquisando"})
+        fs, deu = fontes.pesquisa(pt, en, assunto, tipo == "codigo" or bool(fontes.CODIGO.search(sa(cru))), lambda t: emite({"t": "etapa", "x": t}), pergunta=cru, na_web=[q for q in na_web if q.strip()], viu=tr.site, **({"guarda": False} if banco is TEMP[0] else {})); consultou = True
+        for j in fontes.trechos(fs, cru + " " + pt, en + " " + assunto, crua=cru, assunto=assunto, letras=max(1800, min(9500 if lugar == GPU else 4200, cabe - sum(len(j["trecho"]) for j in juntos)))):
+            if not any(j["trecho"][:300] == a["trecho"][:300] for a in de_antes): juntos.append({**j, "n": len(juntos) + 1})
+        lidas = sum(s["e"] == "li" for s in tr.d["sites"]); tr.det("busca", f"{lidas} página{'s' * (lidas != 1)} lida{'s' * (lidas != 1)}, {len(juntos)} com o que interessa" if fs else "As fontes não trouxeram nada" if deu else "Sem conseguir consultar as fontes")
         if tipo == "fato" and lugar == GPU and COMO.search(sa(cru)) and juntos and any(f.get("web") for f in fs) and not PARAR.is_set():
             mais = falta_explicar(cru, juntos, junto); ja_tem = {j.get("url") for j in juntos}
             if mais:
-                emite({"t": "etapa", "x": "Vendo também: " + ", ".join(mais)[:70]})
-                novas = [f for f in web.busca(mais, 4, banco is not TEMP[0])[0] if f["url"] not in ja_tem]
+                emite({"t": "etapa", "x": "Vendo também: " + ", ".join(mais)[:70]}); tr.nota("O que achei cita coisa que ainda não está explicada. Vou ver também: " + ", ".join(f"“{q}”" for q in mais))
+                novas = [f for f in web.busca(mais, 4, banco is not TEMP[0])[0] if f["url"] not in ja_tem]; tr.site("li", novas)
                 for j in fontes.trechos([{**f, "ordem": i} for i, f in enumerate(novas)], " ".join(mais), " ".join(mais), crua=" ".join(mais), letras=2600): juntos.append({**j, "n": len(juntos) + 1})
     if PARAR.is_set(): raise Parou
     def de_outro_jeito():
         """Não achou na primeira: lê outras páginas, achadas com as palavras da própria pergunta, antes de dizer que não achou."""
-        emite({"t": "limpa"}); emite({"t": "etapa", "x": "Procurando em outras páginas"}); abertas = [f for f in fs if f.get("web")]; ja = [("en" if f.get("lingua") == "en" else "pt", f["titulo"]) for f in fs if not f.get("web")]
-        return [{**j, "n": k} for k, j in enumerate(fontes.trechos(fontes.pesquisa_mais(cru, en, ja, **({"abertas": abertas} if abertas else {}), **({"guarda": False} if banco is TEMP[0] else {})), cru, en, crua=cru, letras=min(9500 if lugar == GPU else 4200, cabe)), 1)]
+        emite({"t": "limpa"}); emite({"t": "etapa", "x": "Procurando em outras páginas"}); tr.nota("O que li não respondeu. Vou abrir outras páginas por inteiro."); tr.vai("outras", "Procurar em outras páginas", depois="busca"); abertas = [f for f in fs if f.get("web")]; ja = [("en" if f.get("lingua") == "en" else "pt", f["titulo"]) for f in fs if not f.get("web")]
+        return [{**j, "n": k} for k, j in enumerate([*de_antes, *fontes.trechos(fontes.pesquisa_mais(cru, en, ja, viu=tr.site, **({"abertas": abertas} if abertas else {}), **({"guarda": False} if banco is TEMP[0] else {})), cru, en, crua=cru, letras=min(9500 if lugar == GPU else 4200, cabe))], 1)]
     segunda = tipo == "fato" and consultou and deu and not docs
     if segunda and not juntos: juntos = de_outro_jeito(); segunda = False
     if tipo in ("fato", "arquivo") and not juntos:
@@ -580,18 +623,22 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     elif fotos: msg["images"] = fotos
     mensagens = [{"role": "system", "content": sistema}, *(hist if tipo != "fato" else hist[-2:]), msg]
     emite({"t": "etapa", "x": "Olhando a imagem" if "images" in msg else "Pensando" if modo == "pensar" else "Escrevendo"})
-    pensou = [time.time(), False]
-    def pensa():
+    pensou = [time.time(), False]; tr.vai("escreve") if tr.d["tarefas"] else None
+    def pensa(pedaco=""):
+        tr.pensa(pedaco)
         if not pensou[1]: pensou[1] = True; emite({"t": "etapa", "x": "Pensando"})
     if tipo in ("fato", "arquivo"):
-        if not _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, ultima=not segunda):
+        if not _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, ultima=not segunda, inteira=inteira):
             novos = de_outro_jeito()
             if PARAR.is_set(): raise Parou
-            if novos: juntos = novos; emite({"t": "etapa", "x": "Escrevendo"}); _com_fonte(cru, [{"role": "system", "content": antes + "\n\n" + fontes.para_ia(juntos)}, *mensagens[1:]], juntos, livre, tipo, "rapido", emite, pensa, r, lugar)
+            if novos: juntos = novos; emite({"t": "etapa", "x": "Escrevendo"}); tr.vai("escreve"); _com_fonte(cru, [{"role": "system", "content": antes + "\n\n" + fontes.para_ia(juntos)}, *mensagens[1:]], juntos, livre, tipo, "rapido", emite, pensa, r, lugar, inteira=inteira)
             else: _diz(r, emite, SEM_FONTE); _google(r, emite, cru)
         if tipo == "fato":
             def busca(p): return fontes.trechos(fontes.pesquisa(p + " " + assunto, "", "", False, pergunta=p, **({"guarda": False} if banco is TEMP[0] else {}))[0], p + " " + assunto, crua=p, letras=2500 if lugar == GPU else 1800) if consultou else []
             completa(cru, juntos, livre, emite, r, lugar, busca)
+            if consultou and CONSEGUE.search(sa(cru)):
+                def acha(p, en): ps = web.busca([p, en], 5, banco is not TEMP[0])[0]; tr.site("li", ps); return fontes.trechos([{**f, "ordem": i} for i, f in enumerate(ps)], p + " " + en, crua=p, letras=2600 if lugar == GPU else 1500)
+                explica(cru, juntos, livre, emite, r, lugar, acha, projeto["nome"] if regra_pesquisa else "")
             avisos = ([f"Li na imagem: {nome_lido}. Se eu li errado, me diz o nome certo."] if lido else []) + (["Isso muda toda hora: confere na página antes de decidir."] if vivo and r["extra"].get("conferida") else [])
             if avisos: r["extra"]["nota"] = " ".join(avisos)
     else:
@@ -602,8 +649,12 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     if ms: r["extra"]["memorias"] = usadas(ms, cru, r["texto"])
     if tipo in ("fato", "arquivo", "escrever", "codigo", "mexer") and juntos:
         citadas = {int(n) for n in re.findall(r"\[(\d+)\]", r["texto"])}
-        r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "arquivo", "detalhe")} | {"trecho": j["trecho"][:700]} for j in juntos if j["n"] in citadas or (tipo == "arquivo" and not citadas) or tipo == "codigo"][:6]
+        r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "arquivo", "detalhe", "lingua")} | {"trecho": j["trecho"][:700]} for j in juntos if j["n"] in citadas or (tipo == "arquivo" and not citadas) or tipo == "codigo"][:6]
 
+def _fontes_da_ultima(banco, conversa, id_eu):
+    """As fontes que a resposta anterior citou, pra pergunta que continua o assunto."""
+    ult = next((m for m in reversed(banco.mensagens(conversa)) if m["papel"] == "jarvis" and m["id"] < id_eu), None)
+    return [{**f, "lingua": f.get("lingua") or "pt", "fe": fontes.peso_do_site(f.get("url"), f["titulo"])} for f in (json.loads(ult["extra"] or "{}").get("fontes", []) if ult else []) if not f.get("arquivo")][:4]
 def _quer_fato(t):
     """Texto sobre coisa do mundo ("escreve um resumo da Revolução Francesa", "monta um sábado em Curitiba") pesquisa; recado e e-mail, não."""
     s = sa(t)
@@ -619,11 +670,12 @@ def _conta(cru, r, emite):
     if x.startswith(("Não consegui", "Isso")): return False
     _diz(r, emite, f"**{x}**"); r["extra"]["nota"] = f"Calculado no PC: {e}"; return True
 
-DEPENDE = re.compile(r"\W*(?:no entanto|entretanto|contudo|todavia|porem|mas|ja|por outro lado|alem (?:disso|dele|dela)|tambem|por isso|portanto|assim|ele|ela|eles|elas|isso|esse|essa|esses|essas|este|esta|outr[ao]s?|em seguida|depois|embora)\b")
-def _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, de_novo=False, ultima=True):
+def _placar(sim, nao): return ", ".join(x for x in (f"{sim} confirmada{'s' * (sim != 1)}" if sim else "", f"{nao} descartada{'s' * (nao != 1)}" if nao else "") if x)
+DEPENDE = re.compile(r"\W*(?:no entanto|entretanto|contudo|todavia|porem|mas|ja|por outro lado|alem (?:disso|dele|dela)|tambem|por isso|portanto|assim|ele|ela|eles|elas|isso|esse|essa|esses|essas|este|esta|outr[ao]s?|em seguida|depois|embora|(?:\w+ ){1,3}tambem)\b")
+def _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, de_novo=False, ultima=True, inteira=""):
     """O coração da regra: cada frase passa por duas conferências antes de aparecer. O que não tem apoio na fonte fica de fora.
     -> False só quando não achou nada e ainda dá pra procurar em outro lugar (ultima=False); aí não escreve nada."""
-    por_n = {j["n"]: j for j in juntos}; cortadas, reprovadas, tentou, travou, sem_comeco, respondeu = [], [], 0, False, False, tipo != "fato"
+    tr = r.get("tr") or trabalho.Trabalho(); passou = 0; sobre = inteira or cru; por_n = {j["n"]: j for j in juntos}; cortadas, reprovadas, tentou, travou, sem_comeco, respondeu, socorro = [], [], 0, False, False, tipo != "fato", 0
     for f in frases(_escreve(mensagens, modo, pensa)):
         if NAO_ACHEI.search(f): break
         limpa = re.sub(r"\s*\[\d+\]", "", f).strip()
@@ -631,22 +683,32 @@ def _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar
             if r["texto"] and "\n" in f: _diz(r, emite, "\n")
             continue
         if limpa.endswith(":") and len(limpa.split()) <= 9 and not fontes.numeros(limpa) and not fontes.nomes(limpa): _diz(r, emite, f if f.endswith("\n") else f + " "); travou = True; continue  # "Diferenças:" é só o cabeçalho
-        tentou += 1; ok, ns, motivo = fontes.confere(f, juntos, cru)
-        if ok and sem_comeco and (DEPENDE.match(sa(limpa)) or not respondeu and _DO_OUTRO.search(limpa)): ok, motivo = False, "dependia de uma frase que caiu"  # "No entanto, o Amazonas..." sem a frase de antes engana
-        if ok and not julga(f, "\n".join(por_n[n]["titulo"] + ": " + por_n[n]["trecho"] for n in ns), cru): ok, motivo = False, "a segunda conferência reprovou"
+        tentou += 1
+        if sem_comeco and (DEPENDE.match(sa(limpa)) or not respondeu and _DO_OUTRO.search(limpa)): ok, ns, motivo = False, [], "dependia de uma frase que caiu"  # "No entanto, o Amazonas..." sem a frase de antes engana
+        else:
+            ok, ns, motivo = fontes.confere(f, juntos, cru)
+            if ok and not julga(f, "\n".join(por_n[n]["titulo"] + ": " + por_n[n]["trecho"] for n in ns), sobre): ok, motivo = False, "a segunda conferência reprovou"
+            if not ok and socorro < 6:  # certa, mas sem dizer a fonte ou com a fonte errada marcada: procura qual das páginas lidas diz isso, e a conferência é a mesma
+                socorro += 1; dono = next((n for n in fontes.quem_diz(f, juntos, cru, ns) if julga(f, por_n[n]["titulo"] + ": " + por_n[n]["trecho"], sobre)), None)
+                if dono: ok, ns, motivo = True, [dono], ""
+        if ok and not any(por_n[n].get("fe", 0) >= 0 for n in ns):  # só rede social disse isso ("fica em Saturno"): se tem página melhor falando do mesmo assunto, ela é que manda
+            boas = [j for j in juntos if j.get("fe", 0) >= 0]; ok2, ns2, _ = fontes.confere(re.sub(r"\s*\[\d+\]", "", f), boas, cru) if boas else (False, [], "")
+            if ok2 and julga(f, "\n".join(por_n[n]["titulo"] + ": " + por_n[n]["trecho"] for n in ns2), sobre): ns = ns2
+            elif any(len(fontes.raizes(j["titulo"] + " " + j["trecho"]) & fontes.raizes(cru)) * 2 >= max(len(fontes.raizes(cru)), 1) for j in boas): ok, motivo = False, "só uma rede social dizia isso, e as outras fontes não"
+            else: tr.nota(f"Só achei isso em rede social: {por_n[ns[0]]['site']}"); r["extra"]["aviso"] = f"Só achei em rede social ({por_n[ns[0]]['site']}). Confere antes de confiar."
         if ok and not respondeu:
             respondeu = serve(cru, limpa)
             if not respondeu: cortadas.append("não responde a pergunta"); sem_comeco = True; print("[chat] cortei uma frase: não responde a pergunta"); continue
         sem_comeco = not ok
-        if not ok: cortadas.append(motivo); reprovadas.append(limpa); print("[chat] cortei uma frase:", motivo.split(":")[0]); continue
+        if not ok: cortadas.append(motivo); reprovadas.append(limpa); print("[chat] cortei uma frase:", motivo.split(":")[0]); tr.nota(f"Descartei uma frase ({motivo.split(':')[0]}): “{limpa[:140]}”"); tr.det("escreve", _placar(passou, len(cortadas))); continue
         travou = False; corpo = re.sub(r"\s*\[\d+\]", "", f.rstrip()); fim = "\n" if f.endswith("\n") else " "
-        _diz(r, emite, corpo + "".join(f"[{n}]" for n in list(dict.fromkeys(ns))[:3]) + fim)
+        _diz(r, emite, corpo + "".join(f"[{n}]" for n in list(dict.fromkeys(ns))[:3]) + fim); passou += 1; tr.det("escreve", _placar(passou, len(cortadas)))
     if travou: r["texto"] = r["texto"].rsplit("\n", 1)[0] if "\n" in r["texto"].strip() else r["texto"]
     if not re.search(r"\[\d+\]", r["texto"]):
         r["texto"] = ""
         if reprovadas and not de_novo and not PARAR.is_set():  # tinha resposta, mas com um detalhe que a fonte não diz ("20 de julho" quando ela só diz "julho"): uma chance de dizer só o que está lá
             emite({"t": "limpa"}); emite({"t": "etapa", "x": "Conferindo de novo na fonte"}); outra = [*mensagens, {"role": "assistant", "content": " ".join(reprovadas)[:600]}, {"role": "user", "content": "A conferência reprovou essa resposta: tem detalhe que não está escrito nas fontes. Responda de novo em uma ou duas frases, só com o que as fontes dizem, copiando os números e os nomes de lá, e com o número da fonte no fim. Se nem assim dá, escreva só NAO ACHEI."}]
-            return _com_fonte(cru, outra, juntos, livre, tipo, "rapido", emite, pensa, r, lugar, True, ultima)
+            return _com_fonte(cru, outra, juntos, livre, tipo, "rapido", emite, pensa, r, lugar, True, ultima, inteira)
         if not ultima: return False
         emite({"t": "limpa"}); _diz(r, emite, SEM_FONTE if tipo in ("fato", "agente") else "Procurei nos arquivos e não achei isso neles.")
         if tipo == "fato": _google(r, emite, cru)

@@ -1,5 +1,18 @@
 # Novidades do Jarvis
 
+## 2.5.7
+- Chat: enquanto ele responde, um cartão mostra ao vivo a lista de tarefas, os sites que abriu e o que pensou. Terminou, vira uma linha que você abre de novo.
+- Chat: passa o mouse numa mensagem sua e aparecem os botões: copiar, voltar pra ela e editar, ou seguir dali em outra conversa. Também estão no botão direito.
+- Chat: resposta muito mais rápida. O navegador e os buscadores sem conta agora pesquisam juntos, e página que demora não segura a resposta.
+- Chat: acerta mais. Rede social só vale quando nenhuma fonte melhor fala do assunto, e ele explica o lugar e a moeda que a resposta cita. Frase certa não é mais cortada só porque faltou o número da fonte.
+- Chat: pergunta que continua o assunto ("e em qual planeta?") aproveita as fontes da resposta anterior.
+- Chat: a conversa não fica mais vazia quando você pergunta enquanto ela está sendo recarregada.
+- Voz: comando novo, "organiza a pasta downloads". Ele conta o que tem solto, pergunta, separa em pastas por tipo e não apaga nada. "Desfaz a organização" volta tudo.
+- Voz: ele não diz mais que vai fazer uma coisa que não sabe fazer.
+- Voz: a ilha para de mostrar "ouvindo" assim que ele entende a resposta que você deu.
+- Discord: se você já estava mudo na call, ele não aperta mais a tecla e não abre o seu microfone sem querer. Precisa do Discord ligado em Conexões.
+- Ícone perto do relógio: "Fechar o Jarvis" fecha a janela junto.
+
 ## 2.5.6
 - Chat: o botão Parar para na hora, mesmo com a IA ainda carregando ou lendo uma página. Antes ele só parava depois que ela começava a escrever. Vale pro Esc também.
 - Chat: na página do projeto dá pra anexar arquivo e imagem na conversa nova: pelo clipe, colando ou soltando em cima do campo. Escolher vários arquivos de uma vez também ficou certo.

@@ -72,11 +72,28 @@ class FalaDeNovo(unittest.TestCase):
         feito = []
         with mock.patch.object(J, "TEXTO", False), mock.patch.object(J, "ilha", mock.Mock(), create=True), mock.patch.object(J, "voz", mock.Mock(audio=mock.Mock(return_value=None)), create=True), mock.patch.object(J, "nucleo", None, create=True), mock.patch.object(J, "esvaziar", lambda: None, create=True), mock.patch.object(J, "_ouve_resposta", lambda: "o Discord"), mock.patch.object(J, "executar", ex): J.atender("abre o programa")
         s.assertEqual(feito, [("abrir", {"nome": "discord"})])
+    def test_organizar_qual_pasta(s):
+        feito = []
+        def ex(a, g, quieto=False): J.falar("Organizar qual pasta?") if g.get("pasta") == "" else feito.append((a, g))
+        with mock.patch.object(J, "TEXTO", False), mock.patch.object(J, "ilha", mock.Mock(), create=True), mock.patch.object(J, "voz", mock.Mock(audio=mock.Mock(return_value=None)), create=True), mock.patch.object(J, "nucleo", None, create=True), mock.patch.object(J, "esvaziar", lambda: None, create=True), \
+             mock.patch.object(J, "_ouve_resposta", lambda: "a downloads"), mock.patch.object(J, "executar", ex): J.atender("organiza uma pasta")
+        s.assertEqual(feito, [("organizar", {"pasta": "downloads"})])
+    def test_acao_inventada_nao_conta_como_feita(s):
+        """23/12/2026: a IA criou uma ação que não existe, prometeu "vou ver o que tem na pasta e te conto" e nada aconteceu."""
+        ditas = []; feitas = []
+        def local(conversa, nivel, cfg, ao_acao, ao_fala): ao_acao("listar_pasta", {"nome": "downloads"}); ao_fala("Cara, eu vou ver o que tem na sua pasta e te conto."); return {"fala": "", "acoes": [], "continuar": False, "nivel": 1, "ao_vivo": True}
+        def ex(a, g, quieto=False): feitas.append(a); return f"ação desconhecida: {a}"
+        with mock.patch.object(J.cerebro, "local", local), mock.patch.object(J.cerebro, "_papo_em_texto", lambda: ""): J.cerebro._pensar("organiza a minha coleção", 1, {"cerebro": "local"}, ex, ditas.append, lambda: True)
+        s.assertEqual((ditas, feitas), (["Isso eu ainda não sei fazer."], ["listar_pasta"]))
+        for f in ("Cara, eu vou ver o que tem na sua pasta de downloads e te conto.", "Vou organizar isso pra você.", "Deixa eu ver aqui.", "Já organizei tudo."): s.assertTrue(J.cerebro.MENTIRA.search(f), f)
+        for f in ("O verão começa em dezembro.", "Dá pra ver melhor de noite.", "Eu iria de pizza, curto mais.", "Organizar por tipo costuma ajudar."): s.assertFalse(J.cerebro.MENTIRA.search(f), f)
     def test_microfone(s):
         """_ouve_resposta: segura o laço principal, muta a call, ouve e solta tudo."""
         passos = []
         def escutar(espera=None, grava=None): passos.append(("ouvindo", J.CONFIRMANDO.is_set())); return "aumente o ar"
-        with mock.patch.object(J, "ilha", mock.Mock(), create=True), mock.patch.object(J, "esvaziar", lambda: None, create=True), mock.patch.object(J, "bip", lambda *a: passos.append("bip")), mock.patch.object(J, "muta_call", lambda l: passos.append(l)), mock.patch.object(J, "escutar", escutar): s.assertEqual(J._ouve_resposta(), "aumente o ar")
+        ilha = mock.Mock()
+        with mock.patch.object(J, "ilha", ilha, create=True), mock.patch.object(J, "esvaziar", lambda: None, create=True), mock.patch.object(J, "bip", lambda *a: passos.append("bip")), mock.patch.object(J, "muta_call", lambda l: passos.append(l)), mock.patch.object(J, "escutar", escutar): s.assertEqual(J._ouve_resposta(), "aumente o ar")
+        s.assertEqual([c[0] for c in ilha.method_calls], ["ouvindo", "entendi"])  # 23/12/2026: a ilha ficava em "ouvindo" enquanto a IA pensava na resposta
         s.assertEqual(passos, [True, "bip", ("ouvindo", True), False]); s.assertFalse(J.CONFIRMANDO.is_set())
 
 if __name__ == "__main__": unittest.main()

@@ -204,12 +204,12 @@ def _tem_a_ver(q, its):
     import fontes
     ps = fontes.raizes(q)
     return len(ps) < 2 or any(len(ps & fontes.raizes(i["titulo"] + " " + i["trecho"])) * 2 >= len(ps) and len(ps & fontes.raizes(i["titulo"] + " " + i["trecho"])) > 1 for i in its)
-def folheia(urls):
+def folheia(urls, limite=25):
     """{url: texto} das páginas, lidas em segundo plano. Banco, login, rede da pessoa e arquivo pra baixar ele não abre."""
     urls = [u for u in urls if _segura(u) and not _ARQUIVO.search(urllib.parse.urlsplit(u).path)][:3]
     if not urls: return {}
     if not ligado(): _acorda()
-    with _DUAS: ps = manda("folheia", limite=25, urls=urls)
+    with _DUAS: ps = manda("folheia", limite=limite, urls=urls)
     return {str(p.get("de")): str(p.get("texto") or "") for p in ps or [] if isinstance(p, dict) and p.get("de") in urls and _segura(p.get("url")) and len(str(p.get("texto") or "")) > 40}
 
 

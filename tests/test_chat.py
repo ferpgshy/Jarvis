@@ -1,5 +1,5 @@
 """O chat por dentro: guardar, ler arquivo, conferir frase por frase e responder. Sem internet e sem modelo (um Qwen de mentira responde)."""
-import io, json, pathlib, shutil, socket, sys, tempfile, threading, time, unittest, zipfile
+import io, json, re, pathlib, shutil, socket, sys, tempfile, threading, time, unittest, zipfile
 from unittest import mock
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
 import cerebro, chat, conversas, fontes, leitura
@@ -184,6 +184,20 @@ class Responder(unittest.TestCase):
         self.q.fala = "A capital da Austrália é Camberra [1]. Ela tem 99 pontes [1]. A maior cidade é Sydney [1]."; r = self.diz("qual a capital da austrália?")
         self.assertEqual(r["texto"], "A capital da Austrália é Camberra[1] A maior cidade é Sydney[1]".replace("[1] ", ".[1] ").replace("Sydney[1]", "Sydney.[1]")); self.assertEqual(r["extra"]["cortadas"], 1); self.assertTrue(r["extra"]["conferida"]); self.assertEqual(r["extra"]["fontes"][0]["titulo"], "Austrália")
         self.assertNotIn("99", "".join(d["x"] for d in self.sai if d["t"] == "p"))
+    INGLES = [{"n": 1, "titulo": "Prime Resurgence", "site": "wiki.com", "url": "", "trecho": "Relics can be bought in the Market.", "lingua": "en"}, {"n": 2, "titulo": "Varzia", "site": "wiki.com", "url": "", "trecho": "Varzia is a vendor located in Maroo's Bazaar on Mars.", "lingua": "en"}, {"n": 3, "titulo": "Baro", "site": "wiki.com", "url": "", "trecho": "Baro visits a relay every two weeks.", "lingua": "en"}]
+    def test_acha_quem_diz_quando_a_ia_esquece_a_fonte(self):
+        """A frase estava certa e saía cortada: a fonte é em inglês e a IA não marcou o número."""
+        f = "Para achar a Varzia, vá até o Bazar da Maroo em Marte."; self.assertFalse(fontes.confere(f, self.INGLES)[0]); self.assertEqual(fontes.quem_diz(f, self.INGLES), [2]); self.assertEqual(fontes.quem_diz(f, self.INGLES, fora=[2]), [])
+        for ruim in ("A Varzia fica no planeta Netuno, com a Zelda.", "Ela fica logo ali na frente.", "A Varzia vende 45 coisas em Marte."): self.assertEqual(fontes.quem_diz(ruim, self.INGLES), [], ruim)
+    def test_frase_sem_fonte_marcada_ganha_a_certa_e_o_juiz_decide(self):
+        with mock.patch.object(fontes, "pesquisa", lambda *a, **k: ([{"titulo": j["titulo"], "site": j["site"], "url": f"https://wiki.com/{j['n']}", "texto": j["trecho"], "lingua": "en", "web": True} for j in self.INGLES], True)):
+            self.q.fala = "Para achar a Varzia, vá até o Bazar da Maroo em Marte."; r = self.diz("onde fica a varzia no warframe?"); self.assertRegex(r["texto"], r"Marte\.\[\d\]"); self.assertEqual([f["titulo"] for f in r["extra"]["fontes"]], ["Varzia"])
+            self.q.juiz = "NAO"; r = self.diz("onde fica a varzia no warframe agora?"); self.assertNotIn("Marte", r["texto"])
+    def test_pergunta_que_continua_leva_as_fontes_de_antes(self):
+        """"e em qual planeta?" logo depois de dizer onde fica: a página que ele acabou de citar continua valendo."""
+        pag = lambda j: {"titulo": j["titulo"], "site": j["site"], "url": f"https://wiki.com/{j['n']}", "texto": j["trecho"], "lingua": "en", "web": True}; acha = [[self.INGLES[1]], [self.INGLES[2]]]
+        with mock.patch.object(fontes, "pesquisa", lambda *a, **k: ([pag(j) for j in acha.pop(0)], True)):
+            self.q.fala = "A Varzia fica no Bazar da Maroo em Marte."; self.diz("onde fica a varzia no warframe?"); r = self.manda("e em qual planeta?"); self.assertIn("Marte", r["texto"]); self.assertEqual([f["titulo"] for f in r["extra"]["fontes"]], ["Varzia"])
     def test_a_segunda_conferencia_corta(self):
         self.q.fala = "A capital da Austrália é Sydney [1]."; self.q.juiz = "NAO"; r = self.diz("qual a capital da austrália?"); self.assertIn("não vou chutar", r["texto"]); self.assertNotIn("Sydney", r["texto"]); self.assertEqual(r["extra"]["cartoes"][0]["tipo"], "google")
     def test_juiz_mudo_reprova(self): self.q.fala = "A capital da Austrália é Camberra [1]."; self.q.juiz = ""; self.assertIn("não vou chutar", self.diz("qual a capital da austrália?")["texto"])
@@ -213,11 +227,35 @@ class Responder(unittest.TestCase):
         self.fontes = [{"titulo": "Osso", "site": "Wikipédia", "url": "u1", "texto": "Osso é um tecido duro.", "lingua": "pt"}]; novas = [{"titulo": "Fêmur", "site": "Wikipédia", "url": "u2", "texto": "O fêmur é o maior osso do corpo humano.", "lingua": "pt"}]; pedidos = []
         def fala(d): return "O fêmur é o maior osso do corpo humano [1]." if "tulo=\"Fêmur\"" in d["messages"][0]["content"] else "NAO ACHEI"
         self.q.fala = fala
-        with mock.patch.object(fontes, "pesquisa_mais", lambda q, en="", ja=(), n=4: pedidos.append(list(ja)) or novas): r = self.diz("qual o maior osso do corpo humano?")
+        with mock.patch.object(fontes, "pesquisa_mais", lambda q, en="", ja=(), n=4, viu=None: pedidos.append(list(ja)) or novas): r = self.diz("qual o maior osso do corpo humano?")
         self.assertIn("fêmur", r["texto"]); self.assertEqual([f["titulo"] for f in r["extra"]["fontes"]], ["Fêmur"]); self.assertEqual(pedidos, [[("pt", "Osso")]]); self.assertNotIn("não vou chutar", r["texto"])
         self.q.fala = "NAO ACHEI"
         with mock.patch.object(fontes, "pesquisa_mais", lambda *a, **k: pedidos.append(1) or novas): r = self.diz("qual o maior osso do corpo humano?")
         self.assertEqual((r["texto"], len(pedidos), len(r["extra"]["cartoes"])), (chat.SEM_FONTE, 2, 1))
+    REDE = {"titulo": "Onde fica a Varzia no jogo", "site": "facebook.com", "url": "https://www.facebook.com/x", "texto": "A Varzia do Warframe fica no Relé Kronia, em Saturno.", "lingua": "pt", "web": True}; WIKI = {"titulo": "Varzia", "site": "wiki.warframe.com", "url": "https://wiki.warframe.com/w/Varzia", "texto": "A Varzia do Warframe fica no Bazar da Maroo, em Marte.", "lingua": "pt", "web": True}
+    def test_rede_social_nao_ganha_da_wiki(self):
+        """Caso real: respondeu "Saturno" por um post de rede social, com a wiki do jogo dizendo Marte."""
+        def fala(d): ns = dict(re.findall(r'<fonte n="(\d+)"[^>]*site="([^"]+)"', d["messages"][0]["content"])); n = {v: k for k, v in ns.items()}; return f"A Varzia fica no Relé Kronia, em Saturno [{n.get('facebook.com', 1)}]. A Varzia fica no Bazar da Maroo, em Marte [{n.get('wiki.warframe.com', 9)}]."
+        self.q.fala = fala; self.fontes = [self.REDE, self.WIKI]; r = self.diz("onde fica a varzia do warframe?"); self.assertNotIn("Saturno", r["texto"]); self.assertIn("Marte", r["texto"]); self.assertEqual([f["site"] for f in r["extra"]["fontes"]], ["wiki.warframe.com"])
+        self.fontes = [self.REDE]; r = self.diz("onde fica a varzia do warframe?"); self.assertIn("Saturno", r["texto"]); self.assertIn("rede social (facebook.com)", r["extra"]["aviso"])
+    def test_quanto_vale_cada_site(self):
+        p = fontes.peso_do_site
+        for u in ("https://www.facebook.com/a", "https://m.facebook.com/b", "https://x.com/c", "https://twitter.com/c", "https://pt.quora.com/d", "https://www.tiktok.com/@e", "https://bsky.app/f"): self.assertEqual(p(u, "warframe"), -1, u)
+        for u, a in (("https://wiki.warframe.com/w/Varzia", "varzia warframe"), ("https://www.warframe.com/x", "warframe"), ("https://warframe.fandom.com/y", "warframe"), ("https://pt.wikipedia.org/wiki/Z", "z"), ("https://www.gov.br/receita", "cpf"), ("https://www.usp.br.edu", "")): self.assertGreaterEqual(p(u, a), 0, u)
+        self.assertEqual(p("https://wiki.warframe.com/w/Varzia", "varzia warframe"), 1); self.assertEqual(p("https://www.gov.br/x", ""), 1); self.assertEqual(p("https://netflix.com", "filme"), 0); self.assertEqual(p("u1"), 0); self.assertEqual(p("https://warframe.fandom.com/y", "receita de bolo"), 0)
+    def test_explica_o_nome_que_ninguem_conhece(self):
+        """"Compre com a Varzia por 1 Regal Aya": e onde fica a Varzia?"""
+        import web
+        self.fontes = [dict(self.WIKI, titulo="Capa Nula", texto="A Capa Nula do Warframe é vendida pela Varzia por 1 Regal Aya.")]; self.q.pontas = json.dumps({"faltam": [{"nome": "Varzia", "p": "Onde fica Varzia no Warframe?", "en": "Varzia location Warframe"}, {"nome": "Inventado", "p": "Onde fica Inventado?", "en": "x"}, {"nome": "Capa Nula", "p": "Onde fica Capa Nula?", "en": "x"}]})
+        self.q.parte = "NAO"; self.q.fala = lambda d: "A Varzia fica no Bazar da Maroo, em Marte [2]." if "Onde fica Varzia" in d["messages"][-1]["content"] else "A Capa Nula é vendida pela Varzia por 1 Regal Aya [1]."
+        with mock.patch.object(web, "busca", lambda qs, n=6, disco=True: ([dict(self.WIKI)], True)): r = self.diz("como consigo a capa nula do warframe?")
+        self.assertIn("vendida pela Varzia por 1 Regal Aya.[1]", r["texto"].replace(" [1]", "[1]")); self.assertIn("- A Varzia fica no Bazar da Maroo, em Marte.[2]", r["texto"].replace(" [2]", "[2]")); self.assertNotIn("Inventado", r["texto"]); self.assertEqual(len(r["extra"]["fontes"]), 2)
+        with mock.patch.object(web, "busca", lambda qs, n=6, disco=True: ([], True)): r = self.diz("onde compro a capa nula do warframe?"); self.assertIn("Não achei fonte que diga: onde fica Varzia no Warframe", r["texto"])
+        for q in ("como consigo a capa?", "onde eu compro isso", "aonde pega essa arma", "como farmo platina", "como faço pra desbloquear o planeta", "how to get it"): self.assertTrue(chat.CONSEGUE.search(chat.sa(q)), q)
+        for q in ("onde fica a varzia?", "como funciona o motor?", "onde nasceu machado de assis", "quem ganhou a copa?"): self.assertFalse(chat.CONSEGUE.search(chat.sa(q)), q)
+    def test_cartao_conta_o_que_aconteceu(self):
+        r = self.diz("qual o maior osso do corpo humano?"); w = r["extra"]["trabalho"]; self.assertEqual({t["e"] for t in w["tarefas"]}, {"feito"}); self.assertEqual([t["id"] for t in w["tarefas"]][:3], ["entende", "busca", "escreve"]); self.assertTrue(any(n.startswith("Vou procurar por") for n in w["notas"])); self.assertTrue([d for d in self.sai if d["t"] == "w" and d["k"] == "tarefas"])
+        self.assertNotIn("trabalho", self.diz("oi, tudo bem?")["extra"])
     def test_nao_achei_vira_recusa(self):
         for f in ("NAO ACHEI", "As fontes não informam isso.", "NÃO ACHEI."): self.q.fala = f; self.assertIn("não vou chutar", self.diz("quem ganhou o torneio da rua?")["texto"])
     def test_preco_de_agora_pesquisa_e_avisa(self):
