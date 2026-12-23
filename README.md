@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`F8C464129301EDDFC2D02EBC44BCA66767F604BAADC4489D04FDC1D8AE2233E4` (versão 2.5.8)<!--/sha-->
+<!--sha-->`A16373006D243852512155EA08469C618B71A7354539472D14707CC90CFD23DF` (versão 2.5.9)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -34,6 +34,10 @@ Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu compu
 
 Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. Ele lê o projeto, muda os arquivos, roda e mostra o resultado, com a IA do seu computador ([ver no site](https://ei-jarvis.vercel.app/code/)).
 
+- **Ao vivo**: o arquivo aparece sendo escrito, linha por linha, com a porcentagem e as tarefas na ordem em que acontecem, cada passo dentro da sua.
+- **Muda só o trecho**: arquivo que já existe não é escrito de novo inteiro, a não ser que você mande refazer.
+- **Ele abre o que fez**: a prévia monta projeto em React sem `npm install`. No fim ele abre a página num navegador escondido (o Edge do Windows, num perfil vazio), mede erro, página em branco, falta de estilo e texto ilegível, conserta o que achar e abre de novo. Em projeto novo também clica nos botões de adicionar e comprar. Se não conseguiu, ele diz.
+- **Não se perde**: fechou a janela, o trabalho continua. Caiu a luz ou o Jarvis reiniciou, ele volta de onde parou. Parou no meio, tem o botão **Continuar de onde parei**.
 - **Do lado direito**: a prévia da página (tamanho de PC ou de celular) ou do servidor que ele ligou, as mudanças linha por linha e os arquivos do projeto.
 - **Permissões**: perguntar sempre (o padrão), editar sozinho, só planejar ou sem perguntar. Apagar, mandar pro Git, publicar, mexer no Windows ou fora da pasta ele pergunta em todas. Só um programa que ele escreve e roda pode escapar disso: "sem perguntar" é pra pasta de confiança.
 - **Capacidade**: baixa, média, alta ou máxima, mais o **modo ágil** (não para pra pensar) e o **Ultracode** (pensa mais, revisa até duas vezes). Cada opção mostra o que você ganha e o que perde. Na alta pra cima, programa de terminal em Python ou Node é experimentado numa cópia da pasta, e o erro que ele percebe volta pra conserto (ele não percebe todos). Conserto que piora o que já estava pronto é desfeito.

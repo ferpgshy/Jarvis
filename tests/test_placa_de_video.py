@@ -5,8 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cerebro, caminhos, acoes, placa
 
 def setUpModule():  # o teste não pode depender do que está aberto no PC (um Ollama ou outra IA de verdade aberta)
-    global _velho; _velho = placa.ia_na_placa; placa.ia_na_placa = lambda *a, **k: None
-def tearDownModule(): placa.ia_na_placa = _velho
+    global _velho, _na; _velho, _na = placa.ia_na_placa, placa.NA_PLACA[0]; placa.ia_na_placa = lambda *a, **k: None; placa.NA_PLACA[0] = lambda: False
+def tearDownModule(): placa.ia_na_placa = _velho; placa.NA_PLACA[0] = _na
 
 class Placa(unittest.TestCase):
     def setUp(self): self.velhos = (cerebro._SRV_GPU[0], acoes.em_jogo, caminhos.ia_local_instalada, placa.estado); caminhos.ia_local_instalada = lambda m: True; placa.estado = lambda: (10, 8.0)
@@ -44,6 +44,18 @@ class Modos(unittest.TestCase):
         u = lambda e, j=False: placa.usar({"processamento": "misto"}, em_jogo=j, ler=lambda: e)
         self.assertTrue(u((20, 6.0))); self.assertFalse(u((85, 6.0))); self.assertFalse(u((20, 1.0))); self.assertFalse(u((20, 6.0), True))
         self.assertFalse(u(None))  # sem NVIDIA: o Misto fica na CPU
+    def test_nao_foge_do_proprio_uso(self):
+        """Logo depois de a IA responder, a placa ainda mostra o uso dela mesma. O passo seguinte do Code ia pro processador por isso."""
+        cfg = {"processamento": "misto"}; ls = [(86, 6.0), (80, 6.0), (9, 6.0)]; ler = lambda: ls.pop(0) if len(ls) > 1 else ls[0]
+        with placa.meu({"options": {}}): self.assertTrue(placa.usar(cfg, em_jogo=False, ler=lambda: (97, 6.0)))  # a voz perguntando com a IA no meio da resposta
+        self.assertTrue(placa.usar(cfg, em_jogo=False, ler=ler))
+        placa._MEU[1] = placa.time.time() - 0.7; self.assertFalse(placa.usar(cfg, em_jogo=False, ler=lambda: (90, 6.0)))  # continuou alto: é de outro programa
+        placa._MEU[1] = 0.0; self.assertFalse(placa.usar(cfg, em_jogo=False, ler=lambda: (86, 6.0)))
+        with placa.meu({"options": {"num_gpu": 0}}): self.assertFalse(placa.usar(cfg, em_jogo=False, ler=lambda: (86, 6.0)))  # a IA está no processador: quem usa a placa é outro
+        self.assertEqual(placa._MEU[0], 0)
+    def test_memoria_que_e_dela_mesma(self):
+        with mock.patch.object(placa, "NA_PLACA", [lambda: True]): self.assertTrue(placa.usar({"processamento": "misto"}, em_jogo=False, ler=lambda: (5, 1.2)))
+        self.assertFalse(placa.usar({"processamento": "misto"}, em_jogo=False, ler=lambda: (5, 1.2)))
     def test_jogo_da_lista_aberto(self):
         cfg = {"processamento": "misto", "jogos": [{"nome": "VALORANT", "pasta": "C:\\Riot Games\\VALORANT\\live", "ativo": True}, {"nome": "Forza", "pasta": "D:\\Steam\\Forza", "ativo": False}]}
         val = {"c:\\riot games\\valorant\\live\\shootergame\\binaries\\win64\\valorant-win64-shipping.exe"}

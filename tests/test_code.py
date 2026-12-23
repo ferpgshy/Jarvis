@@ -49,6 +49,13 @@ class Pasta(unittest.TestCase):
         for velho, erro in (("x = 1", "2 vezes"), ("z = 8", "não achei"), ("", "qual trecho")):
             with s.assertRaisesRegex(pc.Erro, erro): pc.troca(t, velho, "nada")
         s.assertEqual(pc.troca("a\nb\nc", "  b", ""), "a\nc")
+    def test_troca_que_erra_mostra_como_esta_e_nunca_manda_reescrever(s):
+        with s.assertRaises(pc.Erro) as e: pc.troca("def a():\n    total = soma(1, 2)\n    return total\n", "    total = soma(1, 3)", "x")
+        s.assertIn("total = soma(1, 2)", str(e.exception)); s.assertNotRegex(str(e.exception), "(?i)escrever|arquivo inteiro")
+    def test_soltos(s):
+        """CSS e componente que ele escreveu e ninguém importa."""
+        for n, x in (("src/main.jsx", "import App from './App.jsx'\nimport './index.css'"), ("src/App.jsx", "import Topo from './Topo'"), ("src/Topo.jsx", "export default 1"), ("src/Rodape.jsx", "export default 1"), ("src/index.css", "a{}"), ("src/extra.css", "a{}")): (s.b / n).write_text(x)
+        s.assertEqual(pc.soltos(s.b, ["src/main.jsx", "src/App.jsx", "src/Topo.jsx", "src/Rodape.jsx", "src/index.css", "src/extra.css"]), ["src/Rodape.jsx", "src/extra.css"]); s.assertEqual(pc.soltos(s.b, ["src/app.py"]), [])
 
     def test_confere(s):
         s.assertIn("linha 1", pc.confere(pathlib.Path("a.py"), "def a(:\n")); s.assertEqual(pc.confere(pathlib.Path("a.py"), "x = 1"), ""); s.assertTrue(pc.confere(pathlib.Path("a.json"), "{a}"))
@@ -113,8 +120,8 @@ class Pasta(unittest.TestCase):
         pc.para(dono=7); time.sleep(.3); s.assertEqual(pc.rodando(), [])
 
     def test_previa(s):
-        (s.b / "estilo.css").write_text("a{}"); (s.b / ".env").write_text("X=1"); (s.b / "loja_token.json").write_text("{}"); (s.b / ".git").mkdir(); (s.b / ".git" / "config").write_text("x"); u = pc.previa(s.b, "index.html"); raiz = u.rsplit("/", 1)[0]; bilhete, _, porta = u.split("/")[2].partition(".localhost:"); s.assertEqual(abre(u).read(), b"<h1>oi</h1>")
-        s.assertEqual(abre(raiz + "/estilo.css").read(), b"a{}"); s.assertEqual(abre(raiz + "/").read(), b"<h1>oi</h1>")
+        (s.b / "estilo.css").write_text("a{}"); (s.b / ".env").write_text("X=1"); (s.b / "loja_token.json").write_text("{}"); (s.b / ".git").mkdir(); (s.b / ".git" / "config").write_text("x"); u = pc.previa(s.b, "index.html"); raiz = u.rsplit("/", 1)[0]; bilhete, _, porta = u.split("/")[2].partition(".localhost:"); s.assertEqual(abre(u).read(), b'<script src="/__jarvis/olho.js"></script><h1>oi</h1>'); s.assertEqual((s.b / "index.html").read_text(), "<h1>oi</h1>")  # o olho entra na página, nunca no arquivo
+        s.assertEqual(abre(raiz + "/estilo.css").read(), b"a{}"); s.assertIn(b"<h1>oi</h1>", abre(raiz + "/").read())
         for ruim in (raiz + "/.env", raiz + "/loja_token.json", raiz + "/.git/config", raiz + "/..%2f..%2fsegredo.txt", raiz + "/%2e%2e/segredo.txt", raiz + "/%5c%5cservidor/x", f"http://localhost:{porta}/index.html", f"http://127.0.0.1:{porta}/index.html", f"http://{'0' * 32}.localhost:{porta}/index.html", f"http://{bilhete}.malvado.com:{porta}/index.html"):
             with s.assertRaises(urllib.error.HTTPError, msg=ruim): abre(ruim)
     def test_previa_de_um_projeto_nao_ve_o_outro(s):

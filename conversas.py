@@ -11,6 +11,7 @@ create table if not exists mensagens(id integer primary key, conversa integer no
 create table if not exists memorias(id integer primary key, texto text not null, projeto integer, origem text not null default '', quando real not null);
 create table if not exists arquivos(id integer primary key, projeto integer, conversa integer, nome text not null, tipo text not null, detalhe text not null default '', texto text not null default '', imagem blob, quando real not null);
 create table if not exists code_antes(id integer primary key, conversa integer not null, mensagem integer not null, caminho text not null, antes blob, depois text not null default '', quando real not null, unique(mensagem, caminho));
+create table if not exists andando(conversa integer primary key, eu integer not null, dados text not null default '{}', estado text not null default '', agiu integer not null default 0, vezes integer not null default 0, vivo integer not null default 1, quando real not null);
 create table if not exists recusadas(texto text primary key, quando real not null);
 create table if not exists agentes(id integer primary key, chave text unique, nome text not null, descricao text not null default '', instrucoes text not null default '', metodo text not null default 'agir', ferramentas text not null default '[]', cor text not null, criado real not null);
 create index if not exists i_msg on mensagens(conversa, id);
@@ -145,7 +146,7 @@ class Banco:
     def apaga_conversa(self, id):
         with self.trava:
             for a in self._le("select id from arquivos where conversa=? and projeto is null", id): self.apaga_arquivo(a["id"])
-            self._faz("delete from busca where conversa=?", id); self._faz("delete from mensagens where conversa=?", id); self._faz("delete from code_antes where conversa=?", id); self._faz("delete from conversas where id=?", id)
+            self._faz("delete from busca where conversa=?", id); self._faz("delete from mensagens where conversa=?", id); self._faz("delete from code_antes where conversa=?", id); self._faz("delete from andando where conversa=?", id); self._faz("delete from conversas where id=?", id)
         self._limpa()
 
     # ---------- Code: como cada arquivo era antes de ele mexer ----------
@@ -153,6 +154,17 @@ class Banco:
     def code_depois(self, mensagem, caminho, sha): self._faz("update code_antes set depois=? where mensagem=? and caminho=?", sha, mensagem, caminho)
     def code_antes(self, conversa, mensagem=None): return self._le("select * from code_antes where conversa=? and (? is null or mensagem=?) order by id", conversa, mensagem, mensagem)
     def code_tira(self, id): self._faz("delete from code_antes where id=?", id)
+
+    # ---------- o que está sendo respondido agora: se cair a luz, é daqui que ele continua ----------
+    def andando(self, conversa): r = self._le("select * from andando where conversa=?", conversa); return r[0] if r else None
+    def andandos(self): return self._le("select * from andando where vivo=1 order by quando")
+    def andando_comeca(self, conversa, eu, dados):
+        self._faz("insert into andando(conversa,eu,dados,quando) values(?,?,?,?) on conflict(conversa) do update set eu=excluded.eu, dados=excluded.dados, vivo=1, estado=case when andando.eu=excluded.eu then andando.estado else '' end, agiu=case when andando.eu=excluded.eu then andando.agiu else 0 end, vezes=case when andando.eu=excluded.eu then andando.vezes else 0 end, quando=excluded.quando", conversa, eu, dados, time.time())
+    def andando_guarda(self, conversa, estado): self._faz("update andando set estado=? where conversa=?", estado, conversa)
+    def andando_agiu(self, conversa): self._faz("update andando set agiu=1 where conversa=?", conversa)
+    def andando_volta(self, conversa, vezes): self._faz("update andando set vezes=?, vivo=1 where conversa=?", vezes, conversa)
+    def andando_para(self, conversa): self._faz("update andando set vivo=0 where conversa=?", conversa)
+    def andando_tira(self, conversa): self._faz("delete from andando where conversa=?", conversa)
 
     # ---------- agentes ----------
     def _agente(self, a): return {**a, "ferramentas": json.loads(a["ferramentas"] or "[]")}

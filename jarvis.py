@@ -853,6 +853,10 @@ def ouve_pedido_de_sair():
     def espera(): k.WaitForSingleObject(ctypes.c_void_p(ev), 0xFFFFFFFF); print("O launcher pediu pra fechar."); SAIR.set()
     threading.Thread(target=espera, daemon=True).start()
 
+def trabalhando():
+    """O chat ou o Code está no meio de uma resposta?"""
+    m = sys.modules.get("chat"); return bool(m and m.VEZ.locked())
+
 def vigia_atualizacao():
     """A cada 15 min confere se saiu versão nova (sem seguir o redirecionamento do GitHub). Sem internet, só tenta de novo depois."""
     import requests
@@ -864,7 +868,7 @@ def vigia_atualizacao():
             if m and versao_maior(m.group(1), VERSAO) and m.group(1) != avisada:
                 lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
                 if CFG.get("atualizar_sozinho", True) and lanc.exists():
-                    while acoes.em_jogo(): time.sleep(60)  # nunca no meio de um jogo em tela cheia
+                    while acoes.em_jogo() or trabalhando(): time.sleep(60)  # nunca no meio de um jogo em tela cheia, nem com o chat ou o Code fazendo alguma coisa
                     print(f"Versão nova: {m.group(1)}. Atualizando em segundo plano.")
                     subprocess.Popen([str(lanc), "/atualizar", "/silencioso"], cwd=str(lanc.parent), creationflags=0x00000008 | 0x00000200)  # o launcher fecha este Jarvis e abre o novo
                     return

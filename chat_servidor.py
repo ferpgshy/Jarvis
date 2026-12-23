@@ -2,7 +2,7 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, skills, web
+import agentes_chat, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, palco, skills, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
@@ -87,7 +87,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             try: d = json.loads(corpo or b"{}")
             except ValueError: raise Erro("isso não é JSON")
             if not isinstance(d, dict): raise Erro("isso não é JSON")
-            if u.path in ("/api/manda", "/api/refaz", "/api/code/modelo"): self._ao_vivo(f, d); return
+            if u.path in ("/api/manda", "/api/refaz", "/api/assiste", "/api/continua", "/api/code/modelo"): self._ao_vivo(f, d); return
             self._json(f(d) or {"ok": True})
         except Erro as e: self._erro(e)
         except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu) as e: self._erro(Erro(str(e), 422))
@@ -215,18 +215,18 @@ def _proj(v): return int(v) if v not in (None, "", 0) else None
 
 @rota(GETS, "tudo")
 def _tudo(q):
-    b = chat.disco()
-    return {"nome": chat.CFG.get("nome_usuario") or "", "projetos": b.projetos(), "conversas": b.conversas(), "memorias": len(b.memorias()), "cores": conversas.CORES, "ajustes": {k: chat.CFG.get(k, {"chat_modo": "rapido"}.get(k, True)) for k in AJUSTES}, "onde": _onde(), "mudou": b.mudou,
+    b = chat.disco(); palco.retoma_tudo()
+    return {"nome": chat.CFG.get("nome_usuario") or "", "andando": palco.andando(), "projetos": b.projetos(), "conversas": b.conversas(), "memorias": len(b.memorias()), "cores": conversas.CORES, "ajustes": {k: chat.CFG.get(k, {"chat_modo": "rapido"}.get(k, True)) for k in AJUSTES}, "onde": _onde(), "mudou": b.mudou,
             "agentes": [{k: a[k] for k in ("id", "nome", "descricao", "cor", "metodo", "chave")} for a in b.agentes()], "skills": [{k: s[k] for k in ("id", "nome", "descricao")} for s in skills.lista() if s["ligada"]]}
 @rota(GETS, "pulso")
 def _pulso(q):
-    _E["pulsos"] = time.time(); ir, _E["abrir"] = _E["abrir"], None
-    return {"mudou": chat.disco().mudou, "abrir": ir, "onde": _onde()}
+    _E["pulsos"] = time.time(); ir, _E["abrir"] = _E["abrir"], None; palco.retoma_tudo()
+    return {"mudou": chat.disco().mudou, "abrir": ir, "onde": _onde(), "andando": palco.andando()}
 @rota(GETS, "conversa")
 def _conversa(q):
     b, i, t = _id(q["id"]); c = b.conversa(i)
     if not c: raise Erro("Essa conversa não existe mais.", 404)
-    return {**c, "id": q["id"] if t else i, "temp": t, "mensagens": [_msg(m) for m in b.mensagens(i)], "arquivos": b.arquivos(None, i)}
+    return {**c, "id": q["id"] if t else i, "temp": t, "andando": bool(palco.agora(f"t{i}" if t else i)), "mensagens": [_msg(m) for m in b.mensagens(i)], "arquivos": b.arquivos(None, i)}
 @rota(GETS, "projeto")
 def _projeto(q):
     b = chat.disco(); p = b.projeto(int(q["id"]))
@@ -270,16 +270,37 @@ def _manda(d, emite):
         for m in ms:
             if m["id"] >= k: b.apaga_mensagem(m["id"])
     ag = chat.disco().agente(int(d["agente"])) if d.get("agente") else None; b.agente_da_conversa(c, ag["id"] if ag else None)
-    emite({"t": "conversa", "id": f"t{c}" if t else c})
-    chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True)
+    pub = f"t{c}" if t else c
+    def faz(p): p.emite({"t": "conversa", "id": pub}); chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True, alguem=p.alguem)
+    _no_palco(pub, faz, emite)
+def _no_palco(id, faz, emite):
+    """O trabalho anda por conta própria, e esta ligação só assiste: a janela fechou, ele continua."""
+    try: p = palco.comeca(id, faz)
+    except palco.Ocupado: raise Erro("Ainda estou respondendo nesta conversa. Espera acabar, ou clica em parar.", 409)
+    p.assiste(emite)
+@rota(POSTS, "assiste")
+def _assiste(d, emite):
+    """Abriu uma conversa que está no meio de uma resposta: mostra tudo até aqui e segue ao vivo."""
+    p = palco.agora(d["conversa"])
+    if not p: raise Erro("Já acabou.", 404)
+    p.assiste(emite)
+@rota(POSTS, "continua")
+def _continua(d, emite):
+    """O botão Continuar: o pedido que parou no meio segue de onde estava."""
+    try: p = palco.continua(int(d["conversa"]))
+    except palco.Ocupado: p = palco.agora(d["conversa"])
+    if not p: raise Erro("Não tem mais o que continuar aqui. Me pede de novo.", 404)
+    p.assiste(emite)
 @rota(POSTS, "refaz")
 def _refaz(d, emite):
     b, c, _ = _id(d["conversa"]); ms = b.mensagens(c); eu = next((m for m in reversed(ms) if m["papel"] == "eu"), None)
     if not eu: raise Erro("Não tem o que refazer.")
+    if palco.agora(d["conversa"]): raise Erro("Ainda estou respondendo nesta conversa.", 409)
     if any(json.loads(m["extra"]).get("fez") for m in ms if m["id"] > eu["id"]) or any(k.get("tipo") == "feito" or k.get("estado") in ("feito", "guardada") for m in ms if m["id"] > eu["id"] for k in json.loads(m["extra"]).get("cartoes", [])): raise Erro("Essa resposta já mexeu em alguma coisa. Manda o pedido de novo se quiser repetir.")
     for m in ms:
         if m["id"] > eu["id"]: b.apaga_mensagem(m["id"])
-    ex = json.loads(eu["extra"]); chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True)
+    ex = json.loads(eu["extra"]); b.andando_tira(c)
+    _no_palco(d["conversa"], lambda p: chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True, alguem=p.alguem), emite)
 @rota(POSTS, "para")
 def _para(d): chat.para()
 
@@ -393,7 +414,9 @@ def _cola(d):
     """O "Colar" do botão direito: só no clique da pessoa, e só texto."""
     import acoes; return {"texto": (acoes.colado() or "")[:20_000]}
 @rota(POSTS, "conversa/apaga")
-def _c_apaga(d): b, i, _ = _id(d["id"]); b.apaga_conversa(i)
+def _c_apaga(d):
+    if palco.agora(d["id"]): chat.para()
+    b, i, _ = _id(d["id"]); b.apaga_conversa(i)
 @rota(POSTS, "temp/some")
 def _t_some(d): chat.para(); chat.esvazia_temp()
 @rota(POSTS, "projeto/novo")

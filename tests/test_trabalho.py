@@ -31,5 +31,18 @@ class TestaCartao(unittest.TestCase):
         self.assertLess(len(self.ex["trabalho"]["pensou"]), MAX_PENSOU + 4001)
     def test_nota_repetida_nao_entra(self): self.t.nota("Vou  procurar"); self.t.nota("Vou procurar"); self.t.nota(" "); self.assertEqual(self.ex["trabalho"]["notas"], ["Vou procurar"])
 
+    def test_fases_do_code_sempre_na_ordem(self):
+        self.t.lista(("fazer", "Fazer"), ("olhar", "Olhar")); self.t.vai("fazer"); self.t.vai("sintaxe", "Consertar erro de escrita"); self.t.poe("conferir", "Conferir"); self.t.poe("partes", "Entender"); self.t.poe("conferir", "De novo")
+        self.assertEqual(self.estados(), [("partes", "espera"), ("fazer", "feito"), ("sintaxe", "fazendo"), ("conferir", "espera"), ("olhar", "espera")]); self.assertEqual(self.t.agora(), "sintaxe")
+    def test_porcentagem_nunca_volta_e_so_acaba_no_fim(self):
+        for p in (10, 40.9, 30, 100, 250): self.t.anda(p)
+        self.assertEqual([d["v"] for d in self.saiu if d["k"] == "pct"], [10, 40, 99]); self.t.fecha(False); self.assertEqual(self.ex["trabalho"]["pct"], 99); self.t.fecha(); self.assertEqual(self.ex["trabalho"]["pct"], 100)
+    def test_itens_dentro_da_tarefa(self):
+        self.t.lista(("fazer", "Fazer")); self.t.itens("fazer", [("a.js", "fazendo"), ("b.js", "espera")]); n = len(self.saiu); self.t.itens("fazer", [("a.js", "fazendo"), ("b.js", "espera")]); self.t.itens("nada", [("x", "feito")])
+        self.assertEqual(len(self.saiu), n); self.assertEqual(self.ex["trabalho"]["tarefas"][0]["i"][0], {"x": "a.js", "e": "fazendo"})
+    def test_arquivo_ao_vivo_nao_fica_guardado(self):
+        self.t.escreve("a.js", "novo"); self.t.escreve(pedacos=[("mais", "let a")]); self.t.escreve()
+        self.assertEqual(self.saiu, [{"t": "w", "k": "escreve", "v": {"arq": "a.js", "modo": "novo"}}, {"t": "w", "k": "escreve", "xs": [["mais", "let a"]]}, {"t": "w", "k": "escreve", "v": None}]); self.assertNotIn("escreve", self.ex["trabalho"])
+
 
 if __name__ == "__main__": unittest.main()

@@ -1,6 +1,7 @@
 """Só entra quando as regras não resolvem. Escolhe modelo e esforço pelo tamanho do pedido."""
 import datetime, json, os, pathlib, re, shutil, subprocess, tempfile, time
 import requests
+import placa
 import caminhos
 AQUI = caminhos.CODIGO; GASTO = caminhos.DADOS / "gasto.json"
 SISTEMA = """Você é o Jarvis, assistente de voz que controla um PC com Windows 11. Responda SOMENTE um JSON, sem markdown:
@@ -141,6 +142,13 @@ _NOME_MEDIDA = {"carregar": "Carregar a IA", "ler": "Ler as instruções", "wiki
 def medidas(): return {n: f"{MEDIDA[k]:.1f} s" for k, n in _NOME_MEDIDA.items() if MEDIDA.get(k, 0) >= 0.1}
 
 AVISA = [None]  # o jarvis.py põe aqui quem mostra na ilha "Carregando a IA": recebe se ela já estava na memória
+def _post(rota, **k):
+    with placa.meu(k["json"]): return requests.post(OLLAMA + rota, **k)
+def _na_placa():
+    """A IA do Jarvis já está na memória da placa?"""
+    try: return any((m.get("size_vram") or 0) > 0 for m in requests.get(OLLAMA + "/api/ps", timeout=1).json().get("models", []))
+    except (requests.RequestException, ValueError): return False
+placa.NA_PLACA[0] = _na_placa
 def _carregada(cfg):
     return any(m.get("name", "").startswith(modelo(cfg)) for m in requests.get(OLLAMA + "/api/ps", timeout=2).json().get("models", []))
 
@@ -236,8 +244,9 @@ def local(conversa, nivel, cfg, ao_acao=None, ao_fala=None):
         prepara(SISTEMA, cfg)
         if ao_acao:
             buf, feitas, falou = "", 0, False
-            with requests.post(OLLAMA + "/api/chat", timeout=180, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "format": "json", "keep_alive": fica(cfg),
-                    "options": opcoes(cfg, temperature=0, num_predict=300), "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]}) as r:
+            corpo = {"model": modelo(cfg), "stream": True, "think": False, "format": "json", "keep_alive": fica(cfg),
+                     "options": opcoes(cfg, temperature=0, num_predict=300), "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]}
+            with placa.meu(corpo), requests.post(OLLAMA + "/api/chat", timeout=180, stream=True, json=corpo) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
                     if not linha: continue
@@ -250,7 +259,7 @@ def local(conversa, nivel, cfg, ao_acao=None, ao_fala=None):
             for a in fim["acoes"][feitas:]: ao_acao(*a)  # alguma que o leitor parcial não pegou
             if not falou: ao_fala(fim["fala"])
             return {**fim, "nivel": nivel, "ao_vivo": True}
-        r = requests.post(OLLAMA + "/api/chat", timeout=180, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": fica(cfg),
+        r = _post("/api/chat", timeout=180, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": fica(cfg),
             "options": opcoes(cfg, temperature=0, num_predict=300), "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": conversa}]})
         r.raise_for_status(); return {**extrai(r.json()["message"]["content"]), "nivel": nivel}
     except requests.RequestException as e: print("[cérebro]", e); return {"fala": "A IA local não respondeu. Vê se o Ollama está aberto.", "acoes": [], "continuar": False, "nivel": nivel}
@@ -283,7 +292,7 @@ def pergunta_curta(sistema, pergunta, cfg):
     if not _subir_ollama(cfg): return ""
     import threading; parar = threading.Event(); threading.Thread(target=_rebaixar, args=(parar,), daemon=True).start()
     try:
-        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "keep_alive": fica(cfg),
+        r = _post("/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "keep_alive": fica(cfg),
             "options": opcoes(cfg, temperature=0, num_predict=130), "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": pergunta}]}); r.raise_for_status()
         return re.sub(r"[*_#`]+", "", (r.json().get("message") or {}).get("content", "")).strip()
     except Exception as e: print("[cérebro] pesquisa:", type(e).__name__); return ""
@@ -292,7 +301,7 @@ def pergunta_curta(sistema, pergunta, cfg):
 def _so_conta(pedido, cfg):
     """Atalho de conta na IA local: instruções curtas (~200 pedaços em vez de ~700) e resposta só com a expressão. ~2 s em vez de ~8."""
     try:
-        r = requests.post(OLLAMA + "/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": fica(cfg),
+        r = _post("/api/chat", timeout=60, json={"model": modelo(cfg), "stream": False, "think": False, "format": "json", "keep_alive": fica(cfg),
             "options": opcoes(cfg, temperature=0, num_predict=120), "messages": [{"role": "system", "content": CONTA_SIS}, {"role": "user", "content": pedido}]})
         r.raise_for_status(); d = json.loads(re.search(r"\{.*\}", r.json()["message"]["content"], re.S).group())
         return str(d.get("e") or d.get("expressao") or "").strip()
@@ -427,8 +436,9 @@ def _conversa(pedido, cfg, falar, valido):
             if pronto: pronto.join()
             else: prepara(CONVERSA_SIS, cfg)
             if parar.is_set(): return
-            with requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json={"model": modelo(cfg), "stream": True, "think": False, "keep_alive": fica(cfg),
-                    "options": opcoes(cfg, temperature=0.2, num_predict=160), "messages": [{"role": "system", "content": sistema}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}) as r:
+            corpo = {"model": modelo(cfg), "stream": True, "think": False, "keep_alive": fica(cfg),
+                     "options": opcoes(cfg, temperature=0.2, num_predict=160), "messages": [{"role": "system", "content": sistema}, *_mensagens_do_papo(), {"role": "user", "content": pedido}]}
+            with placa.meu(corpo), requests.post(OLLAMA + "/api/chat", timeout=120, stream=True, json=corpo) as r:
                 r.raise_for_status()
                 for linha in r.iter_lines():
                     if parar.is_set(): return

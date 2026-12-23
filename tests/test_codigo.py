@@ -318,7 +318,7 @@ class Tela(unittest.TestCase):
 
     def test_conserto_que_piora_volta(s):
         velho = "def soma(a, b):\n    return a - b\n\ndef lista():\n    print('um')\n    print('dois')\n    print('tres')\n"; (s.b / "app.py").write_text(velho, "utf-8"); s.pensa(["soma"], problemas=["app.py: a lista está errada"])
-        _, m = s.manda("conserta a soma", [tc("ler", arquivo="app.py"), tc("editar", arquivo="app.py", trocar="a - b", por="a + b"), fala("Consertei."), tc("ler", arquivo="app.py"), *[tc("escrever", arquivo="app.py", conteudo="def soma(a, b):\n    return a + b\n")] * 2, fala("Limpei.")], forca="maxima")
+        _, m = s.manda("conserta a soma", [tc("ler", arquivo="app.py"), tc("editar", arquivo="app.py", trocar="a - b", por="a + b"), fala("Consertei."), tc("ler", arquivo="app.py"), *[tc("editar", arquivo="app.py", trocar="def lista():\n    print('um')\n    print('dois')\n    print('tres')\n", por="")] * 2, fala("Limpei.")], forca="maxima")
         s.assertEqual((s.b / "app.py").read_text("utf-8"), velho.replace("a - b", "a + b")); s.assertIn("O conserto piorava, então deixei como estava", [x.get("d") for x in m["extra"]["trabalho"]["tarefas"]])
         eu = m["id"] - 1; r = s.api("code/desfaz", {"id": s.api("tudo")["conversas"][0]["id"]}); s.assertEqual(r["ficaram"], []); s.assertEqual((s.b / "app.py").read_text("utf-8"), velho)  # e o desfazer continua valendo depois disso
 
@@ -347,8 +347,8 @@ class Tela(unittest.TestCase):
         for x in nao: s.assertFalse(codigo._SO_TESTE.search(codigo.fontes.sa(x)), x)
 
     def test_previa_e_rotas(s):
-        (s.b / "index.html").write_text("<h1>Loja</h1>", "utf-8"); i, m = s.manda("mostra a página", [tc("mostrar", o_que="index.html"), fala("Aberta.")]); u = next(x for x in s.ultimo if x["t"] == "previa"); s.assertRegex(u["url"], r"^http://[0-9a-f]{32}\.localhost:\d+/index\.html$"); s.assertEqual(m["extra"]["code"]["previa"], "index.html")
-        s.assertTrue(s.api("code/previa", {"id": i})["url"].endswith("/index.html")); s.assertEqual(s.api("code/previa", {"id": i, "nome": "http://127.0.0.1:3000/a"})["url"], "http://localhost:3000/a")
+        (s.b / "index.html").write_text("<h1>Loja</h1>", "utf-8"); i, m = s.manda("mostra a página", [tc("mostrar", o_que="index.html"), fala("Aberta.")]); u = next(x for x in s.ultimo if x["t"] == "previa"); s.assertRegex(u["url"], r"^http://[0-9a-f]{32}\.localhost:\d+/$"); s.assertEqual(m["extra"]["code"]["previa"], "index.html")
+        s.assertEqual(s.api("code/previa", {"id": i})["url"], u["url"]); s.assertEqual(s.api("code/previa", {"id": i, "nome": "http://127.0.0.1:3000/a"})["url"], "http://localhost:3000/a")
         for ruim in ("https://exemplo.com", "http://localhost.exemplo.com/", "http://127.0.0.1@exemplo.com/", "../fora.html"): s.nega("code/previa", {"id": i, "nome": ruim})
         s.assertEqual(s.api(f"code/arquivos?id={i}")["arquivos"], ["app.py", "index.html"]); s.assertIn("def soma", s.api(f"code/arquivo?id={i}&nome=app.py")["texto"]); s.nega(f"code/arquivo?id={i}&nome=../loja.txt"); s.assertIn("frame-src http://localhost:* http://*.localhost:*;", s.pede("GET", "/")[0].getheader("Content-Security-Policy"))
         a = chat.disco().nova_conversa("Chat normal"); s.nega(f"code/arquivos?id={a}", codigo=404)  # conversa do chat não tem pasta

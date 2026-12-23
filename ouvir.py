@@ -419,8 +419,8 @@ class Falante:
     def falar(s, texto, placa=True):
         """(áudio, taxa) ou None, e se é a voz definitiva (a melhor nesse modo: pode ir pro cache)."""
         if placa and s._placa_agora():
-            import pronuncia
-            r = s.placa.falar(pronuncia.numeros_por_extenso(texto))
+            import placa as onde, pronuncia
+            with onde.meu(): r = s.placa.falar(pronuncia.numeros_por_extenso(texto))
             if r: return r, True
         definitiva = not (placa and s._quer_placa()); s._carrega()
         if s.leve is not None: return _sintetiza(s.leve, texto), definitiva

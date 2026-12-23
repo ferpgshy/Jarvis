@@ -3,6 +3,7 @@ Só entra aqui o que aconteceu de verdade: a tarefa marca quando acabou, o site 
 import time
 
 MAX_PENSOU, MAX_SITES = 12_000, 24
+ORDEM = ("partes", "fazer", "sintaxe", "testar", "conferir", "revisar", "olhar")  # as fases do Code, na ordem em que acontecem
 
 
 class Trabalho:
@@ -16,12 +17,26 @@ class Trabalho:
     def lista(s, *tarefas):
         """(id, texto) na ordem em que vão acontecer."""
         s.d["tarefas"] = [{"id": i, "x": x[:200], "e": "espera", "d": ""} for i, x in tarefas]; s._manda("tarefas")
+    def _lugar(s, id):
+        """Fase do Code entra sempre na ordem em que acontece, e não onde deu."""
+        return next((k for k, y in enumerate(s.d["tarefas"]) if y["id"] in ORDEM and ORDEM.index(y["id"]) > ORDEM.index(id)), len(s.d["tarefas"]))
+    def poe(s, id, x):
+        """Uma tarefa que ainda vai acontecer: aparece vazia, esperando a vez."""
+        if not s._acha(id): s.d["tarefas"].insert(s._lugar(id), {"id": id, "x": x[:200], "e": "espera", "d": ""}); s._manda("tarefas")
+    def itens(s, id, itens):
+        """O que tem dentro de uma tarefa: as partes do pedido, ou os arquivos que ele planejou. [(texto, estado)]"""
+        t = s._acha(id); v = [{"x": x[:200], "e": e} for x, e in itens]
+        if t and t.get("i") != v: t["i"] = v; s._manda("tarefas")
+    def agora(s): return next((t["id"] for t in s.d["tarefas"] if t["e"] == "fazendo"), "")
     def vai(s, id, x="", d="", depois=""):
         """Começa esta (e fecha a que estava fazendo). Se não estava na lista, entra depois de `depois`, ou de quem estava fazendo."""
         t = s._acha(id); fazendo = next((k for k, y in enumerate(s.d["tarefas"]) if y["e"] == "fazendo"), None)
         if fazendo is not None and s.d["tarefas"][fazendo] is not t: s.d["tarefas"][fazendo]["e"] = "feito"
         if not t:
-            t = {"id": id, "x": x[:200], "e": "", "d": ""}; onde = next((k for k, y in enumerate(s.d["tarefas"]) if y["id"] == depois), fazendo); feitas = [k for k, y in enumerate(s.d["tarefas"]) if y["e"] not in ("espera", "")]
+            t = {"id": id, "x": x[:200], "e": "", "d": ""}
+            if id in ORDEM: s.d["tarefas"].insert(s._lugar(id), t)
+        if not s._acha(id):
+            onde = next((k for k, y in enumerate(s.d["tarefas"]) if y["id"] == depois), fazendo); feitas = [k for k, y in enumerate(s.d["tarefas"]) if y["e"] not in ("espera", "")]
             s.d["tarefas"].insert((onde if onde is not None else feitas[-1] if feitas else len(s.d["tarefas"]) - 1) + 1, t)
         t.update(e="fazendo", **({"d": d[:300]} if d else {}), **({"x": x[:200]} if x else {})); s._manda("tarefas")
     def feito(s, id, d="", e="feito"):
@@ -33,11 +48,22 @@ class Trabalho:
     def fecha(s, inteiro=True):
         """Acabou: o que não aconteceu sai da lista (inteiro) ou fica marcado como parado."""
         s.d["s"] = round(time.time() - s.t0)
+        if inteiro and "pct" in s.d: s.d["pct"] = 100
         for t in s.d["tarefas"]:
             if t["e"] == "fazendo": t["e"] = "feito" if inteiro else "parou"
         s.d["tarefas"] = [t for t in s.d["tarefas"] if t["e"] != "espera"] if inteiro else s.d["tarefas"]
         for x in s.d["sites"]:
             if x["e"] == "lendo": x["e"] = "nao"
+
+    # ---------- quanto falta, e o arquivo saindo ----------
+    def anda(s, p):
+        """A porcentagem nunca volta, e só chega em 100 quando acabou."""
+        p = max(s.d.get("pct") or 0, min(99, int(p)))
+        if p != s.d.get("pct"): s.d["pct"] = p; s._manda("pct")
+    def escreve(s, arq=None, modo="", pedacos=()):
+        """O arquivo que a IA está escrevendo agora. escreve(arq, modo) começa, pedacos soma [(lado, texto)], e escreve() tira da tela."""
+        if pedacos: s.emite({"t": "w", "k": "escreve", "xs": [list(x) for x in pedacos]})
+        else: s.emite({"t": "w", "k": "escreve", "v": {"arq": arq, "modo": modo} if arq is not None else None})
 
     # ---------- sites ----------
     def site(s, estado, paginas):

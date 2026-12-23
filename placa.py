@@ -1,7 +1,7 @@
 """Onde roda o trabalho pesado (IA e voz): config "processamento" = "cpu" (zero VRAM), "gpu" (sempre na placa) ou "misto"
 (na placa quando ela está livre; com jogo em tela cheia ou placa ocupada, na CPU, igual o "automático" dos jogos).
 O uso da placa vem do driver da NVIDIA (nvml.dll, ~2 ms). Sem NVIDIA, o misto decide só pelo jogo em tela cheia."""
-import ctypes, os, time
+import ctypes, os, threading, time
 
 MODOS = ("cpu", "gpu", "misto")
 
@@ -36,6 +36,21 @@ def estado():
 
 
 USO_MAX, LIVRE_MIN = 60, 2.0  # misto: placa acima de 60% de uso ou com menos de 2 GB livres = ocupada (jogo, render, vídeo)
+
+
+_MEU, _TM = [0, 0.0], threading.Lock()  # quantos trabalhos do próprio Jarvis estão na placa agora, e quando o último acabou
+NA_PLACA = [lambda: False]  # o cerebro.py põe aqui: a IA do Jarvis já está carregada na placa? (a memória que falta é dela)
+class meu:
+    """Enquanto dura, o uso alto da placa é do próprio Jarvis. Sem isto, ele media 86% logo depois de responder, achava que tinha
+    jogo e mandava o passo seguinte do Code pro processador (medido em 23/12/2026). corpo: o pedido pro Ollama (num_gpu 0 = foi pra CPU)."""
+    def __init__(s, corpo=None): s.vale = ((corpo or {}).get("options") or {}).get("num_gpu") != 0
+    def __enter__(s):
+        if s.vale:
+            with _TM: _MEU[0] += 1
+        return s
+    def __exit__(s, *a):
+        if s.vale:
+            with _TM: _MEU[0] -= 1; _MEU[1] = time.time()
 
 
 _ABERTOS = [0.0, set(), []]  # cache de 3 s: caminhos dos .exe abertos (minúsculas) e (pid, nome) de cada um
@@ -131,8 +146,9 @@ def livre(em_jogo=None, ler=None, cfg=None, abertos=None):
             em_jogo = acoes.em_jogo()
         except Exception: em_jogo = False
     if em_jogo: return False
-    e = (ler or estado)()
-    return e is not None and e[0] < USO_MAX and e[1] >= LIVRE_MIN  # sem NVIDIA, o Misto fica na CPU
+    ler = ler or estado; e = ler()
+    while e and e[0] >= USO_MAX and not _MEU[0] and time.time() - _MEU[1] < 1: time.sleep(0.12); e = ler()  # o driver ainda mostra o que o Jarvis acabou de usar: espera baixar. Se é de outro programa, continua alto
+    return e is not None and (e[0] < USO_MAX or _MEU[0] > 0) and (e[1] >= LIVRE_MIN or NA_PLACA[0]())  # sem NVIDIA, o Misto fica na CPU
 
 
 def usar(cfg, **k):

@@ -1,6 +1,6 @@
 """A pasta em que o Code trabalha: achar e ler arquivo sem sair dela, branch do Git, rodar comando, mostrar a página pronta e desfazer.
 Nada aqui decide sozinho: quem chama é a IA (com a permissão da pessoa, em codigo.py) ou um clique na janela."""
-import atexit, ctypes, difflib, http.server, os, pathlib, re, secrets, shutil, subprocess, threading, time, urllib.parse
+import atexit, ctypes, difflib, http.server, json, os, pathlib, re, secrets, shutil, subprocess, threading, time, urllib.parse
 
 IGNORA = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next", ".nuxt", ".cache", ".pytest_cache", ".mypy_cache", "target", ".idea", ".vs", "coverage", ".turbo", ".gradle"}
 SECRETO = re.compile(r"""(?ix)^(?: \.env(?:rc|\.(?!example$|sample$|exemplo$).*)?  |  .*\.(?:pem|key|pfx|p12|keystore|jks|ppk|kdbx)(?:\.(?:bak|old|txt))?  |  id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$)(?:[._-].*)?
@@ -104,24 +104,66 @@ def _sem_numeros(t):
     ls = t.split("\n"); cheias = [l for l in ls if l.strip()]
     return "\n".join(re.sub(r"^\s*\d+\t", "", l) for l in ls) if cheias and all(re.match(r"\s*\d+\t", l) for l in cheias) else t
 
+_NOVIDADE = re.compile(r"\s*(?:async\s+)?(?:def|class|function|elif)\s*\(?\w[^\n]*|\s*(?:export\s+)?(?:const|let|var)\s+\w+\s*=[^\n]*(?:=>|function)[^\n]*")
+def _emenda(texto, novo):
+    """A IA mandou nos dois campos o trecho já com a função nova dentro: acha onde o pedaço antigo está hoje e põe a novidade junto dele.
+    Só quando não tem dúvida: o que sobra é uma função (ou caso) inteira que o arquivo ainda não tem, logo depois ou logo antes de linhas que ele tem, uma vez só. "" se não dá."""
+    nl, tl = novo.strip("\n").split("\n"), texto.split("\n"); vezes = lambda ls: [i for i in range(len(tl) - len(ls) + 1) if tl[i:i + len(ls)] == ls]
+    for k in range(len(nl) - 1, 0, -1):
+        for antigo, resto, fim in ((nl[:k], nl[k:], True), (nl[-k:], nl[:-k], False)):
+            onde = vezes(antigo) if sum(len(x.strip()) for x in antigo) > 7 else []; cab = next((x for x in resto if x.strip()), "")
+            if len(onde) != 1 or not (antigo[-1] if fim else antigo[0]).strip() or not _NOVIDADE.fullmatch(cab) or any(x.strip() and _NOVIDADE.fullmatch(x) and x in tl for x in resto): continue
+            i = onde[0]; j = i + len(antigo); recuo = lambda l: len(l) - len(l.lstrip()); vizinha = next((x for x in (tl[j:] if fim else reversed(tl[:i])) if x.strip()), "")
+            if fim and recuo(vizinha) > recuo(cab): continue  # cairia no meio de outra função
+            return "\n".join(tl[:j] + resto + tl[j:] if fim else tl[:i] + resto + tl[i:])
+    return ""
+
+def faltando(texto):
+    """Nomes que este Python usa e que não vêm de lugar nenhum: chamou uma função que ninguém escreveu, ou esqueceu o import. Na dúvida, não acusa."""
+    import ast, builtins
+    try: a = ast.parse(texto)
+    except (SyntaxError, ValueError, RecursionError): return []
+    tem, usa = {*dir(builtins), "__file__", "__path__", "__builtins__", "__class__", "_"}, []
+    for n in ast.walk(a):
+        if isinstance(n, ast.Name): usa.append(n.id) if isinstance(n.ctx, ast.Load) else tem.add(n.id)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): tem.add(n.name)
+        elif isinstance(n, ast.arg): tem.add(n.arg)
+        elif isinstance(n, ast.ImportFrom) and any(x.name == "*" for x in n.names): return []
+        elif isinstance(n, ast.alias): tem.add((n.asname or n.name).split(".")[0])
+        elif isinstance(n, ast.ExceptHandler) and n.name: tem.add(n.name)
+        elif isinstance(n, (ast.Global, ast.Nonlocal)): tem.update(n.names)
+        elif type(n).__name__ in ("MatchAs", "MatchStar", "TypeVar", "ParamSpec", "TypeVarTuple") and getattr(n, "name", None): tem.add(n.name)
+        elif type(n).__name__ == "MatchMapping" and n.rest: tem.add(n.rest)
+    return [x for x in dict.fromkeys(usa) if x not in tem] if not {"exec", "globals", "vars"} & set(usa) else []
+
+def _parecido(ls, alvo, antes):
+    """O pedaço do arquivo mais parecido com o que a IA quis trocar. "" se nada lembra."""
+    maior = max(alvo, key=len); perto = difflib.get_close_matches(maior, [l.strip() for l in ls], 1, 0.6); i = next((k for k, l in enumerate(ls) if perto and l.strip() == perto[0]), None)
+    if i is None: return ""
+    de = max(0, i - alvo.index(maior) - 1); return antes + "\n".join(x[:300] for x in ls[de:de + min(len(alvo) + 2, 24)])
+
 def troca(texto, velho, novo, todas=False):
     """Troca um trecho exato. Só erro de espaço no começo ou no fim da linha é perdoado, e só quando existe um lugar possível."""
     velho, novo = _sem_numeros(velho.replace("\r\n", "\n")), _sem_numeros(novo.replace("\r\n", "\n"))
     if not velho.strip(): raise Erro("diga qual trecho trocar")
-    if velho == novo: raise Erro("nada mudaria: o que veio em 'por' é igual ao que já está lá. Em 'por' vai o código NOVO, já com a mudança. Se a mudança é no meio do arquivo e ele é pequeno, use escrever com o arquivo inteiro já mudado")
+    if velho == novo:
+        r = _emenda(texto, novo)
+        if r: return r
+        raise Erro("não mudei nada, porque trocar e por vieram iguais. " + ("Esse trecho já está assim no arquivo" if velho in texto else "O arquivo ainda NÃO tem esse código novo") + ". Em trocar vai o trecho como ele está HOJE, e em por o mesmo trecho já com a mudança" + ("" if velho in texto else _parecido(texto.split("\n"), [l.strip() for l in velho.strip("\n").split("\n")], ". Hoje está assim, copie daqui:\n")))
     n = texto.count(velho)
     if n == 1 or (n and todas): return texto.replace(velho, novo)
     if n > 1: raise Erro(f"esse trecho aparece {n} vezes. Copie mais linhas em volta pra eu saber qual é")
     ls, alvo = texto.split("\n"), [l.strip() for l in velho.strip("\n").split("\n")]; onde = [i for i in range(len(ls) - len(alvo) + 1) if [l.strip() for l in ls[i:i + len(alvo)]] == alvo]
     if len(onde) > 1: raise Erro(f"esse trecho aparece {len(onde)} vezes. Copie mais linhas em volta pra eu saber qual é")
     if not onde:
-        perto = difflib.get_close_matches(max(alvo, key=len), [l.strip() for l in ls], 1, 0.6); i = next((k for k, l in enumerate(ls) if perto and l.strip() == perto[0]), None)
-        raise Erro("não achei esse trecho no arquivo. Leia ele de novo e copie igualzinho" + (f". A linha {i + 1} é parecida: {ls[i].strip()[:160]}" if i is not None else ""))
+        raise Erro("não achei esse trecho no arquivo" + (_parecido(ls, alvo, ". O mais parecido está assim hoje, copie daqui:\n") or ". Leia ele de novo e copie igualzinho"))
     i = onde[0]; recuo = lambda l: l[:len(l) - len(l.lstrip())]; vl, nl = velho.strip("\n").split("\n"), novo.strip("\n").split("\n")
     k = next((j for j, l in enumerate(vl) if l.strip()), 0); de, pra = recuo(vl[k]), recuo(ls[i + k])  # o recuo de verdade é o do arquivo
     nl = [pra + l[len(de):] if l.strip() and l.startswith(de) else l for l in nl] if novo.strip() else []
     return "\n".join(ls[:i] + nl + ls[i + len(alvo):])
 
+PREVIA = pathlib.Path(__file__).resolve().parent / "janela_previa"
+_JSX = re.compile(r"(?:\breturn|=>|[(=?:,&|])\s*\(?\s*<(?:[A-Za-z][\w.]*(?:\s[^<>]*)?/?>|>)")
 def confere(p, texto):
     """Erro de sintaxe que dá pra ver sem rodar o arquivo. "" se está certo (ou se não sei conferir esse tipo)."""
     s = p.suffix.lower()
@@ -131,9 +173,11 @@ def confere(p, texto):
             with warnings.catch_warnings(): warnings.simplefilter("ignore"); compile(texto, p.name, "exec")
         except (SyntaxError, ValueError) as e: return f"linha {getattr(e, 'lineno', '?')}: {getattr(e, 'msg', e)}"
     elif s == ".json" and p.name not in ("tsconfig.json", "jsconfig.json"):
-        import json
         try: json.loads(texto)
         except ValueError as e: return str(e)[:160]
+    elif shutil.which("node") and (s in (".jsx", ".tsx", ".ts") or s == ".js" and _JSX.search(texto)):  # JSX e TypeScript o Node não lê sozinho
+        try: return subprocess.run([shutil.which("node"), str(PREVIA / "confere.js"), str(p)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=SEM_JANELA, env=_ambiente(), stdin=subprocess.DEVNULL).stdout[:200]
+        except (OSError, subprocess.TimeoutExpired): return ""
     elif s in (".js", ".mjs", ".cjs") and shutil.which("node"):
         try: r = subprocess.run([shutil.which("node"), "--check", str(p)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=SEM_JANELA, env=_ambiente(), stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired): return ""
@@ -346,22 +390,107 @@ _P = {"srv": None, "pastas": {}}; _PT = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
          ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".pdf": "application/pdf", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".xml": "application/xml"}
 
+def _acha(base, raiz, caminho):
+    """O "/x" de uma página -> o arquivo: na pasta da página, na raiz do projeto ou em public/. None se não tem."""
+    for pai in dict.fromkeys((raiz, base, base / "public")):
+        try: p = dentro(base, curto(base, pai) + "/" + caminho.lstrip("/"))
+        except Erro: continue
+        if p.is_file(): return None if SECRETO.match(p.name) else p
+
+# Projeto em React, JSX ou TypeScript só abre no navegador depois de "npm install" e "build". Na prévia, o janela_previa/monta.js faz isso na hora, dentro da página.
+_IMPORTA = re.compile(r"""(?m)(?:^|;)\s*(?:import|export)\b[^'"`;()]*?["']([^'"\n]+)["']""")
+def _precisa_montar(base, raiz, p, mapa, vistos=()):
+    """Este script só abre montado? (JSX, TypeScript, import de biblioteca ou de .css, ou outro arquivo dele que é assim)"""
+    if p.suffix.lower() in (".jsx", ".tsx", ".ts"): return True
+    if p.suffix.lower() not in (".js", ".mjs") or p in vistos or len(vistos) > 40: return False
+    try: t = le(p)[0]
+    except (OSError, Erro): return False
+    if _JSX.search(t): return True
+    for q in _IMPORTA.findall(t):
+        if re.match(r"(?i)https?:|//", q): continue
+        if not re.match(r"\.{0,2}/", q):
+            if mapa: continue
+            return True
+        if pathlib.PurePosixPath(q).suffix.lower() not in (".js", ".mjs"): return True
+        outro = _acha(base, raiz, urllib.parse.urljoin("/" + (curto(raiz, p) if raiz in p.parents else curto(base, p)), q))
+        if outro and _precisa_montar(base, raiz, outro, mapa, (*vistos, p)): return True
+    return False
+
+_SCRIPT = re.compile(r"(?is)<script\b([^>]*)>\s*</script\s*>"); _SRC = re.compile(r"""(?i)\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))""")
+def _entradas(base, raiz, pagina, t):
+    """-> (os scripts desta página que precisam ser montados, a página sem eles)"""
+    if re.search(r"(?i)text/babel", t): return [], t  # já trouxe quem monta
+    mapa, achei = bool(re.search(r"(?i)type\s*=\s*[\"']?importmap", t)), []
+    def troca(m):
+        s = _SRC.search(m.group(1)); src = next((x for x in s.groups() if x is not None), "").split("?")[0] if s else ""
+        if not src or re.match(r"(?i)[a-z][\w+.-]*:|//", src): return m.group()
+        src = urllib.parse.unquote(urllib.parse.urljoin(pagina, src)); p = _acha(base, raiz, src)
+        if not p or not _precisa_montar(base, raiz, p, mapa): return m.group()
+        achei.append(src); return ""
+    novo = _SCRIPT.sub(troca, t)
+    if not achei and not _SCRIPT.search(t) and re.search(r"""(?i)\bid\s*=\s*["']?(?:root|app)\b""", t):  # feito com create-react-app: a página não cita o script
+        p = next((base / "src" / f"{n}.{e}" for n in ("index", "main") for e in ("jsx", "tsx", "js", "ts") if (base / "src" / f"{n}.{e}").is_file()), None)
+        if p and _precisa_montar(base, raiz, p, mapa): achei.append("/" + curto(base, p))
+    return achei, novo
+
+_DO_REACT = {"react": "Children,Component,Fragment,Profiler,PureComponent,StrictMode,Suspense,cloneElement,createContext,createElement,createFactory,createRef,forwardRef,isValidElement,lazy,memo,startTransition,useCallback,useContext,useDebugValue,useDeferredValue,useEffect,useId,useImperativeHandle,useInsertionEffect,useLayoutEffect,useMemo,useReducer,useRef,useState,useSyncExternalStore,useTransition,version",
+             "react-dom": "createPortal,createRoot,findDOMNode,flushSync,hydrate,hydrateRoot,render,unmountComponentAtNode,unstable_batchedUpdates,version", "react-dom/client": "createRoot,hydrateRoot", "react/jsx-runtime": "Fragment,jsx,jsxs"}
+def _pagina(base, raiz, pagina, p):
+    """O .html como vai pra prévia: com quem avisa erro e, se precisa, com quem monta o React. O arquivo da pasta não muda."""
+    t = le(p)[0].replace("%PUBLIC_URL%", ""); entra, t = _entradas(base, raiz, pagina, t); poe = '<script src="/__jarvis/olho.js"></script>'
+    if entra:
+        versoes = {}
+        for d in (base, raiz):
+            try: j = json.loads(le(d / "package.json")[0]); versoes = {k: v for g in ("devDependencies", "dependencies") for k, v in (j.get(g) or {}).items() if isinstance(v, str)}; break
+            except (OSError, Erro, ValueError, AttributeError): pass
+        attr = lambda d: json.dumps(d).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+        if not re.search(r"(?i)type\s*=\s*[\"']?importmap", t): poe += '<script type="importmap">' + json.dumps({"imports": {k: f"/__jarvis/{k.replace('/', '_')}.mjs" for k in _DO_REACT}}) + "</script>"
+        poe += '<script src="/__jarvis/react.js"></script><script src="/__jarvis/sucrase.js"></script>' + f'<script src="/__jarvis/monta.js" data-entra="{attr(entra)}" data-versoes="{attr(versoes)}"></script>'
+    m = re.search(r"(?i)<head\b[^>]*>|<html\b[^>]*>|<!doctype[^>]*>", t); i = m.end() if m else 0
+    m = re.search(r"(?i)<head\b[^>]*>", t); i = m.end() if m else i
+    return t[:i] + poe + t[i:]
+
+def _traz(base, raiz, quer, de):
+    """O arquivo que um import pede, como o Vite acharia: com a terminação que faltou, ou o index da pasta. -> o que o monta.js usa"""
+    q = "/src/" + quer[2:] if quer[:2] in ("@/", "~/") else urllib.parse.urljoin(de, quer)
+    for fim in ("", ".jsx", ".tsx", ".js", ".ts", ".mjs", ".json", "/index.jsx", "/index.tsx", "/index.js", "/index.ts"):
+        p = _acha(base, raiz, q + fim)
+        if p: break
+    else: return {"erro": (f"Não achei {quer.lstrip('/')}." if de == "/" else f'{de.lstrip("/")} pede "{quer}", e esse arquivo não existe.')}
+    s = p.suffix.lower(); tipo = "js" if s in (".js", ".jsx", ".ts", ".tsx", ".mjs") else "css" if s == ".css" else "json" if s == ".json" else "outro"
+    return {"url": "/" + curto(base, p), "tipo": tipo, "texto": le(p)[0] if tipo != "outro" else ""}
+
 class _Previa(http.server.BaseHTTPRequestHandler):
     server_version = "Previa"; sys_version = ""; timeout = 20
     def log_message(self, *a): pass
     def do_GET(self):
         try:
-            m = re.fullmatch(r"([0-9a-f]{32})\.localhost:(\d+)", self.headers.get("Host", "")); base = _P["pastas"].get(m.group(1)) if m and int(m.group(2)) == self.server.server_address[1] else None
+            m = re.fullmatch(r"([0-9a-f]{32})\.localhost:(\d+)", self.headers.get("Host", "")); base, raiz = _P["pastas"].get(m.group(1), (None, None)) if m and int(m.group(2)) == self.server.server_address[1] else (None, None)
             if not base: return self._diz(403, "Essa prévia já fechou.".encode())
             if self.headers.get("Service-Worker"): return self._diz(404, b"")  # ficaria morando no navegador depois da prévia fechada
-            p = dentro(base, urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).lstrip("/") or ".", True)
-            if p.is_dir():
-                p = dentro(base, curto(base, p) + "/index.html")
-                if not self.path.split("?")[0].endswith("/"): self.send_response(302); self.send_header("Location", self.path.split("?")[0] + "/"); self.send_header("Content-Length", "0"); self.end_headers(); return
-            if SECRETO.match(p.name) or not p.is_file(): return self._diz(404, "Não tem essa página.".encode())
+            u = urllib.parse.urlsplit(self.path); c = urllib.parse.unquote(u.path)
+            if c.startswith("/__jarvis/"): return self._meu(base, raiz, c[10:], u.query)
+            p = _acha(base, raiz, c + ("index.html" if c.endswith("/") else ""))
+            if not p and not c.endswith("/") and _acha(base, raiz, c + "/index.html"): self.send_response(302); self.send_header("Location", u.path + "/"); self.send_header("Content-Length", "0"); self.end_headers(); return
+            if not p and "text/html" in self.headers.get("Accept", "") and "." not in c.rsplit("/", 1)[-1]: c, p = "/", _acha(base, raiz, "index.html")  # página de um app de uma tela só (/produtos): quem escolhe a tela é ele
+            if not p: return self._diz(404, "Não tem essa página.".encode())
+            if p.suffix.lower() in (".html", ".htm"):
+                try: return self._diz(200, _pagina(base, raiz, c, p).encode("utf-8"), TIPOS[".html"])
+                except Erro: pass  # grande demais, ou não é texto: vai do jeito que está
             self._diz(200, p.read_bytes(), TIPOS.get(p.suffix.lower(), "application/octet-stream"))
         except Erro: self._diz(404, "Não tem essa página.".encode())
         except (OSError, ValueError): pass
+    def _meu(self, base, raiz, nome, q):
+        """O que é do Jarvis dentro da prévia: quem monta o React e quem conta os erros."""
+        if nome == "acha":
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(q).items()}
+            try: d = _traz(base, raiz, q.get("quer", ""), q.get("de", "/"))
+            except Erro as e: d = {"erro": str(e)}
+            return self._diz(200, json.dumps(d, ensure_ascii=False).encode(), TIPOS[".json"])
+        if nome in ("olho.js", "monta.js", "react.js", "sucrase.js"): return self._diz(200, (PREVIA / nome).read_bytes(), TIPOS[".js"])
+        k = next((k for k in _DO_REACT if nome == k.replace("/", "_") + ".mjs"), None)
+        if not k: return self._diz(404, b"")
+        self._diz(200, f"const R = globalThis.__jarvisReact[{json.dumps(k)}]; export default R; export const {{{_DO_REACT[k]}}} = R;".encode(), TIPOS[".js"])
     def _diz(self, n, b, tipo="text/plain; charset=utf-8"):
         self.send_response(n)
         for k, v in (("Content-Type", tipo), ("Content-Length", str(len(b))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "same-origin")): self.send_header(k, v)
@@ -373,16 +502,40 @@ def local(url):
     if not m: raise Erro("só mostro página deste PC")
     return f"{m.group(1).lower()}://localhost{m.group(2) or ''}{m.group(3) or '/'}"
 
+def pagina(base, mudou=()):
+    """A página que mostra este projeto: a que ele acabou de mexer, ou o index.html mais perto da raiz. "" se não tem."""
+    xs = [n for n in mudou if n.lower().endswith((".html", ".htm")) and (base / n).is_file()] or [curto(base, x) for x in arquivos(base, 3000) if x.suffix.lower() in (".html", ".htm")]
+    return min(xs, key=lambda n: (n.rsplit("/", 1)[-1].lower() != "index.html", n.count("/"), n), default="")
+
+_USA = (".html", ".htm", ".js", ".mjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte", ".css", ".scss")
+def soltos(base, mudou):
+    """Os arquivos de estilo e de src que ele acabou de fazer e ninguém no projeto usa: escreveu e esqueceu de importar."""
+    quem = [n for n in mudou if n.lower().endswith(".css") or re.search(r"(?i)(?:^|/)src/.+\.(?:jsx?|tsx?)$", n) and not re.search(r"(?i)(?:^|/)(?:index|main)\.\w+$|\.(?:test|spec|config|d)\.\w+$", n)]
+    if not quem: return []
+    textos = {}
+    for p in arquivos(base, 2000):
+        if p.suffix.lower() in _USA:
+            try: textos[curto(base, p)] = le(p)[0]
+            except (OSError, Erro): pass
+    def usado(n):
+        f = n.rsplit("/", 1)[-1]; tronco = f if n.lower().endswith(".css") else f.rsplit(".", 1)[0]
+        return any(m != n and re.search(r"""(?:["'/(=]|\./)""" + re.escape(tronco) + r"""(?:\.\w+)?(?:\?[^"'\s)]*)?["')\s>]""", t) for m, t in textos.items())
+    return [n for n in quem if n in textos and textos[n].strip() and not usado(n)]
+
 def previa(base, arquivo):
     """O endereço de um arquivo da pasta, pra abrir do lado."""
-    p = dentro(base, arquivo, True)
+    p = dentro(base, arquivo, True); raiz = base
+    if p.name.lower() == "index.html" and p.parent != base:  # public/index.html que chama "/main.js": pra essa página, a raiz do site é a pasta dela
+        try: t = le(p)[0]; raiz = p.parent if re.search(r"""(?i)\b(?:src|href)\s*=\s*["']?(?:/(?!/)|%PUBLIC_URL%)""", t) or _entradas(base, p.parent, "/", t)[0] else base
+        except (OSError, Erro): pass
     with _PT:
         if not _P["srv"]:
             class S(http.server.ThreadingHTTPServer): daemon_threads = True; allow_reuse_address = False; handle_error = lambda *a: None
             _P["srv"] = S(("127.0.0.1", 0), _Previa); threading.Thread(target=_P["srv"].serve_forever, args=(0.2,), daemon=True, name="previa").start()
-        b = next((k for k, v in _P["pastas"].items() if v == base), None)
-        if not b: b = secrets.token_hex(16); _P["pastas"][b] = base
-    return f"http://{b}.localhost:{_P['srv'].server_address[1]}/{urllib.parse.quote(curto(base, p) if p != base else '')}"
+        b = next((k for k, v in _P["pastas"].items() if v == (base, raiz)), None)
+        if not b: b = secrets.token_hex(16); _P["pastas"][b] = (base, raiz)
+    c = curto(raiz, p) if p != base else ""
+    return f"http://{b}.localhost:{_P['srv'].server_address[1]}/{urllib.parse.quote(c[:-10] if c.lower() == 'index.html' or c.lower().endswith('/index.html') else c)}"
 
 
 # ---------- escolher a pasta na janela do Windows ----------

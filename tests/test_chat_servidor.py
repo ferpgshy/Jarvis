@@ -24,7 +24,7 @@ class Porta(unittest.TestCase):
         c.request(metodo, rota, corpo if isinstance(corpo, (bytes, type(None))) else json.dumps(corpo), h); r = c.getresponse(); d = r.read(); c.close(); return r, d
     def api(self, rota, corpo=None):
         r, d = self.pede("POST" if corpo is not None else "GET", "/api/" + rota, corpo); self.assertEqual(r.status, 200, d); return json.loads(d)
-    def manda(self, **k): r, d = self.pede("POST", "/api/manda", k); self.assertEqual(r.status, 200, d); ls = [json.loads(x) for x in d.splitlines()]; return ls[0]["id"], ls[-1]["m"]
+    def manda(self, **k): r, d = self.pede("POST", "/api/manda", k); self.assertEqual(r.status, 200, d); ls = [json.loads(x) for x in d.splitlines()]; return next(x["id"] for x in ls if x["t"] == "conversa"), ls[-1]["m"]
 
     # ---------- o menu do botão direito ----------
     def test_fixar_arquivar_e_nao_lida(self):

@@ -3,12 +3,12 @@ a fonte. O modelo só escreve em cima do que foi achado, e cada frase é conferi
 Pedido de mexer no PC vai por regra (comandos.py), nunca pela IA. Texto de arquivo, página e memória é dado, nunca ordem."""
 import datetime, http.client, json, pathlib, re, socket, threading, time
 import requests
-import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, nome_usuario, skills, web, trabalho
+import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, nome_usuario, placa, skills, web, trabalho
 from cerebro import sem_acento as sa
 
 DISCO, TEMP = [None], [None]  # bancos: o de verdade (dados/chat/chat.db) e o da conversa temporária (só na memória)
 CFG = {}; GANCHO = {"executa": None, "ouve": None, "erro": lambda e, onde: None, "jogo": lambda: False}  # o jarvis.py preenche
-VEZ = threading.Lock(); PARAR = threading.Event(); _PASTA = [None]; _PEDIU = [0.0]
+VEZ = threading.Lock(); _DONO = {"nome": "", "pede": False}; PARAR = threading.Event(); _PASTA = [None]; _PEDIU = [0.0]
 class Parou(Exception): pass
 
 def para():
@@ -30,9 +30,10 @@ def ia(corpo, espera=240):
         c.connect(); s = c.sock; s.settimeout(espera); threading.Thread(target=vigia, daemon=True, name="chat-parar").start()
         c.request("POST", "/api/chat", json.dumps(corpo).encode(), {"Content-Type": "application/json"}); r = c.getresponse()
         if r.status >= 400: raise requests.HTTPError(f"{r.status} do Ollama: {r.read(200).decode('utf-8', 'replace')}")
-        for l in r:
-            if PARAR.is_set(): raise Parou
-            if l.strip(): yield json.loads(l)
+        with placa.meu(corpo):
+            for l in r:
+                if PARAR.is_set(): raise Parou
+                if l.strip(): yield json.loads(l)
         if PARAR.is_set(): raise Parou
     except (OSError, http.client.HTTPException, ValueError) as e:
         if PARAR.is_set(): raise Parou from None
@@ -397,18 +398,23 @@ EU_SOU = ("Sou o Jarvis, e aqui no chat quem pensa é o **Qwen**, uma IA que rod
 
 
 # ---------- a resposta ----------
-def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False):
-    """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Uma de cada vez no PC todo."""
+def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False, alguem=lambda: True, volta=None):
+    """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Uma de cada vez no PC todo.
+    alguem(): tem janela olhando? volta: onde este pedido tinha parado, quando ele está continuando."""
     c = banco.conversa(conversa)
     if not c: raise ValueError("conversa não existe")
-    t0 = time.monotonic(); minha = VEZ.acquire(blocking=False)
+    t0 = time.monotonic(); minha = VEZ.acquire(blocking=False); dito = ""; no_disco = bool(banco.onde)
     if not minha:
-        emite({"t": "etapa", "x": "Terminando a outra resposta"})
-        while not minha and _PEDIU[0] <= t0: minha = VEZ.acquire(timeout=0.2)
-    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}}
+        while not minha and _PEDIU[0] <= t0:
+            x = f"“{_DONO['nome'][:50]}” está esperando você responder uma pergunta" if _DONO["pede"] else f"Esperando terminar “{_DONO['nome'][:50]}”" if _DONO["nome"] and _DONO["nome"] != c["nome"] else "Terminando a outra resposta"
+            if x != dito: dito = x; emite({"t": "etapa", "x": x})
+            minha = VEZ.acquire(timeout=0.2)
+    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}, "alguem": alguem, "desiste": PARAR.set, "volta": volta, "agiu": lambda: banco.andando_agiu(conversa) if no_disco else None}
+    if minha: _DONO.update(nome=c["nome"], pede=False)
     def conta(x):
         with trava:
             if calado[0]: raise Parou  # a pessoa já parou esta resposta: nada mais dela aparece
+            if x["t"] in ("pede", "pediu"): _DONO["pede"] = x["t"] == "pede"
             emite(x)
     tr = r["tr"] = trabalho.Trabalho(conta)  # o cartão ao vivo: tarefas, sites e pensamentos
     def trabalha():
@@ -428,7 +434,10 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
         if id_eu is None:
             for a in arquivos: banco.muda_arquivo(a, projeto=(banco.arquivo(a) or {}).get("projeto"), conversa=conversa)
             id_eu = banco.nova_mensagem(conversa, "eu", texto, json.dumps(extra_eu, ensure_ascii=False)); emite({"t": "eu", "id": id_eu})
-            if c["nome"] == "Conversa nova": nome = titulo(texto or marcado); banco.muda_conversa(conversa, nome=nome); emite({"t": "nome", "x": nome})
+            if c["nome"] == "Conversa nova": nome = titulo(texto or marcado); banco.muda_conversa(conversa, nome=nome); emite({"t": "nome", "x": nome}); c["nome"] = _DONO["nome"] = nome
+        if no_disco:
+            velho = banco.andando(conversa); banco.andando_comeca(conversa, id_eu, json.dumps({"modo": modo, "agente": (ag or {}).get("id"), "pode": pode}))
+            if not volta and c.get("pasta") and velho and not velho["vivo"] and velho["estado"] and _continua(texto): r["volta"] = volta = json.loads(velho["estado"]); banco.andando_guarda(conversa, velho["estado"])  # escreveu "continua" em vez de clicar no botão
         if _PEDIU[0] > t0: r["extra"]["parou"] = True
         else:
             threading.Thread(target=trabalha, daemon=True, name="chat-resposta").start(); minha = False; vivo = time.monotonic()  # quem devolve a vez agora é ela, quando acabar de verdade
@@ -440,9 +449,12 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
                 if PARAR.is_set() and not acabou.wait(0.5):  # parou no meio de uma página lenta: a pessoa não espera por ela
                     with trava: calado[0] = True
                     r = {"texto": r["texto"], "extra": {**r["extra"], "parou": True}}; break
+        if volta: r["extra"]["voltou"] = True
+        if r["extra"].get("parou") and c.get("pasta") and no_disco and (banco.andando(conversa) or {}).get("estado"): r["extra"]["volta"] = True  # dá pra continuar: o botão aparece
         r["extra"]["onde"] = onde(); tr.fecha(not (r["extra"].get("parou") or r["extra"].get("erro")))
         if any(tr.d[k] for k in ("tarefas", "sites", "notas", "pensou")): r["extra"]["trabalho"] = json.loads(json.dumps(tr.d))
-        m = banco.nova_mensagem(conversa, "jarvis", r["texto"].strip(), json.dumps(r["extra"], ensure_ascii=False))
+        m = banco.nova_mensagem(conversa, "jarvis", r["texto"].strip(), json.dumps(r["extra"], ensure_ascii=False)); guardou = True
+        if no_disco: banco.andando_para(conversa) if r["extra"].get("volta") else banco.andando_tira(conversa)
         fim = {"id": m, "texto": r["texto"].strip(), "extra": r["extra"], "papel": "jarvis"}
         try: emite({"t": "fim", "m": fim})
         except Exception: pass
@@ -450,6 +462,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
     finally:
         if minha: VEZ.release()
 
+def _continua(t): import codigo; return bool(codigo._CONTINUA.fullmatch(sa(t)))
 def titulo(texto):
     t = re.sub(r"\s+", " ", re.sub(r"[*_#`>\[\]]", "", texto or "")).strip(); t = re.sub(r"(?i)^(?:(?:oi|ol[aá]|jarvis|por favor|mano|cara|me)[\s,]+)+", "", t)
     ps = t.split(); c = " ".join(ps[:7]) + ("…" if len(ps) > 7 else ""); return (c[:1].upper() + c[1:])[:70] or "Conversa com arquivo"
@@ -468,6 +481,7 @@ def _google(r, emite, q): _cartao(r, emite, tipo="google", titulo="Procurar no G
 
 def _faz_acao(r, emite, acoes_):
     """Executa por regra. O que pede confirmação vira cartão com botão, e só roda se a pessoa clicar."""
+    r.get("agiu", lambda: 0)()
     for a, g in acoes_:
         if a in SO_VOZ: _diz(r, emite, SO_VOZ[a]); continue
         x = GANCHO["executa"](a, g, False) if GANCHO["executa"] else {"texto": "Isso só funciona com o Jarvis aberto."}
@@ -529,7 +543,7 @@ def _code(banco, c, texto, arquivos, emite, id_eu, r, pode, skill):
     if CFG.get("cerebro") != "local" or not cerebro._subir_ollama(CFG): _diz(r, emite, "O Code usa a IA local, e ela não está instalada ou está desligada. No launcher, vai em **Conexões**, instala a **IA local** e volta aqui."); return
     if skill: r["extra"]["skill"] = {"id": skill["id"], "nome": skill["nome"]}
     parar = threading.Event(); threading.Thread(target=cerebro._rebaixar, args=(parar,), daemon=True).start()
-    try: codigo.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, skills.instrucao(skill) if skill else "")
+    try: codigo.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, skills.instrucao(skill) if skill else "", r.get("volta"))
     finally: parar.set()
 
 def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
@@ -539,6 +553,7 @@ def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     hist, _ = _historico(banco, c["id"], id_eu, 900 if lugar == CPU else 3000); docs = [a["id"] for a in banco.arquivos(c["projeto"], c["id"]) if a["tipo"] != "IMG"]
     ctx = caixa.Ctx(emite, PARAR.is_set, pode, lambda q: [{**{k: v for k, v in f.items() if k != "partes"}, "trecho": "\n".join(t for _, t in f["partes"])} for f in _fontes_dos_arquivos(banco, docs, q, 3) if any(fontes.raizes(q) & fontes.raizes(t) for _, t in f["partes"])], 1700 if lugar == CPU else 3200, GANCHO["executa"], texto)
     ctx.viu = (r.get("tr") or trabalho.Trabalho()).site  # os sites que o agente abre entram no cartão
+    ctx.alguem, ctx.desiste, ctx.agiu = r.get("alguem") or ctx.alguem, r.get("desiste") or ctx.desiste, r.get("agiu") or ctx.agiu
     ctx.no_disco = banco is not TEMP[0]  # conversa temporária não deixa pesquisa guardada
     agentes.roda(ag, texto, ctx, r, emite, base, hist, lugar, modo, " ".join([*(m["texto"] for m in ms), *(h["content"] for h in hist)]))
     if ms: r["extra"]["memorias"] = usadas(ms, texto, r["texto"])

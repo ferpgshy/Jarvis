@@ -1,5 +1,47 @@
 [
  {
+  "versao": "2.5.9",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Code parecia travado enquanto trabalhava",
+  "agora": "O arquivo aparece sendo escrito ao vivo, com a porcentagem andando."
+ },
+ {
+  "versao": "2.5.9",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "A prévia ficava em branco com o projeto já escrito",
+  "agora": "Projeto em React abre na hora. Página com erro mostra o motivo e o botão pra consertar."
+ },
+ {
+  "versao": "2.5.9",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "As tarefas do Code apareciam fora de ordem",
+  "agora": "Cada tarefa na ordem em que acontece, com os passos dentro dela."
+ },
+ {
+  "versao": "2.5.9",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Fechou a janela ou caiu a luz, e o trabalho se perdia",
+  "agora": "Ele continua sozinho. Depois de um reinício, volta de onde parou."
+ },
+ {
+  "versao": "2.5.9",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Code reescrevia o arquivo inteiro pra mudar uma linha",
+  "agora": "Arquivo que já existe muda só no trecho."
+ },
+ {
+  "versao": "2.5.9",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Um pedido no Code levou mais de meia hora",
+  "agora": "A IA não sai mais da placa de vídeo no meio do trabalho."
+ },
+ {
   "versao": "2.5.8",
   "contado": "22/12/2026",
   "resolvido": "23/12/2026",

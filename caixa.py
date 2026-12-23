@@ -9,7 +9,7 @@ FERRAMENTAS = {}  # nome -> Ferramenta de fábrica
 GRUPOS = {"pesquisa": "Pesquisar com fonte", "conta": "Fazer conta", "arquivos": "Ler os arquivos do projeto", "jarvis": "Pedir ações ao Jarvis (lembrete, música, programas)", "salvar": "Salvar arquivo em Documentos",
           "navegador": "Usar o Chrome", "pc": "Mexer no PC", "mcp": "Servidores MCP"}
 PEDIDOS = {}  # perguntas abertas esperando a pessoa: id -> {"ev", "r"}
-ESPERA = 300; ESPERA_BUSCA = 7200; MAX_DETALHE = 60_000  # a pessoa vê tudo que está liberando: nada de cortar no meio
+ESPERA = 7200; ESPERA_BUSCA = 7200; MAX_DETALHE = 60_000  # a pessoa vê tudo que está liberando: nada de cortar no meio
 INVISIVEL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
 
 
@@ -34,7 +34,7 @@ class Ctx:
     """O que uma tarefa carrega: onde escrever, as fontes juntadas, o que a pessoa liberou e o que já foi feito."""
     def __init__(s, emite=lambda d: None, parou=lambda: False, pode=True, docs=None, letras=2600, acao=None, pedido=""):
         s.emite, s.parou, s.pode, s.docs, s.letras, s.acao, s.pedido = emite, parou, pode, docs or (lambda q: []), letras, acao, pedido
-        s.juntos, s.liberadas, s.feitos, s.guarda = [], set(), [], {}
+        s.juntos, s.liberadas, s.feitos, s.guarda = [], set(), [], {}; s.alguem, s.agiu, s.desiste = lambda: True, lambda: None, lambda: None  # agiu: vai mexer em alguma coisa (não repete sozinho depois de um reinício). desiste: ninguém respondeu: para a tarefa, guardando onde ela estava
     def fonte(s, titulo, site, trecho, url="", **mais):
         """Junta uma fonte numerada (a mesma página e o mesmo trecho não entram duas vezes) e devolve o número."""
         for j in s.juntos:
@@ -42,7 +42,7 @@ class Ctx:
         s.juntos.append({"n": len(s.juntos) + 1, "titulo": titulo[:160], "site": site, "url": url, "trecho": trecho, "lingua": "pt", **mais}); return len(s.juntos)
 
 def pergunta(ctx, texto, detalhe="", chave="", libera=True):
-    """Para a tarefa e espera o clique. Ninguém respondeu em 5 min, a janela fechou ou é um lugar sem botão: vale não."""
+    """Para a tarefa e espera o clique, mesmo com a janela fechada: ela abre de novo e a pergunta está lá. Em lugar sem botão, vale não. Passou de 2 horas, para tudo e dá pra continuar depois."""
     if chave and chave in ctx.liberadas: return True
     if not ctx.pode: return False
     detalhe = INVISIVEL.sub("[letra invisível]", detalhe); texto = INVISIVEL.sub("[letra invisível]", texto)
@@ -52,7 +52,8 @@ def pergunta(ctx, texto, detalhe="", chave="", libera=True):
         ctx.emite({"t": "pede", "id": i, "titulo": texto, "detalhe": detalhe, "libera": bool(chave) and libera}); fim = time.time() + ESPERA
         while not p["ev"].wait(0.3):
             if ctx.parou() or time.time() > fim: break
-            if int(time.time() * 2) % 20 == 0: ctx.emite({"t": "vivo"})  # janela fechada: o envio falha e a tarefa para
+            if int(time.time() * 2) % 20 == 0: ctx.emite({"t": "vivo"})
+        if not p["ev"].is_set() and not ctx.parou(): ctx.desiste()
     finally: PEDIDOS.pop(i, None)
     r = p["r"] if p["ev"].is_set() else "nao"
     ctx.emite({"t": "pediu", "id": i, "r": r})
@@ -95,6 +96,7 @@ def usa(f, args, ctx, titulo=""):
     if not deixou:
         return False, NAO_DEIXOU if ctx.pode else "Isso precisa da permissão da pessoa, e aqui não dá pra pedir. Diga pra ela abrir a janela do chat.", "recusado"
     if ctx.parou(): return False, "parado", "erro"
+    if f.risco != "le": ctx.agiu()
     try: r = f.faz(args, ctx)
     except Recusado: return False, NAO_DEIXOU, "recusado"
     except Exception as e: print(f"[agente] {f.nome}: {type(e).__name__}: {str(e)[:160]}"); return False, f"Erro: {str(e)[:300] or type(e).__name__}", "erro"

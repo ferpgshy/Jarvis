@@ -116,7 +116,8 @@ def em_jogo():
     pid = wintypes.DWORD(); u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
     try: nome = psutil.Process(pid.value).name().lower()
     except psutil.Error: return True
-    return nome not in {"explorer.exe", "brave.exe", "chrome.exe", "msedge.exe", "firefox.exe", "vlc.exe", "spotify.exe", "applicationframehost.exe", "searchhost.exe"}
+    return nome not in {"snippingtool.exe", "screenclippinghost.exe", "sharex.exe", "lightshot.exe", "greenshot.exe",  # tirar print cobre a tela inteira, mas não é jogo
+                        "explorer.exe", "brave.exe", "chrome.exe", "msedge.exe", "firefox.exe", "vlc.exe", "spotify.exe", "applicationframehost.exe", "searchhost.exe"}
 
 def janela(cmd):
     if cmd in ("minimizar_tudo", "restaurar_tudo"):

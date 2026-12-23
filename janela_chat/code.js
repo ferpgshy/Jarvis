@@ -1,7 +1,7 @@
 'use strict';
 // O Code: a mesma janela do chat, ligada numa pasta do PC. À esquerda as sessões, no meio a conversa, à direita a página pronta, o que mudou e os arquivos.
 Object.assign(I, { pc: 'M4 5h16v11H4zM9 20h6M12 16v4', cel: 'M8 3h8v18H8zM11.500 18h1', atualiza: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', fora: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', lado: 'M4 5h16v14H4zM14 5v14', escudo: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', forca: 'M4 19v-5M10 19V10M16 19V5', chip: 'M8 8h8v8H8zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3', codigo: 'M9 7l-5 5 5 5M15 7l5 5-5 5', bandeira: 'M6 21V4h11l-2 4 2 4H6' });
-const C = { d: null, cfg: null, pasta: null, info: null, lado: null, aba: 'previa', url: '', nome: '', tam: 'pc', mud: null, arqs: null, vendo: null, larg: 0, baixa: null };
+const C = { d: null, cfg: null, pasta: null, info: null, lado: null, aba: 'previa', url: '', nome: '', tam: 'pc', mud: null, arqs: null, vendo: null, segue: false, vivo: null, erro: null, larg: 0, baixa: null };
 const emCode = () => S.v === 'conversa' && !!S.conv && S.conv.pasta != null && S.conv.pasta !== '';
 const naAba = () => S.v === 'code' || emCode();  // a parte esquerda mostra as sessões do Code
 const nomeDaPasta = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
@@ -85,6 +85,7 @@ function resumoCode(m) {
   const x = m.extra.code; if (!x) return ''; const ms = x.mudou || [], f = [];
   if (ms.length) f.push(h('.mudou', null, h('.cabm', null, h('b', null, quantos(ms.length, 'arquivo mudado', 'arquivos mudados')), h('button.cinza', { type: 'button', onclick: () => abreLado('mudancas') }, 'Ver mudanças'), x.desfeito ? h('span.desf', null, x.desfeito === 'tudo' ? 'Desfeito' : 'Desfeito em parte') : m.id ? h('button.cinza', { type: 'button', onclick: () => desfazCode(m) }, 'Desfazer') : null),
     ms.slice(0, 8).map((y) => h('button.arqm', { type: 'button', onclick: () => abreLado('mudancas', y.arq) }, h('span', null, y.arq), y.como === 'novo' ? h('small', null, 'novo') : y.como === 'apagado' ? h('small.sai', null, 'apagado') : null, pontoMais(y))), ms.length > 8 ? h('small.resto', null, 'e mais ' + (ms.length - 8)) : null));
+  if (m.extra.volta && ultima(m) && !S.ocupado) f.push(h('.botoes.plano', null, h('button.forte', { type: 'button', onclick: () => continua(m) }, 'Continuar de onde parei'), h('small', null, 'Não refaz o que já está pronto.')));
   if (x.previa) f.push(h('button.cinza.verpag', { type: 'button', onclick: () => abreLado('previa', x.previa) }, ic('pc', 17), 'Abrir ' + x.previa));
   if (x.plano && ultima(m) && !S.ocupado) f.push(h('.botoes.plano', null, h('button.forte', { type: 'button', onclick: async () => { await mudaCfg({ perm: 'edita' }); const t = $('#msg'); t.value = 'Pode fazer esse plano.'; envia(); } }, 'Fazer isso'), h('small', null, 'Muda a permissão pra "Editar sozinho".')));
   if (x.cortei) f.push(h('small.olho', null, 'Tirei da resposta uma coisa que ele disse que fez e os arquivos não confirmam.'));
@@ -104,23 +105,34 @@ function abreLado(aba, alvo) {
   if (!emCode() || !S.id) return; C.lado = S.id; C.aba = aba; painel.hidden = true; if (aba === 'previa' && alvo) C.nome = alvo; if (aba === 'arquivos' && alvo) C.vendo = { nome: alvo }; C.alvo = aba === 'mudancas' ? alvo : null; cl.hidden = false; document.body.classList.add('comlado'); if (C.larg) cl.style.width = C.larg + 'px'; pintaLado(); atualizaLado();
 }
 function pintaLado() {
-  const t = (k, i, n) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(C.aba === k), onclick: () => { C.aba = k; pintaLado(); atualizaLado(); } }, ic(i, 16), n), q = (i, n, f, on) => h('button.quadrado.p', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': on == null ? null : String(on), onclick: f }, ic(i, 17));
-  cl.replaceChildren(...[h('.puxa', { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Largura do painel', onpointerdown: puxa }), h('.cabl', null, h('.tabs', { role: 'tablist' }, t('previa', 'pc', 'Prévia'), t('mudancas', 'ramo', 'Mudanças'), t('arquivos', 'livro', 'Arquivos')), q('fechar', 'Fechar o painel', limpaLado)),
-    C.aba === 'previa' ? h('.barl', null, q('atualiza', 'Recarregar a página', () => carregaPrevia(true)), h('span.end', { id: 'endereco', title: C.nome }, C.nome || 'Nenhuma página aberta'), q('pc', 'Tamanho de computador', () => { C.tam = 'pc'; pintaLado(); atualizaLado(); }, C.tam === 'pc'), q('cel', 'Tamanho de celular', () => { C.tam = 'cel'; pintaLado(); atualizaLado(); }, C.tam === 'cel'), q('fora', 'Abrir no navegador', tenta(() => C.url ? manda('link', { url: C.url }) : 0))) : null, h('.corpol', { id: 'corpol' })].filter(Boolean));
+  const t = (k, i, n) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(C.aba === k), onclick: () => { C.segue = false; C.aba = k; pintaLado(); atualizaLado(); } }, ic(i, 16), n), q = (i, n, f, on) => h('button.quadrado.p', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': on == null ? null : String(on), onclick: f }, ic(i, 17));
+  cl.replaceChildren(...[h('.puxa', { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Largura do painel', onpointerdown: puxa }), h('.cabl', null, h('.tabs', { role: 'tablist' }, t('previa', 'pc', 'Prévia'), t('mudancas', 'ramo', 'Mudanças'), t('arquivos', 'livro', 'Arquivos')), q('fechar', 'Fechar o painel', () => { C.segue = false; limpaLado(); })),
+    C.aba === 'previa' ? h('.barl', null, q('atualiza', 'Recarregar a página', () => carregaPrevia(true)), h('span.end', { id: 'endereco', title: C.nome }, C.nome || 'Nenhuma página aberta'), q('pc', 'Tamanho de computador', () => { C.tam = 'pc'; pintaLado(); atualizaLado(); }, C.tam === 'pc'), q('cel', 'Tamanho de celular', () => { C.tam = 'cel'; pintaLado(); atualizaLado(); }, C.tam === 'cel'), q('fora', 'Abrir no navegador', tenta(() => C.url ? manda('link', { url: C.url }) : 0))) : null, C.aba === 'previa' ? h('.errol', { id: 'errol', role: 'status', hidden: true }) : null, h('.corpol', { id: 'corpol' })].filter(Boolean));
 }
 const atualizaLado = tenta(async () => { if (!C.lado || cl.hidden) return; if (C.aba === 'previa') await carregaPrevia(); else if (C.aba === 'mudancas') await carregaMudancas(); else await carregaArquivos(); });
+// a página conta sozinha se deu erro (janela_previa/olho.js). Só vale recado do quadro que está aberto aqui, e o texto dele nunca vira página nem ordem
+addEventListener('message', (e) => {
+  const v = $('#corpol iframe'), d = e.data; if (!v || e.source !== v.contentWindow || !C.url || e.origin !== new URL(C.url).origin || !d || d.jarvis !== 'previa' || !Array.isArray(d.erros)) return;
+  C.erro = d.erros.length ? String(d.erros[0]).slice(0, 300) : d.vazia === true ? 'Ela abriu em branco.' : null; pintaErro();
+});
+function pintaErro() {
+  const b = $('#errol'); if (!b) return; b.hidden = !C.erro; if (!C.erro) return; const viva = saindoAqui();
+  b.replaceChildren(h('div', null, h('b', null, viva ? 'Ainda não abre, ele está trabalhando nisso' : 'Esta página não abre certo'), h('small', null, C.erro)), viva || S.ocupado ? '' : h('button.cinza', { type: 'button', onclick: () => { const t = $('#msg'); if (!t || t.value.trim()) { avisa('Tem uma mensagem escrita. Manda ou apaga ela primeiro.'); return; } t.value = 'A página ' + C.nome + ' não abre certo. Acha o erro e conserta.'; envia(); } }, 'Pedir pra consertar'));
+}
 async function carregaPrevia(forca) {
   const r = await manda('code/previa', { id: S.id, nome: C.nome }), c = $('#corpol'); if (!c || C.aba !== 'previa') return; C.url = r.url; C.nome = r.nome; const e = $('#endereco'); if (e) { e.textContent = r.nome || 'Nenhuma página aberta'; e.title = r.nome; }
   if (!r.url) { c.replaceChildren(h('.nadal', null, h('b', null, 'Ainda não tem página pra mostrar'), h('p', null, 'Quando ele criar um .html ou ligar um servidor, a página aparece aqui. Pede "mostra a página" se ela já existe.'))); return; }
-  const v = $('iframe', c); if (v && v.dataset.url === r.url && v.parentNode.classList.contains(C.tam)) { v.src = r.url; return; }
+  C.erro = null; pintaErro(); const v = $('iframe', c); if (v && v.dataset.url === r.url && v.parentNode.classList.contains(C.tam)) { v.src = r.url; return; }
   c.replaceChildren(h('.tela.' + C.tam, null, h('iframe', { src: r.url, 'data-url': r.url, title: 'Prévia de ' + r.nome, sandbox: 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads', referrerpolicy: 'no-referrer' })));
 }
 function linhasDiff(ls) { return h('pre.diff', null, ls.filter((l, i) => i || !l.startsWith('@@')).map((l) => h('span.' + (l[0] === '+' ? 'mais' : l[0] === '-' ? 'menos' : l.startsWith('@@') ? 'pula' : 'igual'), null, l.startsWith('@@') ? '···' : l || ' '))); }
 async function carregaMudancas() {
   const r = await pede('code/mudancas', { id: S.id }), c = $('#corpol'); if (!c || C.aba !== 'mudancas') return; C.mud = r.mudancas; if (C.info) C.info.git = r.git; const ms = r.mudancas, soma = (k) => ms.reduce((s, m) => s + m[k], 0);
-  c.replaceChildren(...(r.rodando.length ? [h('.rodando', null, r.rodando.map((x) => h('div', null, h('i.vivo'), h('span', null, h('b', null, x.comando), h('small', null, x.url || 'rodando')), h('button.cinza', { type: 'button', onclick: tenta(async () => { await manda('code/para', { id: S.id, tarefa: x.id }); atualizaLado(); }) }, 'Parar'))))] : []),
-    ms.length ? h('.totalm', null, h('span', null, quantos(ms.length, 'arquivo mudado', 'arquivos mudados') + ' nesta sessão'), pontoMais({ mais: soma('mais'), menos: soma('menos') }), h('button.cinza', { type: 'button', onclick: () => desfazCode(null) }, 'Desfazer tudo')) : h('.nadal', null, h('b', null, 'Nada mudou ainda'), h('p', null, 'Cada arquivo que ele mudar aparece aqui, linha por linha, com botão de desfazer.')),
-    ...ms.map((m) => h('details.arqd', { open: ms.length < 4 || m.arq === C.alvo, 'data-arq': m.arq }, h('summary', null, h('span', null, m.arq), m.como !== 'mudou' ? h('small' + (m.como === 'apagado' ? '.sai' : ''), null, m.como) : null, pontoMais(m)), h('.acoes', null, m.como !== 'apagado' ? h('button', { type: 'button', onclick: () => abreLado('arquivos', m.arq) }, 'Ver inteiro') : null, h('button', { type: 'button', onclick: () => desfazCode(null, m.arq) }, 'Desfazer este')), linhasDiff(m.linhas), m.cortou ? h('small.resto', null, 'e mais ' + m.cortou + ' linhas') : null)));
+  const viva = saindoAqui() && C.vivo && !C.vivo.e.hidden;
+  c.replaceChildren(...(viva ? [C.vivo.e] : []), ...(r.rodando.length ? [h('.rodando', null, r.rodando.map((x) => h('div', null, h('i.vivo'), h('span', null, h('b', null, x.comando), h('small', null, x.url || 'rodando')), h('button.cinza', { type: 'button', onclick: tenta(async () => { await manda('code/para', { id: S.id, tarefa: x.id }); atualizaLado(); }) }, 'Parar'))))] : []),
+    ms.length ? h('.totalm', null, h('span', null, quantos(ms.length, 'arquivo mudado', 'arquivos mudados') + ' nesta sessão'), pontoMais({ mais: soma('mais'), menos: soma('menos') }), h('button.cinza', { type: 'button', onclick: () => desfazCode(null) }, 'Desfazer tudo')) : viva ? '' : h('.nadal', null, h('b', null, 'Nada mudou ainda'), h('p', null, 'Cada arquivo que ele mudar aparece aqui, linha por linha, com botão de desfazer.')),
+    ...ms.map((m) => h('details.arqd', { open: !viva && ms.length < 4 || m.arq === C.alvo, 'data-arq': m.arq }, h('summary', null, h('span', null, m.arq), m.como !== 'mudou' ? h('small' + (m.como === 'apagado' ? '.sai' : ''), null, m.como) : null, pontoMais(m)), h('.acoes', null, m.como !== 'apagado' ? h('button', { type: 'button', onclick: () => abreLado('arquivos', m.arq) }, 'Ver inteiro') : null, h('button', { type: 'button', onclick: () => desfazCode(null, m.arq) }, 'Desfazer este')), linhasDiff(m.linhas), m.cortou ? h('small.resto', null, 'e mais ' + m.cortou + ' linhas') : null)));
+  if (viva) C.vivo.segue();
   if (C.alvo) { c.querySelector('[data-arq="' + CSS.escape(C.alvo) + '"]')?.scrollIntoView({ block: 'start' }); C.alvo = null; }
 }
 async function carregaArquivos() {
@@ -146,8 +158,10 @@ async function entraCode() {
 }
 /** Um aviso ao vivo do Code: página pronta pra mostrar, ou arquivo mudado. */
 let _mu = 0; function avisoCode(d) {
+  if (d.k === 'escreve') { C.vivo ||= aoVivo(true); if (d.v) C.vivo.comeca(d.v); else if (!d.xs) C.vivo.para(); if (d.xs && d.xs.length) C.vivo.poe(d.xs); }
   if (!emCode() || !saindoAqui()) return;
-  if (d.t === 'previa') { C.nome = d.nome; if (innerWidth > 1180 || C.lado) { C.vendo = null; abreLado('previa', d.nome); } } else if (d.t === 'mudou' && C.lado) { clearTimeout(_mu); _mu = setTimeout(atualizaLado, 500); }
+  if (d.k === 'escreve') { if (d.v && C.segue && innerWidth > 1180) { if (C.aba !== 'mudancas' || !C.lado) abreLado('mudancas'); else if (!C.vivo.e.isConnected) atualizaLado(); } return; }
+  if (d.t === 'previa') { C.nome = d.nome; if (!d.cedo && (C.segue || C.aba === 'previa') && (innerWidth > 1180 || C.lado)) { C.vendo = null; abreLado('previa', d.nome); } } else if (d.t === 'mudou' && C.lado) { clearTimeout(_mu); _mu = setTimeout(atualizaLado, 500); }
 }
 function topoCode(c) {
   const g = C.info && C.info.git; return h('header.topo', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver sessões', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), h('div', null, h('b', null, c.nome), h('span', { title: c.pasta }, nomeDaPasta(c.pasta) + (g && g.git ? '  ·  ' + g.atual : ''))),

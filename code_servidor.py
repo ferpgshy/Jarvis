@@ -88,7 +88,7 @@ def _previa(d):
     _, c, p = _conv(d["id"]); n = str(d.get("nome") or "").strip()
     if n.lower().startswith(("http://", "https://")): return {"url": pasta.local(n), "nome": n}
     if not n:
-        n = next((pasta.curto(p, x) for x in sorted((x for x in pasta.arquivos(p, 3000) if x.suffix.lower() in (".html", ".htm")), key=lambda x: (x.name.lower() != "index.html", len(x.parts)))), "")
+        n = pasta.pagina(p)
         if not n: return {"url": "", "nome": ""}
     return {"url": pasta.previa(p, n), "nome": n}
 @rota(POSTS, "code/para")

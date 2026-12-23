@@ -1,5 +1,21 @@
 # Novidades do Jarvis
 
+## 2.5.9
+- Code: o arquivo aparece sendo escrito ao vivo, linha por linha, do lado e no cartão. Ele não parece mais travado enquanto trabalha.
+- Code: a porcentagem anda de verdade, contando o arquivo que ficou pronto e as linhas que estão saindo.
+- Code: as tarefas aparecem na ordem em que acontecem, com cada passo dentro da sua tarefa.
+- Code: arquivo que já existe ele muda só no trecho. Se a IA tenta escrever o arquivo inteiro de novo, o Jarvis corta na primeira linha. Só refaz tudo se você mandar.
+- Code: percebe quando a IA chama uma função que ninguém escreveu, ou esquece o teste que você pediu, e volta pra fazer.
+- Code: a prévia abre projeto em React na hora, sem npm install.
+- Code: quando termina, ele abre a página num navegador escondido e confere: se deu erro, se ficou em branco, sem estilo ou com texto ilegível. Em projeto novo, também clica nos botões de adicionar e comprar pra ver se funcionam. Achou problema, conserta e abre de novo. Não conseguiu, ele avisa.
+- Code: página com erro mostra o motivo em cima da prévia, com o botão "Pedir pra consertar". Reclamar "tá sem prévia" também vale como pedido.
+- Code e Chat: fechou a janela sem querer? O trabalho continua, e quem abre de novo vê tudo desde o começo. Se ele precisar da sua permissão, espera até 2 horas.
+- Code e Chat: caiu a luz ou o Jarvis reiniciou? Ele volta sozinho de onde parou, sem refazer o que estava pronto. No Chat, se já tinha mexido em alguma coisa no PC, ele não repete sozinho: avisa e espera você pedir.
+- Code: botão "Continuar de onde parei" quando você para no meio ou acabam os passos. Escrever "continua" faz a mesma coisa.
+- Chat: o que você estava escrevendo não se perde ao trocar de conversa ou fechar a janela.
+- Atualização: o Jarvis espera o Chat e o Code terminarem antes de reiniciar pra instalar versão nova.
+- Placa de vídeo: a IA não sai mais da placa por causa da memória que o próprio Jarvis estava usando. Era isso que deixava um pedido de minutos levar mais de meia hora.
+
 ## 2.5.8
 - Code: chegou um programador no Jarvis, do lado do Chat. Você escolhe uma pasta do PC e pede: ele lê o projeto, muda os arquivos, roda e mostra o resultado. Tudo com a IA do seu PC.
 - Code: a página que ele fez abre do lado direito, no tamanho do PC ou do celular. Ali também ficam as mudanças, linha por linha, e os arquivos.
