@@ -68,12 +68,17 @@ class Consumo(unittest.TestCase):
     def test_ia_na_ram_de_proposito_nao_e_problema(s):
         a, b = {"Jarvis": (1 * s.G, 0), "IA local": (4 * s.G, 0)}, {"Jarvis": (5 * s.G, 0), "IA local": (4 * s.G, 0)}
         s.assertEqual(s.passa([a, a, a, a], ia_fica=True), []); s.assertEqual([x[0] for x in s.passa([b, b, b, b], ia_fica=True)], ["RAM alta"])
+    def test_culpa_sai_do_que_entrou_na_conta(s):
+        """A issue dizia "RAM 4,2 GB, quem mais segura é a IA local", só que a IA não estava nesses 4,2: a pessoa ia mexer no lugar errado."""
+        p = {"Jarvis": (0.2 * s.G, 0), "IA local": (4.3 * s.G, 0), "voz da placa": (2.9 * s.G, 0), "ouvido e voz leve": (1.1 * s.G, 0)}; r = s.passa([p, p, p], ia_fica=True); s.assertIn("voz da placa", r[0][2]["causa"]); s.assertNotIn("IA local", r[0][2]["causa"]); s.assertIn("IA local 4.3", r[0][2]["numeros"]["Por parte"])
+    def test_ram_que_e_so_dele(s):
+        import psutil; p = mock.Mock(**{"memory_full_info.return_value": mock.Mock(uss=700), "memory_info.return_value": mock.Mock(rss=1000)}); s.assertEqual(vigia.so_dele(p), 700); p.memory_full_info.side_effect = psutil.AccessDenied(1); s.assertEqual(vigia.so_dele(p), 1000)
     def test_processador_parado(s): r = s.passa([{"Jarvis": (1e8, 0)}, {"Jarvis": (1e8, 900)}, {"Jarvis": (1e8, 1800)}]); s.assertEqual([x[0] for x in r], ["Processador alto parado"]); s.assertEqual(s.passa([{"Jarvis": (1e8, 0)}, {"Jarvis": (1e8, 20)}, {"Jarvis": (1e8, 40)}]), [])
     def test_placa_com_jogo(s): p = {"Jarvis": (1e8, 0)}; s.assertEqual([x[0] for x in s.passa([p, p], jogo=True, vram=3.4)], ["Placa de vídeo ocupada sem dever"]); s.assertEqual(s.passa([p, p], jogo=False, vram=3.4), []); s.assertEqual(s.passa([p, p], jogo=True, vram=3.4, modo="gpu"), [])
     def test_programa_que_ele_abriu_nao_e_ele(s):
         """O Edge do chat, o Spotify e o jogo abertos pelo Jarvis entravam na conta dele e viravam "Memória vazando" (0,18 -> 0,82 GB, sem vazamento nenhum)."""
         import psutil
-        P = lambda pid, pai, nome, cmd="", mb=100: mock.Mock(pid=pid, **{"ppid.return_value": pai, "name.return_value": nome, "cmdline.return_value": cmd.split(), "memory_info.return_value": mock.Mock(rss=mb * 10**6), "cpu_times.return_value": mock.Mock(user=1.0, system=0.0)})
+        P = lambda pid, pai, nome, cmd="", mb=100: mock.Mock(pid=pid, **{"ppid.return_value": pai, "name.return_value": nome, "cmdline.return_value": cmd.split(), "memory_full_info.return_value": mock.Mock(uss=mb * 10**6), "memory_info.return_value": mock.Mock(rss=mb * 10**6), "cpu_times.return_value": mock.Mock(user=1.0, system=0.0)})
         eu = P(1, 0, "pythonw.exe", "jarvis.py", 150); fs = [P(2, 1, "pythonw.exe", "-c from multiprocessing.spawn import spawn_main", 800), P(3, 1, "python.exe", "app/voz_placa.py", 500), P(4, 1, "ollama.exe", "serve"), P(5, 4, "ollama_llama_server.exe", "", 3000), P(6, 4, "conhost.exe", "", 10),
             P(7, 1, "Jarvis-Launcher.exe", "Jarvis-Launcher.exe /chat", 40), P(8, 7, "msedgewebview2.exe", "", 200), P(9, 8, "msedgewebview2.exe", "", 300), P(10, 1, "msedge.exe", "--app=http://127.0.0.1:5/entrar", 100), P(11, 10, "msedge.exe", "--type=renderer", 200),
             P(12, 1, "Spotify.exe", "", 900), P(13, 12, "Spotify.exe", "", 900), P(14, 1, "arena.exe", "", 9000), P(15, 14, "python.exe", "mod.py", 700), P(16, 1, "msedge.exe", "--single-argument https://www.google.com", 700), P(17, 1, "Jarvis-Launcher.exe", "/atualizar", 40), P(18, 1, "python.exe", "leitura.py pdf", 60), P(19, 1, "node.exe", "servidor.js", 70), P(20, 19, "node.exe", "", 30)]

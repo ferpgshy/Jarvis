@@ -51,10 +51,20 @@ def _dispositivo(cid):
         return next((d["id"] for d in ds if d["type"] == "Computer" and d["name"].lower() == os.environ.get("COMPUTERNAME", "").lower()), None) or next((d["id"] for d in ds if d["type"] == "Computer"), None)
     d = acha()
     if d: return d
-    os.startfile("spotify:")
-    for _ in range(15):
-        time.sleep(1); d = acha()
+    if time.time() - _ABRIU[0] > 20: _ABRIU[0] = time.time(); os.startfile("spotify:")  # o _acorda já pode ter aberto, lá no começo do pedido
+    fim = _ABRIU[0] + 20
+    while time.time() < fim:  # de 0,4 em 0,4 s: esperava 1 s inteiro entre uma olhada e outra
+        time.sleep(0.4); d = acha()
         if d: return d
+
+_ABRIU = [0.0]  # quando mandou abrir o Spotify pela última vez
+def _acorda():
+    """Pediu música e o Spotify está fechado: já manda abrir, enquanto procura a música. Antes a busca (2 a 4 s) e a abertura (4 a 6 s) eram uma depois da outra."""
+    try:
+        import psutil
+        if time.time() - _ABRIU[0] < 20 or any((p.info["name"] or "").lower() == "spotify.exe" for p in psutil.process_iter(["name"])): return
+        _ABRIU[0] = time.time(); os.startfile("spotify:")
+    except Exception as e: print("[spotify] abrir antes:", type(e).__name__)
 
 def _tocando(cid):
     r = _api(cid, "GET", "/me/player/currently-playing")
@@ -345,6 +355,7 @@ def tocar(busca, tipo, cid, dito=None, do_zero=False):
         if tipo == "retomar": os.startfile("spotify:"); return "Abri o Spotify. Pra eu dar o play sozinho falta configurar o client id."
         if tipo == "aleatoria": os.startfile("spotify:collection:tracks"); return "Abri suas curtidas no Spotify. Liga o aleatório e dá o play; pra eu sortear sozinho falta configurar o client id."
         os.startfile("spotify:search:" + urllib.parse.quote(busca)); return "Abri a busca no Spotify. Pra eu dar o play sozinho falta configurar o client id."
+    threading.Thread(target=_acorda, daemon=True).start()
     if tipo == "aleatoria": return _aleatoria(cid)
     if tipo == "curtidas" and not SEM_PREMIUM:
         r = _curtidas(cid, do_zero)

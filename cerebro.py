@@ -134,14 +134,30 @@ def soltar_placa(cfg=None, so_ram=False):
 
 JUNTAS = [2]  # quantas respostas a IA escreve ao mesmo tempo. Medido no 4b com o contexto do Code: a segunda custa 0,6 GB, e as duas juntas rendem 1,5 vez o que renderiam em fila
 CTX_VIVO = [0]  # o maior contexto que uma conversa do chat ou do Code está usando agora: quem pede menos usa este, senão o Ollama descarrega e carrega a IA de novo a cada troca
+def quantos(fisicos, pc):
+    """Núcleos da IA no processador. PC folgado: 6. PC no limite: 3 de cada 4 (até 6), porque mais do que isso ficam se esperando. Medido em 23/12/2026
+    com 4 núcleos a 90%: 3 lê 21 e escreve 4,0 pedaços por segundo; 6 lê 16 e escreve 3,3. Com o PC folgado é o contrário na leitura: 155 contra 119."""
+    return 6 if pc < 80 else max(2, min(6, fisicos * 3 // 4))
+_NUC = [6, 0.0]  # quantos, e quando a IA foi usada por último
+def _nucleos(cfg):
+    """Só muda com a IA fora da memória: trocar com ela carregada faria carregar tudo de novo."""
+    antes, _NUC[1] = _NUC[1], time.time()
+    if time.time() - antes < 120: return _NUC[0]
+    try:
+        import psutil
+        if _carregada(cfg): return _NUC[0]
+        _NUC[0] = quantos(psutil.cpu_count(logical=False) or 8, psutil.cpu_percent(0.3))
+    except requests.RequestException: _NUC[0] = quantos(psutil.cpu_count(logical=False) or 8, psutil.cpu_percent(0.3))  # o Ollama ainda nem subiu
+    except Exception as e: print("[cérebro] núcleos:", type(e).__name__)
+    return _NUC[0]
 def opcoes(cfg, **o):
-    """Opções do Ollama: na CPU, nenhuma camada na placa (num_gpu 0) e 6 núcleos; na placa, o Ollama põe tudo nela."""
-    base = {"num_ctx": 4096} if usa_gpu(cfg) else {"num_gpu": 0, "num_thread": 6, "num_ctx": 4096}
+    """Opções do Ollama: na CPU, nenhuma camada na placa (num_gpu 0) e parte dos núcleos; na placa, o Ollama põe tudo nela."""
+    base = {"num_ctx": 4096} if usa_gpu(cfg) else {"num_gpu": 0, "num_thread": _nucleos(cfg), "num_ctx": 4096}
     o = {**base, **o}; o["num_ctx"] = max(o["num_ctx"], CTX_VIVO[0]); return o
 
 MEDIDA = {}  # do último pedido: onde a IA rodou ("gpu"/"cpu") e os segundos de carregar, ler as instruções e buscar na Wikipédia
 _NOME_MEDIDA = {"carregar": "Carregar a IA", "ler": "Ler as instruções", "wiki": "Buscar na Wikipédia"}
-def medidas(): return {n: f"{MEDIDA[k]:.1f} s" for k, n in _NOME_MEDIDA.items() if MEDIDA.get(k, 0) >= 0.1}
+def medidas(): return {**{n: f"{MEDIDA[k]:.1f} s" for k, n in _NOME_MEDIDA.items() if MEDIDA.get(k, 0) >= 0.1}, **({"Por que no processador": placa.PORQUE[0]} if MEDIDA.get("onde") == "cpu" and placa.PORQUE[0] else {})}
 
 AVISA = [None]  # o jarvis.py põe aqui quem mostra na ilha "Carregando a IA": recebe se ela já estava na memória
 def _post(rota, **k):
@@ -175,6 +191,7 @@ def vagas(cfg, gpu):
     if not gpu: return 2
     g = placa.tamanho(); return 2 if not g or g >= (15 if "9b" in modelo(cfg).lower() else 7.5) else 1
 
+GUARDA_RAM = "512"  # MB de conversas antigas que o Ollama deixa guardadas na RAM. O normal dele é 8192: a cada conversa a RAM subia e não descia (medido: +0,13 a +0,33 GB por conversa)
 def _subir_ollama(cfg=None):
     """Sobe o servidor como filho do Jarvis: herda a prioridade abaixo do normal. Sem a opção da placa de vídeo, não enxerga
     GPU nenhuma (zero VRAM). Se a opção mudou com o servidor do Jarvis no ar, ele é reiniciado do jeito certo."""
@@ -193,7 +210,7 @@ def _subir_ollama(cfg=None):
     exe = shutil.which("ollama") or os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
     if not os.path.exists(exe): return False
     JUNTAS[0] = vagas(cfg, gpu)
-    _srv = subprocess.Popen([exe, "serve"], env={**os.environ, "OLLAMA_NUM_PARALLEL": str(JUNTAS[0]), **({"OLLAMA_HOST": OLLAMA[7:]} if gpu else SEM_GPU)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    _srv = subprocess.Popen([exe, "serve"], env={"LLAMA_ARG_CACHE_RAM": GUARDA_RAM, **os.environ, "OLLAMA_NUM_PARALLEL": str(JUNTAS[0]), **({"OLLAMA_HOST": OLLAMA[7:]} if gpu else SEM_GPU)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     _morre_junto(_srv); _SRV_GPU[0] = gpu
     for _ in range(30):
         if _ollama_no_ar(): return True

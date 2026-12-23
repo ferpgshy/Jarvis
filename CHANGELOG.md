@@ -1,5 +1,21 @@
 # Novidades do Jarvis
 
+## 2.6.2
+- Chat e Code: conversa ao vivo. Clica no botão de onda do lado do microfone e vai falando. Ele responde em voz alta e faz as coisas enquanto você continua falando.
+- Conversa ao vivo: ele se organiza sozinho. Pedido novo entra na lista, "não, quero azul" entra no que ele já está fazendo, "antes disso" passa na frente, "depois" vai pro fim. A lista fica na tela, e dá pra tirar ou subir cada um.
+- Conversa ao vivo: "como tá indo?", "repete", "para tudo", "tira o último da lista" e "tchau" funcionam falando, de dezenas de jeitos. O Code pede permissão em voz alta, e você responde falando ou no botão.
+- Conversa ao vivo: com a sua voz gravada no launcher, dá pra interromper ele falando por cima, e a voz de outra pessoa não vira pedido. Sem ela, quem para a fala é o botão. Enquanto está ligada, o "Ei Jarvis" espera, e o microfone da call fica mudo se você usa essa opção.
+- Code: os arquivos aparecem em pastas, e a árvore cresce ao vivo enquanto ele cria.
+- Code: "separa em pastas" monta as pastas de verdade: cada componente no seu arquivo, com os imports certos. Se a página parar de abrir, ele desfaz tudo sozinho.
+- Code: pediu shadcn, ele baixa os componentes oficiais, sem npm, e usa as cores do seu projeto.
+- Code: quando precisa da sua permissão, abre o painel com os botões. Antes, às vezes ele pedia por escrito e parava.
+- Code: se ele disser que mudou uma parte da página e ela estiver igual no arquivo, o resumo avisa.
+- Chat e Code: o painel da esquerda recolhe e volta, e cada grupo da lista também.
+- Memória: a IA guardava na RAM as conversas antigas e só crescia. Agora tem limite. Em 12 conversas seguidas no processador, ela ia a 5,2 GB e continuava subindo. Agora para em 4,4 GB, com a mesma velocidade.
+- Modo misto: um pico de um instante na placa não manda mais o pedido inteiro pro processador, que é bem mais lento. No Code, ele confere de novo a cada passo.
+- IA no processador com o PC no limite: em processador com menos de 8 núcleos ela usa menos núcleos nessa hora. Medido com 4: uns 20% mais rápida. Com o PC folgado, nada muda.
+- Spotify fechado: ele já abre o Spotify enquanto procura a música, em vez de um depois do outro.
+
 ## 2.6.1
 - Chat e Code: várias conversas ao mesmo tempo. Uma está respondendo? Abre outra e manda. O botão de parar vale só pra conversa que está na tela, e a que você deixou continua sozinha.
 - Chat e Code: a lista mostra quais conversas estão trabalhando e qual está esperando uma resposta sua.

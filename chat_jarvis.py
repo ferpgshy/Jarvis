@@ -155,7 +155,10 @@ def _seguro(f):
 
 
 # ---------- ligar ----------
-def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None):
+def erro_do_chat(t):
+    import chat_servidor
+    return chat_servidor.Erro(t, 409)
+def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None, viva=None):
     """Chamado uma vez, na abertura. Não sobe servidor nem abre arquivo: isso só na primeira vez que o chat é usado."""
     import cerebro, chat, telemetria
     global CFG
@@ -163,7 +166,7 @@ def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None):
     def faz(acao, args, confirmado=False):
         if acao == "nucleo" and nucleo: return {"texto": (nucleo.abrir() if args.get("abrir", True) else nucleo.fechar()) or "Feito."}
         return executa(acao, args, confirmado)
-    chat.GANCHO.update(executa=faz, ouve=ouve, erro=telemetria.erro, jogo=em_jogo); cerebro.AO_LEMBRAR[0] = chat.da_voz
+    chat.GANCHO.update(executa=faz, ouve=ouve, viva=viva, erro=telemetria.erro, jogo=em_jogo); cerebro.AO_LEMBRAR[0] = chat.da_voz
     if (dados / "chat" / "chrome.json").exists():  # a pessoa ligou o Chrome: a extensão reconecta sozinha
         import navegador
         threading.Thread(target=_seguro, args=(navegador.ligar,), daemon=True).start()

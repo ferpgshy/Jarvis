@@ -49,4 +49,18 @@ class SemPromessaVazia(unittest.TestCase):
     def test_promessa_com_acao_passa(self):
         self.assertEqual(self.falas({"fala": "Vou abrir o Steam.", "acoes": [("abrir", {"nome": "steam"})], "continuar": False, "nivel": 1}), ["Vou abrir o Steam."])
 
+class Nucleos(unittest.TestCase):
+    def test_pc_no_limite_usa_menos(self):
+        import cerebro
+        for f, pc, n in ((4, 20, 6), (4, 95, 3), (6, 95, 4), (8, 95, 6), (16, 100, 6), (2, 100, 2)): self.assertEqual(cerebro.quantos(f, pc), n, (f, pc))
+    def test_so_muda_com_a_ia_fora_da_memoria(self):
+        import cerebro, psutil; from unittest import mock
+        with mock.patch.object(cerebro, "_NUC", [6, 0.0]), mock.patch.object(psutil, "cpu_count", lambda logical=True: 4), mock.patch.object(psutil, "cpu_percent", lambda i=None: 97):
+            with mock.patch.object(cerebro, "_carregada", lambda c: True): self.assertEqual(cerebro._nucleos({}), 6)
+            cerebro._NUC[1] = 0.0
+            with mock.patch.object(cerebro, "_carregada", lambda c: False): self.assertEqual(cerebro._nucleos({}), 3)
+            with mock.patch.object(psutil, "cpu_percent", lambda i=None: 5): self.assertEqual(cerebro._nucleos({}), 3)  # acabou de ser usada: fica como está
+            cerebro._NUC[1] = 0.0
+            with mock.patch.object(psutil, "cpu_percent", lambda i=None: 5), mock.patch.object(cerebro, "_carregada", mock.Mock(side_effect=cerebro.requests.ConnectionError)): self.assertEqual(cerebro._nucleos({}), 6)
+
 if __name__ == "__main__": unittest.main()

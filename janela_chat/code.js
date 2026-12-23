@@ -1,19 +1,19 @@
 'use strict';
 // O Code: a mesma janela do chat, ligada numa pasta do PC. À esquerda as sessões, no meio a conversa, à direita a página pronta, o que mudou e os arquivos.
 Object.assign(I, { pc: 'M4 5h16v11H4zM9 20h6M12 16v4', cel: 'M8 3h8v18H8zM11.500 18h1', atualiza: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', fora: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', lado: 'M4 5h16v14H4zM14 5v14', escudo: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', forca: 'M4 19v-5M10 19V10M16 19V5', chip: 'M8 8h8v8H8zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3', codigo: 'M9 7l-5 5 5 5M15 7l5 5-5 5', bandeira: 'M6 21V4h11l-2 4 2 4H6' });
-const C = { d: null, cfg: null, pasta: null, info: null, lado: null, aba: 'previa', url: '', nome: '', tam: 'pc', mud: null, arqs: null, vendo: null, segue: false, vivo: null, erro: null, larg: 0, baixa: null };
+const C = { d: null, cfg: null, pasta: null, info: null, lado: null, aba: 'previa', url: '', nome: '', tam: 'pc', mud: null, arqs: null, vendo: null, arv: null, abre: {}, segue: false, vivo: null, erro: null, larg: 0, baixa: null };
 const emCode = () => S.v === 'conversa' && !!S.conv && S.conv.pasta != null && S.conv.pasta !== '';
 const naAba = () => S.v === 'code' || emCode();  // a parte esquerda mostra as sessões do Code
 const nomeDaPasta = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
 async function codeDados() { C.d = await pede('code/tudo'); C.cfg = C.cfg || { ...C.d.padrao }; return C.d; }
 
 // ---------- o lado esquerdo ----------
-function trocaAba() { const b = (n, t, on, f) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: f }, ic(n, 17), t); return h('.abas', { role: 'group', 'aria-label': 'Chat ou Code' }, b('livro', 'Chat', !naAba(), () => { if (naAba()) nova(); }), b('codigo', 'Code', naAba(), () => { if (!naAba()) abre('code'); })); }
+function trocaAba() { const b = (n, t, on, f) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: f }, ic(n, 17), t); return h('.abas', { role: 'group', 'aria-label': 'Chat ou Code' }, b('balao', 'Chat', !naAba(), () => { if (naAba()) nova(); }), b('codigo', 'Code', naAba(), () => { if (!naAba()) abre('code'); })); }
 function listaCode(d) {
   const todas = d.conversas.filter((c) => c.pasta), vivas = todas.filter((c) => !c.arquivada), fix = vivas.filter((c) => c.fixada), velhas = todas.filter((c) => c.arquivada), grupos = new Map();
   for (const c of vivas) if (!c.fixada) { const k = c.pasta.toLowerCase(); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(c); }
   return [...(fix.length ? [h('.grupo', null, 'Fixadas'), ...fix.map(linhaConversa)] : []),
-    ...[...grupos.values()].flatMap((l) => [h('.grupo', { title: l[0].pasta }, h('span', null, nomeDaPasta(l[0].pasta)), h('button', { type: 'button', 'aria-label': 'Sessão nova em ' + nomeDaPasta(l[0].pasta), title: 'Sessão nova nesta pasta', onclick: () => novaCode(l[0].pasta) }, '+')), ...l.map(linhaConversa)]),
+    ...[...grupos.values()].flatMap((l) => [h('.grupo', { title: l[0].pasta }, dobra('s:' + l[0].pasta.toLowerCase(), nomeDaPasta(l[0].pasta), l.length), h('button', { type: 'button', 'aria-label': 'Sessão nova em ' + nomeDaPasta(l[0].pasta), title: 'Sessão nova nesta pasta', onclick: () => novaCode(l[0].pasta) }, '+')), ...(L.fechados.has('s:' + l[0].pasta.toLowerCase()) ? l.filter((c) => S.id === c.id) : l).map(linhaConversa)]),
     vivas.length ? '' : h('p.grupo', null, 'Suas sessões aparecem aqui, separadas por pasta.'),
     velhas.length ? h('button.item.velhas', { type: 'button', 'aria-expanded': String(!!S.verVelhas), onclick: () => { S.verVelhas = !S.verVelhas; desenhaLado(); } }, ic('caixa', 17), h('span', null, 'Arquivadas'), h('small', null, velhas.length)) : '', ...(S.verVelhas ? velhas.map(linhaConversa) : [])];
 }
@@ -119,13 +119,13 @@ const idDaPergunta = (m) => { const l = S.conv.mensagens; for (let i = l.indexOf
 
 // ---------- o lado direito ----------
 const cl = $('#code');
-function limpaLado() { cl.hidden = true; cl.replaceChildren(); C.lado = null; C.url = ''; C.nome = ''; C.mud = C.arqs = C.vendo = null; document.body.classList.remove('comlado'); }
+function limpaLado() { cl.hidden = true; cl.replaceChildren(); C.lado = null; C.url = ''; C.nome = ''; C.mud = C.arqs = C.vendo = C.arv = null; C.abre = {}; document.body.classList.remove('comlado'); }
 function abreLado(aba, alvo) {
   if (!emCode() || !S.id) return; C.lado = S.id; C.aba = aba; painel.hidden = true; if (aba === 'previa' && alvo) C.nome = alvo; if (aba === 'arquivos' && alvo) C.vendo = { nome: alvo }; C.alvo = aba === 'mudancas' ? alvo : null; cl.hidden = false; document.body.classList.add('comlado'); if (C.larg) cl.style.width = C.larg + 'px'; pintaLado(); atualizaLado();
 }
 function pintaLado() {
   const t = (k, i, n) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(C.aba === k), onclick: () => { C.segue = false; C.aba = k; pintaLado(); atualizaLado(); } }, ic(i, 16), n), q = (i, n, f, on) => h('button.quadrado.p', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': on == null ? null : String(on), onclick: f }, ic(i, 17));
-  cl.replaceChildren(...[h('.puxa', { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Largura do painel', onpointerdown: puxa }), h('.cabl', null, h('.tabs', { role: 'tablist' }, t('previa', 'pc', 'Prévia'), t('mudancas', 'ramo', 'Mudanças'), t('arquivos', 'livro', 'Arquivos')), q('fechar', 'Fechar o painel', () => { C.segue = false; limpaLado(); })),
+  cl.replaceChildren(...[h('.puxa', { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Largura do painel', onpointerdown: puxa }), h('.cabl', null, h('.tabs', { role: 'tablist' }, t('previa', 'pc', 'Prévia'), t('mudancas', 'ramo', 'Mudanças'), t('arquivos', 'pasta', 'Arquivos')), q('fechar', 'Fechar o painel', () => { C.segue = false; limpaLado(); })),
     C.aba === 'previa' ? h('.barl', null, q('atualiza', 'Recarregar a página', () => carregaPrevia(true)), h('span.end', { id: 'endereco', title: C.nome }, C.nome || 'Nenhuma página aberta'), q('pc', 'Tamanho de computador', () => { C.tam = 'pc'; pintaLado(); atualizaLado(); }, C.tam === 'pc'), q('cel', 'Tamanho de celular', () => { C.tam = 'cel'; pintaLado(); atualizaLado(); }, C.tam === 'cel'), q('fora', 'Abrir no navegador', tenta(() => C.url ? manda('link', { url: C.url }) : 0))) : null, C.aba === 'previa' ? h('.errol', { id: 'errol', role: 'status', hidden: true }) : null, h('.corpol', { id: 'corpol' })].filter(Boolean));
 }
 const atualizaLado = tenta(async () => { if (!C.lado || cl.hidden) return; if (C.aba === 'previa') await carregaPrevia(); else if (C.aba === 'mudancas') await carregaMudancas(); else await carregaArquivos(); });
@@ -154,14 +154,49 @@ async function carregaMudancas() {
   if (viva) C.vivo.segue();
   if (C.alvo) { c.querySelector('[data-arq="' + CSS.escape(C.alvo) + '"]')?.scrollIntoView({ block: 'start' }); C.alvo = null; }
 }
+// ---------- a árvore de pastas ----------
+/** Arquivo que ele planejou (ou está escrevendo agora) e ainda não existe: aparece na pasta onde vai nascer. -> { caminho: 'espera' | 'fazendo' } */
+function vaoNascer() {
+  const s = {}, m = saindoAqui() && S.vivo; if (!m) return s; for (const t of (m.extra.trabalho || {}).tarefas || []) if (t.id === 'fazer') for (const i of t.i || []) if (i.e !== 'feito' && /\.\w{1,8}$/.test(i.x)) s[i.x.replace(/\\/g, '/')] = i.e;
+  if (C.vivo && C.vivo.on && C.vivo.arq) s[C.vivo.arq.replace(/\\/g, '/')] = 'fazendo'; return s;
+}
+function montaArvore(arqs, pastas) {
+  const no = (p) => ({ p, d: new Map(), f: [] }), raiz = no(''), desce = (cam) => { let n = raiz; if (cam) for (const k of cam.split('/')) { if (!n.d.has(k)) n.d.set(k, no((n.p ? n.p + '/' : '') + k)); n = n.d.get(k); } return n; };
+  pastas.forEach(desce); for (const a of arqs) { const k = a.lastIndexOf('/'); desce(k > 0 ? a.slice(0, k) : '').f.push(a); } return raiz;
+}
+const porNome = (a, b) => a.localeCompare(b, 'pt', { sensitivity: 'base', numeric: true }), nomeDe = (x) => x.slice(x.lastIndexOf('/') + 1);
+function pintaArvore() {
+  const a = C.arv; if (!a || C.aba !== 'arquivos' || C.vendo || !a.e.isConnected) return; const q = a.q, nasce = vaoNascer(), tem = new Set(a.arquivos), novos = Object.keys(nasce).filter((x) => !tem.has(x));
+  const ve = [...a.arquivos, ...novos].filter((x) => x.toLowerCase().includes(q)), raiz = montaArvore(ve, q ? [] : a.pastas), muda = a.mudou || {}, foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.no : null, tudo = a.arquivos.length <= 80;
+  const toca = (n) => n.f.some((x) => muda[x] || nasce[x]) || [...n.d.values()].some(toca), quantosTem = (n) => n.f.length + [...n.d.values()].reduce((s, y) => s + quantosTem(y), 0), aberta = (n, niv) => q ? true : C.abre[n.p] ?? (tudo || niv < 2 || toca(n));
+  const linha = (cls, niv, no, kids, extra) => { const e = h('button.no' + cls, { type: 'button', role: 'treeitem', 'aria-level': String(niv + 1), 'data-no': no, title: no, ...extra }, ...kids); e.style.setProperty('--n', niv); return e; }, marca = (t, c) => h('small.' + c, null, t);
+  const arq = (x, niv) => { const m = muda[x], v = nasce[x], fant = !tem.has(x), surgiu = a.vistos && !a.vistos.has(x) && !fant;
+    return linha((fant ? '.fant' : '') + (v === 'fazendo' ? '.agora' : '') + (surgiu ? '.nasceu' : ''), niv, x, [h('span.seta0'), ic('arquivo', 17), h('span', null, nomeDe(x)), v === 'fazendo' ? marca('escrevendo', 'agora') : fant ? marca('vai criar', 'vai') : m ? marca(m.como === 'novo' ? 'novo' : 'mudou', m.como === 'novo' ? 'novo' : 'mudo') : null, m && !fant ? pontoMais(m) : null], fant ? { disabled: true } : { onclick: () => { C.vendo = { nome: x }; atualizaLado(); } }); };
+  const pasta = (nome, n, niv) => { const on = aberta(n, niv), surgiu = a.pvistas && !a.pvistas.has(n.p) && a.pastas.includes(n.p), t = quantosTem(n);
+    return [linha('.dir' + (surgiu ? '.nasceu' : '') + (a.pastas.includes(n.p) || q ? '' : '.fant'), niv, n.p + '/', [ic('desce', 15), ic('pasta', 18), h('span', null, nome), h('em', null, t ? String(t) : 'vazia')], { 'aria-expanded': String(on), onclick: () => { C.abre[n.p] = !on; pintaArvore(); } }), ...(on ? filhos(n, niv + 1) : [])]; };
+  const filhos = (n, niv) => [...[...n.d.entries()].sort((x, y) => porNome(x[0], y[0])).flatMap(([k, y]) => pasta(k, y, niv)), ...(q ? [] : a.fechadas.filter((x) => (x.lastIndexOf('/') > 0 ? x.slice(0, x.lastIndexOf('/')) : '') === n.p).map((x) => linha('.dir.gerada', niv, x + '/', [h('span.seta0'), ic('pasta', 18), h('span', null, nomeDe(x)), h('em', null, 'gerada, não mostro')], { disabled: true }))), ...n.f.sort((x, y) => porNome(nomeDe(x), nomeDe(y))).map((x) => arq(x, niv))];
+  const ls = filhos(raiz, 0), np = a.pastas.length;
+  a.t.replaceChildren(ic('pasta', 18), h('b', null, a.nome), h('span', null, quantos(a.arquivos.length, 'arquivo', 'arquivos') + (np ? ' em ' + quantos(np, 'pasta', 'pastas') : '') + (novos.length ? ', mais ' + novos.length + ' pra criar' : '')));
+  a.e.replaceChildren(...(ls.length ? ls : [h('p.grupo', null, a.arquivos.length ? 'Nenhum arquivo com esse nome.' : 'A pasta está vazia.')])); a.vistos = tem; a.pvistas = new Set(a.pastas);
+  if (foco != null) a.e.querySelector('[data-no="' + CSS.escape(foco) + '"]')?.focus({ preventScroll: true });
+}
+/** Setas andam na árvore, como no Explorador: pra baixo e pra cima trocam de linha, direita abre, esquerda fecha ou sobe pra pasta. */
+function teclaArvore(e) {
+  const b = e.target.closest('.no'); if (!b) return; const ls = [...e.currentTarget.querySelectorAll('.no:not(:disabled)')], i = ls.indexOf(b), ab = b.getAttribute('aria-expanded'), vai = (x) => { if (x) { e.preventDefault(); x.focus(); } };
+  if (e.key === 'ArrowDown') vai(ls[i + 1]); else if (e.key === 'ArrowUp') vai(ls[i - 1]); else if (e.key === 'Home') vai(ls[0]); else if (e.key === 'End') vai(ls[ls.length - 1]);
+  else if (e.key === 'ArrowRight') { if (ab === 'false') { e.preventDefault(); b.click(); } else if (ab === 'true') vai(ls[i + 1]); }
+  else if (e.key === 'ArrowLeft') { if (ab === 'true') { e.preventDefault(); b.click(); } else { const n = +b.getAttribute('aria-level'); vai(ls.slice(0, i).reverse().find((x) => +x.getAttribute('aria-level') < n)); } }
+}
 async function carregaArquivos() {
   const c = $('#corpol'); if (C.vendo) {
     const a = await pede('code/arquivo', { id: S.id, nome: C.vendo.nome }).catch((e) => ({ erro: e.message, nome: C.vendo.nome })); if (C.aba !== 'arquivos') return;
     c.replaceChildren(...[h('.cabarq', null, h('button.cinza', { type: 'button', onclick: () => { C.vendo = null; atualizaLado(); } }, 'Voltar'), h('b', { title: a.nome }, a.nome), /\.html?$/i.test(a.nome) ? h('button.cinza', { type: 'button', onclick: () => { C.vendo = null; abreLado('previa', a.nome); } }, 'Ver página') : null, a.texto != null ? h('button.cinza', { type: 'button', onclick: () => copia(a.texto) }, 'Copiar') : null),
       a.erro ? h('.nadal', null, h('p', null, a.erro)) : h('.arqv', null, h('pre.nums', { 'aria-hidden': 'true' }, a.texto.split('\n').map((_, i) => i + 1).join('\n')), h('pre', { tabindex: '0' }, a.texto)), a.cortou ? h('small.resto', null, 'Arquivo grande: mostrei só o começo.') : null].filter(Boolean)); return;
   }
-  const r = await pede('code/arquivos', { id: S.id }); if (C.aba !== 'arquivos') return; C.arqs = r.arquivos; const lista = h('.la'), pinta = (q) => { const l = C.arqs.filter((x) => x.toLowerCase().includes(q)).slice(0, 400); lista.replaceChildren(...l.map((x) => { const k = x.lastIndexOf('/'); return h('button.item', { type: 'button', title: x, onclick: () => { C.vendo = { nome: x }; atualizaLado(); } }, h('span', null, x.slice(k + 1)), h('small', null, k > 0 ? x.slice(0, k) : '')); }), l.length ? '' : h('p.grupo', null, C.arqs.length ? 'Nenhum arquivo com esse nome.' : 'A pasta está vazia.')); };
-  c.replaceChildren(...[h('.buscal', null, h('input.campo', { placeholder: 'Achar arquivo', 'aria-label': 'Achar arquivo', oninput: (e) => pinta(e.target.value.trim().toLowerCase()) }), h('button.cinza', { type: 'button', onclick: tenta(() => manda('code/abre', { id: S.id })) }, 'Abrir a pasta')), lista, r.cortou ? h('small.resto', null, 'Mostrei os primeiros 3000.') : null].filter(Boolean)); pinta('');
+  const r = await pede('code/arquivos', { id: S.id }); if (C.aba !== 'arquivos' || C.vendo) return; const era = C.arv, viva = era && era.id === S.id && era.e.isConnected; C.arqs = r.arquivos;
+  if (viva) { Object.assign(era, r); pintaArvore(); return; }  // já está na tela: só atualiza, sem perder a busca, o que está aberto nem o lugar da rolagem
+  C.arv = { ...r, id: S.id, q: '', e: h('.arv', { role: 'tree', 'aria-label': 'Pastas e arquivos', onkeydown: teclaArvore }), t: h('.raizarv') };
+  c.replaceChildren(...[h('.buscal', null, h('input.campo', { placeholder: 'Achar arquivo ou pasta', 'aria-label': 'Achar arquivo ou pasta', oninput: (e) => { C.arv.q = e.target.value.trim().toLowerCase().replace(/\\/g, '/'); pintaArvore(); } }), h('button.cinza', { type: 'button', onclick: tenta(() => manda('code/abre', { id: S.id })) }, 'Abrir a pasta')), C.arv.t, C.arv.e, r.cortou ? h('small.resto', null, 'Mostrei os primeiros 3000.') : null].filter(Boolean)); pintaArvore();
 }
 function puxa(e) {
   e.preventDefault(); const x0 = e.clientX, l0 = cl.getBoundingClientRect().width, p = e.currentTarget; p.setPointerCapture(e.pointerId); document.body.classList.add('puxando');
@@ -179,6 +214,7 @@ async function entraCode() {
 let _mu = 0; function avisoCode(d) {
   if (d.k === 'escreve') { C.vivo ||= aoVivo(true); if (d.v) C.vivo.comeca(d.v); else if (!d.xs) C.vivo.para(); if (d.xs && d.xs.length) C.vivo.poe(d.xs); }
   if (!emCode() || !saindoAqui()) return;
+  if (C.aba === 'arquivos' && C.lado && (d.k === 'tarefas' || d.k === 'escreve' && (d.v || !d.xs))) pintaArvore();
   if (d.k === 'escreve') { if (d.v && C.segue && innerWidth > 1180) { if (C.aba !== 'mudancas' || !C.lado) abreLado('mudancas'); else if (!C.vivo.e.isConnected) atualizaLado(); } return; }
   if (d.t === 'previa') { C.nome = d.nome; if (!d.cedo && (C.segue || C.aba === 'previa') && (innerWidth > 1180 || C.lado)) { C.vendo = null; abreLado('previa', d.nome); } } else if (d.t === 'mudou' && C.lado) { clearTimeout(_mu); _mu = setTimeout(atualizaLado, 500); }
 }

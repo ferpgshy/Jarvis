@@ -57,6 +57,17 @@ def arquivos(base, limite=5000, de=None):
             yield pathlib.Path(raiz) / f; n += 1
             if n >= limite: return
 
+def pastas(base, limite=1500):
+    """(as pastas do projeto, até as vazias; as de coisa gerada, que aparecem fechadas)"""
+    xs, fora = [], []
+    for raiz, ps, _ in os.walk(base, followlinks=False):
+        for x in sorted(ps, key=str.lower):
+            p = pathlib.Path(raiz) / x; gerada = x.lower() in IGNORA or _atalho(p)
+            if x.lower() not in (".git", ".hg", ".svn"): (fora if gerada else xs).append(curto(base, p))
+            if gerada: ps.remove(x)
+        if len(xs) >= limite: break
+    return xs[:limite], fora[:60]
+
 def _atalho(p):
     try: return os.lstat(p).st_reparse_tag in (0xA0000003, 0xA000000C)  # junção ou link; a pasta do OneDrive também tem marca, mas é pasta de verdade
     except (OSError, AttributeError): return False
@@ -185,7 +196,7 @@ def _so_codigo(t, linhas=False):
         if x: poe('""'); i = x.end(); continue
         if c == "`" or c == "}" and dentro_ and not dentro_[-1]:
             if c == "}": dentro_.pop()
-            x = _MODELO.match(t, i + 1); poe('""' if c == "`" else " "); de, i = i, x.end()
+            x = _MODELO.match(t, i + 1); poe('""' if c == "`" else ")"); de, i = i, x.end()
             if linhas: saida.append("\n" * t.count("\n", de, i))
             if x.group(1) == "${": dentro_.append(0); poe("+(")
             continue
@@ -614,11 +625,16 @@ def soltos(base, mudou):
     def usado(n):
         f = n.rsplit("/", 1)[-1]; tronco = f if n.lower().endswith(".css") else f.rsplit(".", 1)[0]
         return any(m != n and re.search(r"""(?:["'/(=]|\./)""" + re.escape(tronco) + r"""(?:\.\w+)?(?:\?[^"'\s)]*)?["')\s>]""", t) for m, t in textos.items())
-    return [n for n in quem if n in textos and textos[n].strip() and not usado(n)]
+    return [n for n in quem if n in textos and textos[n].strip() and not usado(n) and not _do_shad(base, n)]
 
+def _do_shad(base, n):
+    """Componente oficial do shadcn/ui: fica no projeto esperando ser usado, e isso não é defeito."""
+    if not re.search(r"(?:^|/)components/ui/[a-z0-9-]+\.tsx$", n): return False
+    try: return "data-slot" in le(base / n)[0]
+    except (OSError, Erro): return False
 def fora(base, pagina, carregou, mudou):
     """Dos arquivos de tela que ele mexeu, os que a página não carregou e nenhuma outra página usa: mexer neles não muda nada pra quem olha. Quem diz o que carregou é o navegador."""
-    quem = [n for n in mudou if n not in carregou and (n.lower().endswith(".css") or n.lower().endswith((".jsx", ".tsx")) and not re.search(r"\.(?:test|spec|stories)\.\w+$", n)) and (base / n).is_file()]
+    quem = [n for n in mudou if n not in carregou and not _do_shad(base, n) and (n.lower().endswith(".css") or n.lower().endswith((".jsx", ".tsx")) and not re.search(r"\.(?:test|spec|stories)\.\w+$", n)) and (base / n).is_file()]
     if not quem or pagina not in carregou: return []
     outros = []
     for p in arquivos(base, 2000):  # citado por um arquivo que carregou (só abre num clique) ou por outra página: aí serve pra alguma coisa

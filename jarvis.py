@@ -846,6 +846,77 @@ def ouve_do_chat():
         finally: muta_call(False)
     finally: CONFIRMANDO.clear()
 
+# ---------- a conversa ao vivo do chat e do Code: o microfone aberto e a voz por cima (quem decide o que fazer com cada fala é o conversa_voz.py) ----------
+_SOBRA = []  # o começo da fala de quem interrompeu ele no meio
+_RABO, _PISO = [], __import__("collections").deque(maxlen=120)  # o fim da escuta anterior, se a pessoa estava começando a falar bem na virada; e o som do ambiente
+def viva_abre():
+    if not voz: raise chat_jarvis.erro_do_chat("Ainda estou ligando o microfone. Tenta de novo em alguns segundos.")
+    if SURDO.is_set(): raise chat_jarvis.erro_do_chat("O Jarvis está com os ouvidos desligados. Liga de novo no ícone dele, perto do relógio.")
+    fim = time.time() + 12
+    while FALANDO.is_set() and time.time() < fim: time.sleep(0.05)
+    if CONFIRMANDO.is_set() or (PEDIDO[0] and PEDIDO[0].is_alive()): raise chat_jarvis.erro_do_chat("Estou te atendendo por voz agora. Termina lá e clica de novo.")
+    CONFIRMANDO.set(); _SOBRA.clear(); _RABO.clear()  # o laço principal solta o microfone
+    try: voz.preparar(); muta_call(True); bip(); esvaziar()
+    except Exception: viva_fecha(); raise
+def viva_fecha():
+    try: muta_call(False)
+    finally: esvaziar(); CONFIRMANDO.clear()
+def viva_ouve(espera, nivel, parou, entendendo):
+    """Uma fala da conversa ao vivo -> (texto, "outro" se não é a voz do dono). Volta vazio se em `espera` segundos ninguém começou a falar."""
+    import numpy as np
+    com_som, falou, ult, chega = [], [0], [], [False]
+    def alto(v): return v > max(0.008, 2.5 * float(np.percentile(_PISO, 20)) if len(_PISO) > 20 else 0)  # mais alto que a música ou o ventilador do fundo
+    def ler():
+        p = parou(); chega[0] = chega[0] or p is True or (p == "leve" and not _RABO and not any(alto(v) for _, v in ult[-10:]))  # tem o que dizer, mas não corta quem está falando
+        if chega[0]: return np.zeros(1280, np.int16)
+        b = _RABO.pop(0) if _RABO else bloco_do_mic(); VIGIA.pulsos.bate("o laço que ouve")
+        if FALANDO.is_set(): b = np.zeros(1280, np.int16)  # um alarme ou aviso dele mesmo: não é a pessoa
+        v = float(np.sqrt(np.mean((b.astype(np.float32) / 32768) ** 2))); nivel(v); _PISO.append(v); ult.append((b, v)); del ult[:-10]
+        if v > 0.004: falou[0] += 1; com_som.append(b); del com_som[:-75]
+        return b
+    pre = _SOBRA[:]; _SOBRA.clear()
+    r = voz.ouvir(ler, CFG.get("segundos_silencio_fim_da_fala", 0.6) + 0.35, pre or None, {"correcoes": None, "atalhos": None, "sim_nao": False, "cedo": False, "cola": True, "espera": espera, "maximo": 40}, lambda: entendendo() if falou[0] > 4 else None)
+    f = ((r[1] if isinstance(r, list) else r) or "").strip()
+    if pre and not f: f = voz.transcrever(pre).strip(); com_som = pre  # "para!" coube inteiro no pedaço em que ele ainda falava
+    if not f:
+        if parou() is not True and any(alto(v) for _, v in ult[-5:]): _RABO[:] = [b for b, _ in ult[-7:]]  # começou a falar bem na virada: a próxima escuta continua daqui, sem perder o começo da palavra
+        return "", ""
+    if relogio.silenciar(): print("[relogio] falou na conversa: parei o toque")
+    loc = LOCUTOR[0]
+    if loc is not None and com_som:
+        a = np.concatenate(com_som).astype(np.float32) / 32768; p = loc.parecido(a)
+        if p < loc.limite * (1 if len(a) > 19200 else 0.6): print(f"[conversa] não era a sua voz (parece {p:.2f}): deixei passar"); return f, "outro"  # "sim" e "para" têm pouca voz pra comparar: aí a régua é mais baixa
+    return f, "dono" if loc is not None else ""
+def viva_fala(t, cala):
+    """Fala e continua ouvindo: se a pessoa (a voz do dono) falar por cima, ele para na hora e escuta. Medido: a voz do próprio Jarvis, voltando pela caixa de som, parece no máximo 0,10 com a do dono. -> True se falou tudo"""
+    import collections, numpy as np, sounddevice as sd
+    loc = LOCUTOR[0]; corta, vezes = loc.limite + 0.04 if loc is not None else None, 0; frases = [f for f in re.split(r"(?<=[.!?…])\s+", t.strip()) if f] or [t]
+    with trava:
+        FALANDO.set(); esvaziar(); janela, n = collections.deque(maxlen=20), 0
+        try:
+            prox = voz.audio(frases[0])
+            for i in range(len(frases)):
+                a, prox = prox, None
+                if cala(): return False
+                if a:
+                    if nucleo: nucleo.fala(a[0], a[1])
+                    sd.play(a[0], a[1]); fim = time.time() + len(a[0]) / a[1] + 0.18
+                if i + 1 < len(frases): prox = voz.audio(frases[i + 1])  # a próxima fica pronta enquanto esta toca
+                while a and time.time() < fim:
+                    if cala(): sd.stop(); return False
+                    try: b = fila.get(timeout=0.1)
+                    except queue.Empty: continue
+                    VIGIA.pulsos.bate("o laço que ouve"); janela.append(b); n += 1
+                    if corta is None or n % 4 or len(janela) < 20: continue
+                    x = np.concatenate(janela).astype(np.float32) / 32768
+                    p = loc.parecido(x) if float(np.sqrt(np.mean(x[-10240:] ** 2))) > 0.008 else 0; vezes = vezes + 1 if p >= corta else 0
+                    if p >= max(corta, loc.QUASE_VOZ) or vezes > 1: sd.stop(); _SOBRA[:] = list(janela)[-14:]; print("[conversa] falou por cima: parei de falar"); return False
+            return True
+        finally:
+            FALANDO.clear()
+            if not _SOBRA: esvaziar()
+VIVA = {"dono": lambda: LOCUTOR[0] is not None, "abre": viva_abre, "fecha": viva_fecha, "ouve": viva_ouve, "fala": viva_fala}
+
 def ouve_pedido_de_sair():
     """O launcher pede pra fechar (antes de atualizar ou calibrar) por um evento com nome: fecha limpo, sem matar no meio."""
     k = ctypes.WinDLL("kernel32", use_last_error=True); k.CreateEventW.restype = ctypes.c_void_p
@@ -1013,7 +1084,7 @@ def main():
         from nucleo import Nucleo
         nucleo = Nucleo(tamanho={"pequena": 0.8, "grande": 1.25, "enorme": 1.5}.get(CFG.get("tamanho_ilha"), 1.0))
         Nucleo.ARQ[0] = DADOS / "nucleo_estado.txt"; nucleo._anota()  # o launcher mostra o núcleo com o estado de verdade
-        chat_jarvis.ligar(CFG, DADOS, acoes.em_jogo, None if TEXTO else ouve_do_chat, nucleo, lambda t: (ilha.resposta(t), ilha.ocioso(4)) if ilha else None)
+        chat_jarvis.ligar(CFG, DADOS, acoes.em_jogo, None if TEXTO else ouve_do_chat, nucleo, lambda t: (ilha.resposta(t), ilha.ocioso(4)) if ilha else None, None if TEXTO else VIVA)
         if not TEXTO: ouve_pedido_do_nucleo(); chat_jarvis.ouve_o_launcher(_ouve_evento); chat_jarvis.atalho(acoes.vks)
     if CFG.get("ilha", True) and not CALIBRAR:
         from ilha import Ilha

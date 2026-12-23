@@ -78,7 +78,8 @@ def _desfaz(d):
 @rota(GETS, "code/arquivos")
 @_erro
 def _arquivos(q):
-    _, c, p = _conv(q["id"]); xs = [pasta.curto(p, x) for x in pasta.arquivos(p, 3000)]; return {"arquivos": xs, "cortou": len(xs) >= 3000}
+    b, c, p = _conv(q["id"]); xs = [pasta.curto(p, x) for x in pasta.arquivos(p, 3000)]; ps, fora = pasta.pastas(p)
+    return {"arquivos": xs, "cortou": len(xs) >= 3000, "nome": p.name, "pastas": ps, "fechadas": fora, "mudou": {m["arq"]: {k: m[k] for k in ("como", "mais", "menos")} for m in codigo.mudancas(b, c["id"], p) if m["como"] != "apagado"}}
 @rota(GETS, "code/arquivo")
 @_erro
 def _arquivo(q):

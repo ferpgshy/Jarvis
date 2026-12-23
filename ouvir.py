@@ -197,18 +197,26 @@ class Ouvido:
                 if cedo(np.concatenate(tudo)): break
             if not falou and len(tudo) * 0.08 >= espera: return None
         return np.concatenate(tudo)
-    def textos(s, audios):
+    def _monta(s, a, cola=False):
+        """O que o reconhecedor recebe: o "Por favor," e a fala. cola (conversa ao vivo): a fala entra sem o silêncio de antes e com o volume do "Por favor,".
+        Palavra solta depois de uma pausa perdia o começo ("falta muito" virava "alto muito"). Medido em 23/12/2026 com três vozes: 15 certas de 30 antes, 22 assim."""
+        som = np.abs(a); topo = float(som.max()) if len(a) else 0.0
+        if not cola or topo < 1e-4: return np.concatenate([np.zeros(3200, np.float32), s.prefixo, a, np.zeros(4800, np.float32)])
+        p = s.prefixo; p = p[:np.flatnonzero(np.abs(p) > 0.02)[-1] + 800]; i = np.flatnonzero(som > topo * 0.02); a = a[max(0, i[0] - 800):i[-1] + 1600]
+        forca = lambda x: float(np.sqrt(np.mean(x[np.abs(x) > np.abs(x).max() * 0.05] ** 2)))
+        return np.concatenate([np.zeros(3200, np.float32), p, np.zeros(1280, np.float32), np.clip(a * (forca(p) / forca(a)), -1, 1), np.zeros(9600, np.float32)]).astype(np.float32)
+    def textos(s, audios, cola=False):
         """Várias transcrições de uma vez (o Parakeet faz em lote: quase o tempo de uma só)."""
         s.carregar(); sts = []
         for audio in audios:
-            st = s.rec.create_stream(); st.accept_waveform(16000, np.concatenate([np.zeros(3200, np.float32), s.prefixo, audio, np.zeros(4800, np.float32)])); sts.append(st)
+            st = s.rec.create_stream(); st.accept_waveform(16000, s._monta(audio, cola)); sts.append(st)
         s.rec.decode_streams(sts)
         return [re.sub(r"^\W*p\w{0,2}r?\W*f[ao]vou?r\W*", "", st.result.text.strip(), flags=re.I).strip() for st in sts]
 
-    def texto(s, audio):
+    def texto(s, audio, cola=False):
         """O Parakeet v3 adivinha o idioma; em comando curto ele erra ("pausa" vira "Thousand"). Um "por favor" falado antes puxa pro português e depois é tirado do texto."""
         s.carregar(); st = s.rec.create_stream()
-        st.accept_waveform(16000, np.concatenate([np.zeros(3200, np.float32), s.prefixo, audio, np.zeros(4800, np.float32)])); s.rec.decode_stream(st)
+        st.accept_waveform(16000, s._monta(audio, cola)); s.rec.decode_stream(st)
         return re.sub(r"^\W*p\w{0,2}r?\W*f[ao]vou?r\W*", "", st.result.text.strip(), flags=re.I).strip()
 
 def _prefixo_pt():
@@ -263,14 +271,14 @@ def _trabalhador(tubo):
                     t = o.texto(audio)
                     if _fechado(t, dado): cedo_txt[0] = (len(audio), t); return True
                     return False
-                a = o.gravar(lambda: np.frombuffer(tubo.recv_bytes(), np.int16), espera=dado.get("espera") or 5.0, silencio=dado.get("silencio") or 0.9, cedo=cedo); tubo.send(("parou", None)); fim = None
+                a = o.gravar(lambda: np.frombuffer(tubo.recv_bytes(), np.int16), espera=dado.get("espera") or 5.0, silencio=dado.get("silencio") or 0.9, maximo=dado.get("maximo") or 15.0, cedo=cedo); tubo.send(("parou", None)); fim = None
                 while fim != b"fim": fim = tubo.recv_bytes()
                 pre = np.frombuffer(dado.get("pre") or b"", np.int16).astype(np.float32) / 32768
                 ja = cedo_txt[0][1] if cedo_txt[0] and a is not None and cedo_txt[0][0] == len(a) else None  # terminou cedo: esse texto já está pronto
                 # duas versões: sem e com o áudio de antes do disparo (o começo do comando às vezes sai junto com o "Jarvis"), transcritas juntas
                 if a is None: r = ""
-                elif len(pre): r = [ja, o.texto(np.concatenate([pre, a]))] if ja else o.textos([a, np.concatenate([pre, a])])
-                else: r = ja or o.texto(a)
+                elif len(pre): r = [ja, o.texto(np.concatenate([pre, a]))] if ja else o.textos([a, np.concatenate([pre, a])], bool(dado.get("cola")))
+                else: r = ja or o.texto(a, bool(dado.get("cola")))
                 tubo.send(("texto", r))
             elif ordem == "transcrever":  # conferência do "Jarvis" em português: só o texto de um trecho curto
                 tubo.send(("texto", o.texto(np.frombuffer(dado, np.int16).astype(np.float32) / 32768)))
@@ -491,14 +499,17 @@ class Voz:
         if s.proc is None or not s.proc.is_alive():
             import multiprocessing as mp
             c = mp.get_context("spawn"); s.tubo, filho = c.Pipe(); s.proc = c.Process(target=_trabalhador, args=(filho,), daemon=True); s.proc.start(); filho.close()
-    def ouvir(s, ler, silencio=None, pre=None, regras=None):
+    def ouvir(s, ler, silencio=None, pre=None, regras=None, ao_parar=None):
         """pre: blocos int16 de logo antes do "Ei Jarvis" disparar. Devolve texto, ou [sem_pre, com_pre] quando há pre.
         regras: {"correcoes": ..., "atalhos": ...} pra ele saber, no meio da gravação, se o comando já está completo."""
         with s.trava:
             s._liga(); s.tubo.send(("ouvir", {"silencio": silencio, "pre": np.concatenate(pre).tobytes() if pre else b"", **(regras or {})}))
             while not s.tubo.poll(): s.tubo.send_bytes(ler().tobytes())
             r = s.tubo.recv()
-            if r[0] == "parou": s.tubo.send_bytes(b"fim"); r = s.tubo.recv()
+            if r[0] == "parou":
+                s.tubo.send_bytes(b"fim")
+                if ao_parar: ao_parar()
+                r = s.tubo.recv()
             s.usado = time.time()
             if r[0] == "erro": s.desligar(); raise RuntimeError(r[1])
             return r[1]

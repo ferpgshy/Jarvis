@@ -39,6 +39,9 @@ def estado():
         _NV[0] = False; return None
 
 
+PICOS = 4  # quantas vezes olha de novo antes de dizer que a placa está ocupada (0,5 s no total; sem isso, um pico de 30 ms decidia)
+_CHEIA = [0.0]  # quando confirmou que está ocupada: por 5 s uma olhada só já basta, senão cada passo do pedido esperava de novo
+PORQUE = [""]  # por que o último pedido foi pro processador (vai no relatório de lentidão)
 USO_MAX, LIVRE_MIN = 60, 2.0  # misto: placa acima de 60% de uso ou com menos de 2 GB livres = ocupada (jogo, render, vídeo)
 
 
@@ -142,17 +145,22 @@ def outra_ia(cfg):
 def livre(em_jogo=None, ler=None, cfg=None, abertos=None):
     """Misto: dá pra usar a placa agora? Não, com jogo em tela cheia, com um jogo da lista aberto, com outra IA local aberta
     ou com a placa ocupada (uso alto ou pouca memória livre: pega até IA que não está na lista)."""
-    if cfg is not None and jogo_aberto(cfg, abertos): return False
-    if cfg is not None and abertos is None and outra_ia(cfg): return False
+    PORQUE[0] = ""
+    if cfg is not None and jogo_aberto(cfg, abertos): PORQUE[0] = "jogo aberto"; return False
+    if cfg is not None and abertos is None and outra_ia(cfg): PORQUE[0] = "outra IA aberta"; return False
     if em_jogo is None:
         try:
             import acoes
             em_jogo = acoes.em_jogo()
         except Exception: em_jogo = False
-    if em_jogo: return False
+    if em_jogo: PORQUE[0] = "jogo em tela cheia"; return False
     ler = ler or estado; e = ler()
     while e and e[0] >= USO_MAX and not _MEU[0] and time.time() - _MEU[1] < 1: time.sleep(0.12); e = ler()  # o driver ainda mostra o que o Jarvis acabou de usar: espera baixar. Se é de outro programa, continua alto
-    return e is not None and (e[0] < USO_MAX or _MEU[0] > 0) and (e[1] >= LIVRE_MIN or NA_PLACA[0]())  # sem NVIDIA, o Misto fica na CPU
+    vale = lambda e: e is not None and (e[0] < USO_MAX or _MEU[0] > 0) and (e[1] >= LIVRE_MIN or NA_PLACA[0]())  # sem NVIDIA, o Misto fica na CPU
+    for _ in range(PICOS if time.time() - _CHEIA[0] > 5 else 0):  # um pico de um instante (abrir janela, vídeo na tela) mandava o pedido pro processador, 5 a 10 vezes mais lento. Ocupada é a que CONTINUA ocupada
+        if e is None or vale(e): break
+        time.sleep(0.12); e = ler()
+    ok = vale(e); _CHEIA[0] = 0.0 if ok else time.time(); PORQUE[0] = "" if ok or e is None else f"placa ocupada por outro programa ({e[0]:.0f}% de uso)" if e[0] >= USO_MAX and not _MEU[0] else f"só {e[1]:.1f} GB livres na placa"; return ok
 
 
 def usar(cfg, **k):

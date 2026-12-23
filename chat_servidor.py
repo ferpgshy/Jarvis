@@ -87,7 +87,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             try: d = json.loads(corpo or b"{}")
             except ValueError: raise Erro("isso não é JSON")
             if not isinstance(d, dict): raise Erro("isso não é JSON")
-            if u.path in ("/api/manda", "/api/refaz", "/api/assiste", "/api/continua", "/api/code/modelo"): self._ao_vivo(f, d); return
+            if u.path in ("/api/manda", "/api/refaz", "/api/assiste", "/api/continua", "/api/viva", "/api/code/modelo"): self._ao_vivo(f, d); return
             self._json(f(d) or {"ok": True})
         except Erro as e: self._erro(e)
         except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu) as e: self._erro(Erro(str(e), 422))
@@ -270,7 +270,9 @@ def _i_salva(d):
     raise Erro("Não consegui salvar na pasta Downloads.", 422)
 
 @rota(POSTS, "manda")
-def _manda(d, emite):
+def _manda(d, emite): _pedido(d)[1].assiste(emite)
+def _pedido(d, falado=False):
+    """Uma mensagem da pessoa, digitada ou falada, vira um trabalho andando. -> (o endereço da conversa, o palco dele)"""
     texto = str(d.get("texto") or "").strip()[:20_000]; arqs = d.get("arquivos") or []
     if not texto and not arqs: raise Erro("Escreve alguma coisa.")
     if d.get("conversa"): b, c, t = _id(d["conversa"])
@@ -286,13 +288,14 @@ def _manda(d, emite):
             if m["id"] >= k: b.apaga_mensagem(m["id"])
     ag = chat.disco().agente(int(d["agente"])) if d.get("agente") else None; b.agente_da_conversa(c, ag["id"] if ag else None)
     pub = f"t{c}" if t else c
-    def faz(p): p.emite({"t": "conversa", "id": pub}); chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True, alguem=p.alguem)
-    _no_palco(pub, faz, emite)
-def _no_palco(id, faz, emite):
+    def faz(p): p.emite({"t": "conversa", "id": pub}); chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True, alguem=p.alguem, falado=falado)
+    return pub, _no_palco(pub, faz)
+def _no_palco(id, faz, emite=None):
     """O trabalho anda por conta própria, e esta ligação só assiste: a janela fechou, ele continua."""
     try: p = palco.comeca(id, faz)
     except palco.Ocupado: raise Erro("Ainda estou respondendo nesta conversa. Espera acabar, ou clica em parar.", 409)
-    p.assiste(emite)
+    if emite: p.assiste(emite)
+    return p
 @rota(POSTS, "assiste")
 def _assiste(d, emite):
     """Abriu uma conversa que está no meio de uma resposta: mostra tudo até aqui e segue ao vivo."""
@@ -468,6 +471,20 @@ def _a_apaga(d): b, i, _ = _id(d["id"]); b.apaga_arquivo(i)
 def _ouve(d):
     if not chat.GANCHO["ouve"]: raise Erro("O microfone só funciona com o Jarvis aberto.")
     return {"texto": chat.GANCHO["ouve"]() or ""}
+@rota(POSTS, "viva")
+def _viva(d, emite):
+    """A conversa ao vivo: esta ligação fica aberta enquanto o microfone estiver. Fechou a janela, ele para de ouvir."""
+    if not chat.GANCHO["viva"]: raise Erro("A conversa ao vivo só funciona com o Jarvis aberto.")
+    import conversa_voz
+    base = {k: d.get(k) for k in ("projeto", "temp", "pasta", "code", "agente")}
+    def manda(texto, conversa): return _pedido({**({} if conversa else base), "agente": d.get("agente"), "conversa": conversa, "texto": texto, "modo": "rapido", "janela": True}, True)
+    conversa_voz.comeca(conversa_voz.Viva(chat.GANCHO["viva"], manda, chat.para, lambda i: palco.agora(i), emite, str(d["conversa"]) if d.get("conversa") else None, bool(d.get("ecode"))))
+@rota(POSTS, "viva/faz")
+def _viva_faz(d):
+    import conversa_voz
+    v = conversa_voz.AGORA[0]
+    if not v or v.fim.is_set(): raise Erro("A conversa ao vivo já acabou.", 404)
+    if not v.botao(str(d.get("o")), d): raise Erro("não tem")
 @rota(POSTS, "ajuste")
 def _ajuste(d):
     k = d["chave"]

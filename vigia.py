@@ -93,7 +93,7 @@ class Recursos:
     def __init__(s, nucleos): s.n = max(1, nucleos); s.antes = None; s.base = None; s.alta = s.quente = s.placa = 0
     def passa(s, partes, t, parado, jogo, vram, modo, ia_fica=False):
         """parado: segundos desde o último pedido. vram: GB da placa com a IA do Jarvis. ia_fica: a IA está na RAM de propósito (sobra RAM). Devolve a lista de (nome, detalhe, causa, números)."""
-        r = []; tot = sum(b for k, (b, _) in partes.items() if not (ia_fica and k == "IA local")) / 1e9; cada = " · ".join(f"{k} {b / 1e9:.1f} GB" for k, (b, _) in sorted(partes.items(), key=lambda x: -x[1][0])); maior = max(partes, key=lambda k: partes[k][0]) if partes else "?"
+        r = []; conta = {k: b for k, (b, _) in partes.items() if not (ia_fica and k == "IA local")}; tot = sum(conta.values()) / 1e9; cada = " · ".join(f"{k} {b / 1e9:.1f} GB" for k, (b, _) in sorted(partes.items(), key=lambda x: -x[1][0])); maior = max(conta, key=conta.get) if conta else "?"  # a culpa sai do que entrou na conta: a IA que fica na RAM de propósito não é a causa
         s.alta = s.alta + 1 if tot > s.RAM else 0
         if s.alta == 3: r.append(("RAM alta", f"mais de {s.RAM:.0f} GB por 10 minutos, {'com' if jogo else 'sem'} jogo", f"quem mais segura é: {maior}", {"RAM": f"{tot:.1f} GB", "Por parte": cada, "Modo": modo}))
         eu = partes.get("Jarvis", (0, 0))[0] / 1e9
@@ -153,6 +153,11 @@ class Sessao:
         except OSError: pass
 
 # ---------- quem junta tudo ----------
+def so_dele(p):
+    """RAM que só este processo segura (a que voltaria pro PC se ele fechasse). O número comum conta de novo o que é dividido com o Windows e com os outros processos."""
+    import psutil
+    try: return p.memory_full_info().uss
+    except (psutil.Error, OSError, AttributeError): return p.memory_info().rss
 def le_processos():
     """{parte: (bytes, segundos de CPU)} do Jarvis inteiro. "Jarvis" é só o processo principal: é nele que se procura vazamento."""
     import psutil
@@ -161,7 +166,7 @@ def le_processos():
         try:
             if p.pid != eu.pid: de[p.pid] = MEUS.get(p.pid) or parte(p.name(), " ".join(p.cmdline()), de.get(p.ppid()))
             k = de[p.pid]
-            if k: t = p.cpu_times(); b, c = r.get(k, (0, 0.0)); r[k] = (b + p.memory_info().rss, c + t.user + t.system)
+            if k: t = p.cpu_times(); b, c = r.get(k, (0, 0.0)); r[k] = (b + so_dele(p), c + t.user + t.system)
         except psutil.Error: pass
     return r
 

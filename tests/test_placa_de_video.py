@@ -17,6 +17,15 @@ class Placa(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(caminhos.pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(shutil, "which", lambda n: __file__):
             for m, onde in (("qwen3.5:4b", "library/qwen3.5/4b"), ("huihui_ai/qwen3.5-abliterated:9b", "huihui_ai/qwen3.5-abliterated/9b"), ("hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF:Q4_K_M", "../hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF/Q4_K_M")):
                 self.assertFalse(caminhos.ia_local_instalada(m)); a = pathlib.Path(d) / ".ollama/models/manifests/registry.ollama.ai" / onde; a.parent.mkdir(parents=True); a.write_text("{}"); self.assertTrue(caminhos.ia_local_instalada(m), m)
+    def test_pico_de_um_instante_nao_tira_da_placa(self):
+        """Abrir uma janela dá um pico de uso de uma fração de segundo: o pedido inteiro ia pro processador, 5 a 10 vezes mais lento."""
+        for seq, quer, por in (([(95, 8.0), (20, 8.0)], True, ""), ([(10, 1.0), (90, 1.5), (30, 6.0)], True, ""), ([(97, 8.0)], False, "97% de uso"), ([(10, 0.8)], False, "0.8 GB livres")):
+            placa._CHEIA[0] = 0.0; l = list(seq); self.assertEqual(placa.livre(em_jogo=False, ler=lambda: l.pop(0) if len(l) > 1 else l[0]), quer, seq); self.assertIn(por, placa.PORQUE[0]); self.assertEqual(bool(placa.PORQUE[0]), not quer)
+        import time; t = time.time(); placa.livre(em_jogo=False, ler=lambda: (97, 8.0)); t1 = time.time(); self.assertFalse(placa.livre(em_jogo=False, ler=lambda: (97, 8.0))); self.assertLess(time.time() - t1, 0.1)  # acabou de confirmar: não espera de novo
+        placa._CHEIA[0] = 0.0; self.assertFalse(placa.livre(em_jogo=True, ler=lambda: (5, 9.0))); self.assertEqual(placa.PORQUE[0], "jogo em tela cheia")
+    def test_relatorio_diz_por_que_foi_pro_processador(self):
+        with mock.patch.dict(cerebro.MEDIDA, {"onde": "cpu", "carregar": 4.0}, clear=True), mock.patch.object(placa, "PORQUE", ["jogo aberto"]): self.assertEqual(cerebro.medidas(), {"Carregar a IA": "4.0 s", "Por que no processador": "jogo aberto"})
+        with mock.patch.dict(cerebro.MEDIDA, {"onde": "gpu", "carregar": 4.0}, clear=True), mock.patch.object(placa, "PORQUE", ["jogo aberto"]): self.assertEqual(cerebro.medidas(), {"Carregar a IA": "4.0 s"})
     def cfg(self, gpu, modo=None): return {"processamento": modo or ("misto" if gpu else "cpu"), "modelo_local": "qwen3.5:4b", "modelo_local_gpu": "qwen3.5:9b"}
     def test_desligada_zero_vram(self):
         cerebro._SRV_GPU[0] = True; acoes.em_jogo = lambda: False

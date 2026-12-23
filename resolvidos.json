@@ -1,5 +1,40 @@
 [
  {
+  "versao": "2.6.2",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "A memória RAM subia a cada conversa com a IA e não descia",
+  "agora": "A IA guardava conversas antigas sem limite de verdade. Agora tem um teto, com a mesma velocidade."
+ },
+ {
+  "versao": "2.6.2",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "A IA demorava porque foi pro processador, sem jogo nenhum aberto",
+  "agora": "Um pico de uma fração de segundo na placa já bastava pra isso. Agora ele olha de novo antes de decidir, e o relato diz o motivo."
+ },
+ {
+  "versao": "2.6.2",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Com o PC no limite, a IA demorava demais",
+  "agora": "Em processador com menos de 8 núcleos ela usa menos núcleos nessa hora (medido com 4: uns 20% mais rápida). Com um jogo usando o processador inteiro ela ainda demora: o jogo vem primeiro."
+ },
+ {
+  "versao": "2.6.2",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Pedir música com o Spotify fechado levava uns 10 segundos",
+  "agora": "Agora ele abre o Spotify enquanto procura a música, em vez de esperar uma coisa terminar pra começar a outra."
+ },
+ {
+  "versao": "2.6.2",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Code pedia permissão por escrito e parava",
+  "agora": "Agora abre o painel com os botões, ou segue direto se nem precisava perguntar."
+ },
+ {
   "versao": "2.6.1",
   "contado": "23/12/2026",
   "resolvido": "23/12/2026",

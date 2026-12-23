@@ -11,7 +11,7 @@ class Ocupado(Exception): "Já está respondendo nesta conversa."
 
 
 class Palco:
-    def __init__(s, id): s.id, s.temp = str(id), str(id).startswith("t"); s.ja, s.fios, s.trava, s.acabou, s.t0 = {}, [], threading.Condition(), False, time.time()
+    def __init__(s, id): s.id, s.temp = str(id), str(id).startswith("t"); s.ja, s.fios, s.trava, s.acabou, s.t0, s._recados = {}, [], threading.Condition(), False, time.time(), []
     def emite(s, d):
         """Uma novidade. Nunca falha: não ter ninguém olhando não é motivo pra parar."""
         if d.get("t") == "vivo": return
@@ -36,6 +36,11 @@ class Palco:
                     else: e["xs"].append([lado, x])
         elif t == "pediu": s.ja.pop("pede" + d["id"], None)
         elif t not in ("mudou", "desde"): s.ja[t + str(k or d.get("i", "") or (d.get("id", "") if t == "pede" else ""))] = d
+    def recado(s, x):
+        """O que a pessoa falou enquanto ele trabalha. Quem trabalha pega no próximo passo."""
+        with s.trava: s._recados.append(str(x)[:4000])
+    def pega_recados(s):
+        with s.trava: r, s._recados = s._recados, []; return r
     def termina(s):
         with s.trava: s.acabou = True; s.trava.notify_all()
     def alguem(s): return bool(s.fios)
@@ -56,6 +61,7 @@ class Palco:
 
 
 def agora(id): p = PALCOS.get(str(id)); return p if p and not p.acabou else None
+def recados(id): p = agora(id); return p.pega_recados() if p else []
 def andando(): return [k for k, p in list(PALCOS.items()) if not p.acabou]
 def esperando(): return [k for k, p in list(PALCOS.items()) if not p.acabou and any(x.startswith("pede") for x in list(p.ja))]  # paradas numa pergunta que a pessoa precisa responder
 

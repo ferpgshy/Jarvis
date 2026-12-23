@@ -7,7 +7,7 @@ import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, lei
 from cerebro import sem_acento as sa
 
 DISCO, TEMP = [None], [None]  # bancos: o de verdade (dados/chat/chat.db) e o da conversa temporária (só na memória)
-CFG = {}; GANCHO = {"executa": None, "ouve": None, "erro": lambda e, onde: None, "jogo": lambda: False}  # o jarvis.py preenche
+CFG = {}; GANCHO = {"executa": None, "ouve": None, "viva": None, "erro": lambda e, onde: None, "jogo": lambda: False}  # o jarvis.py preenche
 _PASTA = [None]
 class Parou(Exception): pass
 
@@ -63,6 +63,11 @@ class _Fila:
             with s.c: s.dentro.remove(v); s.c.notify_all()
 FILA = _Fila()
 
+def troca_lugar():
+    """Esta resposta passou da placa pro processador (ou o contrário): a IA vai carregar de novo de todo jeito, então o tamanho antigo não precisa mais ficar."""
+    v = _AQUI.get()
+    if v:
+        with _TA: v.ctx = 0; cerebro.CTX_VIVO[0] = max((x.ctx for x in ANDANDO.values()), default=0)
 def ia(corpo, espera=240):
     """Pede ao Qwen e devolve as linhas dele. Clicou em Parar: corta a ligação na hora, mesmo com ele ainda carregando ou lendo, e o Ollama para também."""
     v = _AQUI.get(); ev = v.ev if v else _GERAL
@@ -453,7 +458,7 @@ EU_SOU = ("Sou o Jarvis, e aqui no chat quem pensa é o **Qwen**, uma IA que rod
 
 
 # ---------- a resposta ----------
-def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False, alguem=lambda: True, volta=None):
+def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False, alguem=lambda: True, volta=None, falado=False):
     """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Cada conversa anda sozinha: várias respondem ao mesmo tempo.
     alguem(): tem janela olhando? volta: onde este pedido tinha parado, quando ele está continuando."""
     c = banco.conversa(conversa)
@@ -461,7 +466,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
     no_disco = bool(banco.onde); v = Resposta(("" if no_disco else "t") + str(conversa), c["nome"], c.get("pasta") or ""); _GERAL.clear()
     with _TA: ANDANDO[v] = v
     minha = True  # quem tira ela da lista: eu, ou o trabalho quando acabar de verdade
-    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}, "alguem": alguem, "desiste": v.ev.set, "volta": volta, "agiu": lambda: banco.andando_agiu(conversa) if no_disco else None}
+    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}, "alguem": alguem, "desiste": v.ev.set, "volta": volta, "falado": falado, "agiu": lambda: banco.andando_agiu(conversa) if no_disco else None}
     def conta(x):
         with trava:
             if calado[0]: raise Parou  # a pessoa já parou esta resposta: nada mais dela aparece
@@ -485,6 +490,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
     try:
         extra_eu = {"arquivos": list(arquivos)}
         if marcado: extra_eu["marcado"] = marcado[:6000]
+        if falado: extra_eu["voz"] = True
         if id_eu is None:
             for a in arquivos: banco.muda_arquivo(a, projeto=(banco.arquivo(a) or {}).get("projeto"), conversa=conversa)
             id_eu = banco.nova_mensagem(conversa, "eu", texto, json.dumps(extra_eu, ensure_ascii=False)); emite({"t": "eu", "id": id_eu})
@@ -591,19 +597,20 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
             f = como_fato(f)
             if not ja_sei(banco, f, projeto): _cartao(r, emite, tipo="memoria", estado="pergunta", texto=f, projeto=projeto)
 
+def _voz(): import conversa_voz; return conversa_voz.VOZ
 def _code(banco, c, texto, arquivos, emite, id_eu, r, pode, skill):
     """A conversa está ligada numa pasta: quem responde é o Code."""
     import codigo
     if CFG.get("cerebro") != "local" or not cerebro._subir_ollama(CFG): _diz(r, emite, "O Code usa a IA local, e ela não está instalada ou está desligada. No launcher, vai em **Conexões**, instala a **IA local** e volta aqui."); return
     if skill: r["extra"]["skill"] = {"id": skill["id"], "nome": skill["nome"]}
     parar = threading.Event(); threading.Thread(target=cerebro._rebaixar, args=(parar,), daemon=True).start()
-    try: codigo.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, skills.instrucao(skill) if skill else "", r.get("volta"))
+    try: codigo.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, (skills.instrucao(skill) if skill else "") + (_voz() if r.get("falado") else ""), r.get("volta"))
     finally: parar.set()
 
 def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     """Um agente trabalhando: a mesma memória, o mesmo projeto e a mesma conferência do chat, com ferramentas no meio."""
     lugar = onde(); projeto = banco.projeto(c["projeto"]) if c["projeto"] else None; ms = memorias_pro_pedido(banco, c["projeto"], texto) if usa_mem else []
-    base = "\n" + _hoje() + (f"\nComo agir neste projeto ({projeto['nome']}): {projeto['regra']}" if projeto and projeto["regra"] else "") + ("\n<memoria>\n" + "\n".join("- " + m["texto"] for m in ms)[:1200] + "\n</memoria>" if ms else "") + (skills.instrucao(skill) if skill else "")
+    base = "\n" + _hoje() + (f"\nComo agir neste projeto ({projeto['nome']}): {projeto['regra']}" if projeto and projeto["regra"] else "") + ("\n<memoria>\n" + "\n".join("- " + m["texto"] for m in ms)[:1200] + "\n</memoria>" if ms else "") + (skills.instrucao(skill) if skill else "") + (_voz() if r.get("falado") else "")
     hist, _ = _historico(banco, c["id"], id_eu, 900 if lugar == CPU else 3000); docs = [a["id"] for a in banco.arquivos(c["projeto"], c["id"]) if a["tipo"] != "IMG"]
     ctx = caixa.Ctx(emite, PARAR.is_set, pode, lambda q: [{**{k: v for k, v in f.items() if k != "partes"}, "trecho": "\n".join(t for _, t in f["partes"])} for f in _fontes_dos_arquivos(banco, docs, q, 3) if any(fontes.raizes(q) & fontes.raizes(t) for _, t in f["partes"])], 1700 if lugar == CPU else 3200, GANCHO["executa"], texto)
     ctx.viu = (r.get("tr") or trabalho.Trabalho()).site  # os sites que o agente abre entram no cartão
@@ -699,6 +706,7 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     elif tipo == "marcado": sistema = JEITO + REGRA + "A pessoa marcou um texto na tela e perguntou sobre ele. Responda só com base nesse texto. Se ela pedir correção, devolva o texto corrigido."
     else: sistema = SIS[tipo]
     if skill: sistema += skills.instrucao(skill)
+    if r.get("falado") and tipo != "escrever": sistema += _voz()
     antes = sistema + "\n" + base; sistema = antes + ("\n\n" + fontes.para_ia(juntos) if juntos else "")
     msg = {"role": "user", "content": (texto or "O que tem aqui?") + (" (Comece dizendo o que a sigla ou a palavra quer dizer por extenso, do jeito que está na fonte.)" if tipo == "fato" and SIGNIFICA.search(sa(cru)) else "")}
     if tipo == "fato" and lido: msg["content"] = cru
