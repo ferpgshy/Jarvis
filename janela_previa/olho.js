@@ -23,7 +23,7 @@
     return fora ? null : { regras, classes: usa.size, sem: sem.length, quais: sem.slice(0, 10) };
   };
   // O que dá pra medir na tela, sem achismo: página mais larga que a janela, texto da cor do fundo, texto em cima de texto. Na dúvida (foto ou degradê atrás), não acusa.
-  const visual = () => {
+  const visual = (fraco) => {
     const acha = [], W = innerWidth, H = innerHeight, cor = (c) => { const m = /^rgba?\(/.test(c) && c.match(/[\d.]+/g); return m ? [+m[0], +m[1], +m[2], m[3] == null ? 1 : +m[3]] : null; }, diz = (t) => '"' + t.replace(/\s+/g, ' ').trim().slice(0, 40) + '"', quem = (e) => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
     const luz = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }, contraste = (a, b) => { const x = luz(a), y = luz(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const duvida = (e) => { if (/^(?:IMG|VIDEO|CANVAS|SVG|IFRAME|PICTURE|OBJECT)$/i.test(e.tagName) || e.closest('svg')) return true; const s = getComputedStyle(e); if (s.backgroundImage !== 'none' || +s.opacity < 0.99 || s.mixBlendMode !== 'normal') return true; return ['::before', '::after'].some((p) => { const q = getComputedStyle(e, p); return q.content !== 'none' && q.content !== 'normal' && (q.backgroundImage !== 'none' || (cor(q.backgroundColor) || [0, 0, 0, 1])[3] > 0); }); };
@@ -35,8 +35,9 @@
       const e = n.parentElement; if (!n.data.trim() || !e || /^(?:SCRIPT|STYLE|NOSCRIPT|OPTION|TEXTAREA)$/.test(e.tagName)) continue; const s = getComputedStyle(e); if (s.visibility !== 'visible' || +s.opacity < 0.2) continue;
       const a = document.createRange(); a.selectNodeContents(n); for (const r of a.getClientRects()) if (r.width > 6 && r.height > 6 && r.top >= 0 && r.bottom <= H && r.left >= 0 && r.right <= W) ts.push({ e, t: n.data, r, c: cor(s.color), h: s.backgroundClip });
     }
-    const some = new Set(); for (const t of ts) { if (!t.c || t.c[3] < 0.95 || t.h === 'text' || some.has(t.e)) continue; const f = fundo(t.e, t.r.left + t.r.width / 2, t.r.top + t.r.height / 2); if (f && contraste(t.c, f) < 1.45) some.add(t.e); }
+    const some = new Set(), mal = new Set(); for (const t of ts) { if (!/[\p{L}\p{N}]/u.test(t.t) || !t.c || t.c[3] < 0.95 || t.h === 'text' || some.has(t.e)) continue; const f = fundo(t.e, t.r.left + t.r.width / 2, t.r.top + t.r.height / 2); if (f && contraste(t.c, f) < 1.45) some.add(t.e); else if (f && fraco && contraste(t.c, f) < 2.4) mal.add(t.e); }
     if (some.size) acha.push((some.size === 1 ? 'Um texto está quase da cor do fundo e não dá pra ler: ' : some.size + ' textos estão quase da cor do fundo e não dá pra ler: ') + [...some].slice(0, 3).map((e) => diz(e.textContent) + ' (' + quem(e) + ')').join(', '));
+    if (mal.size) acha.push((mal.size === 1 ? 'Um texto está apagado, difícil de ler no fundo dele: ' : mal.size + ' textos estão apagados, difíceis de ler no fundo deles: ') + [...mal].slice(0, 3).map((e) => diz(e.textContent) + ' (' + quem(e) + ')').join(', '));
     let bate = null; for (let i = 0; i < ts.length && !bate; i++) for (let j = i + 1; j < ts.length; j++) {
       const a = ts[i], b = ts[j]; if (a.e === b.e || a.e.contains(b.e) || b.e.contains(a.e)) continue; const l = Math.max(a.r.left, b.r.left), d = Math.min(a.r.right, b.r.right), c = Math.max(a.r.top, b.r.top), f = Math.min(a.r.bottom, b.r.bottom);
       if (d - l < 14 || f - c < Math.min(a.r.height, b.r.height) * 0.45) continue; const pilha = document.elementsFromPoint((l + d) / 2, (c + f) / 2), x = pilha.indexOf(a.e), y = pilha.indexOf(b.e); if (x < 0 || y < 0) continue;
@@ -67,5 +68,5 @@
   addEventListener('error', (e) => { const a = e.target; if (a && a !== window && a.tagName) junta('Não abriu ' + (a.src || a.href || a.tagName)); else junta((e.error && e.error.__jarvis) || (e.message || e.error) + onde(e)); }, true);
   addEventListener('unhandledrejection', (e) => junta((e.reason && (e.reason.__jarvis || e.reason.message)) || e.reason));
   const ce = console.error; console.error = (...a) => { junta(a.map((x) => (x && x.message) || (typeof x === 'object' ? '' : x)).join(' ')); ce.apply(console, a); };
-  addEventListener('load', () => { conta(); setTimeout(conta, 1500); if (/JarvisClica/.test(navigator.userAgent)) setTimeout(() => { fixo = { vazia: vazia(), estilo: tenta(estilo), visual: tenta(visual), mortos: tenta(mortos) }; if (!fixo.vazia && !erros.length) clica().catch(() => { agindo = ''; }); }, 2100); }); window.__jarvisOlho = junta;
+  addEventListener('load', () => { conta(); setTimeout(conta, 1500); if (/JarvisClica/.test(navigator.userAgent)) setTimeout(() => { fixo = { vazia: vazia(), estilo: tenta(estilo), visual: tenta(visual), mortos: tenta(mortos) }; if (!fixo.vazia && !erros.length) clica().catch(() => { agindo = ''; }); }, 2100); }); window.__jarvisOlho = junta; if (/JarvisOlho/.test(navigator.userAgent)) window.__jarvisVe = () => tenta(() => visual(true)) || [];
 })();

@@ -164,6 +164,30 @@ def troca(texto, velho, novo, todas=False):
 
 PREVIA = pathlib.Path(__file__).resolve().parent / "janela_previa"
 _JSX = re.compile(r"(?:\breturn|=>|[(=?:,&|])\s*\(?\s*<(?:[A-Za-z][\w.]*(?:\s[^<>]*)?/?>|>)")
+def _tem_jsx(t):
+    """<Tag> solta no código é JSX. Dentro de texto, de comentário ou de um /[&<>"]/ não é, e aí a página roda sem montar nada."""
+    return bool(_JSX.search(t)) and bool(_JSX.search(_so_codigo(t)))
+_PARA = re.compile(r"[\"'`/{}]"); _ASPAS = re.compile(r"""(["'])(?:\\.|(?!\1)[^\\\n])*\1"""); _MODELO = re.compile(r"(?s)(?:\\.|\$(?!\{)|[^`\\$])*(`|\$\{|$)"); _REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*")
+def _so_codigo(t):
+    """O JavaScript sem os textos, os comentários e as expressões regulares."""
+    saida, i, dentro_, fim = [], 0, [], ""  # dentro_: as chaves abertas em cada ${...}
+    def poe(x):
+        nonlocal fim
+        saida.append(x); fim = (fim + x)[-12:]
+    while m := _PARA.search(t, i):
+        poe(t[i:m.start()]); i, c = m.start(), m.group()
+        if t.startswith("/*", i): i = (t.find("*/", i + 2) + 1 or len(t)) + 1; continue
+        if t.startswith("//", i) and not fim.endswith(":"): i = (t.find("\n", i) + 1 or len(t) + 1) - 1; continue
+        x = _ASPAS.match(t, i) if c in "\"'" else _REGEX.match(t, i) if c == "/" and re.search(r"(?:^|[(,=:\[!&|?{};+>]|\breturn)\s*$", fim) and not re.search(r"</?$", fim) else None
+        if x: poe('""'); i = x.end(); continue
+        if c == "`" or c == "}" and dentro_ and not dentro_[-1]:
+            if c == "}": dentro_.pop()
+            x = _MODELO.match(t, i + 1); poe('""' if c == "`" else " "); i = x.end()
+            if x.group(1) == "${": dentro_.append(0); poe("+(")
+            continue
+        if dentro_ and c in "{}": dentro_[-1] += 1 if c == "{" else -1
+        poe(c); i += 1
+    return "".join(saida) + t[i:]
 def confere(p, texto):
     """Erro de sintaxe que dá pra ver sem rodar o arquivo. "" se está certo (ou se não sei conferir esse tipo)."""
     s = p.suffix.lower()
@@ -175,7 +199,7 @@ def confere(p, texto):
     elif s == ".json" and p.name not in ("tsconfig.json", "jsconfig.json"):
         try: json.loads(texto)
         except ValueError as e: return str(e)[:160]
-    elif shutil.which("node") and (s in (".jsx", ".tsx", ".ts") or s == ".js" and _JSX.search(texto)):  # JSX e TypeScript o Node não lê sozinho
+    elif shutil.which("node") and (s in (".jsx", ".tsx", ".ts") or s == ".js" and _tem_jsx(texto)):  # JSX e TypeScript o Node não lê sozinho
         try: return subprocess.run([shutil.which("node"), str(PREVIA / "confere.js"), str(p)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=SEM_JANELA, env=_ambiente(), stdin=subprocess.DEVNULL).stdout[:200]
         except (OSError, subprocess.TimeoutExpired): return ""
     elif s in (".js", ".mjs", ".cjs") and shutil.which("node"):
@@ -386,7 +410,7 @@ atexit.register(para)
 
 # ---------- a prévia ----------
 # Cada pasta tem o endereço dela (http://<bilhete>.localhost), que pro navegador é outro site: a página de um projeto não enxerga o chat, nem outro projeto, nem a IA do PC.
-_P = {"srv": None, "pastas": {}}; _PT = threading.Lock()
+_P = {"srv": None, "pastas": {}, "pediu": {}}; _PT = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
          ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".pdf": "application/pdf", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".xml": "application/xml"}
 
@@ -405,7 +429,7 @@ def _precisa_montar(base, raiz, p, mapa, vistos=()):
     if p.suffix.lower() not in (".js", ".mjs") or p in vistos or len(vistos) > 40: return False
     try: t = le(p)[0]
     except (OSError, Erro): return False
-    if _JSX.search(t): return True
+    if _tem_jsx(t): return True
     for q in _IMPORTA.findall(t):
         if re.match(r"(?i)https?:|//", q): continue
         if not re.match(r"\.{0,2}/", q):
@@ -475,17 +499,22 @@ class _Previa(http.server.BaseHTTPRequestHandler):
             if not p and "text/html" in self.headers.get("Accept", "") and "." not in c.rsplit("/", 1)[-1]: c, p = "/", _acha(base, raiz, "index.html")  # página de um app de uma tela só (/produtos): quem escolhe a tela é ele
             if not p: return self._diz(404, "Não tem essa página.".encode())
             if p.suffix.lower() in (".html", ".htm"):
-                try: return self._diz(200, _pagina(base, raiz, c, p).encode("utf-8"), TIPOS[".html"])
+                try: self._anota(base, p); return self._diz(200, _pagina(base, raiz, c, p).encode("utf-8"), TIPOS[".html"])
                 except Erro: pass  # grande demais, ou não é texto: vai do jeito que está
-            self._diz(200, p.read_bytes(), TIPOS.get(p.suffix.lower(), "application/octet-stream"))
+            self._anota(base, p); self._diz(200, p.read_bytes(), TIPOS.get(p.suffix.lower(), "application/octet-stream"))
         except Erro: self._diz(404, "Não tem essa página.".encode())
         except (OSError, ValueError): pass
+    def _anota(self, base, p):
+        """O navegador escondido do Code diz quem ele é: assim dá pra saber que arquivos a página carrega de verdade."""
+        m = re.search(r"JarvisOlho/([0-9a-f]{16})", self.headers.get("User-Agent", ""))
+        if m and p and m.group(1) in _P["pediu"]: _P["pediu"][m.group(1)].add(curto(base, p))
     def _meu(self, base, raiz, nome, q):
         """O que é do Jarvis dentro da prévia: quem monta o React e quem conta os erros."""
         if nome == "acha":
             q = {k: v[0] for k, v in urllib.parse.parse_qs(q).items()}
             try: d = _traz(base, raiz, q.get("quer", ""), q.get("de", "/"))
             except Erro as e: d = {"erro": str(e)}
+            if d.get("url"): self._anota(base, _acha(base, raiz, d["url"].split("?")[0]))
             return self._diz(200, json.dumps(d, ensure_ascii=False).encode(), TIPOS[".json"])
         if nome in ("olho.js", "monta.js", "react.js", "sucrase.js"): return self._diz(200, (PREVIA / nome).read_bytes(), TIPOS[".js"])
         k = next((k for k in _DO_REACT if nome == k.replace("/", "_") + ".mjs"), None)
@@ -495,6 +524,11 @@ class _Previa(http.server.BaseHTTPRequestHandler):
         self.send_response(n)
         for k, v in (("Content-Type", tipo), ("Content-Length", str(len(b))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "same-origin")): self.send_header(k, v)
         self.end_headers(); self.wfile.write(b)
+
+def vigia():
+    """Começa a anotar o que um navegador pede. -> a marca que ele leva no nome"""
+    m = secrets.token_hex(8); _P["pediu"][m] = set(); return m
+def pediu(marca): return sorted(_P["pediu"].pop(marca, ()))
 
 def local(url):
     """O endereço de um servidor deste PC, sempre com o nome localhost."""
@@ -522,6 +556,28 @@ def soltos(base, mudou):
         return any(m != n and re.search(r"""(?:["'/(=]|\./)""" + re.escape(tronco) + r"""(?:\.\w+)?(?:\?[^"'\s)]*)?["')\s>]""", t) for m, t in textos.items())
     return [n for n in quem if n in textos and textos[n].strip() and not usado(n)]
 
+def fora(base, pagina, carregou, mudou):
+    """Dos arquivos de tela que ele mexeu, os que a página não carregou e nenhuma outra página usa: mexer neles não muda nada pra quem olha. Quem diz o que carregou é o navegador."""
+    quem = [n for n in mudou if n not in carregou and (n.lower().endswith(".css") or n.lower().endswith((".jsx", ".tsx")) and not re.search(r"\.(?:test|spec|stories)\.\w+$", n)) and (base / n).is_file()]
+    if not quem or pagina not in carregou: return []
+    outros = []
+    for p in arquivos(base, 2000):  # citado por um arquivo que carregou (só abre num clique) ou por outra página: aí serve pra alguma coisa
+        n = curto(base, p)
+        if n in carregou and p.suffix.lower() in _USA or n != pagina and p.suffix.lower() in (".html", ".htm"):
+            try: outros.append(le(p)[0])
+            except (OSError, Erro): pass
+    return [n for n in quem if not any(re.search(r"[\"'/(=]" + re.escape(n.rsplit("/", 1)[-1] if n.lower().endswith(".css") else n.rsplit("/", 1)[-1].rsplit(".", 1)[0]) + r"(?:\.\w+)?(?:\?[^\"'\s)]*)?[\"')\s>]", t) for t in outros)]
+def sem_dono(base, pagina, carregou, classes):
+    """Os .css do projeto que a página não carrega, mas que têm o estilo de classes que estão peladas nela."""
+    saida = []
+    for p in arquivos(base, 2000):
+        n = curto(base, p)
+        if p.suffix.lower() != ".css" or n in carregou: continue
+        try: t = le(p)[0]
+        except (OSError, Erro): continue
+        if sum(1 for c in classes if re.search(r"\." + re.escape(c) + r"(?![\w-])", t)) >= min(2, len(classes) or 9): saida.append(n)
+    return fora(base, pagina, carregou, saida)
+
 def previa(base, arquivo):
     """O endereço de um arquivo da pasta, pra abrir do lado."""
     p = dentro(base, arquivo, True); raiz = base
@@ -530,7 +586,7 @@ def previa(base, arquivo):
         except (OSError, Erro): pass
     with _PT:
         if not _P["srv"]:
-            class S(http.server.ThreadingHTTPServer): daemon_threads = True; allow_reuse_address = False; handle_error = lambda *a: None
+            class S(http.server.ThreadingHTTPServer): daemon_threads = True; request_queue_size = 128; allow_reuse_address = False; handle_error = lambda *a: None  # com a fila de fábrica (5), a prévia e o navegador escondido juntos derrubavam pedido, e a página não montava
             _P["srv"] = S(("127.0.0.1", 0), _Previa); threading.Thread(target=_P["srv"].serve_forever, args=(0.2,), daemon=True, name="previa").start()
         b = next((k for k, v in _P["pastas"].items() if v == (base, raiz)), None)
         if not b: b = secrets.token_hex(16); _P["pastas"][b] = (base, raiz)

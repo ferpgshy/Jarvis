@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`A16373006D243852512155EA08469C618B71A7354539472D14707CC90CFD23DF` (versão 2.5.9)<!--/sha-->
+<!--sha-->`9B1667AF8993039B890DA6AF875D0D53EBF468FD44330F1E8041AFEA19D582CC` (versão 2.6.0)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -37,6 +37,7 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **Ao vivo**: o arquivo aparece sendo escrito, linha por linha, com a porcentagem e as tarefas na ordem em que acontecem, cada passo dentro da sua.
 - **Muda só o trecho**: arquivo que já existe não é escrito de novo inteiro, a não ser que você mande refazer.
 - **Ele abre o que fez**: a prévia monta projeto em React sem `npm install`. No fim ele abre a página num navegador escondido (o Edge do Windows, num perfil vazio), mede erro, página em branco, falta de estilo e texto ilegível, conserta o que achar e abre de novo. Em projeto novo também clica nos botões de adicionar e comprar. Se não conseguiu, ele diz.
+- **Validação visual**: pergunte "fez a validação visual? tirou print?" (ou reclame: "tá feio", "não mudou nada"). Ele abre a página no computador, no celular e com o carrinho aberto, tira os prints, mede o que está torto, conserta e tira print de novo. O antes e o depois ficam na conversa, e o resumo separa o que ele consertou do que ainda falta, pelo que a tela mostra e não pela palavra da IA. "Só olha, não mexe" também vale.
 - **Não se perde**: fechou a janela, o trabalho continua. Caiu a luz ou o Jarvis reiniciou, ele volta de onde parou. Parou no meio, tem o botão **Continuar de onde parei**.
 - **Do lado direito**: a prévia da página (tamanho de PC ou de celular) ou do servidor que ele ligou, as mudanças linha por linha e os arquivos do projeto.
 - **Permissões**: perguntar sempre (o padrão), editar sozinho, só planejar ou sem perguntar. Apagar, mandar pro Git, publicar, mexer no Windows ou fora da pasta ele pergunta em todas. Só um programa que ele escreve e roda pode escapar disso: "sem perguntar" é pra pasta de confiança.

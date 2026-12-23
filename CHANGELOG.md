@@ -1,5 +1,18 @@
 # Novidades do Jarvis
 
+## 2.6.0
+- Code: validação visual de verdade. Pergunta "fez a validação visual? entrou no site, tirou print?" e ele abre a página no computador, no celular e com o carrinho aberto, tira os prints, mede o que está torto, conserta e tira print de novo.
+- Code: os prints de antes e depois aparecem na conversa. Clica pra ver grande e trocar de um pro outro.
+- Code: o que ele procura: campo com cara de navegador, coisa grudada, botão torto, cartão encostado, foto vazia ou esticada, texto cortado, página mais larga que a tela, carrinho que abre fora da tela ou não fecha, e preço escrito errado.
+- Code: reclamar vale como pedido. "Tá feio", "não mudou nada", "o campo tá quadrado": ele tira print de como está e vai consertar, em vez de só responder.
+- Code: descobre quando a mudança não aparece porque a página nem carrega o arquivo de estilo, e liga ele.
+- Code: ele não diz mais que arrumou o que continua igual. O resumo separa o que consertou do que ainda falta, pelo que foi medido na tela, e avisa quando nada mudou.
+- Code: não apaga mais um arquivo pra escrever tudo de novo.
+- Code: "só olha, não mexe" tira os prints e conta o que achou, sem mudar nada.
+- Code: o que tem conserto certo ele faz na hora, sem depender da IA: base dos campos, espaço, carrinho numa caixa só, preço no jeito do Brasil e ano do rodapé.
+- Code: a prévia não quebra mais página em JavaScript puro, nem dá erro quando muita coisa carrega junto.
+- Chat e Code: imagem nova não aparece mais com a cara de uma que foi apagada.
+
 ## 2.5.9
 - Code: o arquivo aparece sendo escrito ao vivo, linha por linha, do lado e no cartão. Ele não parece mais travado enquanto trabalha.
 - Code: a porcentagem anda de verdade, contando o arquivo que ficou pronto e as linhas que estão saindo.

@@ -231,14 +231,18 @@ class Banco:
 
     # ---------- arquivos ----------
     COLUNAS = "id, projeto, conversa, nome, tipo, detalhe, length(texto) letras, quando"
-    def arquivos(self, projeto=None, conversa=None):
-        return self._le(f"select {self.COLUNAS} from arquivos where (projeto is not null and projeto is ?) or (conversa is not null and conversa is ?) order by quando", projeto, conversa)
+    def arquivos(self, projeto=None, conversa=None):  # o print que o Code tirou é da resposta dele, não é um arquivo que a pessoa mandou
+        return self._le(f"select {self.COLUNAS} from arquivos where tipo<>'PRINT' and ((projeto is not null and projeto is ?) or (conversa is not null and conversa is ?)) order by quando", projeto, conversa)
+    def prints(self, conversa, fica=36):
+        """Só os últimos prints da conversa ficam guardados: os velhos só ocupariam espaço."""
+        for a in self._le("select id from arquivos where conversa=? and tipo='PRINT' order by id desc limit -1 offset ?", conversa, fica): self._faz("delete from arquivos where id=?", a["id"])
     def arquivo(self, id): r = self._le(f"select {self.COLUNAS}, texto from arquivos where id=?", id); return r[0] if r else None
     def imagem(self, id): r = self._le("select imagem from arquivos where id=?", id); return r[0]["imagem"] if r else None
     def imagem64(self, id): b = self.imagem(id); return base64.b64encode(b).decode() if b else None
     def novo_arquivo(self, nome, tipo, detalhe="", texto="", imagem=None, projeto=None, conversa=None):
         with self.trava:
-            a = self._faz("insert into arquivos(projeto,conversa,nome,tipo,detalhe,texto,imagem,quando) values(?,?,?,?,?,?,?,?)", projeto, conversa, nome[:160], tipo, detalhe, texto, imagem, time.time()).lastrowid
+            novo = self.ultimo_arq = max(int(time.time() * 1000), (self._le("select max(id) m from arquivos")[0]["m"] or 0) + 1, getattr(self, "ultimo_arq", 0) + 1)  # número que nunca se repete: a janela guarda a imagem pelo número, e mostraria a que foi apagada
+            a = self._faz("insert into arquivos(id,projeto,conversa,nome,tipo,detalhe,texto,imagem,quando) values(?,?,?,?,?,?,?,?,?)", novo, projeto, conversa, nome[:160], tipo, detalhe, texto, imagem, time.time()).lastrowid
             self.c.executemany("insert into pedacos(texto,arquivo,ordem) values(?,?,?)", [(p, a, i) for i, p in enumerate(parte_em_pedacos(texto))]); self.c.commit(); return a
     def muda_arquivo(self, id, projeto=None, conversa=None): self._faz("update arquivos set projeto=?, conversa=? where id=?", projeto, conversa, id)
     def apaga_arquivo(self, id): self._faz("delete from pedacos where arquivo=?", id); self._faz("delete from arquivos where id=?", id); self._limpa()

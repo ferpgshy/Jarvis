@@ -3,7 +3,7 @@ Só entra aqui o que aconteceu de verdade: a tarefa marca quando acabou, o site 
 import time
 
 MAX_PENSOU, MAX_SITES = 12_000, 24
-ORDEM = ("partes", "fazer", "sintaxe", "testar", "conferir", "revisar", "olhar")  # as fases do Code, na ordem em que acontecem
+ORDEM = ("ver", "partes", "fazer", "sintaxe", "testar", "conferir", "revisar", "olhar", "validar")  # as fases do Code, na ordem em que acontecem
 
 
 class Trabalho:
@@ -64,6 +64,8 @@ class Trabalho:
         """O arquivo que a IA está escrevendo agora. escreve(arq, modo) começa, pedacos soma [(lado, texto)], e escreve() tira da tela."""
         if pedacos: s.emite({"t": "w", "k": "escreve", "xs": [list(x) for x in pedacos]})
         else: s.emite({"t": "w", "k": "escreve", "v": {"arq": arq, "modo": modo} if arq is not None else None})
+
+    def prints(s, v): s.d["prints"] = v; s._manda("prints")
 
     # ---------- sites ----------
     def site(s, estado, paginas):

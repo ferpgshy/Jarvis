@@ -31,8 +31,8 @@ function cartaoTrabalho(x, vivo) {
   let aberto = vivo, mexeu = false, vistos = 0, sitesVistos = 0, notasVistas = 0, t0 = Date.now(), rot = '';
   const gira = h('span.gira', { 'aria-hidden': 'true' }), nome = h('b'), sub = h('small'), conta = h('span.conta'), seta = ic('desce', 18), barra = h('i'), trilho = h('.trilho', { 'aria-hidden': 'true' }, barra);
   const cab = h('button.cabt', { type: 'button', onclick: () => { mexeu = true; abre_(!aberto); } }, gira, h('span.nomes', null, nome, sub), conta, seta);
-  const lt = h('ol.tarefas'), ls = h('.sites'), cs = h('div', { hidden: true }, h('h4', null, 'Sites que ele abriu'), ls), notas = h('ul.notas'), vivo_ = aoVivo(false), abertas = new Map(), cru = h('.cru', { tabindex: '0', 'aria-label': 'O que ele está pensando' }), cp = h('.pensou', { hidden: true }, h('h4', null, 'Pensamentos'), notas, cru);
-  const corpo = h('.corpot', null, h('.duas', null, h('div', null, h('h4', null, 'Tarefas'), lt), h('div', { hidden: !vivo }, vivo_.e), cs), cp), e = h('section.trab' + (vivo ? '.vivo' : ''), { 'aria-label': 'O que ele fez pra responder' }, h('.topot', null, cab, trilho), corpo);
+  const lt = h('ol.tarefas'), ls = h('.sites'), cs = h('div', { hidden: true }, h('h4', null, 'Sites que ele abriu'), ls), cg = h('div', { hidden: true }), notas = h('ul.notas'), vivo_ = aoVivo(false), abertas = new Map(), cru = h('.cru', { tabindex: '0', 'aria-label': 'O que ele está pensando' }), cp = h('.pensou', { hidden: true }, h('h4', null, 'Pensamentos'), notas, cru);
+  const corpo = h('.corpot', null, h('.duas', null, h('div', null, h('h4', null, 'Tarefas'), lt), h('div', { hidden: !vivo }, vivo_.e), cs), cg, cp), e = h('section.trab' + (vivo ? '.vivo' : ''), { 'aria-label': 'O que ele fez pra responder' }, h('.topot', null, cab, trilho), corpo);
   function abre_(a) { aberto = a; corpo.hidden = !a; cab.setAttribute('aria-expanded', String(a)); e.classList.toggle('aberto', a); if (a) cru.scrollTop = cru.scrollHeight; }
   function linha(t, novo) { return h('li.' + (t.e || 'espera') + (novo ? '.novo' : ''), null, h('i', null, t.e === 'feito' ? ic('feito', 14) : t.e === 'parou' ? ic('fechar', 12) : ''), h('div', null, t.x, t.d ? h('small', null, t.d) : null)); }
   // As fases do Code, cada uma com o que aconteceu dentro dela. A que está andando fica aberta; a que acabou fecha, e um clique abre.
@@ -68,6 +68,7 @@ function cartaoTrabalho(x, vivo) {
     if ((!k || k === 'tarefas') && doCode()) { const ps = (x.passos || []).filter(Boolean), fs = t.tarefas || [], sem = ps.filter((p) => !fs.some((y) => y.id === p.f)); lt.replaceChildren(...fs.map((y, i) => fase(y, ps.filter((p) => p.f === y.id), vivo && i >= vistos)), ...sem.map((p) => linha({ x: p.x, d: p.d, e: p.e === 'erro' || p.e === 'recusado' ? 'parou' : p.e }))); vistos = fs.length; }
     else if (!k || k === 'tarefas') { lt.replaceChildren(...ts.map((y, i) => linha(y, vivo && i >= vistos))); vistos = ts.length; }
     if (!k || k === 'sites') { ls.replaceChildren(...ss.map((y, i) => site(y, vivo && i >= sitesVistos))); sitesVistos = ss.length; cs.hidden = !ss.length; }
+    if (vivo && (!k || k === 'prints') && (t.prints || []).length) { cg.replaceChildren(h('h4', null, 'Prints que ele tirou'), galeria(t.prints, true)); cg.hidden = false; }
     if (!k || k === 'notas') { notas.replaceChildren(...ns.map((y, i) => h('li' + (vivo && i >= notasVistas ? '.novo' : ''), null, y))); notasVistas = ns.length; }
     if (!k) cru.textContent = (t.pensou || '').trim(); cru.hidden = !cru.textContent; cp.hidden = !ns.length && cru.hidden; cabeca();
   }

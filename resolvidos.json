@@ -1,5 +1,26 @@
 [
  {
+  "versao": "2.6.0",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Code dizia que tinha arrumado o visual, e a página continuava igual",
+  "agora": "Agora ele tira print antes e depois, mede a tela e só diz que consertou o que mudou mesmo."
+ },
+ {
+  "versao": "2.6.0",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Code apagava o arquivo de estilo pra escrever tudo de novo",
+  "agora": "Ele muda só o trecho. Apagar pra reescrever não passa mais."
+ },
+ {
+  "versao": "2.6.0",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "A prévia quebrava site em JavaScript puro",
+  "agora": "Abre normal. Só projeto em React é montado como React."
+ },
+ {
   "versao": "2.5.9",
   "contado": "23/12/2026",
   "resolvido": "23/12/2026",
