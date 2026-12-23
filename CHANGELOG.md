@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 2.5.6
+- Chat: o botão Parar para na hora, mesmo com a IA ainda carregando ou lendo uma página. Antes ele só parava depois que ela começava a escrever. Vale pro Esc também.
+- Chat: na página do projeto dá pra anexar arquivo e imagem na conversa nova: pelo clipe, colando ou soltando em cima do campo. Escolher vários arquivos de uma vez também ficou certo.
+- Ícone perto do relógio: menu novo, escuro, com mais botões: chat, pergunta rápida, parar de ouvir, configurações, contar um problema e reiniciar. Mostra se ele está ouvindo e qual IA está em uso.
+- Launcher: a tela da Conta foi refeita. São quatro cartões que usam a largura toda e mostram o que está indo pra sua conta: quais jogos, quantos apelidos e qual aparência.
+- Launcher: a limpeza da IA antiga também roda sozinha, sem precisar abrir a janela.
+- Site: o menu do topo parou de abrir e fechar sem parar com o mouse na beirada.
+
 ## 2.5.5
 - Launcher: trocar de IA agora libera o disco de verdade. Com o Ollama novo, a IA antiga saía da lista do Jarvis, mas os arquivos dela continuavam ocupando vários GB. Quem ficou com sobra tem o espaço de volta sozinho, na próxima vez que o Jarvis usar a IA.
 

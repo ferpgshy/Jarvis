@@ -1,38 +1,289 @@
 [
- {"versao": "2.5.5", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Trocar de IA deixava a antiga ocupando o disco", "agora": "Os arquivos dela saem de verdade, e o espaço volta sozinho."},
- {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Sem chave, a pesquisa do chat parava nos buscadores grátis", "agora": "Vai direto pelo seu navegador, numa janela minimizada que abre e fecha sozinha."},
- {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "As telas do launcher não acompanhavam o tamanho da janela", "agora": "Usam a largura toda, se ajustam quando ela diminui e têm tamanho mínimo."},
- {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A página do projeto no chat desperdiçava espaço", "agora": "Escrever e ver as conversas ocupa o lado grande, com o resto num painel."},
- {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "No menu do site, o azul ficava preso no item errado", "agora": "Volta pro lugar quando o mouse sai."},
- {"versao": "2.5.3", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Em pesquisa grande, os buscadores grátis chegavam no limite e o chat ficava na mão", "agora": "São três se revezando, o que já foi pesquisado não gasta de novo, e dá pra usar uma chave grátis sua."},
- {"versao": "2.5.3", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A IA do chat recusava pedido por causa do assunto", "agora": "Dá pra escolher a IA Sem trava (9b) em Configurações."},
- {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O chat era uma janela separada do launcher e não mostrava quando o Jarvis reiniciava", "agora": "É uma janela só, e o chat mostra na hora se o Jarvis dorme ou reinicia."},
- {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "No chat, pergunta com print vinha sem pesquisa e com palpite", "agora": "Ele lê o nome na imagem, pesquisa e responde com a fonte."},
- {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O chat só pesquisava em poucos sites", "agora": "Pesquisa na internet inteira, sem lista de sites."},
- {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A página da conta no site era vazia e explicava pouco", "agora": "Mostra os PCs, o que está guardado e o passo a passo."},
- {"versao": "2.5.1", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A pessoa dizia \"nada\" e o Jarvis respondia mesmo assim", "agora": "\"Nada\", \"pra nada\", \"deixa\" e parecidos fazem ele ficar quieto na hora."},
- {"versao": "2.5.0", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Às vezes clicar pra abrir o Jarvis não fazia nada", "agora": "Se ele estiver se atualizando, espera terminar e abre."},
- {"versao": "2.4.9", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O Jarvis avisava que a memória dele só crescia", "agora": "Era a memória da janela do chat e de programas que ele abriu. Agora cada um conta a sua."},
- {"versao": "2.4.8", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O botão direito no chat abria o menu do navegador", "agora": "Abre o menu do Jarvis: fixar, mudar o nome, mover, duplicar, arquivar e apagar."},
- {"versao": "2.4.8", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A janela do chat tinha uma borda que não combinava", "agora": "O chat tem janela própria, com os botões e as cores do Jarvis."},
- {"versao": "2.4.6", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O Copiloto clicava no menu em vez de escrever no programa", "agora": "Ele escreve direto no campo e mostra o texto antes de mexer."},
- {"versao": "2.4.6", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Pergunta com várias partes voltava incompleta sem avisar", "agora": "Ele tenta a parte que faltou e diz quando não achou fonte."},
- {"versao": "2.4.2", "contado": "21/12/2026", "resolvido": "22/12/2026", "era": "A IA demorava pra responder e a pessoa não sabia por quê", "agora": "A ilha e o launcher dizem o motivo, e com RAM sobrando ela já fica pronta."},
- {"versao": "2.4.1", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Pedir o clima falando a cidade no começo da frase dava erro", "agora": "A cidade pode vir em qualquer lugar da frase."},
- {"versao": "2.4.1", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Pergunta seguida de outra demorava sem placa de vídeo livre", "agora": "A IA não relê mais as instruções a cada pergunta."},
- {"versao": "2.4.0", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O microfone caía e o Jarvis ficava surdo até reiniciar", "agora": "Ele percebe em 3 s e reabre o microfone sozinho."},
- {"versao": "2.4.0", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Ligar o modo spike no meio da partida demorava 8 s", "agora": "As falas do spike já ficam prontas antes do jogo."},
- {"versao": "2.3.8", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O botão de procurar atualização parecia não fazer nada", "agora": "Só aparece botão quando tem versão nova, e o clique instala."},
- {"versao": "2.3.8", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "\"Me muda no Discord\" não era entendido", "agora": "Muta e desmuta, mesmo quando ele ouve \"muda\"."},
- {"versao": "2.3.7", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Pesquisar com \"me diz quanto custa...\" levava o \"me diz\" junto", "agora": "Pesquisa só a pergunta."},
- {"versao": "2.3.6", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Abrir um tutorial pelo launcher caía em outra parte do site", "agora": "Para no tutorial certo e fica nele."},
- {"versao": "2.3.5", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "Não dava pra baixar a voz de uma pessoa da call", "agora": "\"Baixa a voz do Léo\" mexe só nela, e até o apelido vale."},
- {"versao": "2.3.5", "contado": "20/12/2026", "resolvido": "21/12/2026", "era": "\"Deixe os sons do Windows em 100%\" não era entendido", "agora": "Som, sons, Windows, PC: fale do seu jeito."},
- {"versao": "2.3.4", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O mute da call estava escondido e sem botão de desligar", "agora": "Virou um botão em Configurações, com o passo a passo do Discord."},
- {"versao": "2.3.3", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "O Jarvis segurava 4,8 GB de RAM com jogo aberto", "agora": "A IA só ocupa a memória enquanto responde."},
- {"versao": "2.3.2", "contado": "21/12/2026", "resolvido": "21/12/2026", "era": "A voz calibrada continuava aparecendo como pendente", "agora": "Salvou, apareceu como feita na hora."},
- {"versao": "2.2.9", "contado": "20/12/2026", "resolvido": "20/12/2026", "era": "O cartão \"Abrindo\" ficava preso no topo da tela", "agora": "Nenhum cartão fica preso: ele some sozinho."},
- {"versao": "2.2.8", "contado": "20/12/2026", "resolvido": "20/12/2026", "era": "\"Desconecte da call\" não funcionava", "agora": "Todo comando entende o verbo de qualquer jeito."},
- {"versao": "2.2.6", "contado": "20/12/2026", "resolvido": "20/12/2026", "era": "Ele dizia \"fala de novo\" e não escutava", "agora": "Perguntou, já fica ouvindo a resposta."},
- {"versao": "2.2.0", "contado": "19/12/2026", "resolvido": "19/12/2026", "era": "Recado sem dizer o aplicativo não era entendido", "agora": "Ele pergunta se é no Discord ou no WhatsApp."}
+ {
+  "versao": "2.5.6",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O Parar do chat não parava",
+  "agora": "Para na hora, mesmo com a IA carregando ou lendo."
+ },
+ {
+  "versao": "2.5.6",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "Não dava pra anexar arquivo na página do projeto do chat",
+  "agora": "Dá pelo clipe, colando ou soltando em cima do campo."
+ },
+ {
+  "versao": "2.5.6",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O menu do ícone perto do relógio era pobre e claro",
+  "agora": "Escuro, com parar de ouvir, pergunta rápida, configurações e reiniciar."
+ },
+ {
+  "versao": "2.5.6",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "A tela da Conta abria um buraco com a janela grande",
+  "agora": "Virou quatro cartões que usam a tela toda e mostram o que vai pra conta."
+ },
+ {
+  "versao": "2.5.6",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O menu do topo do site abria e fechava sem parar",
+  "agora": "Só abre e fecha quando o mouse entra e sai de verdade."
+ },
+ {
+  "versao": "2.5.5",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "Trocar de IA deixava a antiga ocupando o disco",
+  "agora": "Os arquivos dela saem de verdade, e o espaço volta sozinho."
+ },
+ {
+  "versao": "2.5.4",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "Sem chave, a pesquisa do chat parava nos buscadores grátis",
+  "agora": "Vai direto pelo seu navegador, numa janela minimizada que abre e fecha sozinha."
+ },
+ {
+  "versao": "2.5.4",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "As telas do launcher não acompanhavam o tamanho da janela",
+  "agora": "Usam a largura toda, se ajustam quando ela diminui e têm tamanho mínimo."
+ },
+ {
+  "versao": "2.5.4",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "A página do projeto no chat desperdiçava espaço",
+  "agora": "Escrever e ver as conversas ocupa o lado grande, com o resto num painel."
+ },
+ {
+  "versao": "2.5.4",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "No menu do site, o azul ficava preso no item errado",
+  "agora": "Volta pro lugar quando o mouse sai."
+ },
+ {
+  "versao": "2.5.3",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "Em pesquisa grande, os buscadores grátis chegavam no limite e o chat ficava na mão",
+  "agora": "São três se revezando, o que já foi pesquisado não gasta de novo, e dá pra usar uma chave grátis sua."
+ },
+ {
+  "versao": "2.5.3",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "A IA do chat recusava pedido por causa do assunto",
+  "agora": "Dá pra escolher a IA Sem trava (9b) em Configurações."
+ },
+ {
+  "versao": "2.5.2",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O chat era uma janela separada do launcher e não mostrava quando o Jarvis reiniciava",
+  "agora": "É uma janela só, e o chat mostra na hora se o Jarvis dorme ou reinicia."
+ },
+ {
+  "versao": "2.5.2",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "No chat, pergunta com print vinha sem pesquisa e com palpite",
+  "agora": "Ele lê o nome na imagem, pesquisa e responde com a fonte."
+ },
+ {
+  "versao": "2.5.2",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O chat só pesquisava em poucos sites",
+  "agora": "Pesquisa na internet inteira, sem lista de sites."
+ },
+ {
+  "versao": "2.5.2",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "A página da conta no site era vazia e explicava pouco",
+  "agora": "Mostra os PCs, o que está guardado e o passo a passo."
+ },
+ {
+  "versao": "2.5.1",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "A pessoa dizia \"nada\" e o Jarvis respondia mesmo assim",
+  "agora": "\"Nada\", \"pra nada\", \"deixa\" e parecidos fazem ele ficar quieto na hora."
+ },
+ {
+  "versao": "2.5.0",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "Às vezes clicar pra abrir o Jarvis não fazia nada",
+  "agora": "Se ele estiver se atualizando, espera terminar e abre."
+ },
+ {
+  "versao": "2.4.9",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O Jarvis avisava que a memória dele só crescia",
+  "agora": "Era a memória da janela do chat e de programas que ele abriu. Agora cada um conta a sua."
+ },
+ {
+  "versao": "2.4.8",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O botão direito no chat abria o menu do navegador",
+  "agora": "Abre o menu do Jarvis: fixar, mudar o nome, mover, duplicar, arquivar e apagar."
+ },
+ {
+  "versao": "2.4.8",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "A janela do chat tinha uma borda que não combinava",
+  "agora": "O chat tem janela própria, com os botões e as cores do Jarvis."
+ },
+ {
+  "versao": "2.4.6",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "O Copiloto clicava no menu em vez de escrever no programa",
+  "agora": "Ele escreve direto no campo e mostra o texto antes de mexer."
+ },
+ {
+  "versao": "2.4.6",
+  "contado": "22/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "Pergunta com várias partes voltava incompleta sem avisar",
+  "agora": "Ele tenta a parte que faltou e diz quando não achou fonte."
+ },
+ {
+  "versao": "2.4.2",
+  "contado": "21/12/2026",
+  "resolvido": "22/12/2026",
+  "era": "A IA demorava pra responder e a pessoa não sabia por quê",
+  "agora": "A ilha e o launcher dizem o motivo, e com RAM sobrando ela já fica pronta."
+ },
+ {
+  "versao": "2.4.1",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "Pedir o clima falando a cidade no começo da frase dava erro",
+  "agora": "A cidade pode vir em qualquer lugar da frase."
+ },
+ {
+  "versao": "2.4.1",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "Pergunta seguida de outra demorava sem placa de vídeo livre",
+  "agora": "A IA não relê mais as instruções a cada pergunta."
+ },
+ {
+  "versao": "2.4.0",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "O microfone caía e o Jarvis ficava surdo até reiniciar",
+  "agora": "Ele percebe em 3 s e reabre o microfone sozinho."
+ },
+ {
+  "versao": "2.4.0",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "Ligar o modo spike no meio da partida demorava 8 s",
+  "agora": "As falas do spike já ficam prontas antes do jogo."
+ },
+ {
+  "versao": "2.3.8",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "O botão de procurar atualização parecia não fazer nada",
+  "agora": "Só aparece botão quando tem versão nova, e o clique instala."
+ },
+ {
+  "versao": "2.3.8",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "\"Me muda no Discord\" não era entendido",
+  "agora": "Muta e desmuta, mesmo quando ele ouve \"muda\"."
+ },
+ {
+  "versao": "2.3.7",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "Pesquisar com \"me diz quanto custa...\" levava o \"me diz\" junto",
+  "agora": "Pesquisa só a pergunta."
+ },
+ {
+  "versao": "2.3.6",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "Abrir um tutorial pelo launcher caía em outra parte do site",
+  "agora": "Para no tutorial certo e fica nele."
+ },
+ {
+  "versao": "2.3.5",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "Não dava pra baixar a voz de uma pessoa da call",
+  "agora": "\"Baixa a voz do Léo\" mexe só nela, e até o apelido vale."
+ },
+ {
+  "versao": "2.3.5",
+  "contado": "20/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "\"Deixe os sons do Windows em 100%\" não era entendido",
+  "agora": "Som, sons, Windows, PC: fale do seu jeito."
+ },
+ {
+  "versao": "2.3.4",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "O mute da call estava escondido e sem botão de desligar",
+  "agora": "Virou um botão em Configurações, com o passo a passo do Discord."
+ },
+ {
+  "versao": "2.3.3",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "O Jarvis segurava 4,8 GB de RAM com jogo aberto",
+  "agora": "A IA só ocupa a memória enquanto responde."
+ },
+ {
+  "versao": "2.3.2",
+  "contado": "21/12/2026",
+  "resolvido": "21/12/2026",
+  "era": "A voz calibrada continuava aparecendo como pendente",
+  "agora": "Salvou, apareceu como feita na hora."
+ },
+ {
+  "versao": "2.2.9",
+  "contado": "20/12/2026",
+  "resolvido": "20/12/2026",
+  "era": "O cartão \"Abrindo\" ficava preso no topo da tela",
+  "agora": "Nenhum cartão fica preso: ele some sozinho."
+ },
+ {
+  "versao": "2.2.8",
+  "contado": "20/12/2026",
+  "resolvido": "20/12/2026",
+  "era": "\"Desconecte da call\" não funcionava",
+  "agora": "Todo comando entende o verbo de qualquer jeito."
+ },
+ {
+  "versao": "2.2.6",
+  "contado": "20/12/2026",
+  "resolvido": "20/12/2026",
+  "era": "Ele dizia \"fala de novo\" e não escutava",
+  "agora": "Perguntou, já fica ouvindo a resposta."
+ },
+ {
+  "versao": "2.2.0",
+  "contado": "19/12/2026",
+  "resolvido": "19/12/2026",
+  "era": "Recado sem dizer o aplicativo não era entendido",
+  "agora": "Ele pergunta se é no Discord ou no WhatsApp."
+ }
 ]

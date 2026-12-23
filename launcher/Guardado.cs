@@ -29,6 +29,18 @@ static class Guardado
         new Grupo { Id = "notas", Nome = "Anotações", Ganha = "O que você pediu pra ele anotar não se perde se trocar de PC", Perde = "O texto delas fica guardado na internet. Com isso ligado, não anote senha",
             Chaves = new string[0], Daqui = Notas, Traz = TrazNotas, Vazio = m => Itens(m["notas"]).Count == 0 } };
 
+    /// Em uma frase, o que este PC tem pra guardar.
+    public static string Resumo(Grupo g)
+    {
+        Mapa m; try { m = g.Daqui(); } catch (Exception e) { N.Log("conta: resumo: " + e.GetType().Name); return ""; }
+        Func<int, string, string, string> n = (k, um, varios) => k == 0 ? null : k + " " + (k == 1 ? um : varios); Func<string, bool> liga = k => Bo(m, k, false);
+        if (g.Id == "jogos") { if (m == null) return "Os jogos deste PC ainda não foram procurados. Abra a aba Jogos."; var l = Itens(m["lista"]).Select(j => Tx(j, "nome")).ToList(); return l.Count == 0 ? "Nenhum jogo marcado neste PC." : n(l.Count, "jogo", "jogos") + ": " + string.Join(", ", l.Take(8)) + (l.Count > 8 ? " e mais " + (l.Count - 8) : "") + "."; }
+        if (g.Id == "aparencia") return "Tema " + (Tx(m, "tema") == "auto" ? "automático" : Tx(m, "tema")) + ", ilha " + (liga("ilha") ? Tx(m, "tamanho") : "desligada") + (liga("ilha") ? ", " + (liga("musica") ? "com" : "sem") + " a música e " + (liga("em_jogo") ? "visível" : "escondida") + " durante o jogo." : ".");
+        if (g.Id == "notas") { int k = Itens(m["notas"]).Count; return k == 0 ? "Nenhuma anotação neste PC." : n(k, "anotação", "anotações") + " neste PC."; }
+        var partes = new[] { n(Ma(m["apelidos"]).Count, "nome de programa", "nomes de programas"), n(Ma(m["correcoes"]).Count, "correção de fala", "correções de fala"), n(Ma(m["sites"]).Count, "site", "sites"), n(Itens(m["atalhos"]).Count, "atalho de voz", "atalhos de voz") }.Where(p => p != null).ToList();
+        return partes.Count == 0 ? "Nada criado por você neste PC ainda." : string.Join(", ", partes) + ".";
+    }
+
     // ---------- ler o que é deste PC ----------
     static readonly JavaScriptSerializer Js = new JavaScriptSerializer { MaxJsonLength = 8000000 };
     static string Tx(Mapa m, string k) { object v; return m != null && m.TryGetValue(k, out v) && v is string ? (string)v : ""; }
@@ -140,31 +152,47 @@ static class Guardado
 
 partial class Janela
 {
-    Cartao cGuarda; Botao bTrazTudo; readonly Dictionary<string, Chave> chG = new Dictionary<string, Chave>(); readonly Dictionary<string, Label> lG = new Dictionary<string, Label>(); readonly Dictionary<string, Botao[]> bG = new Dictionary<string, Botao[]>();
+    Panel cGuarda; Label lGuarda, lGuardaSub; Botao bTrazTudo; readonly Dictionary<string, Cartao> qG = new Dictionary<string, Cartao>(); readonly Dictionary<string, Label[]> tG = new Dictionary<string, Label[]>(); readonly Dictionary<string, Chave> chG = new Dictionary<string, Chave>(); readonly Dictionary<string, Label> lG = new Dictionary<string, Label>(); readonly Dictionary<string, Botao[]> bG = new Dictionary<string, Botao[]>();
     readonly System.Windows.Forms.Timer tGuarda = new System.Windows.Forms.Timer { Interval = 4000 }; bool guardando, deNovo; Dictionary<string, Guardado.Situacao> sitG;
 
+    /// Quatro cartões, dois por linha: o que é, como está, o que vai deste PC, e o que a pessoa ganha e perde.
     void MontaGuardado(int y, int h)
     {
-        int W = pConta.Width, xc = W - S(20) - S(42), alt = (h - S(56)) / 4;
-        cGuarda = new Cartao { Location = new Point(0, y), Size = new Size(W, h), Visible = false }; pConta.Controls.Add(cGuarda);
-        Rotulo(cGuarda, "Configurações que acompanham a conta", 12, true, Cor.Texto, S(20), S(12), W - S(240), S(24));
-        Rotulo(cGuarda, "Só vai o que você ligar. A sua voz, as conversas e as chaves nunca vão.", 9, false, Cor.Sub, S(20), S(35), W - S(240), S(18));
-        bTrazTudo = NovoBotao(cGuarda, "Trazer tudo da conta", Botao.Estilo.Principal, W - S(200), S(14), S(180), S(34), 9.5f); bTrazTudo.Visible = false;
+        cGuarda = new Panel { Location = new Point(0, y), Size = new Size(pConta.Width, h), BackColor = Cor.Fundo, Visible = false }; pConta.Controls.Add(cGuarda); Fluido.Proprio(cGuarda);
+        lGuarda = Rotulo(cGuarda, "Configurações que acompanham a conta", 14, true, Cor.Texto, 0, 0, S(500), S(28));
+        lGuardaSub = Rotulo(cGuarda, "Só vai o que você ligar. A sua voz, as conversas e as chaves nunca vão.", 10, false, Cor.Sub, S(1), S(29), S(600), S(22));
+        bTrazTudo = NovoBotao(cGuarda, "Trazer tudo da conta", Botao.Estilo.Principal, 0, S(6), S(190), S(38), 10); bTrazTudo.Visible = false;
         bTrazTudo.Click += (s, e) => { if (sitG != null) MexeGuardado(sitG.Where(x => Oferece(x.Value)).Select(x => x.Key).ToArray(), null); };
-        for (int i = 0; i < Guardado.Todos.Length; i++)
+        foreach (var g0 in Guardado.Todos)
         {
-            var g = Guardado.Todos[i]; int t = S(56) + i * alt; cGuarda.Controls.Add(new Panel { Location = new Point(S(20), t), Size = new Size(W - S(40), 1), BackColor = Cor.Linha });
-            Rotulo(cGuarda, g.Nome, 10.5f, true, Cor.Texto, S(20), t + S(8), S(220), S(22)); var l = lG[g.Id] = Rotulo(cGuarda, "", 9, false, Cor.Sub, S(244), t + S(10), xc - S(264), S(19)); l.UseMnemonic = false;
-            GanhaPerde(cGuarda, g.Ganha, g.Perde, S(20), t + S(32), xc - S(40));
-            var c = chG[g.Id] = new Chave { Location = new Point(xc, t + S(10)), Size = new Size(S(42), S(24)), AccessibleDescription = g.Nome + " na conta" }; cGuarda.Controls.Add(c);
+            var g = g0; var q = qG[g.Id] = new Cartao(); cGuarda.Controls.Add(q); Func<string, float, bool, Color, Label> r = (t, tam, neg, cor) => { var l = Rotulo(q, t, tam, neg, cor, 0, 0, 10, 10); l.UseMnemonic = false; return l; };
+            tG[g.Id] = new[] { r(g.Nome, 13, true, Cor.Texto), lG[g.Id] = r("", 10, false, Cor.Sub), r("", 11.5f, false, Cor.Texto), r("Ganha", 10, true, Cor.Verde), r(g.Ganha, 10, false, Cor.Sub), r("Perde", 10, true, Cor.Amarelo), r(g.Perde, 10, false, Cor.Sub) };
+            var c = chG[g.Id] = new Chave { Size = new Size(S(42), S(24)), AccessibleDescription = g.Nome + " na conta" }; q.Controls.Add(c);
             c.Click += (s, e) => { if (guardando) return; Guardado.Escolhe(g.Id, !c.Ligado); c.Ligado = !c.Ligado; lG[g.Id].Text = ""; MexeGuardado(null, null); };
-            var b1 = NovoBotao(cGuarda, "Trazer", Botao.Estilo.Normal, xc - S(20) - S(84), t + S(36), S(84), S(30), 9); b1.Click += (s, e) => MexeGuardado(new[] { g.Id }, null);
-            var b2 = NovoBotao(cGuarda, "Ficar com o daqui", Botao.Estilo.Normal, xc - S(28) - S(84) - S(140), t + S(36), S(140), S(30), 9); b2.Click += (s, e) => MexeGuardado(null, new[] { g.Id });
+            var b1 = NovoBotao(q, "Trazer", Botao.Estilo.Principal, 0, 0, S(100), S(34), 9.5f); b1.Click += (s, e) => MexeGuardado(new[] { g.Id }, null);
+            var b2 = NovoBotao(q, "Ficar com o daqui", Botao.Estilo.Normal, 0, 0, S(150), S(34), 9.5f); b2.Click += (s, e) => MexeGuardado(null, new[] { g.Id });
             bG[g.Id] = new[] { b1, b2 }; foreach (var b in bG[g.Id]) { b.Visible = false; b.BringToFront(); }
         }
+        cGuarda.Resize += (s, e) => ArrumaGuardado(); ArrumaGuardado();
         tGuarda.Tick += (s, e) => { tGuarda.Stop(); if (Guardado.Algum()) MexeGuardado(null, null); };
         N.ConfigMudou = ks => { if (ks.Any(k => Guardado.Todos.Any(g => g.Chaves.Contains(k)))) NaTela(() => { tGuarda.Stop(); tGuarda.Start(); }); };  // mudou algo que vai pra conta: manda daqui a 4 s, tudo junto
     }
+    void ArrumaGuardado()
+    {
+        int W = cGuarda.Width, vao = S(12), topo = S(66), cw = (W - vao) / 2, ch = Math.Min(S(244), (cGuarda.Height - topo - vao) / 2), p = S(22); if (cw < S(200) || ch < S(80)) return;
+        lGuarda.Width = lGuardaSub.Width = W - S(210); bTrazTudo.Left = W - bTrazTudo.Width; int i = 0;
+        foreach (var g in Guardado.Todos)
+        {
+            var q = qG[g.Id]; var t = tG[g.Id]; q.Bounds = new Rectangle(i % 2 * (cw + vao), topo + i / 2 * (ch + vao), cw, ch); i++; int w = cw - 2 * p, lb = S(54);
+            Func<Label, int, int> alto = (l, larg) => TextRenderer.MeasureText(l.Text.Length == 0 ? " " : l.Text, l.Font, new Size(larg, 9999), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + S(2);
+            var ch1 = chG[g.Id]; ch1.Location = new Point(cw - p - ch1.Width, p); t[0].Bounds = new Rectangle(p, p - S(3), w - S(60), S(28)); t[1].Bounds = new Rectangle(p, p + S(26), w - S(60), S(22));
+            int hp = alto(t[6], w - lb), hg = alto(t[4], w - lb), yp = ch - p - hp + S(4), yg = yp - hg - S(4);  // de baixo pra cima: perde, ganha, e o que sobra no meio é do resumo
+            t[5].Bounds = new Rectangle(p, yp, lb, S(22)); t[6].Bounds = new Rectangle(p + lb, yp, w - lb, hp); t[3].Bounds = new Rectangle(p, yg, lb, S(22)); t[4].Bounds = new Rectangle(p + lb, yg, w - lb, hg);
+            int y0 = p + S(54), livre = yg - S(10) - y0; bool bs = bG[g.Id].Any(b => b.Visible); t[2].Visible = !bs && livre >= S(20); int hr = Math.Min(livre, alto(t[2], w)); t[2].Bounds = new Rectangle(p, y0 + Math.Max(0, livre - hr) / 3, w, Math.Max(1, hr));
+            int yb = y0 + Math.Max(0, livre - S(34)) / 3; bG[g.Id][0].Location = new Point(p + S(3), yb); bG[g.Id][1].Location = new Point(p + S(3) + bG[g.Id][0].Width + S(8), yb);
+        }
+    }
+
     static bool Oferece(Guardado.Situacao q) { return q.Difere || (!q.Ligado && q.Tem); }
 
     void MexeGuardado(ICollection<string> trazer, ICollection<string> daqui)
@@ -191,6 +219,6 @@ partial class Janela
             l.Text = q.Difere ? "O da conta é diferente: veio de " + q.Pc + ", " + quando : q.Grande ? "Passou do tamanho que a conta guarda" : q.Ocupado ? "Não deu agora. Tento de novo sozinho" : q.Apagado ? "Você apagou pelo site. Ligue pra guardar de novo" : q.Vazio ? "Nada seu ainda. Quando tiver, vai sozinho" : q.Ligado ? "Guardado na conta, " + quando : q.Tem ? "Na conta tem o de " + q.Pc + ", " + quando : "Só neste PC";
             l.ForeColor = q.Difere || q.Grande || q.Ocupado || q.Apagado ? Cor.Amarelo : q.Ligado && !q.Vazio ? Cor.Verde : Cor.Sub; bG[x.Key][0].Visible = Oferece(q); bG[x.Key][1].Visible = q.Difere;
         }
-        bTrazTudo.Visible = sitG.Values.Count(Oferece) > 1;
+        bTrazTudo.Visible = sitG.Values.Count(Oferece) > 1; foreach (var g in Guardado.Todos) tG[g.Id][2].Text = Guardado.Resumo(g); ArrumaGuardado();
     }
 }

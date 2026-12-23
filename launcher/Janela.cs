@@ -700,14 +700,15 @@ partial class Janela : Form
     }
     int Vivo() { return vivo >= 0 ? vivo : N.JarvisRodando() ? 2 : 0; }
 
+    bool surdo;
     void VeSeAcordado()
     {
         if (esperandoInstalacao && !N.InstalandoAgora()) { esperandoInstalacao = false; MostraEstado(maisNova, maisNova != null ? N.Novidades(maisNova) : null); }
         if (dormindo) return;
-        int v = VivoAgora(); bool r = v == 2;
-        if (v == vivo && acordado.HasValue && bDormir.Visible == (r && !ocupado)) return;
-        vivo = v; acordado = r; orbe.Ativo = v > 0 || !N.Instalado();
-        lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : v == 2 ? "acordado, fale \"Ei Jarvis\"" : v == 1 ? "acordando…" : "dormindo, não está ouvindo"; ArrumaTopo(); pChat.Diz(EstadoDoChat());
+        int v = VivoAgora(); bool r = v == 2, su = N.Surdo();
+        if (su == surdo && v == vivo && acordado.HasValue && bDormir.Visible == (r && !ocupado)) return;
+        vivo = v; acordado = r; surdo = su; orbe.Ativo = v > 0 || !N.Instalado();
+        lFaleSub.Text = !N.Instalado() ? "ainda não instalado" : v == 2 && surdo ? "acordado, mas você mandou parar de ouvir" : v == 2 ? "acordado, fale \"Ei Jarvis\"" : v == 1 ? "acordando…" : "dormindo, não está ouvindo"; ArrumaTopo(); pChat.Diz(EstadoDoChat());
         bDormir.Visible = r && !ocupado; bNucleo.Visible = N.Instalado() && !ocupado; AtualizaHero(); AtualizaPrincipal();
     }
 
@@ -1796,7 +1797,7 @@ static class Programa
             while (!criado)
             {
                 bool achou = false;
-                foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero && !N.EhChat(p)) { achou = true; if (convite != null && Janela.EntregaChat(p.MainWindowHandle, convite) == 1) return; ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
+                foreach (var p in Process.GetProcessesByName(eu.ProcessName)) if (p.Id != eu.Id && p.MainWindowHandle != IntPtr.Zero && !N.EhChat(p)) { achou = true; if (convite != null && Janela.EntregaChat(p.MainWindowHandle, convite) == 1) return; Janela.EntregaPagina(p.MainWindowHandle, args); ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
                 if (achou || DateTime.UtcNow > ate) return;
                 if (!avisou) { avisou = true; N.Log("esperando a atualização em segundo plano terminar pra abrir"); }
                 try { criado = unico.WaitOne(300); } catch (AbandonedMutexException) { criado = true; }
@@ -1833,6 +1834,7 @@ static class Programa
                     if (reabrir) N.ReabrirLauncher();  // estava aberta: volta já com a interface nova
                 }
                 else N.Log("silencioso: nada pra atualizar (" + (v ?? "sem internet") + ")");
+                if (N.ModeloIAInstalado()) N.LimparSobras();  // a IA que ficou pra trás sai mesmo pra quem nunca abre a janela
             }
             catch (Exception e) { N.Log("ERRO na atualização em segundo plano: " + e); }
             return;

@@ -341,10 +341,35 @@ def _salva_modo_spike(v):
     global _versao, _visto
     caminhos.salvar_config(modo_spike=bool(v)); CFG["modo_spike"] = bool(v); _versao, _visto = None, 0; codigo_mudou()  # mudança nossa: não reinicia por isso
 
-def _abre_launcher():
+def _abre_launcher(*pagina):
     lanc = pathlib.Path(os.environ.get("JARVIS_LAUNCHER") or DADOS.parent / "Jarvis-Launcher.exe")
-    if lanc.exists(): subprocess.Popen([str(lanc)], cwd=str(lanc.parent), creationflags=0x00000008 | 0x00000200)
+    if lanc.exists(): subprocess.Popen([str(lanc), *pagina], cwd=str(lanc.parent), creationflags=0x00000008 | 0x00000200)
     else: print("[bandeja] não achei o Jarvis-Launcher.exe")
+
+SURDO = threading.Event()  # "Parar de ouvir" no menu do ícone: o microfone continua aberto, mas nada do que chega é olhado
+_SURDO_EV = [None]
+def _surdo(liga):
+    import bandeja
+    SURDO.set() if liga else SURDO.clear()
+    if _SURDO_EV[0]: ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(_SURDO_EV[0])); _SURDO_EV[0] = None
+    if liga: k = ctypes.WinDLL("kernel32"); k.CreateEventW.restype = ctypes.c_void_p; _SURDO_EV[0] = k.CreateEventW(None, True, False, "Local\\JarvisSurdo")  # o launcher olha isto pra não dizer "fale Ei Jarvis"
+    print("[ouvir]", "parado pelo menu do ícone" if liga else "voltou a ouvir"); bandeja.estado("parado de ouvir" if liga else "ouvindo")
+
+def _reinicia_pelo_menu():
+    global _versao, _visto
+    print("Reiniciando pelo menu do ícone."); _versao, _visto = -1.0, 0  # o laço principal vê e reinicia do jeito de sempre
+
+def _atalho_bonito(t): return "+".join(p.strip().capitalize() for p in str(t or "").split("+") if p.strip())
+
+def itens_do_icone():
+    """O menu do clique direito no ícone: o que abrir, como ele está agora, e o que fazer com ele."""
+    import chat_servidor
+    ia = "IA desligada" if CFG.get("cerebro") == "nenhum" else "IA: Claude" if CFG.get("cerebro") == "claude" else f"IA: {cerebro.nome_modelo(CFG)}, " + ("na placa de vídeo" if cerebro.usa_gpu(CFG) else "no processador")
+    at = _atalho_bonito(CFG.get("chat_atalho", "ctrl+alt+j"))
+    return [("Abrir o Jarvis", _abre_launcher), ("Abrir o chat", lambda: chat_jarvis._seguro(chat_servidor.abrir)), ("Pergunta rápida" + (f"\t{at}" if at else ""), lambda: chat_jarvis._seguro(chat_jarvis.rapido)), None,
+            ("Não estou ouvindo" if SURDO.is_set() else 'Ouvindo, fale "Ei Jarvis"', None), (ia, None), *([("Jogo aberto: a placa é dele", None)] if acoes.em_jogo() else []), None,
+            ("Voltar a ouvir", lambda: _surdo(False)) if SURDO.is_set() else ("Parar de ouvir", lambda: _surdo(True)), ("Configurações", lambda: _abre_launcher("/config")), ("Contar um problema", lambda: _abre_launcher("/contar")), None,
+            ("Reiniciar o Jarvis", _reinicia_pelo_menu), ("Fechar o Jarvis", lambda: (print("Fechando pelo ícone da bandeja."), SAIR.set()))]
 
 def _salva_tempo_spike(medidas):
     global _versao, _visto
@@ -845,7 +870,7 @@ def reiniciar_jarvis():
     if not SEM_JANELA: tela.aviso("Código ou config mudou, reiniciando o Jarvis..."); sys.exit(3)
     print("Código ou config mudou, reiniciando o Jarvis...")
     if _MUTEX: ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(_MUTEX))
-    args = [a for a in sys.argv if a != "--reiniciando"] + ["--reiniciando"]
+    args = [a for a in sys.argv if a not in ("--reiniciando", "--sem-ouvir")] + ["--reiniciando"] + ["--sem-ouvir"] * SURDO.is_set()  # mandou parar de ouvir: reiniciar não faz ele voltar a ouvir
     subprocess.Popen([sys.executable, *args], cwd=AQUI, creationflags=0x00000008 | 0x00000200)  # DETACHED_PROCESS | NEW_PROCESS_GROUP
     sys.exit(0)
 
@@ -987,7 +1012,8 @@ def main():
         try:
             import bandeja
             ico = next((p for p in (AQUI / "launcher" / "Jarvis.ico", DADOS.parent / "Jarvis.ico") if p.exists()), None)
-            bandeja.iniciar(ico, f"Jarvis {VERSAO}", _abre_launcher, lambda: (print("Fechando pelo ícone da bandeja."), SAIR.set()), "ouvindo", lambda: chat_jarvis._seguro(__import__("chat_servidor").abrir))
+            bandeja.iniciar(ico, "Jarvis", _abre_launcher, itens_do_icone, "ouvindo")
+            if "--sem-ouvir" in sys.argv: _surdo(True)
         except Exception as e: print("[bandeja]", repr(e))
     if not CALIBRAR:
         relogio.iniciar(DADOS / "relogio.json", aviso_relogio)  # timers e alarmes (os marcados antes de fechar voltam)
@@ -1064,6 +1090,17 @@ def main():
             if microfone.chegou(): VIGIA.microfone_voltou()
             if SAIDA[0] is not None: voz.desligar(); sys.exit(SAIDA[0])  # o pedido pediu pra dormir/fechar
             if CONFIRMANDO.is_set(): continue  # quem lê o microfone agora é a pergunta "Posso?" (ela limpa a fila antes de ouvir)
+            if SURDO.is_set():  # a pessoa mandou parar de ouvir: joga fora o que chegou
+                while SURDO.is_set() and not SAIR.is_set() and not codigo_mudou():
+                    VIGIA.pulsos.bate("o laço que ouve")
+                    try: fila.get(timeout=1); VIGIA.microfone(True)
+                    except queue.Empty: microfone.cuida(pode_reiniciar=False)
+                    voz.descarregar_se_parado(CFG["minutos_para_descarregar_voz"]); locutor.descarregar_se_parado(CFG["minutos_para_descarregar_voz"])
+                    if SAIDA[0] is not None: break
+                for x in (recentes, janela, recentes_pt): x.clear()
+                wake.reset()
+                if SURDO.is_set() and not SAIR.is_set() and SAIDA[0] is None: reiniciar_jarvis()
+                continue
             recentes.append(b); janela.append(b); recentes_pt.append(b); nota = wake.passo(b); via, nota_ei = "ei", nota
             if nota < CFG["sensibilidade"] and wake.ouviu_pt() and not FALANDO.is_set():
                 # primeiro de quem é a voz (0,02 s): se não é do dono, seria recusado lá embaixo de qualquer jeito, e assim nem liga o ouvido (800 MB)

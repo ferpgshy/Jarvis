@@ -47,6 +47,11 @@ class Laco(unittest.TestCase):
     def test_conversa_em_volta_nao_avisa(s): s.assertEqual(roda(0.08, "então eu falei pra ela", 30)[:3], ([], [], 1))  # 30 disparos seguidos: liga o ouvido uma vez só
     def test_avisa_uma_vez_so(s): a, si, ouv, _ = roda(0.24, "Olá Jarvis", 12); s.assertEqual((len(a), len(si), ouv), (1, 1, 1))
     def test_em_jogo_nem_liga_o_ouvido(s): s.assertEqual(roda(0.24, "Olá Jarvis", 6, em_jogo=True)[:3], ([], [], 0))
+    def test_parar_de_ouvir_joga_tudo_fora(s):
+        J.SURDO.set()
+        try: s.assertEqual(roda(0.24, "Olá Jarvis", 12), ([], [], 0, []))
+        finally: J.SURDO.clear()
+        s.assertEqual(roda(0.24, "Olá Jarvis")[2], 1)  # voltou a ouvir: atende de novo
     def test_microfone_caido_e_cuidado_e_avisa_quando_volta(s):
         cuidou, voltou = [], []; f = J.queue.Queue(); seq = [None, None, np.ones(1280, np.int16)]
         class Fila:

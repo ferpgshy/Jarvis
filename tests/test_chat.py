@@ -1,5 +1,5 @@
 """O chat por dentro: guardar, ler arquivo, conferir frase por frase e responder. Sem internet e sem modelo (um Qwen de mentira responde)."""
-import io, json, pathlib, shutil, sys, tempfile, threading, time, unittest, zipfile
+import io, json, pathlib, shutil, socket, sys, tempfile, threading, time, unittest, zipfile
 from unittest import mock
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
 import cerebro, chat, conversas, fontes, leitura
@@ -382,5 +382,44 @@ class JeitoDaResposta(unittest.TestCase):
         self.assertIn("oito planetas", fontes.trechos(f, "quantos planetas tem o sistema solar?", letras=2500, crua="quantos planetas tem o sistema solar?")[0]["trecho"])
         f = [{"titulo": "Lua", "site": "W", "url": "", "lingua": "pt", "texto": "A Lua gira. " + "O homem olha a lua. " * 300}, {"titulo": "Apollo 11", "site": "W", "url": "", "lingua": "pt", "texto": "Apollo 11 pousou em 20 de julho de 1969."}]
         self.assertTrue(any("1969" in j["trecho"] for j in fontes.trechos(f, "quando o homem pisou na lua?", letras=1500, crua="quando o homem pisou na lua?", assunto="Apollo 11")))
+
+
+class Parar(unittest.TestCase):
+    """O botão Parar para na hora, esteja a IA carregando, lendo, escrevendo ou esperando uma página."""
+    def setUp(self):
+        self.d = pathlib.Path(tempfile.mkdtemp()); self.sai = []; self.s = socket.socket(); self.s.bind(("127.0.0.1", 0)); self.s.listen(); self.cortou = threading.Event(); self.chegou = threading.Event()
+        def mudo():  # um Ollama que recebe o pedido e fica calado, como quando está carregando o modelo
+            while True:
+                try: c, _ = self.s.accept()
+                except OSError: return
+                self.chegou.set()
+                try:
+                    while c.recv(4096): pass
+                except OSError: pass
+                self.cortou.set(); c.close()
+        threading.Thread(target=mudo, daemon=True).start(); self.ps = [mock.patch.object(cerebro, "OLLAMA", f"http://127.0.0.1:{self.s.getsockname()[1]}"), mock.patch.object(cerebro, "_subir_ollama", lambda c=None: True), mock.patch.object(cerebro, "_rebaixar", lambda p: None), mock.patch.object(cerebro, "usa_gpu", lambda c: False)]
+        [p.start() for p in self.ps]; chat.iniciar(self.d, {"cerebro": "local", "modelo_local": "qwen3.5:4b"}); self.b = chat.disco(); self.c = self.b.nova_conversa()
+    def tearDown(self):
+        self.s.close(); chat.VEZ.acquire(timeout=5) and chat.VEZ.release(); chat.PARAR.clear(); [p.stop() for p in self.ps]; self.b.fecha(); chat.DISCO[0] = None; shutil.rmtree(self.d, ignore_errors=True)
+    def manda(self, t="escreve um texto sobre o mar"): return chat.responde(self.b, self.c, t, emite=self.sai.append)
+    def test_para_com_a_ia_calada(self):
+        threading.Thread(target=lambda: (self.chegou.wait(5), chat.para())).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 2); self.assertTrue(r["extra"]["parou"]); self.assertNotIn("erro", r["extra"])
+        self.assertTrue(self.cortou.wait(1), "o Ollama continuou trabalhando depois do Parar")
+    def test_para_no_meio_de_uma_pagina_lenta(self):
+        solta = threading.Event(); entrou = threading.Event()
+        def lenta(*a, **k): entrou.set(); solta.wait(6); a[5]({"t": "p", "x": "fora de hora"})
+        with mock.patch.object(chat, "_responde", lenta):
+            threading.Thread(target=lambda: (entrou.wait(5), chat.para())).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 2); self.assertTrue(r["extra"]["parou"]); n = len(self.sai)
+            solta.set(); self.assertTrue(chat.VEZ.acquire(timeout=3)); chat.VEZ.release(); self.assertEqual(len(self.sai), n, "resposta parada continuou escrevendo")
+    def test_para_quem_esta_na_fila(self):
+        chat.VEZ.acquire()
+        try: threading.Timer(0.3, chat.para).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 2); self.assertTrue(r["extra"]["parou"])
+        finally: chat.VEZ.release()
+    def test_parar_parado_nao_estraga_a_proxima(self):
+        chat.para(); self.assertFalse(chat.PARAR.is_set())
+        with mock.patch.object(chat, "_responde", lambda *a: a[8].update(texto="oi")): self.assertEqual(self.manda()["texto"], "oi")
+    def test_ia_fora_do_ar_continua_avisando(self):
+        self.s.close(); r = self.manda(); self.assertTrue(r["extra"].get("erro")); self.assertIn("IA local", r["texto"])
+
 
 if __name__ == "__main__": unittest.main()

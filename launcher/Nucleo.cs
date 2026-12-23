@@ -318,6 +318,8 @@ static class N
         return true;
     }
 
+    /// A pessoa clicou em "Parar de ouvir" no menu do ícone? (o Jarvis segura este evento enquanto não ouve)
+    public static bool Surdo() { System.Threading.EventWaitHandle e; try { if (!System.Threading.EventWaitHandle.TryOpenExisting("Local\\JarvisSurdo", out e)) return false; e.Dispose(); return true; } catch (UnauthorizedAccessException) { return false; } }
     public static bool JarvisRodando()
     {
         var h = OpenMutex(0x00100000, false, Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_TRAVA") ?? "Local\\JarvisAssistenteVoz");  // a variável é só pros testes

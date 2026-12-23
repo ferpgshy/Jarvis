@@ -76,7 +76,7 @@ async function atualiza() { S.d = await pede('tudo'); S.mudou = S.d.mudou; if (!
 // ---------- navegação ----------
 const abre = tenta(async (ir) => {
   guardaRascunho(); lado.classList.remove('aberta'); S.on = null;
-  if (ir === 'memoria' || ir === 'ferramentas') { S.v = ir; S.id = null; } else if (/^p\d+$/.test(ir)) { S.v = 'projeto'; S.id = +ir.slice(1); S.abertas.add(S.id); }
+  if (ir === 'memoria' || ir === 'ferramentas') { S.v = ir; S.id = null; } else if (/^p\d+$/.test(ir)) { S.v = 'projeto'; S.temp = false; S.id = +ir.slice(1); S.abertas.add(S.id); }
   else if (/^c\d+$/.test(ir)) { S.v = 'conversa'; S.temp = false; S.id = +ir.slice(1); S.conv = await pede('conversa', { id: S.id }); S.agente = S.conv.agente || null; if (S.conv.projeto) S.abertas.add(S.conv.projeto); if (S.conv.nao_lida) { const l = S.d.conversas.find((c) => c.id === S.id); if (l) l.nao_lida = 0; manda('conversa/muda', { id: S.id, nao_lida: false }).catch(() => 0); } }
   history.replaceState(null, '', '#' + ir); await desenha();
 });
@@ -153,9 +153,9 @@ const papo = () => $('#papo'); function desce(ja) { const p = papo(); if (p && (
 
 // ---------- escrever ----------
 function compositor() {
-  const t = h('textarea', { id: 'msg', rows: '2', placeholder: 'Fala comigo. Dá pra colar imagem ou soltar arquivo aqui', 'aria-label': 'Sua mensagem', oninput: (e) => { cresce(e.target); sugereSkill(e.target); }, onpaste: (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); f.forEach(anexa); } }, onkeydown: (e) => { if (teclaSkill(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); envia(); } } });
+  const t = h('textarea', { id: 'msg', rows: '2', placeholder: 'Fala comigo. Dá pra colar imagem ou soltar arquivo aqui', 'aria-label': 'Sua mensagem', oninput: (e) => { cresce(e.target); sugereSkill(e.target); }, onpaste: (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); f.forEach((x) => anexa(x)); } }, onkeydown: (e) => { if (teclaSkill(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); envia(); } } });
   t.value = S.rascunho[chaveR()] || '';
-  const arq = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { [...e.target.files].forEach(anexa); e.target.value = ''; } });
+  const arq = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { [...e.target.files].forEach((x) => anexa(x)); e.target.value = ''; } });
   const f = h('form', { onsubmit: (e) => { e.preventDefault(); envia(); } }, h('.anexos', { id: 'anexos', hidden: true }), t, h('.barra', null, arq,
     h('button.quadrado', { type: 'button', 'aria-label': 'Anexar arquivo ou imagem', title: 'Anexar arquivo ou imagem', onclick: () => arq.click() }, ic('clipe', 21)),
     h('button.cinza', { type: 'button', id: 'modo', 'aria-expanded': 'false', onclick: abreModos }, S.modo === 'pensar' ? 'Pensar mais' : 'Rápido'), h('button.cinza', { type: 'button', id: 'agente', 'aria-expanded': 'false', onclick: abreAgentes }), h('span.onde', { id: 'onde' }),
@@ -165,7 +165,7 @@ function compositor() {
 }
 function cresce(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.38) + 'px'; }
 function pintaOnde(o = S.d.onde) { const s = $('#sembusca'); if (s && s.hidden === (o.busca === '')) { s.hidden = o.busca !== ''; s.replaceChildren(...(s.hidden ? [] : semBusca())); } const e = $('#onde'); if (!e) return; e.classList.toggle('jogo', o.jogo || !o.ia); const q = o.modelo.includes('abliterated') ? 'Qwen 3.5 de 9B, sem trava,' : o.modelo.includes('9b') ? 'Qwen 3.5 de 9B' : 'Qwen 3.5'; e.textContent = !o.ia ? 'A IA local está desligada: liga no launcher, em Conexões' : o.jogo ? 'Jogo aberto: penso no processador, mais devagar' : o.lugar === 'gpu' ? q + ' na placa de vídeo' : q + ' no processador'; }
-function pintaVai() { const b = $('#vai'); if (!b) return; b.classList.toggle('para', S.ocupado); b.setAttribute('aria-label', S.ocupado ? 'Parar' : 'Mandar'); b.replaceChildren(ic(S.ocupado ? 'para' : 'manda', 22)); }
+function pintaVai() { const b = $('#vai'); if (!b) return; b.disabled = false; b.classList.toggle('para', S.ocupado); b.setAttribute('aria-label', S.ocupado ? 'Parar' : 'Mandar'); b.replaceChildren(ic(S.ocupado ? 'para' : 'manda', 22)); }
 function abreModos() {
   const d = $('#modos'), b = $('#modo'); if (!abrePainel('modo')) return;
   d.replaceChildren(...[['rapido', 'Rápido', 'resposta quase na hora', 'erra mais em conta e em pergunta difícil'], ['pensar', 'Pensar mais', 'acerta mais em conta, código e plano', 'demora mais pra começar a responder']].map(([k, n, g, p]) => h('button', { type: 'button', 'aria-pressed': String(S.modo === k), onclick: () => { S.modo = k; b.textContent = n; d.hidden = true; b.setAttribute('aria-expanded', 'false'); manda('ajuste', { chave: 'chat_modo', valor: k }).catch(() => 0); } }, h('b', null, n), h('span.ganha', null, h('b', null, 'Ganha '), g), h('span.perde', null, h('b', null, 'Perde '), p))));
@@ -204,8 +204,9 @@ async function corre(rota, corpo, aoCriar) {
   clearInterval(rel); cancelAnimationFrame(quadro); S.ocupado = false; S.vivo = null; conv.mensagens.push(m); if (m.id) e.dataset.id = m.id;
   if (S.conv === conv && S.v === 'conversa') { document.querySelectorAll('.ele .botoes button:nth-child(2)').forEach((x) => x.remove()); pinta(e, m); pintaVai(); ajeitaFontes(); desce(); } atualiza().catch(() => 0);
 }
+function paraJa() { const b = $('#vai'); if (b) { b.disabled = true; b.setAttribute('aria-label', 'Parando'); } const e = $('#msgs .ele:last-child .etapa'); if (e) e.textContent = 'Parando'; manda('para').catch(() => { if (b) b.disabled = false; }); }
 async function envia() {
-  if (S.ocupado) { manda('para').catch(() => 0); return; }
+  if (S.ocupado) { paraJa(); return; }
   const t = $('#msg'), texto = t.value.trim(); if (S.anexos.some((a) => a.lendo)) { avisa('Espera um pouco, ainda estou lendo o arquivo.'); return; } if (!texto && !S.anexos.length) return;
   const n = (x) => +String(x).replace('t', ''), arqs = S.anexos.map((a) => a.id); S.conv.arquivos = [...(S.conv.arquivos || []), ...S.anexos.map((a) => ({ ...a, id: n(a.id) }))]; const m = { papel: 'eu', texto, extra: { arquivos: arqs.map(n) } };
   $('.vazio')?.remove(); S.conv.mensagens.push(m); $('#msgs').append(mensagem(m)); S.rascunho[chaveR()] = ''; S.anexos = []; pintaAnexos(); t.value = ''; cresce(t); const eraNova = !S.id;
@@ -218,17 +219,18 @@ async function telaProjeto() {
   const p = await pede('projeto', { id: S.id }), guarda = () => regra.value.trim() !== (p.regra || '').trim(), salvaRegra = tenta(async () => { await manda('projeto/muda', { id: p.id, regra: regra.value }); p.regra = regra.value; salva.hidden = true; avisa('Salvo.'); });
   const salva = h('button.claro', { type: 'button', hidden: true, onclick: () => salvaRegra() }, 'Salvar'), regra = h('textarea.campo', { 'aria-label': 'Como ele deve agir aqui', placeholder: 'Ex.: fala curto. Explica como se eu nunca tivesse visto. No fim, faz uma pergunta.', oninput: () => { salva.hidden = !guarda(); } }); regra.value = p.regra;
   const ent = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => soltaNoProjeto([...e.target.files]) }), vivas = p.conversas.filter((c) => !c.arquivada);
-  const comeca = async () => { const x = t.value.trim(); if (S.ocupado) { avisa('Espera ele terminar a outra resposta.'); return; } S.rascunho['p' + p.id] = ''; nova(p.id); $('#msg').value = x; cresce($('#msg')); if (x) await envia(); else $('#msg').focus(); };
-  const t = h('textarea', { rows: '1', 'aria-label': 'Mensagem pra conversa nova', placeholder: 'Começar uma conversa em ' + p.nome, oninput: () => { S.rascunho['p' + p.id] = t.value; cresce(t); }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); comeca(); } } }); t.value = S.rascunho['p' + p.id] || '';
+  const comeca = async () => { const x = t.value.trim(); if (S.ocupado) { avisa('Espera ele terminar a outra resposta.'); return; } S.rascunho['p' + p.id] = ''; const an = S.anexos; nova(p.id); S.anexos = an; pintaAnexos(); $('#msg').value = x; cresce($('#msg')); if (x || an.length) await envia(); else $('#msg').focus(); };
+  const t = h('textarea', { rows: '1', 'aria-label': 'Mensagem pra conversa nova', placeholder: 'Começar uma conversa em ' + p.nome, oninput: () => { S.rascunho['p' + p.id] = t.value; cresce(t); }, onpaste: (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); f.forEach((x) => anexa(x)); } }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); comeca(); } } }); t.value = S.rascunho['p' + p.id] || '';
+  const arq = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { [...e.target.files].forEach((x) => anexa(x)); e.target.value = ''; } });
   const parte = (nome, sub, botao, ...f) => h('section', null, h('.titulo', null, h('h2', null, nome), botao), sub ? h('p.sub', null, sub) : null, ...f), quando = (c) => new Date(c.mexida * 1000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
   meio.replaceChildren(h('.projeto.entra', null,
     h('.dentro', null, h('.cab', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver conversas', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), pasta(p.cor, 52), h('h1', null, p.nome), h('button.cinza', { type: 'button', onclick: () => editaProjeto(p) }, 'Editar')),
-      h('form.comeca', { onsubmit: (e) => { e.preventDefault(); comeca(); } }, t, h('.barra', null, h('span.onde', null, p.arquivos.length ? 'Ele já leu ' + p.arquivos.length + (p.arquivos.length === 1 ? ' arquivo' : ' arquivos') + ' deste projeto.' : 'Ele segue as instruções e a memória deste projeto.'), h('button.quadrado.manda', { type: 'submit', 'aria-label': 'Mandar' }, ic('manda')))),
+      h('form.comeca', { onsubmit: (e) => { e.preventDefault(); comeca(); } }, h('.anexos', { id: 'anexos', hidden: true }), t, h('.barra', null, arq, h('button.quadrado', { type: 'button', 'aria-label': 'Anexar arquivo ou imagem', title: 'Anexar só nesta conversa', onclick: () => arq.click() }, ic('clipe', 21)), h('span.onde', null, p.arquivos.length ? 'Ele já leu ' + p.arquivos.length + (p.arquivos.length === 1 ? ' arquivo' : ' arquivos') + ' deste projeto.' : 'Ele segue as instruções e a memória deste projeto.'), h('button.quadrado.manda', { type: 'submit', 'aria-label': 'Mandar' }, ic('manda')))),
       h('h2', null, vivas.length ? 'Conversas (' + vivas.length + ')' : 'Conversas'), vivas.length ? h('.papos', null, vivas.map((c) => { const l = linhaConversa(c); $('.item', l).append(h('small.dia', null, quando(c))); return l; })) : h('p.sub', null, 'Nenhuma ainda. Escreve aí em cima que a primeira nasce aqui dentro.')),
     h('aside.painel', { 'aria-label': 'Sobre o projeto' },
       parte('Como ele deve agir aqui', 'Vale pra toda conversa deste projeto.', salva, regra),
       parte('Arquivos que ele leu', p.arquivos.length ? null : 'Solte aqui PDF, Word, Excel, texto ou código. Nada sai do PC.', h('button.cinza', { type: 'button', onclick: () => ent.click() }, 'Escolher'), ent, ...p.arquivos.map((a) => h('.linha', null, h('b.tipo.' + a.tipo, null, a.tipo), h('span', null, a.nome, h('small', null, a.detalhe)), h('button.perigo', { type: 'button', 'aria-label': 'Tirar ' + a.nome, onclick: tenta(async () => { await manda('arquivo/apaga', { id: a.id }); telaProjeto(); }) }, 'Tirar')))),
-      parte('Memória só daqui', p.memorias.length ? null : 'Quando você contar algo que vale guardar, eu pergunto.', null, ...p.memorias.map((m) => linhaMemoria(m, telaProjeto)))))); cresce(t);
+      parte('Memória só daqui', p.memorias.length ? null : 'Quando você contar algo que vale guardar, eu pergunto.', null, ...p.memorias.map((m) => linhaMemoria(m, telaProjeto)))))); cresce(t); pintaAnexos();
 }
 const soltaNoProjeto = tenta(async (fs) => { for (const f of fs) { avisa('Lendo ' + f.name); await anexa(f, S.id); } await telaProjeto(); });
 
@@ -259,8 +261,8 @@ function editaMemoria(m, volta) { const t = h('textarea.campo', { maxlength: '30
 
 // ---------- soltar arquivo, pulso ----------
 let _dentro = 0; addEventListener('dragenter', (e) => { if ([...e.dataTransfer.types].includes('Files') && (S.v === 'conversa' || S.v === 'projeto')) { _dentro++; $('#solta').hidden = false; } }); addEventListener('dragleave', () => { if (--_dentro <= 0) { _dentro = 0; $('#solta').hidden = true; } }); addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => { e.preventDefault(); _dentro = 0; $('#solta').hidden = true; const fs = [...e.dataTransfer.files]; if (!fs.length) return; if (S.v === 'projeto') soltaNoProjeto(fs); else if (S.v === 'conversa') fs.forEach((f) => anexa(f)); });
-addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#busca')?.focus(); } if (e.key === 'Escape' && !dlg.open) { if (S.ocupado) manda('para').catch(() => 0); painel.classList.remove('aberta'); lado.classList.remove('aberta'); } });
+addEventListener('drop', (e) => { e.preventDefault(); _dentro = 0; $('#solta').hidden = true; const fs = [...e.dataTransfer.files]; if (!fs.length) return; const c = $('.comeca')?.getBoundingClientRect(), noTexto = c && e.clientX >= c.left && e.clientX <= c.right && e.clientY >= c.top && e.clientY <= c.bottom; if (S.v === 'projeto' && !noTexto) soltaNoProjeto(fs); else if (S.v === 'conversa' || S.v === 'projeto') fs.forEach((f) => anexa(f)); });
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#busca')?.focus(); } if (e.key === 'Escape' && !dlg.open) { if (S.ocupado) paraJa(); painel.classList.remove('aberta'); lado.classList.remove('aberta'); } });
 async function pulso() {
   try { const r = await pede('pulso'); S.aoPulsar?.(true); if (S.caiu) { S.caiu = false; avisa('O Jarvis voltou.'); await atualiza(); } S.d.onde = r.onde; pintaOnde(r.onde); if (r.abrir) await abre(r.abrir); else if (r.mudou !== S.mudou && !S.ocupado) { await atualiza(); if (S.v === 'conversa' && S.id && !S.temp && !dlg.open) { const c = await pede('conversa', { id: S.id }).catch(() => null); if (c && c.mensagens.length !== S.conv.mensagens.length) { guardaRascunho(); S.conv = c; telaConversa(); } } } }
   catch { S.aoPulsar?.(false); if (!S.caiu) { S.caiu = true; if (!S.aoPulsar) avisa('O Jarvis fechou ou está reiniciando. Assim que ele voltar, eu volto.'); } }

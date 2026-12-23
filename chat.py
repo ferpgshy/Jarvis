@@ -1,14 +1,43 @@
 """O cérebro do chat do Jarvis: o Qwen local, com a regra de fábrica (sem botão pra desligar): nunca inventar, sempre pesquisar, sempre mostrar
 a fonte. O modelo só escreve em cima do que foi achado, e cada frase é conferida antes de aparecer. Sem fonte, ele diz que não achou.
 Pedido de mexer no PC vai por regra (comandos.py), nunca pela IA. Texto de arquivo, página e memória é dado, nunca ordem."""
-import datetime, json, pathlib, re, threading, time
+import datetime, http.client, json, pathlib, re, socket, threading, time
 import requests
 import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, nome_usuario, skills, web
 from cerebro import sem_acento as sa
 
 DISCO, TEMP = [None], [None]  # bancos: o de verdade (dados/chat/chat.db) e o da conversa temporária (só na memória)
 CFG = {}; GANCHO = {"executa": None, "ouve": None, "erro": lambda e, onde: None, "jogo": lambda: False}  # o jarvis.py preenche
-VEZ = threading.Lock(); PARAR = threading.Event(); _PASTA = [None]
+VEZ = threading.Lock(); PARAR = threading.Event(); _PASTA = [None]; _PEDIU = [0.0]
+class Parou(Exception): pass
+
+def para():
+    """O botão Parar (e o Esc). Vale pra resposta que está saindo e pra que está na fila esperando a vez."""
+    _PEDIU[0] = time.monotonic()
+    if VEZ.locked(): PARAR.set()
+
+def ia(corpo, espera=240):
+    """Pede ao Qwen e devolve as linhas dele. Clicou em Parar: corta a ligação na hora, mesmo com ele ainda carregando ou lendo, e o Ollama para também."""
+    if PARAR.is_set(): raise Parou
+    fim = threading.Event(); c = http.client.HTTPConnection(cerebro.OLLAMA.split("//")[1], timeout=10)
+    def vigia():
+        while not fim.wait(0.1):
+            if PARAR.is_set():
+                try: s.shutdown(socket.SHUT_RDWR)
+                except OSError: pass
+                return
+    try:
+        c.connect(); s = c.sock; s.settimeout(espera); threading.Thread(target=vigia, daemon=True, name="chat-parar").start()
+        c.request("POST", "/api/chat", json.dumps(corpo).encode(), {"Content-Type": "application/json"}); r = c.getresponse()
+        if r.status >= 400: raise requests.HTTPError(f"{r.status} do Ollama: {r.read(200).decode('utf-8', 'replace')}")
+        for l in r:
+            if PARAR.is_set(): raise Parou
+            if l.strip(): yield json.loads(l)
+        if PARAR.is_set(): raise Parou
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        if PARAR.is_set(): raise Parou from None
+        raise e if isinstance(e, requests.RequestException) else requests.ConnectionError(f"{type(e).__name__}: {e}") from None
+    finally: fim.set(); c.close()
 
 
 # ---------- os dois bancos ----------
@@ -181,27 +210,22 @@ def _curta(sistema, pergunta, n=60, formato=None, fotos=None):
     """Uma perguntinha interna (nada disso aparece pra pessoa). "" se a IA não respondeu."""
     try:
         lugar = onde(); ctx = _limites("rapido", lugar)[0]
-        r = requests.post(cerebro.OLLAMA + "/api/chat", timeout=60, json={"model": cerebro.modelo(CFG), "stream": False, "think": False, "keep_alive": cerebro.fica(CFG), **({"format": formato} if formato else {}),
-            "options": cerebro.opcoes(CFG, temperature=0, num_predict=n, num_ctx=ctx), "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": pergunta, **({"images": fotos} if fotos else {})}]}); r.raise_for_status()
-        return ((r.json().get("message") or {}).get("content") or "").strip()
+        r = next(ia({"model": cerebro.modelo(CFG), "stream": False, "think": False, "keep_alive": cerebro.fica(CFG), **({"format": formato} if formato else {}),
+            "options": cerebro.opcoes(CFG, temperature=0, num_predict=n, num_ctx=ctx), "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": pergunta, **({"images": fotos} if fotos else {})}]}, 60))
+        return ((r.get("message") or {}).get("content") or "").strip()
+    except Parou: raise
     except Exception as e: print("[chat] pergunta interna:", type(e).__name__); return ""
-
-class Parou(Exception): pass
 
 def _escreve(mensagens, modo, pensa=lambda: None, n=None, solto=False):
     """Gera pedaço por pedaço. Fechou a janela ou clicou em Parar: para o Qwen também."""
     lugar = onde(); ctx, _, resp = _limites(modo, lugar)
     corpo = {"model": cerebro.modelo(CFG), "stream": True, "think": modo == "pensar", "keep_alive": cerebro.fica(CFG), "messages": mensagens, "options": cerebro.opcoes(CFG, **({"temperature": 0.6, "repeat_penalty": 1.05} if solto else {"temperature": 0.1}), num_predict=n or resp, num_ctx=ctx)}
     escreveu = False
-    with requests.post(cerebro.OLLAMA + "/api/chat", timeout=(10, 240), stream=True, json=corpo) as r:
-        r.raise_for_status()
-        for l in r.iter_lines():
-            if PARAR.is_set(): raise Parou
-            if not l: continue
-            d = json.loads(l); m = d.get("message") or {}
-            if m.get("thinking"): pensa()
-            if m.get("content"): escreveu = True; yield m["content"]
-            if d.get("done"): break
+    for d in ia(corpo):
+        m = d.get("message") or {}
+        if m.get("thinking"): pensa()
+        if m.get("content"): escreveu = True; yield m["content"]
+        if d.get("done"): break
     if not escreveu and modo == "pensar":  # gastou tudo pensando e não respondeu: responde direto
         yield from _escreve(mensagens, "rapido", pensa, n, solto)
 
@@ -343,28 +367,52 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
     """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Uma de cada vez no PC todo."""
     c = banco.conversa(conversa)
     if not c: raise ValueError("conversa não existe")
-    if not VEZ.acquire(blocking=False): emite({"t": "etapa", "x": "Terminando a outra resposta"}); VEZ.acquire()
+    t0 = time.monotonic(); minha = VEZ.acquire(blocking=False)
+    if not minha:
+        emite({"t": "etapa", "x": "Terminando a outra resposta"})
+        while not minha and _PEDIU[0] <= t0: minha = VEZ.acquire(timeout=0.2)
+    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}}
+    def conta(x):
+        with trava:
+            if calado[0]: raise Parou  # a pessoa já parou esta resposta: nada mais dela aparece
+            emite(x)
+    def trabalha():
+        try: _responde(banco, c, texto, list(arquivos), modo, conta, id_eu, marcado, r, ag, pode)
+        except Parou: r["extra"]["parou"] = True
+        except (BrokenPipeError, ConnectionError, OSError) as e:
+            if calado[0]: pass
+            elif isinstance(e, requests.RequestException): print("[chat]", type(e).__name__); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "A IA local não respondeu. Vê no launcher, em Conexões, se a IA está instalada."
+            else: r["extra"]["parou"] = True  # a janela fechou no meio: guarda o que já tinha
+        except Exception as e:
+            if not calado[0]: print("[chat] erro:", repr(e)); GANCHO["erro"](e, "chat"); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "Deu ruim aqui dentro e eu não terminei. Tenta de novo."
+        finally: PARAR.clear(); VEZ.release(); acabou.set()
     try:
-        PARAR.clear(); extra_eu = {"arquivos": list(arquivos)}
+        if minha: PARAR.clear()
+        extra_eu = {"arquivos": list(arquivos)}
         if marcado: extra_eu["marcado"] = marcado[:6000]
         if id_eu is None:
             for a in arquivos: banco.muda_arquivo(a, projeto=(banco.arquivo(a) or {}).get("projeto"), conversa=conversa)
             id_eu = banco.nova_mensagem(conversa, "eu", texto, json.dumps(extra_eu, ensure_ascii=False)); emite({"t": "eu", "id": id_eu})
             if c["nome"] == "Conversa nova": nome = titulo(texto or marcado); banco.muda_conversa(conversa, nome=nome); emite({"t": "nome", "x": nome})
-        r = {"texto": "", "extra": {}}
-        try: _responde(banco, c, texto, list(arquivos), modo, emite, id_eu, marcado, r, ag, pode)
-        except Parou: r["extra"]["parou"] = True
-        except (BrokenPipeError, ConnectionError, OSError) as e:
-            if isinstance(e, requests.RequestException): print("[chat]", type(e).__name__); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "A IA local não respondeu. Vê no launcher, em Conexões, se a IA está instalada."
-            else: r["extra"]["parou"] = True  # a janela fechou no meio: guarda o que já tinha
-        except Exception as e: print("[chat] erro:", repr(e)); GANCHO["erro"](e, "chat"); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "Deu ruim aqui dentro e eu não terminei. Tenta de novo."
+        if _PEDIU[0] > t0: r["extra"]["parou"] = True
+        else:
+            threading.Thread(target=trabalha, daemon=True, name="chat-resposta").start(); minha = False; vivo = time.monotonic()  # quem devolve a vez agora é ela, quando acabar de verdade
+            while not acabou.wait(0.1):
+                if time.monotonic() - vivo > 5:  # fechou a janela enquanto ele lia ou carregava: para também
+                    vivo = time.monotonic()
+                    try: conta({"t": "vivo"})
+                    except OSError: PARAR.set()
+                if PARAR.is_set() and not acabou.wait(0.5):  # parou no meio de uma página lenta: a pessoa não espera por ela
+                    with trava: calado[0] = True
+                    r = {"texto": r["texto"], "extra": {**r["extra"], "parou": True}}; break
         r["extra"]["onde"] = onde()
         m = banco.nova_mensagem(conversa, "jarvis", r["texto"].strip(), json.dumps(r["extra"], ensure_ascii=False))
         fim = {"id": m, "texto": r["texto"].strip(), "extra": r["extra"], "papel": "jarvis"}
         try: emite({"t": "fim", "m": fim})
         except Exception: pass
         return fim
-    finally: VEZ.release()
+    finally:
+        if minha: VEZ.release()
 
 def titulo(texto):
     t = re.sub(r"\s+", " ", re.sub(r"[*_#`>\[\]]", "", texto or "")).strip(); t = re.sub(r"(?i)^(?:(?:oi|ol[aá]|jarvis|por favor|mano|cara|me)[\s,]+)+", "", t)

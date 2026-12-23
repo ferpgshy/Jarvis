@@ -275,7 +275,7 @@ def _refaz(d, emite):
         if m["id"] > eu["id"]: b.apaga_mensagem(m["id"])
     ex = json.loads(eu["extra"]); chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True)
 @rota(POSTS, "para")
-def _para(d): chat.PARAR.set()
+def _para(d): chat.para()
 
 @rota(POSTS, "decide")
 def _decide(d):
@@ -383,7 +383,7 @@ def _cola(d):
 @rota(POSTS, "conversa/apaga")
 def _c_apaga(d): b, i, _ = _id(d["id"]); b.apaga_conversa(i)
 @rota(POSTS, "temp/some")
-def _t_some(d): chat.PARAR.set(); chat.esvazia_temp()
+def _t_some(d): chat.para(); chat.esvazia_temp()
 @rota(POSTS, "projeto/novo")
 def _p_novo(d): return {"id": chat.disco().novo_projeto(str(d.get("nome") or ""), str(d.get("cor") or ""))}
 @rota(POSTS, "projeto/muda")

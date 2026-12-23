@@ -1,5 +1,6 @@
 """Ícone da bandeja (texto ao passar o mouse) e o cérebro em "auto" (liga sozinho com a IA local instalada)."""
 import json, pathlib, sys, tempfile, unittest
+from unittest import mock
 AQUI = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(AQUI))
 import bandeja, caminhos
 
@@ -8,6 +9,21 @@ class Bandeja(unittest.TestCase):
         s.assertEqual(bandeja.texto_dica("Jarvis 1.0.80", "ouvindo"), "Jarvis 1.0.80 · ouvindo")
         s.assertEqual(bandeja.texto_dica("Jarvis 1.0.80", ""), "Jarvis 1.0.80")
         s.assertLessEqual(len(bandeja.texto_dica("x" * 300, "y")), 127)  # o Windows corta em 127
+
+    def menu(s, cfg=None, jogo=False):
+        import jarvis
+        with mock.patch.dict(jarvis.CFG, {"cerebro": "local", "modelo_local": "qwen3.5:9b", "chat_atalho": "ctrl+alt+j", **(cfg or {})}), mock.patch.object(jarvis.acoes, "em_jogo", lambda: jogo), mock.patch.object(jarvis.cerebro, "usa_gpu", lambda c: not jogo): return jarvis.itens_do_icone()
+    def test_menu_do_icone(s):
+        m = s.menu(); nomes = [x and x[0] for x in m]
+        for n in ("Abrir o Jarvis", "Abrir o chat", "Pergunta rápida\tCtrl+Alt+J", "Parar de ouvir", "Configurações", "Contar um problema", "Reiniciar o Jarvis", "Fechar o Jarvis"): s.assertTrue(callable(dict(x for x in m if x)[n]), n)
+        s.assertIn("IA: Qwen 3.5 de 9B, na placa de vídeo", nomes); s.assertFalse([n for n in nomes if n and __import__("re").search(r"\d+\.\d+\.\d+", n)], "a versão não aparece no menu")
+        for jogo in (False, True): m = s.menu(jogo=jogo); s.assertFalse(any(a is None and b is None for a, b in zip(m, m[1:])), "duas linhas de separar juntas"); s.assertEqual(any(x and "Jogo aberto" in x[0] for x in m), jogo)
+        s.assertIn("IA desligada", [x and x[0] for x in s.menu({"cerebro": "nenhum"})])
+    def test_parar_de_ouvir_vai_e_volta(s):
+        import jarvis
+        with mock.patch.object(bandeja, "estado") as e:
+            jarvis._surdo(True); s.assertTrue(jarvis.SURDO.is_set()); n = [x and x[0] for x in s.menu()]; s.assertIn("Voltar a ouvir", n); s.assertIn("Não estou ouvindo", n); s.assertNotIn("Parar de ouvir", n)
+            jarvis._surdo(False); s.assertFalse(jarvis.SURDO.is_set()); s.assertIn("Parar de ouvir", [x and x[0] for x in s.menu()]); s.assertEqual([c.args[0] for c in e.call_args_list], ["parado de ouvir", "ouvindo"])
 
 class CerebroAuto(unittest.TestCase):
     def roda(s, instalada, meu=None):

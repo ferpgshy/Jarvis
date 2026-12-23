@@ -20,7 +20,7 @@ partial class Janela
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool SetProp(IntPtr h, string n, IntPtr v);
     [DllImport("user32")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, ref Pacote l, int f, int ms, out IntPtr r);
     [StructLayout(LayoutKind.Sequential)] struct Pacote { public IntPtr tipo; public int bytes; public IntPtr dados; }
-    const int WM_COPYDATA = 0x4A; static readonly IntPtr CHAT = (IntPtr)0x4A31;
+    const int WM_COPYDATA = 0x4A; static readonly IntPtr CHAT = (IntPtr)0x4A31, PAGINA = (IntPtr)0x4A32;
 
     int LW { get { return S(1160); } } int LH { get { return S(800); } } int MENU { get { return S(92); } }  // o tamanho pra que as páginas foram desenhadas, e a largura do menu
     Panel barraT, area; PainelChat pChat; Botao bMax, bMin, bFechar; readonly List<NavItem> menu = new List<NavItem>(); readonly List<Panel> paginas = new List<Panel>();
@@ -66,7 +66,7 @@ partial class Janela
             Marshal.WriteInt32(m.LParam, 4, topo + (max ? GetSystemMetrics(33) + GetSystemMetrics(92) : 0)); return;
         }
         if (m.Msg == 0x2E0) { var r = (WV.Caixa)Marshal.PtrToStructure(m.LParam, typeof(WV.Caixa)); SetWindowPos(Handle, IntPtr.Zero, r.l, r.t, r.r - r.l, r.b - r.t, 0x14); m.Result = IntPtr.Zero; return; }  // foi pra um monitor com outra escala
-        if (m.Msg == WM_COPYDATA) { var p = (Pacote)Marshal.PtrToStructure(m.LParam, typeof(Pacote)); if (p.tipo == CHAT) { m.Result = (IntPtr)RecebeChat(p.bytes >= 2 && p.bytes < 4096 ? Marshal.PtrToStringUni(p.dados, p.bytes / 2) : ""); return; } }
+        if (m.Msg == WM_COPYDATA) { var p = (Pacote)Marshal.PtrToStructure(m.LParam, typeof(Pacote)); if (p.tipo == CHAT) { m.Result = (IntPtr)RecebeChat(p.bytes >= 2 && p.bytes < 4096 ? Marshal.PtrToStringUni(p.dados, p.bytes / 2) : ""); return; } if (p.tipo == PAGINA && p.bytes > 0 && p.bytes < 64) { m.Result = (IntPtr)RecebePagina(Marshal.PtrToStringUni(p.dados, p.bytes / 2)); return; } }
         if (m.Msg == 0x47)  // o WinForms refaz a conta com a barra que não existe mais: sem isto a janela crescia 31 pontos a cada vez que voltava de maximizada
         {
             WV.Caixa antes, depois; GetWindowRect(Handle, out antes); base.WndProc(ref m); if (IsDisposed || !IsHandleCreated) return; GetWindowRect(Handle, out depois);
@@ -202,9 +202,16 @@ partial class Janela
         try { return System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(Path.Combine(N.Dados, "chat", "porta.json")), "\"porta\"\\s*:\\s*" + u.Port + "\\b"); } catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; }
     }
     /// Entrega o convite pra janela do Jarvis que já está aberta (só existe uma). Devolve o que ela respondeu.
-    public static int EntregaChat(IntPtr janela, string url)
+    public static int EntregaChat(IntPtr janela, string url) { return Entrega(janela, url, CHAT); }
+    /// O menu do ícone pediu uma página e a janela já está aberta: ela troca de página em vez de só vir pra frente.
+    public static void EntregaPagina(IntPtr janela, string[] args) { var p = args.FirstOrDefault(x => x == "/config" || x == "/contar"); if (p != null) Entrega(janela, p, PAGINA); }
+    int RecebePagina(string p)
     {
-        var t = Marshal.StringToHGlobalUni(url); try { var p = new Pacote { tipo = CHAT, bytes = url.Length * 2, dados = t }; IntPtr r; return SendMessageTimeout(janela, WM_COPYDATA, IntPtr.Zero, ref p, 2, 4000, out r) == IntPtr.Zero ? 0 : (int)r; } finally { Marshal.FreeHGlobal(t); }
+        if (ocupado || calObrigatoria || !N.Instalado()) return 1; if (p == "/config") BeginInvoke((Action)(() => AbreConfig())); else if (p == "/contar") BeginInvoke((Action)(() => AbreRelato())); return 1;
+    }
+    static int Entrega(IntPtr janela, string url, IntPtr tipo)
+    {
+        var t = Marshal.StringToHGlobalUni(url); try { var p = new Pacote { tipo = tipo, bytes = url.Length * 2, dados = t }; IntPtr r; return SendMessageTimeout(janela, WM_COPYDATA, IntPtr.Zero, ref p, 2, 4000, out r) == IntPtr.Zero ? 0 : (int)r; } finally { Marshal.FreeHGlobal(t); }
     }
     /// Depois de abrir: o convite que veio junto (/chat), ou a volta de uma atualização com o chat na tela.
     void ComecaNoChat()

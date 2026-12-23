@@ -32,9 +32,9 @@ def _chama(mensagens, ferramentas, n=700):
     """Uma volta do Qwen com ferramentas. -> (texto, [(nome, args)], mensagem crua pro histórico)"""
     import chat
     lugar = chat.onde(); ctx = 8192 if lugar == chat.GPU else 4096
-    r = requests.post(cerebro.OLLAMA + "/api/chat", timeout=240, json={"model": cerebro.modelo(chat.CFG), "stream": False, "think": False, "keep_alive": cerebro.fica(chat.CFG), "tools": [f.pra_ia() for f in ferramentas.values()],
-        "options": cerebro.opcoes(chat.CFG, temperature=0, num_predict=n, num_ctx=ctx), "messages": mensagens})
-    r.raise_for_status(); m = r.json().get("message") or {}; t = (m.get("content") or "").strip(); cs = [((c.get("function") or {}).get("name", ""), (c.get("function") or {}).get("arguments") or {}) for c in m.get("tool_calls") or []]
+    r = next(chat.ia({"model": cerebro.modelo(chat.CFG), "stream": False, "think": False, "keep_alive": cerebro.fica(chat.CFG), "tools": [f.pra_ia() for f in ferramentas.values()],
+        "options": cerebro.opcoes(chat.CFG, temperature=0, num_predict=n, num_ctx=ctx), "messages": mensagens}))
+    m = r.get("message") or {}; t = (m.get("content") or "").strip(); cs = [((c.get("function") or {}).get("name", ""), (c.get("function") or {}).get("arguments") or {}) for c in m.get("tool_calls") or []]
     if not cs:  # modelo pequeno às vezes escreve a chamada no texto
         for x in re.findall(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", t, re.S) or ([t] if re.fullmatch(r'\{\s*"name"\s*:.*\}', t, re.S) else []):
             try: d = json.loads(x); cs.append((d.get("name", ""), d.get("arguments") or d.get("parameters") or {}))

@@ -1,7 +1,7 @@
 """Ícone do Jarvis na bandeja (perto do relógio). Passar o mouse mostra a versão e o estado;
-clique direito abre um menu (abrir o launcher, fechar o Jarvis); clique duplo abre o launcher.
+clique direito abre um menu escuro (o que abrir, como ele está agora, parar de ouvir, reiniciar, fechar); clique duplo abre o launcher.
 Se o Explorer reiniciar, o ícone volta sozinho; ao fechar o Jarvis, ele sai da bandeja (sem ícone fantasma)."""
-import atexit, ctypes, threading
+import atexit, ctypes, sys, threading
 from ctypes import wintypes as W
 
 u32, s32, k32 = ctypes.windll.user32, ctypes.windll.shell32, ctypes.windll.kernel32
@@ -26,6 +26,11 @@ class WNDCLASSW(ctypes.Structure):
     _fields_ = [("style", W.UINT), ("proc", WNDPROC), ("c1", ctypes.c_int), ("c2", ctypes.c_int), ("inst", W.HINSTANCE), ("ic", W.HICON),
                 ("cur", W.HANDLE), ("bg", W.HBRUSH), ("menu", W.LPCWSTR), ("nome", W.LPCWSTR)]
 
+class MENUITEMINFOW(ctypes.Structure):
+    _fields_ = [("cbSize", W.UINT), ("fMask", W.UINT), ("fType", W.UINT), ("fState", W.UINT), ("wID", W.UINT), ("hSubMenu", W.HMENU), ("hbmpChecked", W.HBITMAP),
+                ("hbmpUnchecked", W.HBITMAP), ("dwItemData", ctypes.c_size_t), ("dwTypeData", W.LPWSTR), ("cch", W.UINT), ("hbmpItem", W.HBITMAP)]
+u32.SetMenuItemInfoW.argtypes = [W.HMENU, W.UINT, W.BOOL, ctypes.POINTER(MENUITEMINFOW)]
+
 AVISO = 0x8000 + 77  # WM_APP + 77: o Windows avisa o clique no ícone por aqui
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
 NIF_GUID = 0x20
@@ -33,8 +38,7 @@ NIF_GUID = 0x20
 # na bandeja até alguém passar o mouse. Com o GUID, o Jarvis novo apaga o fantasma antes de pôr o dele: nunca aparecem dois.
 GUID_JARVIS = _GUID(0x6A7C1E52, 0x3B1D, 0x4C2E, (ctypes.c_ubyte * 8)(0x9A, 0x51, 0x2F, 0x3E, 0x7D, 0x40, 0x18, 0x6B))
 NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_SHOWTIP = 0x1, 0x2, 0x4, 0x80
-ABRIR, FECHAR, CHAT = 1, 2, 3
-_E = {"hwnd": None, "nid": None, "titulo": "Jarvis", "estado": "", "abrir": None, "fechar": None, "chat": None, "pronto": threading.Event(), "proc": None}
+_E = {"hwnd": None, "nid": None, "titulo": "Jarvis", "estado": "", "abrir": None, "itens": None, "pronto": threading.Event(), "proc": None}
 
 def texto_dica(titulo, estado):
     """O que aparece passando o mouse (o Windows corta em 127 caracteres)."""
@@ -44,33 +48,48 @@ def _icone(caminho):
     h = u32.LoadImageW(None, str(caminho), 1, 0, 0, 0x10 | 0x40) if caminho else None  # IMAGE_ICON, LR_LOADFROMFILE | LR_DEFAULTSIZE
     return h or u32.LoadIconW(None, ctypes.c_void_p(32512))  # sem o arquivo: o ícone padrão do Windows
 
+def _escuro():
+    """Menu escuro, igual ao resto do Jarvis (Windows 10 1903 em diante; antes disso fica o menu comum)."""
+    if sys.getwindowsversion().build < 18362: return
+    try:
+        ux = ctypes.WinDLL("uxtheme"); modo = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int)((135, ux)); modo(2); ctypes.WINFUNCTYPE(None)((136, ux))()  # SetPreferredAppMode(sempre escuro) e FlushMenuThemes
+    except (OSError, AttributeError) as e: print("[bandeja] menu escuro:", e)
+
+def _respiro(alto):
+    """Uma figura transparente de 1 ponto de largura: posta em cada linha, dá a altura dela (o menu do Windows sai espremido)."""
+    g = ctypes.windll.gdi32; g.CreateDIBSection.restype = W.HBITMAP; g.DeleteObject.argtypes = [W.HGDIOBJ]; p = ctypes.c_void_p()
+    h = g.CreateDIBSection(None, (W.DWORD * 10)(40, 1, alto, 1 | 32 << 16), 0, ctypes.byref(p), None, 0)
+    if p: ctypes.memmove(p, b"\0\0\0\1" * alto, alto * 4)  # quase transparente: tudo zero o Windows lê como "sem transparência" e pinta de preto
+    return h
+
 def _menu(hwnd):
+    """itens() -> lista: None é a linha que separa, (texto, None) é só informação, (texto, função) é um botão. -> a função escolhida"""
+    try: itens = _E["itens"]()
+    except Exception as e: print("[bandeja] menu:", repr(e)); itens = [("Abrir o Jarvis", _E["abrir"])]
     m = u32.CreatePopupMenu()
-    u32.AppendMenuW(m, 0x1, 0, _E["titulo"])  # MF_GRAYED: só o nome e a versão
-    u32.AppendMenuW(m, 0x800, 0, None)  # MF_SEPARATOR
-    if _E["chat"]: u32.AppendMenuW(m, 0, CHAT, "Abrir o chat")
-    u32.AppendMenuW(m, 0, ABRIR, "Abrir o launcher")
-    u32.AppendMenuW(m, 0, FECHAR, "Fechar o Jarvis")
+    for i, x in enumerate(itens, 1): u32.AppendMenuW(m, 0x800 if x is None else 0 if x[1] else 0x1, i, x and x[0])  # MF_SEPARATOR, MF_STRING, MF_GRAYED
+    ar = _respiro(u32.GetSystemMetrics(15) * 7 // 5)
+    for i, x in enumerate(itens, 1):
+        if x and x[1]: mi = MENUITEMINFOW(cbSize=ctypes.sizeof(MENUITEMINFOW), fMask=0x80, hbmpItem=ar); u32.SetMenuItemInfoW(m, i, False, ctypes.byref(mi))
     p = W.POINT(); u32.GetCursorPos(ctypes.byref(p)); u32.SetForegroundWindow(hwnd)  # sem isso o menu não fecha ao clicar fora
     esc = u32.TrackPopupMenu(m, 0x0100 | 0x0002 | 0x0080, p.x, p.y, 0, hwnd, None)  # TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY
-    u32.PostMessageW(hwnd, 0, 0, 0); u32.DestroyMenu(m)
-    return esc
+    u32.PostMessageW(hwnd, 0, 0, 0); u32.DestroyMenu(m); ctypes.windll.gdi32.DeleteObject(ar)
+    return itens[esc - 1][1] if 0 < esc <= len(itens) and itens[esc - 1] else None
 
-def _faz(escolha):
-    fn = _E["abrir"] if escolha == ABRIR else _E["fechar"] if escolha == FECHAR else _E["chat"] if escolha == CHAT else None
+def _faz(fn):
     if fn: threading.Thread(target=fn, daemon=True).start()
 
 def _proc(hwnd, msg, wp, lp):
     if msg == AVISO:
         ev = lp & 0xFFFF
         if ev in (0x0205, 0x007B): _faz(_menu(hwnd))  # WM_RBUTTONUP / WM_CONTEXTMENU
-        elif ev == 0x0203: _faz(ABRIR)  # WM_LBUTTONDBLCLK
+        elif ev == 0x0203: _faz(_E["abrir"])  # WM_LBUTTONDBLCLK
         return 0
     if msg == _E.get("recriado") and _E["nid"] is not None: s32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(_E["nid"])); return 0  # o Explorer reiniciou
     return u32.DefWindowProcW(hwnd, msg, wp, lp)
 
 def _laco(icone, dica):
-    inst = k32.GetModuleHandleW(None); _E["proc"] = WNDPROC(_proc)
+    _escuro(); inst = k32.GetModuleHandleW(None); _E["proc"] = WNDPROC(_proc)
     wc = WNDCLASSW(0, _E["proc"], 0, 0, inst, None, None, None, None, "JarvisBandeja"); u32.RegisterClassW(ctypes.byref(wc))
     hwnd = u32.CreateWindowExW(0x80, "JarvisBandeja", "Jarvis", 0, 0, 0, 0, 0, None, None, inst, None)  # TOOLWINDOW, nunca mostrada
     _E["recriado"] = u32.RegisterWindowMessageW("TaskbarCreated")
@@ -88,10 +107,10 @@ def _laco(icone, dica):
     msg = W.MSG()
     while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0: u32.TranslateMessage(ctypes.byref(msg)); u32.DispatchMessageW(ctypes.byref(msg))
 
-def iniciar(icone, titulo, abrir, fechar, estado="", chat=None):
-    """Põe o ícone na bandeja (numa thread só dele). abrir()/fechar(): o que os itens do menu fazem."""
+def iniciar(icone, titulo, abrir, itens, estado=""):
+    """Põe o ícone na bandeja (numa thread só dele). abrir(): o clique duplo. itens(): o menu, montado na hora em que a pessoa abre."""
     if _E["hwnd"]: return
-    _E.update(titulo=titulo, estado=estado, abrir=abrir, fechar=fechar, chat=chat)
+    _E.update(titulo=titulo, estado=estado, abrir=abrir, itens=itens)
     threading.Thread(target=_laco, args=(icone, texto_dica(titulo, estado)), daemon=True, name="bandeja").start()
     _E["pronto"].wait(3); atexit.register(remover)
 

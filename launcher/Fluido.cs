@@ -12,6 +12,10 @@ static class Fluido
     class Medida { public Rectangle d, posto; public int wPai, hPai; }
     static readonly ConditionalWeakTable<Control, Medida> guardadas = new ConditionalWeakTable<Control, Medida>();
 
+    static readonly ConditionalWeakTable<Control, object> proprios = new ConditionalWeakTable<Control, object>();
+    /// Este controle arruma os filhos dele sozinho, quando muda de tamanho.
+    public static void Proprio(Control c) { proprios.GetOrCreateValue(c); }
+
     public static void Ajusta(Panel pagina, int w, int h)
     {
         Medida nada; if (pagina.Width == w && pagina.Height == h && guardadas.TryGetValue(pagina, out nada)) return;
@@ -32,7 +36,7 @@ static class Fluido
                 if (c.Left == m.posto.Left && c.Width == m.posto.Width) { m.d = new Rectangle(m.d.X, c.Top, m.d.Width, c.Height); m.hPai = h; }
                 else { m.d = c.Bounds; m.wPai = w; m.hPai = h; }
             }
-            m.posto = c.Bounds; Anota(c, c.Width, c.Height);
+            m.posto = c.Bounds; object p; if (!proprios.TryGetValue(c, out p)) Anota(c, c.Width, c.Height);
         }
     }
     static readonly float dpi = MedeDpi();
@@ -59,7 +63,7 @@ static class Fluido
                 if (noPe && !Firme(c, m.d.Width, w0) && !(c is Botao) && a > m.hPai * (pagina ? 0.2 : 0.5)) a = Math.Max(a / 2, a + sobe); else if (!pagina && m.d.Top > m.hPai / 2) y += sobe;
             }
             int la = c.Width, aa = c.Height; var novo = new Rectangle(x1, y, Math.Max(1, x2 - x1), Math.Max(1, a)); if (c.Bounds != novo) c.Bounds = novo; m.posto = c.Bounds;
-            if (c.Controls.Count > 0 && (c.Width != la || c.Height != aa)) Filhos(c, c.Width, c.Height, false);
+            object proprio; if (c.Controls.Count > 0 && !proprios.TryGetValue(c, out proprio) && (c.Width != la || c.Height != aa)) Filhos(c, c.Width, c.Height, false);
         }
     }
     /// Pra onde vai o ponto x quando a linha ganha (ou perde) espaço: a diferença é dividida só entre o que estica.

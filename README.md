@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`4666E35BAEA504BED7D9653336B5790108D7741A5189AD080696A0CD9F18F39E` (versão 2.5.5)<!--/sha-->
+<!--sha-->`1F668536F44326FB2D241E794F1BEEEFA39B5FB50FC172340ED4543A25DA2303` (versão 2.5.6)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -54,7 +54,7 @@ Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu compu
 - **Modo conversa**: num bate-papo com a IA, ele continua ouvindo sem "Ei Jarvis" até você ficar uns segundos quieto, dizer "valeu", "tchau" ou "chega", ou pedir um comando. A IA lembra do que já foi dito na conversa ("e ele?", "qual dos dois?") até você encerrar ou passar 3 minutos sem falar; nada disso vai pro disco. Só a sua voz continua o papo (`modo_conversa`, `papo_segundos`).
 - **Seu nome**: no Início do launcher, o campo **Seu nome** (com borda em destaque enquanto está vazio). O Jarvis te chama por ele de vez em quando, sem forçar: no máximo uma resposta a cada quatro, nunca seguidas, dentro da frase ("..., Ana.") e nas despedidas ("Falou, Ana!"). Fica só no seu PC (`nome_usuario`).
 - **Ajudar a melhorar o Jarvis (opcional)**: na primeira vez ele pergunta. Com o seu sim, manda os erros do programa, o texto dos pedidos que não entendeu quando algo vai mal, já com a causa (travou, demorou, falhou, gastou demais, microfone, instalação), se você deixar também o texto dos pedidos que ele entendeu errado, e um resumo só com números de como ele foi chamado (nunca a voz; nome de usuário, e-mails, links e números longos saem antes). Liga e desliga no launcher, em Configurações.
-- **Ícone na bandeja**: o Jarvis fica perto do relógio. Passando o mouse mostra a versão; clique direito abre o launcher ou fecha o Jarvis (`icone_bandeja` desliga).
+- **Ícone na bandeja**: o Jarvis fica perto do relógio. Clique direito: abrir o Jarvis ou o chat, pergunta rápida, parar de ouvir, configurações, contar um problema, reiniciar e fechar (`icone_bandeja` desliga).
 - **IA que executa tarefas**: escolha Claude, Codex, Antigravity ou Copilot (ele instala e abre o login da sua conta). Aí é só falar "Ei Jarvis, pede pro Claude organizar os Downloads": a IA mostra o plano, só faz depois do seu "sim" e avisa quando termina. "Cancela" para no meio.
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Liga e desliga em Configurações → **Mutar a call enquanto falo**; em **Tecla de mutar a call** tem o passo a passo do Discord.
 - **Clipes**: escolha o programa favorito (Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam) na aba Clipes. "Clipa isso", "salva essa jogada", "marca esse momento", "começa a gravar", "encerra a gravação" e mais de 200 outros jeitos apertam a tecla dele, até em jogo, e a ilha mostra o que aconteceu com a cara do programa (pela tecla do teclado também). "Clipe salvo" só aparece com o vídeo na pasta. A tecla você marca apertando; dá pra abrir os atalhos do programa e desligar os dos outros (ele guarda como estava e devolve).
