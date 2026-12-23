@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),API='/api/conta/';
 const MSG={cancelou:'Você cancelou no meio. Sem problema, é só tentar de novo.',expirou:'Demorou um pouco e a tentativa venceu. Tenta de novo.',muitas:'Foram tentativas demais. Espera uma hora e tenta de novo.',desligado:'Esse jeito de entrar não está funcionando agora.',email:'Esse e-mail tá incompleto. Confere e tenta de novo.',envio:'Não deu pra mandar o e-mail agora. Tenta daqui a pouco.',codigo:'Código errado. Confere os 6 números.',nome:'Escreve um nome.','codigo-pc':'Esse código não vale. Confere no launcher: são 6 letras e números, e ele vence em 10 minutos.','muitos-pcs':'Já são 10 PCs ligados. Desligue um pra ligar outro.',falhou:'Não deu agora. Tenta de novo daqui a pouco.'};
 /* só um aviso neste navegador, pra barra das outras páginas dizer "Minha conta"; quem confere de verdade é o servidor */
 const lembra=v=>{try{v?localStorage.setItem('jarvis-conta','1'):localStorage.removeItem('jarvis-conta')}catch{}};
-const diz=e=>MSG[Object.hasOwn(MSG,e)?e:'falhou'];
+const diz=e=>MSG[MSG.hasOwnProperty(e)?e:'falhou'];
 async function pede(acao,corpo){let r;try{r=await fetch(API+acao,corpo?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corpo)}:{})}catch{throw{erro:'falhou'}}
  const j=await r.json().catch(()=>({}));if(r.status===401)lembra(false);if(!r.ok)throw{status:r.status,erro:j.erro};if(acao==='eu')lembra(true);return j}
 /* um clique por vez: trava o botão e mostra o erro no lugar certo */

@@ -103,7 +103,7 @@ def tudo():
     dados = {"acerto": ACERTO, "baixar": BAIXAR, "versao": versao, "resolvidos": resolvidos(json.loads(le("resolvidos.json"))), "versoes": versoes(le("CHANGELOG.md")), "novidade": versoes(le("CHANGELOG.md"), 3)}
     r = {("404.html" if p[1] == "404" else f"{p[1]}/index.html".lstrip("/")): pagina(p, dados) for p in PAGINAS}
     # em arquivo e não dentro da página: o site só roda script que é arquivo dele (site/vercel.json)
-    r["antigos.js"] = "/* Montado por ferramentas/paginas_site.py: leva os endereços de quando o site era uma página só. */\nwindow.mudou=()=>{const l=" + json.dumps(ANTIGOS, separators=(",", ":")) + ",h=location.hash.slice(1),u=Object.hasOwn(l,h)&&l[h];if(u)location.replace(u);return!!u};mudou();\n"
+    r["antigos.js"] = "/* Montado por ferramentas/paginas_site.py: leva os endereços de quando o site era uma página só. */\nwindow.mudou=()=>{const l=" + json.dumps(ANTIGOS, separators=(",", ":")) + ",h=location.hash.slice(1),u=l.hasOwnProperty(h)&&l[h];if(u)location.replace(u);return!!u};mudou();\n"
     r["sitemap.xml"] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{URL}/{p[1] + '/' if p[1] else ''}</loc></url>\n" for p in PAGINAS if p[1] not in FORA_DA_BUSCA) + "</urlset>\n"
     return r
 def main():

@@ -1,5 +1,5 @@
 """As páginas do site: iguais ao que o gerador monta, sem link, arquivo ou âncora quebrados, e os endereços antigos (launcher, README) ainda chegam no lugar certo."""
-import collections, html.parser, importlib.util, json, pathlib, re, unittest
+import collections, html.parser, importlib.util, json, pathlib, re, shutil, subprocess, unittest
 R = pathlib.Path(__file__).resolve().parent.parent; SITE = R / "site"
 class Le(html.parser.HTMLParser):
     def __init__(s, t): super().__init__(); s.ids, s.links, s.arqs, s.tags, s.metas = [], [], [], collections.Counter(), {}; s.feed(t)
@@ -36,6 +36,13 @@ class Paginas(unittest.TestCase):
         for c, k in re.findall(r"https://ei-jarvis\.vercel\.app(/[\w/-]*)?(?:#([\w-]+))?", fora):
             if k and c in ("", "/"): s.assertIn(k, s.m.ANTIGOS)
             else: s.leva((c or "/") + ("#" + k if k else ""), "README ou launcher")
+    def test_navegador_antigo(s):
+        """Object.hasOwn só existe do Chrome 93 pra cima: num navegador sem ela, os endereços antigos ainda levam pro lugar certo."""
+        for a in SITE.glob("*.js"): s.assertNotIn("Object.hasOwn(", a.read_text("utf-8"), a.name)
+        if not shutil.which("node"): s.skipTest("sem node")
+        js = "delete Object.hasOwn;const r={};for(const h of ['#clipes','#constructor','#toString','#nada','']){let foi='';global.window=global;global.location={hash:h,replace:u=>foi=u};(0,eval)(require('fs').readFileSync(process.argv[1],'utf8'));r[h]=foi}console.log(JSON.stringify(r))"
+        r = subprocess.run(["node", "-e", js, str(SITE / "antigos.js")], capture_output=True, text=True, encoding="utf-8"); s.assertEqual(r.returncode, 0, r.stderr)
+        s.assertEqual(json.loads(r.stdout), {"#clipes": s.m.ANTIGOS["clipes"], "#constructor": "", "#toString": "", "#nada": "", "": ""})
     def test_cabecalho_de_cada_pagina(s):
         ts = []
         for de, p in s.p.items():
