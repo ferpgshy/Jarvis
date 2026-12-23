@@ -492,7 +492,7 @@ partial class Janela : Form
     {
         if (pPrincipal != null && pPrincipal.Name.Length == 0) foreach (var par in new Dictionary<string, Panel> { { "Início", pPrincipal }, { "Calibrar", pCalibrar }, { "Spotify", pSpotify }, { "Discord", pDiscord }, { "IA local", pIA }, { "Configurações", pConfig }, { "Ar", pAr }, { "Atalhos", pAtalhos }, { "Mutar a call", pMudo }, { "Contar um problema", pRelato }, { "Conexões", pConexoes }, { "Núcleo", pNucleo }, { "Clipes", pClipes }, { "Jogos", pJogos }, { "Desempenho", pDes }, { "Conta", pConta } }) if (par.Value != null) par.Value.Name = par.Key;
         foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes, pConta }) if (x != null) x.Visible = x == p;
-        area.Visible = p != pChat; pChat.Visible = p == pChat; if (navInicio == null) return;
+        area.Visible = p != pChat; pChat.Visible = p == pChat; if (p != pChat) { area.AutoScrollPosition = Point.Empty; ArrumaPagina(); } if (navInicio == null) return;
         navChat.Selecionado = p == pChat;
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo || p == pRelato; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
         navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pMudo || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes; navConta.Selecionado = p == pConta;
@@ -509,12 +509,12 @@ partial class Janela : Form
             var n = new NavItem { Text = texto, Icone = icone, AccessibleName = texto, AccessibleRole = AccessibleRole.MenuItem }; menu.Add(n);
             n.Click += (s, e) => { if (!ocupado && !calObrigatoria) abre(); }; Controls.Add(n); return n;
         };
-        navChat = nav("Chat", "\uE8F2", () => AbreChat());
         navInicio = nav("Início", "", () => Mostra(pPrincipal));
-        navIA = nav("IA local", "", () => AbreIA());
+        navChat = nav("Chat", "\uE8F2", () => AbreChat());
         navCon = nav("Conexões", "", () => AbreConexoes());
         navClipes = nav("Clipes", "\uE714", () => AbreClipes());
         navJogos = nav("Jogos", "\uE7FC", () => AbreJogos());
+        navIA = nav("IA local", "", () => AbreIA());
         navDes = nav("Desempenho", "\uE9D9", () => AbreDesempenho());
         navConta = nav("Conta", "\uE77B", () => AbreConta());
         navCfg = nav("Configurações", "", () => AbreConfig());
@@ -600,7 +600,7 @@ partial class Janela : Form
     {
         var aqui = N.ResolvidosAqui(); var todos = N.Resolvidos(); var l = new List<string>();
         foreach (var f in aqui.Take(2)) l.Add("✓  Você pediu \"" + f + "\" e ele não entendeu. Agora entende.");
-        foreach (var r in todos.Take(Math.Max(2, 4 - l.Count))) l.Add("✓  " + r[1] + ". Resolvido na " + r[0] + ".");
+        foreach (var r in todos.Take(Math.Max(2, 14 - l.Count))) l.Add("✓  " + r[1] + ". Resolvido na " + r[0] + ".");
         if (l.Count == 0) l.Add("Deu algum problema? Conta aqui: chega direto pra quem faz o Jarvis.");
         while (l.Count > 1 && Encaixa(string.Join("\n", l), lFala) != Quebra(string.Join("\n", l), lFala.Font, lFala.Width)) l.RemoveAt(l.Count - 1);
         lFala.Text = Encaixa(string.Join("\n", l), lFala);
@@ -629,10 +629,13 @@ partial class Janela : Form
 
     void AbreRelato()
     {
-        lRelato.Text = ""; lRelato.ForeColor = Cor.Sub;
+        lRelato.Text = ""; lRelato.ForeColor = Cor.Sub; Mostra(pRelato); MostraResolvidos(); tRelato.Focus();
+    }
+    void MostraResolvidos()
+    {
         var l = N.ResolvidosAqui().Take(2).Select(f => "✓  No seu PC: \"" + f + "\" agora funciona.").Concat(N.Resolvidos().Select(r => "✓  " + r[1] + ". " + r[2] + "  (" + r[0] + ")")).ToList();
         while (l.Count > 1 && Encaixa(string.Join("\n", l), lResolvidos) != Quebra(string.Join("\n", l), lResolvidos.Font, lResolvidos.Width)) l.RemoveAt(l.Count - 1);
-        lResolvidos.Text = Encaixa(string.Join("\n", l), lResolvidos); Mostra(pRelato); tRelato.Focus();
+        lResolvidos.Text = Encaixa(string.Join("\n", l), lResolvidos);
     }
 
     void MandaRelato()
@@ -831,7 +834,7 @@ partial class Janela : Form
         lVersoes.Text = v == null ? "Sem internet agora" : inst == null ? "Mais nova: " + v : nova ? "Versão nova: " + v : "Em dia";
         lVersoes.ForeColor = v == null ? Cor.Sub : nova || inst == null ? Color.FromArgb(255, 181, 71) : Cor.Verde; MostraBotaoVersao();
         lNovTitulo.Text = (v != null ? "Novidades da " + v : "Novidades") + "  ·  clique pra ver tudo";
-        lNovidades.Text = nov != null ? Encaixa(Limpa(nov), lNovidades) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
+        novCru = nov != null ? Limpa(nov) : null; lNovidades.Text = nov != null ? Encaixa(novCru, lNovidades) : v == null ? (inst != null ? "Sem internet: dá pra abrir a versão instalada normalmente." : "Sem internet. Conecte e abra o launcher de novo pra instalar.") : "—";
         lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Vai ficar em " + N.Raiz : "";
         Extras(inst != null && N.Instalado());
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
@@ -1013,13 +1016,13 @@ partial class Janela : Form
         pSpotify = Pagina(); var W = pSpotify.Width;
         Rotulo(pSpotify, "Spotify (opcional)", 24, true, Cor.Texto, 0, S(6), W, S(48));
         Rotulo(pSpotify, "Sem configurar nada, o Jarvis já pausa, pula, mexe no volume e diz que música está tocando. Pra ele tocar a música exata que você pedir, cole aqui o Client ID do seu app do Spotify. Funciona com conta grátis; com Premium fica mais rápido.", 10.5f, false, Cor.Sub, S(2), S(60), W, S(70));
-        var link = NovoBotao(pSpotify, "Como pegar o Client ID: passo a passo com prints", Botao.Estilo.Normal, 0, S(140), W, S(36), 9.5f);
+        var link = NovoBotao(pSpotify, "Como pegar o Client ID: passo a passo com prints", Botao.Estilo.Normal, 0, S(140), S(420), S(36), 9.5f);
         link.Click += (s, e) => Process.Start(new ProcessStartInfo("https://ei-jarvis.vercel.app/#spotify") { UseShellExecute = true });
         tCid = new TextBox { Location = new Point(0, S(196)), Size = new Size(W, S(34)), Font = Desenho.Fonte(12, false), BackColor = Cor.Cartao, ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle };
         pSpotify.Controls.Add(tCid);
         lSpot = Rotulo(pSpotify, "", 10, false, Cor.Sub, S(2), S(244), W, S(60));
-        var conectar = NovoBotao(pSpotify, "Conectar", Botao.Estilo.Principal, 0, S(370), W, S(52), 12.5f);
-        var voltar = NovoBotao(pSpotify, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        var conectar = NovoBotao(pSpotify, "Conectar", Botao.Estilo.Principal, 0, S(370), S(420), S(52), 12.5f);
+        var voltar = NovoBotao(pSpotify, "Voltar", Botao.Estilo.Normal, 0, S(436), S(150), S(36), 9.5f);
         voltar.Click += (s, e) => AbreConexoes();
         conectar.Click += (s, e) =>
         {
@@ -1295,11 +1298,11 @@ partial class Janela : Form
 
         grupo("Voz", 0, S(72), W, h);  // a voz é fixa (a que a pessoa criou): só microfone e volume
         {   // microfone: caixa de seleção (Padrão do Windows + os microfones); volume da voz: controle deslizante (5% a 100%)
-            rotulos("Microfone e volume", "Qual ele escuta e a altura da voz", S(200));
-            int xVol = W - S(18) - S(300);
+            rotulos("Microfone e volume", "Quem ouve e a altura da voz", S(210));
+            int xVol = W - S(18) - S(320);
             var bMic = NovoBotao(card, "", Botao.Estilo.Normal, S(232), y + dy + S(4), xVol - S(232) - S(24), S(30), 9);
-            var lVol = Rotulo(card, "", 9, true, Cor.Texto, xVol, y + dy + S(9), S(96), S(20));
-            var dVol = new Deslizador { Location = new Point(xVol + S(100), y + dy + S(5)), Size = new Size(S(200), S(28)), AccessibleDescription = "Volume da voz do Jarvis" }; card.Controls.Add(dVol);
+            var lVol = Rotulo(card, "", 9, true, Cor.Texto, xVol, y + dy + S(9), S(116), S(20));
+            var dVol = new Deslizador { Location = new Point(xVol + S(120), y + dy + S(5)), Size = new Size(S(200), S(28)), AccessibleDescription = "Volume da voz do Jarvis" }; card.Controls.Add(dVol);
             Func<int> vol = () => { int v; return int.TryParse(Convert.ToString(N.ConfigEfetiva("volume_voz") ?? "100"), out v) ? Math.Max(5, Math.Min(100, v)) : 100; };
             Action mostraVol = () => { dVol.Valor = vol(); lVol.Text = "Volume " + dVol.Valor + "%"; };
             dVol.Mudando += v => lVol.Text = "Volume " + v + "%";
@@ -1351,7 +1354,7 @@ partial class Janela : Form
 
         grupo("Comportamento", 0, y2, col, 5 * hg);
         chave("Abrir com o Windows", "Já ouve \"Ei Jarvis\" assim que o PC liga", "Usa memória o tempo todo (veja em Desempenho)", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
-        chave("Só a minha voz", "Outra pessoa ou um vídeo não acordam ele", "Só você usa. Rouco ou em outro microfone, pode falhar", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
+        chave("Só a minha voz", "Outra pessoa ou um vídeo não acordam ele", "Rouco ou em outro microfone, pode falhar", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
         chave("Mutar a call enquanto falo", MUDO_GANHA, MUDO_PERDE, () => MudoLigado(), v => LigaMudo(v));
         chave("Confirmar antes de desligar", "O PC não desliga nem reinicia por engano", "Você precisa responder \"sim\" toda vez", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
         chave("Atualizar sozinho", "Consertos e novidades chegam sem você fazer nada", "Ele reinicia sozinho pra atualizar. Nunca durante jogo", () => liga("atualizar_sozinho"), v => N.SalvarConfig("atualizar_sozinho", v));
@@ -1463,8 +1466,8 @@ partial class Janela : Form
         pAr.Controls.Add(tToken);
         lAr = Rotulo(pAr, "", 10, false, Cor.Sub, S(2), S(262), W, S(46));
         Rotulo(pAr, "Depois é só falar: \"Ei Jarvis, liga o ar\", \"ar em 23\", \"modo frio\",\n\"ventilação alta\", \"aumenta o ar\", \"como tá o ar\".", 9, false, Cor.Sub, S(2), S(316), W, S(44));
-        bSalvarAr = NovoBotao(pAr, "Salvar e testar", Botao.Estilo.Principal, 0, S(374), W, S(48), 12);
-        var voltar = NovoBotao(pAr, "Voltar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        bSalvarAr = NovoBotao(pAr, "Salvar e testar", Botao.Estilo.Principal, 0, S(374), S(420), S(48), 12);
+        var voltar = NovoBotao(pAr, "Voltar", Botao.Estilo.Normal, 0, S(436), S(150), S(36), 9.5f);
         voltar.Click += (s, e) => { if (!ocupado) AbreConexoes(); };
         bSalvarAr.Click += (s, e) =>
         {
@@ -1728,8 +1731,8 @@ partial class Janela : Form
         pDesinstalar = Pagina(); var W = pDesinstalar.Width;
         Rotulo(pDesinstalar, "Desinstalar o Jarvis?", 24, true, Cor.Texto, 0, S(6), W, S(48));
         var l = Rotulo(pDesinstalar, "Remove o programa, o Python embutido, os modelos de voz, os atalhos e a abertura com o Windows.\n\nSuas configurações (Spotify, calibração, correções) ficam guardadas em " + N.Dados + ", caso você instale de novo.", 10.5f, false, Cor.Sub, S(2), S(64), W, S(150));
-        var sim = NovoBotao(pDesinstalar, "Desinstalar", Botao.Estilo.Perigo, 0, S(370), W, S(52), 12.5f); bSim = sim;
-        var nao = NovoBotao(pDesinstalar, "Cancelar", Botao.Estilo.Normal, 0, S(436), W, S(36), 9.5f);
+        var sim = NovoBotao(pDesinstalar, "Desinstalar", Botao.Estilo.Perigo, 0, S(370), S(420), S(52), 12.5f); bSim = sim;
+        var nao = NovoBotao(pDesinstalar, "Cancelar", Botao.Estilo.Normal, 0, S(436), S(150), S(36), 9.5f);
         nao.Click += (s, e) => { if (modoDesinstalar) Close(); else AbreConfig(); };
         sim.Click += (s, e) =>
         {

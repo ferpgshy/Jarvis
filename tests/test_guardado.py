@@ -1,6 +1,6 @@
 """Configurações que acompanham a conta: dois PCs de mentira, com o código de verdade do launcher e do servidor, trocando pela conta."""
 import json, os, pathlib, re, shutil, socket, subprocess, tempfile, time, unittest, urllib.error, urllib.request
-R = pathlib.Path(__file__).resolve().parent.parent; CSC = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"); FONTES = [R / "launcher" / f for f in ("Versao.cs", "Nucleo.cs", "Jogos.cs", "Clipes.cs", "Desempenho.cs", "Conta.cs", "Guardado.cs", "Rapido.cs", "JanelaChat.cs", "Moldura.cs", "Janela.cs")]
+R = pathlib.Path(__file__).resolve().parent.parent; CSC = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"); FONTES = [R / "launcher" / f for f in ("Versao.cs", "Nucleo.cs", "Jogos.cs", "Clipes.cs", "Desempenho.cs", "Conta.cs", "Guardado.cs", "Rapido.cs", "JanelaChat.cs", "Moldura.cs", "Fluido.cs", "Janela.cs")]
 class SemIr(urllib.request.HTTPRedirectHandler):
     def redirect_request(*a): return None
 

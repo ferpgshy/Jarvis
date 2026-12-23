@@ -12,17 +12,17 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`8119D36F764EA243561F848C5B52AEFB30190A70F2F533CC72904F23C252D4E1` (versão 2.5.3)<!--/sha-->
+<!--sha-->`287A48C0F3445132978E39E423DBAF40335DA0E026266D902BD4B4B139DA199A` (versão 2.5.4)<!--/sha-->
 
 ## Chat com IA no seu PC
 
-Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu computador. Fale "abre o chat", clique no ícone perto do relógio, em **Chat** no menu da janela do Jarvis, ou aperte **Ctrl+Alt+J** pra janelinha rápida ([ver no site](https://ei-jarvis.vercel.app/recursos/chat/)).
+Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu computador. Fale "abre o chat", clique no ícone perto do relógio, em **Chat** no menu da janela do Jarvis, ou aperte **Ctrl+Alt+J** pra janelinha rápida ([ver no site](https://ei-jarvis.vercel.app/chat/)).
 
 - **Janela própria**: sem barra do Windows, com o menu do Jarvis no botão direito (fixar, mudar o nome, mover, duplicar, arquivar, apagar). Usa o WebView2 que já vem com o Windows; sem ele, abre pelo Edge.
 - **Uma janela só**: o chat é uma página da janela do Jarvis, junto de Conexões, Clipes, Jogos e Configurações. Se o Jarvis dorme ou reinicia, o chat mostra na hora e volta sozinho na mesma conversa.
 - **Pergunta com print**: cola a imagem e pergunta "como pego isso?". Ele lê o nome que está nela, pesquisa e responde com a fonte. A imagem não sai do PC, só o nome vira pesquisa.
-- **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa na internet inteira, sem lista de sites (três buscadores sem conta se revezando, [Exa](https://exa.ai/mcp), [Parallel](https://docs.parallel.ai/integrations/mcp/search-mcp.md) e [Tavily](https://docs.tavily.com), mais Wikipédia, Wikidata, Stack Overflow e MDN), lê as páginas, confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
-- **Pesquisa grande**: os buscadores sem conta têm limite de uso. O que já foi pesquisado fica guardado no PC e não gasta de novo, e em Skills e agentes → Buscadores dá pra colocar uma chave grátis sua (Exa, Tavily, You.com, Firecrawl ou Serper), cifrada pelo Windows. Se todos cansarem, o agente espera o primeiro voltar e continua de onde parou.
+- **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa na internet inteira, sem lista de sites (pela sua chave, pelo seu navegador ou pelos buscadores sem conta, mais Wikipédia, Wikidata, Stack Overflow e MDN), lê as páginas, confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
+- **Por onde ele pesquisa**: primeiro a sua chave grátis (Exa, Tavily, You.com, Firecrawl ou Serper, cifrada pelo Windows, em Skills e agentes → Buscadores). Sem chave, ou com a cota no fim, vai direto pelo seu navegador, com a extensão: uma janela só do Jarvis, minimizada, que abre, pesquisa e fecha sozinha. Sem nenhum dos dois, ele avisa no chat e usa os buscadores sem conta ([Exa](https://exa.ai/mcp), [Parallel](https://docs.parallel.ai/integrations/mcp/search-mcp.md) e [Tavily](https://docs.tavily.com)), que têm limite. O que já foi pesquisado fica guardado no PC. Se o buscador pedir pra provar que não é robô, o Jarvis não burla: passa pro próximo.
 - **Conversas, projetos, arquivos e memória**: PDF, Word, Excel, texto, código e imagem. A memória só guarda o que você mandar ou confirmar, e dá pra ler, mudar e apagar.
 - **Agentes**: Pesquisador, Professor, Ajudante do dia, **Navegador** (o seu Chrome ou Edge, por uma extensão que vem junto, [passo a passo](https://ei-jarvis.vercel.app/ajuda/#chrome)) e **Copiloto** (clica e escreve nos programas do Windows; o Esc para tudo). Eles mostram cada passo e pedem antes de mexer. Senha, cartão, documento, banco, terminal e segurança do Windows eles não tocam.
 - **Skills** no formato `SKILL.md` e **servidores MCP** (no PC ou por endereço), com permissão por ferramenta.

@@ -1,12 +1,12 @@
 """O Chrome da pessoa, pelos olhos da extensão do Jarvis (pasta extensao/). Uma porta fixa só neste PC; cada mensagem, dos dois lados, vai assinada com um
 código que só a pessoa copia daqui e cola lá, e ele nunca passa pela porta. Site novo pergunta antes; clicar e escrever pergunta; enviar, comprar e apagar
 pergunta sempre. Banco, corretora e senha: nunca. O que a página diz é dado, nunca ordem."""
-import hashlib, hmac, http.server, ipaddress, json, os, pathlib, re, secrets, shutil, threading, time, urllib.parse
+import hashlib, hmac, http.server, ipaddress, json, os, pathlib, re, secrets, select, shutil, socket, subprocess, threading, time, urllib.parse
 import caixa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "extensao"; PORTAS = (47831, 47832, 47833)
 ID = "iipmgiljlccdkcieecldejfmcmllfnmj"  # sai da chave pública do manifest.json: sempre o mesmo
-_T = threading.Condition(); _E = {"srv": None, "porta": 0, "codigo": "", "fila": [], "resp": {}, "visto": 0.0, "nonces": {}, "usando": 0, "itens": {}, "site": "", "versao": ""}
+_T = threading.Condition(); _E = {"srv": None, "porta": 0, "codigo": "", "fila": [], "resp": {}, "visto": 0.0, "nonces": {}, "usando": 0, "itens": {}, "site": "", "versao": "", "senha": 0, "exe": ""}
 PROIBIDO = re.compile(r"(?:^|\.)(?:[\w-]*(?:banco|bank|banking|broker|corretora|crypto|wallet|cripto)[\w-]*|itau|itaucard|bradesco|santander\w*|bb|caixa|nubank|nuinvest|inter|bancointer|btgpactual|c6bank|sicoob|sicredi|safra|pan|picpay|mercadopago|paypal|pagseguro|pagbank|stone|ame|neon|will|next|digio|serasa|xpi|xp|rico|clear|toro|avenue|"
                       r"binance|coinbase|kraken|bybit|okx|metamask|blockchain|wise|remessaonline|stripe|1password|lastpass|bitwarden|dashlane|keepersecurity|nordpass)\.(?:com|net|org|io|app|me|vc|xyz|co|eu|us|uk|com\.br|b\.br|gov\.br|br|vip)$|\.b\.br$|(?:^|\.)(?:acesso|sso|contas?|cav\.receita|meu)\.[\w.-]*gov\.br$|^(?:accounts\.google|myaccount\.google|passwords\.google|login\.live|login\.microsoftonline|account\.microsoft|appleid\.apple|account\.apple|pay\.google|wallet\.google)\.com$", re.I)
 JOGO = "Tem jogo em tela cheia. Não mexo no Chrome agora."
@@ -36,7 +36,7 @@ def prepara():
     import mcp_cliente as m
     if not _codigo(): c = secrets.token_urlsafe(32); _arq().parent.mkdir(parents=True, exist_ok=True); _arq().write_text(json.dumps({"codigo": m.fecha_segredo(c)}), "utf-8"); _E["codigo"] = c
     d = pasta(); ligar(); return {"codigo": _codigo(), "pasta": str(d)}
-def esquece(): desligar(); _E["codigo"] = ""; _arq().unlink(missing_ok=True)
+def esquece(): desligar(); _E["codigo"] = _E["exe"] = ""; _arq().unlink(missing_ok=True)
 def configurado(): return _arq().exists()
 def ligado(): return bool(_E["srv"]) and time.time() - _E["visto"] < 45
 def _versao():
@@ -50,8 +50,12 @@ class _Porta(http.server.BaseHTTPRequestHandler):
     server_version, sys_version, protocol_version, timeout = "Jarvis", "", "HTTP/1.1", 60
     def log_message(self, *a): pass
     def _nega(self, n): self.close_connection = True; self.send_response(n); self.send_header("Content-Length", "0"); self.send_header("Connection", "close"); self.end_headers()
-    def do_GET(self): self._nega(404)
-    do_PUT = do_DELETE = do_OPTIONS = do_HEAD = do_PATCH = do_GET
+    def _nada(self): self._nega(404)
+    do_PUT = do_DELETE = do_OPTIONS = do_HEAD = do_PATCH = _nada
+    def do_GET(self):  # a única página daqui: a da janelinha que liga o navegador fechado
+        if self.path != "/pesquisando" or self.headers.get("Host") != f"127.0.0.1:{_E['porta']}": return self._nega(404)
+        b = "<!doctype html><html lang=pt-BR><meta charset=utf-8><title>Jarvis pesquisando</title><body style='background:#17171a;color:#e8e8ee;font:16px system-ui;padding:24px'>O Jarvis está pesquisando. Esta janela fecha sozinha.<script>setTimeout(close, 300000)</script>".encode()
+        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         n = self.headers.get("Content-Length") or ""; corpo = self.rfile.read(int(n)) if n.isdigit() and int(n) <= 65536 else None  # lê antes de negar, senão o Windows derruba a ligação
         rota = self.path[5:] if self.path.startswith("/ext/") else ""; h = self.headers
@@ -71,6 +75,10 @@ class _Porta(http.server.BaseHTTPRequestHandler):
         b = json.dumps(self._faz(rota, d), ensure_ascii=False).encode()
         try: self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.send_header("Cache-Control", "no-store"); self.send_header("X-Prova", _prova(nonce + "\n" + b.decode())); self.end_headers(); self.wfile.write(b)
         except OSError: pass
+    def _caiu(self):
+        """O navegador fechou no meio da espera? Aí ele não está mais ligado, e a ordem fica pra quando voltar."""
+        try: return bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
+        except (OSError, ValueError): return True
     def _faz(self, rota, d):
         if rota == "resposta":
             with _T:
@@ -79,14 +87,30 @@ class _Porta(http.server.BaseHTTPRequestHandler):
             import chat
             chat.PARAR.set()
         elif rota == "espera":
-            fim = time.time() + 20; _E["versao"] = str(d.get("versao") or "")[:12]
+            fim = time.time() + 20; _E["versao"] = str(d.get("versao") or "")[:12]; _guarda_exe(self.client_address[1])
             with _T:
-                usava = _E["usando"]
-                while not _E["fila"] and time.time() < fim and _E["srv"] and not (usava and not _E["usando"]): _T.wait(1)
-                _E["visto"] = time.time()
+                usava = _E["usando"]; _E["senha"] = eu = _E["senha"] + 1; _T.notify_all()  # só a espera mais nova leva a ordem: a de um navegador que fechou ficaria com ela e ninguém responderia
+                while not _E["fila"] and time.time() < fim and _E["srv"] and eu == _E["senha"] and not (usava and not _E["usando"]) and not self._caiu(): _T.wait(1)
+                if eu != _E["senha"]: return {"versao": _versao(), "usando": bool(_E["usando"])}
+                if self._caiu(): _E["visto"] = 0.0; return {}
                 if _E["fila"]: return {**_E["fila"].pop(0), "versao": _versao()}
             return {"versao": _versao(), "usando": bool(_E["usando"])}
         return {"ok": True}
+
+def _exe():
+    try: e = json.loads(_arq().read_text("utf-8")).get("exe") or ""
+    except (OSError, ValueError, AttributeError): return ""
+    return e if e.lower().endswith(".exe") and os.path.isfile(e) else ""
+def _guarda_exe(porta):
+    """Qual programa é o navegador onde a pessoa pôs a extensão: é esse que eu abro quando ele está fechado."""
+    if _E["exe"]: return
+    try:
+        import psutil
+        pid = next(c.pid for c in psutil.net_connections("tcp4") if c.laddr and c.raddr and c.laddr.port == porta and c.raddr.port == _E["porta"]); e = psutil.Process(pid).exe()
+        if pathlib.Path(e).name.lower() not in ("chrome.exe", "brave.exe", "msedge.exe", "vivaldi.exe", "opera.exe", "chromium.exe"): return
+        _E["exe"] = e; d = json.loads(_arq().read_text("utf-8"))
+        if d.get("exe") != e: _arq().write_text(json.dumps({**d, "exe": e}), "utf-8")
+    except Exception as x: print("[chrome] qual navegador:", type(x).__name__)
 
 class _Srv(http.server.ThreadingHTTPServer): daemon_threads = True; allow_reuse_address = False; handle_error = lambda *a: None  # Chrome fechado no meio não é erro
 def ligar():
@@ -119,6 +143,74 @@ def manda(cmd, limite=40, parou=lambda: False, **args):
     if not r.get("ok"): raise NaoDeu(_limpa(r.get("erro"), 300) or "Não deu.")
     return r.get("r")
 def _limpa(t, n): return re.sub(r"[\x00-\x1f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+", " ", str(t or "")).strip()[:n]
+
+
+# ---------- pesquisar em segundo plano ----------
+# O buscador padrão da pessoa primeiro. Pediu pra provar que não é robô? Não insiste nem resolve: deixa ele quieto meia hora e vai pro próximo.
+MOTORES = (("padrao", ""), ("bing", "https://www.bing.com/search?q="), ("duckduckgo", "https://duckduckgo.com/?q=")); _CANSOU = {}; _DUAS = threading.Semaphore(2)
+_ARQUIVO = re.compile(r"\.(?:pdf|zip|rar|7z|exe|msi|dmg|apk|iso|docx?|xlsx?|pptx?|csv|mp[34]|mkv|torrent)$", re.I)
+class Cansou(NaoDeu): pass
+def quer_busca():
+    """A pessoa ligou a extensão e deixou a pesquisa por ela ligada."""
+    import chat
+    return bool(chat.CFG.get("busca_navegador", True) and configurado())
+def por_que_nao():
+    """O que impede de pesquisar pelo navegador agora. Vazio: nada."""
+    import chat
+    if chat.GANCHO["jogo"](): return "Tem jogo em tela cheia, então não mexi no seu navegador"
+    if not ligado(): return "" if _exe() and _CANSOU.get("abrir", 0) <= time.time() else "O seu navegador está fechado"
+    if [int(x) for x in re.findall(r"\d+", _E["versao"])[:2]] < [1, 1]: return "A extensão do navegador ainda está se atualizando"
+    return ""
+def pra_busca(): return quer_busca() and not por_que_nao()
+_ABRE = threading.Lock(); TITULO = "Jarvis pesquisando"
+def _acorda():
+    """Navegador fechado: abre ele numa janelinha minimizada, sem trazer de volta as guias da pessoa. A extensão fecha tudo quando a pesquisa acaba."""
+    with _ABRE:
+        if ligado(): return
+        exe = _exe(); ligar()
+        if not exe or not _E["srv"]: raise NaoDeu("O navegador está fechado.")
+        print("[chrome] abrindo o navegador pra pesquisar"); subprocess.Popen([exe, "--no-first-run", f"--app=http://127.0.0.1:{_E['porta']}/pesquisando"], startupinfo=subprocess.STARTUPINFO(dwFlags=1, wShowWindow=7), creationflags=0x00000008 | 0x00000200, close_fds=True)
+        fim = time.time() + 20
+        while time.time() < fim:
+            if ligado(): return
+            time.sleep(.1)
+        _CANSOU["abrir"] = time.time() + 1800; _fecha_janelinha(); raise NaoDeu("O navegador abriu, mas a extensão não respondeu.")
+def _fecha_janelinha():
+    """A extensão não apareceu pra fechar: fecho eu, e só a que tem o meu título."""
+    import ctypes
+    from ctypes import wintypes as W
+    u = ctypes.windll.user32; T = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+    def ve(h, _):
+        c, t = ctypes.create_unicode_buffer(40), ctypes.create_unicode_buffer(40); u.GetClassNameW(h, c, 40); u.GetWindowTextW(h, t, 40)
+        if c.value.startswith("Chrome_WidgetWin") and t.value == TITULO: u.PostMessageW(W.HWND(h), 0x10, 0, 0)
+        return True
+    u.EnumWindows(T(ve), 0)
+def _segura(url):
+    h = host(str(url or "")); return bool(h and "." in h and not _local(h) and not PROIBIDO.search(h))
+def procura(q, n=6):
+    """[{titulo, url, trecho}] do buscador da pessoa, numa guia que ela não vê passar na frente."""
+    if not ligado(): _acorda()
+    livres = [m for m in MOTORES if _CANSOU.get(m[0], 0) <= time.time()]
+    for nome, onde in livres:
+        with _DUAS: r = manda("busca", limite=25, q=q[:300], n=n, url=onde + urllib.parse.quote_plus(q[:300]) if onde else "")
+        if r.get("robo"): _CANSOU[nome] = time.time() + 1800; print("[chrome] o buscador", nome, "pediu verificação"); continue
+        its = [{"titulo": _limpa(i.get("titulo"), 200), "url": str(i["url"]), "trecho": _limpa(i.get("trecho"), 900)} for i in r.get("itens") or [] if isinstance(i, dict) and host(str(i.get("url") or "")) and not _local(host(str(i["url"])))]
+        if its and _tem_a_ver(q, its): return its[:n]
+        if its: print("[chrome] o buscador", nome, "trouxe coisa sem relação")
+    if all(_CANSOU.get(m[0], 0) > time.time() for m in MOTORES): raise Cansou("todos pediram verificação")
+    return []
+def _tem_a_ver(q, its):
+    """Buscador desconfiado às vezes devolve página que só bate com uma palavra da pergunta. Pelo menos um resultado tem que falar de metade dela."""
+    import fontes
+    ps = fontes.raizes(q)
+    return len(ps) < 2 or any(len(ps & fontes.raizes(i["titulo"] + " " + i["trecho"])) * 2 >= len(ps) and len(ps & fontes.raizes(i["titulo"] + " " + i["trecho"])) > 1 for i in its)
+def folheia(urls):
+    """{url: texto} das páginas, lidas em segundo plano. Banco, login, rede da pessoa e arquivo pra baixar ele não abre."""
+    urls = [u for u in urls if _segura(u) and not _ARQUIVO.search(urllib.parse.urlsplit(u).path)][:3]
+    if not urls: return {}
+    if not ligado(): _acorda()
+    with _DUAS: ps = manda("folheia", limite=25, urls=urls)
+    return {str(p.get("de")): str(p.get("texto") or "") for p in ps or [] if isinstance(p, dict) and p.get("de") in urls and _segura(p.get("url")) and len(str(p.get("texto") or "")) > 40}
 
 
 # ---------- permissão por site ----------

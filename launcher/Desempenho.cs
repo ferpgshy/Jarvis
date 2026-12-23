@@ -335,8 +335,8 @@ partial class Janela
             memVal[i] = Rotulo(cm, "—", 9, true, Cor.Texto, cw - S(124), S(42) + i * S(25), S(110), S(20)); memVal[i].TextAlign = ContentAlignment.MiddleRight;
         }
         var ca = new Cartao { Location = new Point(cw + S(12), y), Size = new Size(cw, ch) }; pDes.Controls.Add(ca);
-        Rotulo(ca, "Armazenamento", 10, true, Cor.Texto, S(14), S(12), S(140), S(20));
-        armTotal = Rotulo(ca, "calculando…", 8.5f, false, Cor.Sub, S(140), S(14), cw - S(154), S(18)); armTotal.TextAlign = ContentAlignment.MiddleRight;
+        Rotulo(ca, "Armazenamento", 10, true, Cor.Texto, S(14), S(12), S(170), S(20));
+        armTotal = Rotulo(ca, "calculando…", 8.5f, false, Cor.Sub, S(190), S(14), cw - S(204), S(18)); armTotal.TextAlign = ContentAlignment.MiddleRight;
         for (int i = 0; i < 6; i++)
         {
             armNome[i] = Rotulo(ca, "", 9, false, Cor.Sub, S(14), S(42) + i * S(25), cw - S(130), S(20));
@@ -345,7 +345,7 @@ partial class Janela
         // por parte
         y += ch + S(12);
         var cp = new Cartao { Location = new Point(0, y), Size = new Size(W, S(154)) }; pDes.Controls.Add(cp);
-        string[] col = { "Processador", "RAM", "Placa", "Memória da placa" };
+        string[] col = { "Processador", "RAM", "Placa", "Mem. da placa" };
         int c0 = W - S(4 * 118) - S(14);
         Rotulo(cp, "Por parte", 10, true, Cor.Texto, S(14), S(12), S(200), S(20));
         for (int j = 0; j < 4; j++) { var l = Rotulo(cp, col[j], 8.5f, false, Cor.Sub, c0 + j * S(118), S(14), S(112), S(18)); l.TextAlign = ContentAlignment.MiddleRight; }

@@ -1,5 +1,14 @@
 # Novidades do Jarvis
 
+## 2.5.4
+- Chat: a pesquisa agora vai primeiro pela sua chave. Sem chave, ou com a cota dela no fim, vai direto pelo seu navegador, com a extensão do Jarvis. Os buscadores sem conta viraram reserva.
+- Chat: o navegador pesquisa numa janela só dele, minimizada. Se estiver fechado, o Jarvis abre, pesquisa e fecha sozinho, sem tocar nas suas janelas nem nas suas guias. Quando troca de buscador, ele avisa na resposta.
+- Chat: se você não ligou o navegador nem colocou chave, aparece um aviso em cima de onde se escreve, com os dois jeitos de resolver.
+- Chat: página do projeto nova. Dá pra escrever ali mesmo e as conversas ocupam o lado grande. Instruções, arquivos e memória ficam num painel do lado.
+- Launcher: as páginas acompanham o tamanho da janela e usam a tela toda. A janela tem tamanho mínimo, então nada fica cortado.
+- Launcher: menu em ordem de uso: Início, Chat, Conexões, Clipes, Jogos, IA local e Desempenho. Conta e Configurações ficam embaixo.
+- Site: o Chat ganhou uma página própria no menu.
+
 ## 2.5.3
 - Chat: três buscadores sem conta se revezam (Exa, Parallel e Tavily). Quem está no limite é pulado na hora, e se um demora o próximo corre junto.
 - Chat: em Skills e agentes, Buscadores, dá pra colocar uma chave grátis sua do Exa, Tavily, You.com, Firecrawl ou Serper. O Jarvis testa antes de guardar, ela fica cifrada pelo Windows e só é usada quando os sem conta cansam.

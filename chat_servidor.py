@@ -9,7 +9,7 @@ AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
 _E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
-AJUSTES = {"chat_memoria": bool, "chat_voz": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
+AJUSTES = {"chat_memoria": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
 POSTS, GETS = {}, {}; CRUS = ("/api/arquivo/novo", "/api/skill/importa")  # estes recebem o arquivo puro, não JSON
 
 
@@ -209,7 +209,7 @@ def _msg(m): return {"id": m["id"], "papel": m["papel"], "texto": m["texto"], "e
 def _onde():
     try: import cerebro; lugar = chat.onde(); cerebro_ok = chat.CFG.get("cerebro") == "local"
     except Exception: lugar, cerebro_ok = "cpu", False
-    return {"lugar": lugar, "jogo": bool(chat.GANCHO["jogo"]()), "ia": cerebro_ok, "modelo": chat.CFG.get("modelo_local", "")}
+    return {"lugar": lugar, "jogo": bool(chat.GANCHO["jogo"]()), "ia": cerebro_ok, "modelo": chat.CFG.get("modelo_local", ""), "busca": web.configurou()}
 def _id(v): return chat.acha(v)
 def _proj(v): return int(v) if v not in (None, "", 0) else None
 
@@ -286,7 +286,7 @@ def _decide(d):
 @rota(GETS, "ferramentas")
 def _ferramentas(q):
     b = chat.disco()
-    return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(), "buscadores": web.pra_janela(), "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
+    return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(), "buscadores": {**web.pra_janela(), "navegador": bool(chat.CFG.get("busca_navegador", True)), "cansou": web._PAUSA.get("navegador", 0) > time.time(), "abre": navegador.configurado() and not navegador.por_que_nao()}, "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
 def _falta(g):
     if g == "mcp": return "" if any(s["ligado"] for s in mcp.pra_janela()) else "Nenhum servidor MCP ligado ainda."  # não acorda os programas só pra desenhar a tela
     if g == "navegador": return "" if navegador.ligado() else "O Chrome está fechado ou desligado." if navegador.configurado() else "Falta ligar o Chrome, aqui embaixo."

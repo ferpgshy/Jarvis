@@ -98,10 +98,21 @@ function abreMcp(s) {
 
 // ---------- buscadores ----------
 const SITUACAO = { recusou: 'O site não aceita mais essa chave. Cola uma nova.', acabou: 'A cota grátis acabou. Ele volta sozinho quando renovar.', descansa: 'No limite por agora. Volta sozinho.' };
+function cartaoNavegador() {
+  const b = F.buscadores, c = F.chrome, on = b.navegador && c.configurado, liga = async (v) => { await manda('ajuste', { chave: 'busca_navegador', valor: v }); telaFerramentas(); };
+  return h('.navega', null, h('div', null, h('b', null, 'O seu navegador'), h('p', null, 'Sem chave, ou com a cota dela no fim, ele pesquisa por aqui: abre uma janela só dele, minimizada, pesquisa, lê e fecha sozinho. Não mexe nas suas janelas nem nas suas guias, e você segue usando o navegador normal.'),
+    h('small' + (b.cansou || (on && !c.ligado && !b.abre) ? '.falta' : ''), null, !c.configurado ? 'Falta ligar a extensão do Jarvis no Chrome, Edge ou Brave.' : !b.navegador ? 'Desligado.' : b.cansou ? 'O buscador pediu pra provar que não é robô. Volto a usar daqui a pouco.' : c.ligado ? h('span.ganha', null, 'Pronto pra usar.') : b.abre ? h('span.ganha', null, 'Pronto pra usar. O navegador está fechado, então ele abre, pesquisa e fecha sozinho.') : 'O navegador está fechado. Abre ele uma vez, que daí em diante eu abro sozinho.')),
+    c.configurado ? h('.chaves', null, chaveDe(b.navegador, 'Pesquisar pelo meu navegador', 'não gasta cota de ninguém e usa o seu buscador padrão', 'as pesquisas entram no seu histórico, uma janela minimizada aparece na barra de tarefas por alguns segundos, e em pesquisa muito grande o buscador pode pedir pra provar que você não é robô', liga)) : h('button.claro', { type: 'button', onclick: ligaChrome }, 'Ligar o navegador'));
+}
+// sem chave e sem navegador: o aviso fica em cima de onde se escreve, com o jeito de resolver
+function semBusca() {
+  return [h('div', null, h('b', null, 'Falta escolher por onde eu pesquiso'), h('span', null, 'Agora estou nos buscadores sem conta, que chegam no limite rápido. Liga o seu navegador ou coloca uma chave grátis.')),
+    h('button.claro', { type: 'button', onclick: ligaChrome }, 'Ligar o navegador'), h('button.cinza', { type: 'button', onclick: tenta(async () => { await abre('ferramentas'); $('#buscadores')?.scrollIntoView({ block: 'start' }); }) }, 'Colocar uma chave')];
+}
 function secaoBuscadores() {
   const b = F.buscadores;
-  return [h('.sec', null, h('div', null, h('h2', null, 'Buscadores'), h('p.sub', null, 'O Jarvis já pesquisa sem conta nenhuma, revezando três buscadores. Eles têm limite: pra pesquisa pesada, coloca uma chave grátis sua. Quanto mais chaves, mais longe ele vai.')), b.guardadas ? h('button.cinza', { type: 'button', onclick: tenta(async () => { await manda('buscador/esquece', {}); avisa('Pesquisas guardadas apagadas.'); telaFerramentas(); }) }, 'Apagar as pesquisas guardadas (' + b.guardadas + ')') : null),
-    h('.pecas', null, b.lista.map((s) => h('button.peca', { type: 'button', onclick: () => abreBuscador(s) }, h('b', null, s.nome), h('p', null, s.cota[0].toUpperCase() + s.cota.slice(1) + '.'), s.situacao ? h('small.falta', null, SITUACAO[s.situacao]) : h('small', null, s.tem ? h('span.ganha', null, 'Ligado com a sua chave') : 'Sem chave. Clica pra colocar a sua.'))))];
+  return [h('.sec', { id: 'buscadores' }, h('div', null, h('h2', null, 'Buscadores'), h('p.sub', null, 'A ordem é esta: primeiro a sua chave. Sem chave, ou se a cota acabou, vai direto pelo seu navegador. Sem nenhum dos dois, sobram os buscadores sem conta, que chegam no limite rápido.')), b.guardadas ? h('button.cinza', { type: 'button', onclick: tenta(async () => { await manda('buscador/esquece', {}); avisa('Pesquisas guardadas apagadas.'); telaFerramentas(); }) }, 'Apagar as pesquisas guardadas (' + b.guardadas + ')') : null),
+    cartaoNavegador(), h('.pecas', null, b.lista.map((s) => h('button.peca', { type: 'button', onclick: () => abreBuscador(s) }, h('b', null, s.nome), h('p', null, s.cota[0].toUpperCase() + s.cota.slice(1) + '.'), s.situacao ? h('small.falta', null, SITUACAO[s.situacao]) : h('small', null, s.tem ? h('span.ganha', null, 'Ligado com a sua chave') : 'Sem chave. Clica pra colocar a sua.'))))];
 }
 function abreBuscador(s) {
   const k = h('input.campo', { type: 'password', autocomplete: 'off', spellcheck: 'false', maxlength: '300', placeholder: s.tem ? 'Cola uma chave nova pra trocar' : 'Cola a chave aqui' }), passo = (n, t, ...b) => h('.linha', null, h('b.vale', null, n), h('div', null, t), ...b);
@@ -110,7 +121,7 @@ function abreBuscador(s) {
     passo('1', 'Entra no site e cria a sua conta grátis.', h('button.cinza', { type: 'button', onclick: tenta(() => manda('link', { url: s.site })) }, 'Abrir o site')),
     passo('2', 'Procura por “API Keys” e copia a chave.'), passo('3', ['Cola aqui. O Jarvis faz uma busca de teste pra conferir.', k]),
     h('.chaves.solta', null, h('.chave', null, h('span', null, h('strong', null, 'O que muda ligando'), h('span.ganha', null, h('b', null, 'Ganha '), s.ganha), h('span.perde', null, h('b', null, 'Perde '), s.perde + '. O site sabe que a pesquisa veio da sua conta')))),
-    h('p', null, 'A chave fica cifrada pelo Windows neste PC e só vai pro ' + s.nome + '. Ela só é usada quando os buscadores sem conta cansam, pra sua cota durar.'),
+    h('p', null, 'A chave fica cifrada pelo Windows neste PC e só vai pro ' + s.nome + '. Com ela ligada, é por ela que ele pesquisa primeiro.'),
     h('.fim', null, s.tem ? h('button.perigo', { type: 'button', onclick: tenta(async () => { await manda('buscador/tira', { id: s.id }); fecha(); telaFerramentas(); }) }, 'Tirar a chave') : null, h('button.cinza', { type: 'button', onclick: fecha }, 'Cancelar'), b)); k.focus();
 }
 
@@ -129,6 +140,6 @@ let _vc; const ligaChrome = tenta(async () => {
     passo('2', 'Liga o “Modo do desenvolvedor”, no canto de cima à direita (no Edge, embaixo à esquerda).'),
     passo('3', ['Clica em “Carregar sem compactação” (no Edge, “Carregar sem pacote”) e escolhe esta pasta.', h('small', null, r.pasta)], h('button.cinza', { type: 'button', onclick: () => copia(r.pasta) }, 'Copiar a pasta'), h('button.cinza', { type: 'button', onclick: tenta(() => manda('chrome/pasta', {})) }, 'Abrir a pasta')),
     passo('4', 'Clica no ícone de quebra-cabeça do Chrome, depois em Jarvis, e cola o código.', h('button.forte', { type: 'button', onclick: () => copia(r.codigo) }, 'Copiar o código')),
-    h('.chaves', null, h('.chave', null, h('span', null, h('strong', null, 'O que muda ligando'), h('span.ganha', null, h('b', null, 'Ganha '), 'ele faz coisa em site por você, na sua conta, com você vendo'), h('span.perde', null, h('b', null, 'Perde '), 'a extensão tem acesso às páginas do Chrome, então o cuidado passa a ser do Jarvis: ele só lê a página que você liberou')))), diz, h('.fim', null, h('button.cinza', { type: 'button', onclick: fecha }, 'Fechar')));
+    h('.chaves', null, h('.chave', null, h('span', null, h('strong', null, 'O que muda ligando'), h('span.ganha', null, h('b', null, 'Ganha '), 'ele pesquisa em segundo plano pelo seu buscador, e faz coisa em site por você, com você vendo'), h('span.perde', null, h('b', null, 'Perde '), 'a extensão tem acesso às páginas do Chrome, então o cuidado passa a ser do Jarvis: pra mexer num site ele pede antes, e na pesquisa ele só lê e fecha')))), diz, h('.fim', null, h('button.cinza', { type: 'button', onclick: fecha }, 'Fechar')));
   clearInterval(_vc); _vc = setInterval(async () => { if (!dlg.open) { clearInterval(_vc); return; } const c = await pede('chrome').catch(() => null); if (c && c.ligado) { diz.textContent = 'Ligado. Pode fechar aqui.'; diz.className = 'ganha'; clearInterval(_vc); telaFerramentas(); } }, 1500);
 });

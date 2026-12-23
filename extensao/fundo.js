@@ -23,7 +23,9 @@ async function laco() {
   try {
     for (;;) {
       const d = await fala('espera', { versao: chrome.runtime.getManifest().version }, 40000); if (d.versao && d.versao !== chrome.runtime.getManifest().version && !(await recarregou(d.versao))) return;
-      if (estado !== 'usando') poe('ligado'); if (d.usando === false && estado === 'usando') poe('ligado'); if (!d.cmd) continue; poe('usando'); let r;
+      if (estado !== 'usando') poe('ligado'); if (d.usando === false && estado === 'usando') poe('ligado'); if (!d.cmd) continue;
+      if (ESCONDIDO[d.cmd]) { ESCONDIDO[d.cmd](d.args || {}).then((r) => ({ ok: true, r }), (e) => ({ ok: false, erro: String(e.message || e).slice(0, 300) })).then((r) => fala('resposta', { id: d.id, ...r }, 15000)).catch(() => 0); continue; }  // várias pesquisas correm juntas
+      poe('usando'); let r;
       try { r = { ok: true, r: await faz(d.cmd, d.args || {}) }; } catch (e) { r = { ok: false, erro: String(e.message || e).slice(0, 300) }; }
       await fala('resposta', { id: d.id, ...r }, 15000);
     }
@@ -50,6 +52,50 @@ async function faz(cmd, a) {
   const f = await pronta(id); return { url: f.url, titulo: f.title };
 }
 
+// ---------- pesquisar numa janela só dele ----------
+// Sempre uma janela nova, minimizada: abre, lê e fecha. As janelas e guias da pessoa ele não usa, não fecha e não passa pra frente. Nunca clica nem resolve verificação de robô.
+let livres = [], minhas = {}, casa = 0, usando = 0, vez = Promise.resolve(), faxina = 0; const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const anota = () => chrome.storage.session.set({ guias: minhas }), abertura = (u) => /^http:\/\/127\.0\.0\.1:4783[123]\/pesquisando$/.test(u || '');
+const dele = async (id) => { const t = await chrome.tabs.get(+id).catch(() => null); return t && t.windowId === minhas[id] ? t : null; };  // a pessoa arrastou a guia pra janela dela? agora é dela
+async function novaGuia() {
+  while (livres.length) { const t = await dele(livres.pop()); if (t) return t.id; }
+  let t; if (casa && await chrome.windows.get(casa).catch(() => null)) t = await chrome.tabs.create({ windowId: casa, url: 'about:blank', active: false });
+  else {  // navegador que estava fechado: uma janelinha por guia, porque a primeira janela comum traria de volta as guias que a pessoa deixou
+    const comum = (await chrome.windows.getAll({ windowTypes: ['normal'] })).length > 0, j = await chrome.windows.create({ url: 'about:blank', type: comum ? 'normal' : 'popup', focused: false }); await chrome.windows.update(j.id, { state: 'minimized' }); casa = comum ? j.id : 0; t = j.tabs[0];
+  }
+  minhas[t.id] = t.windowId; await anota(); await chrome.tabs.update(t.id, { muted: true }).catch(() => 0); return t.id;
+}
+const guia = () => { clearTimeout(faxina); usando++; const p = vez.then(novaGuia); vez = p.catch(() => 0); return p.catch((e) => { usando--; throw e; }); };
+function devolve(id) { usando--; livres.push(id); clearTimeout(faxina); faxina = setTimeout(() => { vez = vez.then(limpa).catch(() => 0); }, 4000); }
+async function limpa() {  // fecha guia por guia, só as que ele abriu: sem nenhuma, a janela some sozinha
+  if (usando) return; livres = []; casa = 0; for (const id of Object.keys(minhas)) if (await dele(id)) await chrome.tabs.remove(+id).catch(() => 0); minhas = {}; await anota();
+  for (const j of await chrome.windows.getAll({ populate: true })) if (j.tabs.length === 1 && abertura(j.tabs[0].url)) await chrome.windows.remove(j.id).catch(() => 0);  // a janelinha que ligou o navegador
+}
+async function sobras() { minhas = (await chrome.storage.session.get('guias')).guias || {}; if (Object.keys(minhas).length) await limpa(); }  // a extensão dormiu no meio
+async function carregou(id, ms) { const fim = Date.now() + ms; await dorme(250); while (Date.now() < fim && (await chrome.tabs.get(id)).status !== 'complete') await dorme(120); return chrome.tabs.get(id); }
+function achados(n) {  // roda na página do buscador, seja ele qual for: título com link pra fora, e o texto que vem junto
+  const casa = location.hostname.replace(/^www\./, '').split('.').slice(-2).join('.'), itens = [], vistos = new Set();
+  const real = (h) => { try { let u = new URL(h, location.href); const p = u.searchParams; if (/\/ck\/a/.test(u.pathname) && (p.get('u') || '').startsWith('a1')) u = new URL(decodeURIComponent(escape(atob(p.get('u').slice(2).replace(/-/g, '+').replace(/_/g, '/'))))); else if (p.get('uddg')) u = new URL(p.get('uddg')); else if (u.pathname === '/url' && (p.get('q') || p.get('url'))) u = new URL(p.get('q') || p.get('url')); return u; } catch { return null; } };
+  for (const a of document.querySelectorAll('a[href]')) {
+    const t = a.querySelector('h1,h2,h3,.title,[class*="title"]') || a.closest('h2,h3'); if (!t || a.closest('#tads,#tadsb,#bottomads,[data-text-ad],.b_ad,[data-testid="ad"],[data-type="ad"]')) continue; const nome = t.innerText.replace(/\s+/g, ' ').trim(), u = real(a.getAttribute('href'));
+    if (nome.length < 3 || !u || !/^https?:$/.test(u.protocol) || u.hostname.endsWith(casa) || vistos.has(u.href)) continue; vistos.add(u.href); let c = a, s = '';
+    for (let i = 0; i < 7 && c.parentElement; i++) { c = c.parentElement; if (c.querySelectorAll('h3,h2').length > 1 || c === document.body) break; s = c.innerText; if (s.length > nome.length + 90) break; }
+    itens.push({ titulo: nome.slice(0, 200), url: u.href.slice(0, 1500), trecho: s.replace(nome, '').replace(/\s+/g, ' ').trim().slice(0, 900) }); if (itens.length >= n) break;
+  }
+  return { itens, robo: !itens.length && (/^\/sorry\//.test(location.pathname) || !!document.querySelector('#captcha-form,iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="turnstile"],[class*="anomaly"],[class*="captcha"],[id*="captcha"]') || (document.body.innerText.length < 1500 && /n[aã]o (?:é|sou) um rob[oô]|not a robot|tr[aá]fego incomum|unusual traffic/i.test(document.body.innerText))) };
+}
+const ESCONDIDO = {
+  busca: async (a) => {
+    const id = await guia(); try {
+      if (a.url) await chrome.tabs.update(id, { url: a.url }); else await chrome.search.query({ text: a.q, tabId: id }); let t = await carregou(id, 9000), r = { itens: [] };
+      for (let i = 0; i < 5 && !r.itens.length && !r.robo; i++) { if (i) await dorme(400); const [x] = await chrome.scripting.executeScript({ target: { tabId: id }, func: achados, args: [a.n || 6] }); r = x?.result || r; } t = await chrome.tabs.get(id); return { ...r, site: new URL(t.url).hostname };
+    } finally { devolve(id); }
+  },
+  folheia: async (a) => Promise.all((a.urls || []).slice(0, 4).map(async (u) => {
+    if (!PODE.test(u)) return { de: u }; const id = await guia(); try { await chrome.tabs.update(id, { url: u }); await carregou(id, 7000); const r = await roda(id, 'le', []); return { de: u, url: r.url, titulo: r.titulo, texto: r.texto }; } catch { return { de: u }; } finally { devolve(id); }
+  })),
+};
+
 chrome.alarms.create('liga', { periodInMinutes: 0.5 }); chrome.alarms.onAlarm.addListener(laco); chrome.runtime.onStartup.addListener(laco); chrome.runtime.onInstalled.addListener(laco);
 chrome.runtime.onMessage.addListener((m, de, resp) => {
   if (de.id !== chrome.runtime.id || de.url !== chrome.runtime.getURL('janela.html')) return; (async () => {
@@ -57,4 +103,4 @@ chrome.runtime.onMessage.addListener((m, de, resp) => {
     if (m.t === 'para') await fala('para', {}, 4000).catch(() => 0); if (m.t === 'sai') { await chrome.storage.local.clear(); poe('sem_codigo'); } if (m.t === 'ver' && estado !== 'usando') { try { await fala('oi', {}, 2500); poe('ligado'); laco(); } catch (e) { poe(e.message); } } resp({ estado });
   })(); return true;
 });
-laco();
+sobras().finally(laco);

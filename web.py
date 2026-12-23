@@ -8,6 +8,7 @@ import cerebro
 sa = cerebro.sem_acento
 EXA, PARALELO, TAVILY, LEITOR = "https://mcp.exa.ai/mcp", "https://search.parallel.ai/mcp", "https://api.tavily.com", "https://r.jina.ai/"
 ESPERA, PACIENCIA = 12, 4; PASTA = [None]; _T = threading.Lock(); _SESSAO = {}; _PAUSA = {}; _LIDO = {}
+NO_NAVEGADOR = 14  # abrir e ler as páginas leva mais tempo que uma chamada
 CAB = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "User-Agent": "JarvisAssistente (assistente de voz; codigo aberto)"}
 
 class Limite(Exception): pass
@@ -94,7 +95,7 @@ def _tavily(q, n):
     return [x for x in (_fonte(r.get("title"), r.get("url"), r.get("content"), r.get("published_date")) for r in d.get("results", [])) if x][:n]
 
 # ---------- a chave grátis de cada pessoa ----------
-# Opcional: a pessoa cria a conta dela no buscador e cola a chave. Só entra depois que os de graça sem conta cansam ou demoram, pra cota dela durar.
+# Opcional: a pessoa cria a conta dela no buscador e cola a chave. Com chave, é por ela que ele pesquisa; sem chave ou sem cota, vai pelo navegador da pessoa.
 _ORG = lambda d: [(r.get("title"), r.get("link"), r.get("snippet"), r.get("date")) for r in d.get("organic") or []]
 def _trechos_you(r): t = (r.get("contents") or {}).get("highlights") or r.get("snippets") or r.get("description") or ""; return "\n".join(map(str, t)) if isinstance(t, list) else str(t)
 CHAVEIROS = {
@@ -113,6 +114,37 @@ CHAVEIROS = {
     "serper": {"nome": "Serper", "site": "https://serper.dev", "cota": "2.500 buscas grátis, sem cartão", "ganha": "são os resultados do Google", "perde": "traz só o resumo de cada página",
                "url": "https://google.serper.dev/search", "cab": "X-API-KEY", "corpo": lambda q, n: {"q": q, "num": n, "gl": "br", "hl": "pt-br"}, "le": _ORG}}
 _SITUACAO, _CHAVES = {}, {"de": None, "d": {}}
+def _pelo_navegador():
+    import navegador
+    return navegador.pra_busca()
+def _navegador(q, n):
+    """O navegador da pessoa, ligado pela extensão. Traz o trecho do buscador e o texto das primeiras páginas."""
+    import navegador as nav
+    try: its = nav.procura(q, n)
+    except nav.Cansou: _PAUSA["navegador"] = time.time() + 1800; _avisa("O buscador do seu navegador pediu pra provar que não é robô, então por meia hora pesquiso pelos buscadores sem conta."); raise Limite("verificação")
+    if not its: raise ValueError("nenhum resultado")  # aí o próximo tenta
+    ts = _tenta(nav.folheia, [i["url"] for i in its[:3]]) or {}
+    return [x for x in (_fonte(i["titulo"], i["url"], i["trecho"] + "\n" + ts.get(i["url"], "")) for i in its) if x][:n]
+AVISA = [None]
+def _avisa(t):
+    try: AVISA[0] and AVISA[0](t)
+    except Exception as e: print("[web] aviso:", type(e).__name__)
+def configurou():
+    """Por onde a pessoa escolheu pesquisar: "chave", "navegador", ou "" quando não ligou nada (aí o chat mostra o aviso)."""
+    import navegador
+    return "chave" if chaves() else "navegador" if navegador.quer_busca() else ""
+def _conta_a_troca(de):
+    """Ligou uma coisa e a resposta veio por outra: diz qual e por quê. Quem não ligou nada já tem o aviso na tela."""
+    import navegador
+    quer = configurou()
+    if not quer or de.startswith("chave:"): return
+    cota = "A sua chave chegou no limite" if quer == "chave" and all(_PAUSA.get("chave:" + b, 0) > time.time() for b in chaves()) else ""
+    if de == "_navegador":
+        if cota: _avisa(cota + ". Continuei pelo seu navegador, em segundo plano.")
+        return
+    nav = navegador.quer_busca() and navegador.por_que_nao()
+    if quer == "chave" and not cota: return  # a chave só demorou: ela continua valendo
+    if cota or nav: _avisa(". ".join(x for x in (cota, nav) if x) + ". Usei os buscadores sem conta, que têm limite.")
 def _arq_chaves(): return pathlib.Path(PASTA[0]).parent / "buscadores.json" if PASTA[0] else None
 def chaves():
     """{buscador: chave}. No arquivo elas ficam cifradas pelo Windows: só esta conta, neste PC, abre."""
@@ -207,7 +239,9 @@ def esquece():
     if PASTA[0]:
         for x in pathlib.Path(PASTA[0]).glob("*.json"): x.unlink(missing_ok=True)
 
-_DE = {"_exa": EXA, "_paralelo": PARALELO, "_tavily": TAVILY}
+_DE = {"_exa": EXA, "_paralelo": PARALELO, "_tavily": TAVILY, "_navegador": "navegador"}
+SEM_CONTA = (EXA, PARALELO, TAVILY)
+def _todos(): return (*SEM_CONTA, *("chave:" + b for b in chaves()), *(("navegador",) if _pelo_navegador() else ()))
 def _casa_de(f): return _DE.get(f.__name__, f.__name__)
 def _um(q, n, ordem, disco=True):
     """O que já está guardado; senão, o primeiro buscador livre. Quem está no limite nem é chamado, e se um demora o próximo corre junto: vale quem chegar antes.
@@ -217,10 +251,12 @@ def _um(q, n, ordem, disco=True):
     fila = [f for f in ordem if _PAUSA.get(_casa_de(f), 0) <= time.time()]; ex = F.ThreadPoolExecutor(max(1, len(fila))); indo = set()
     try:
         while fila or indo:
-            if fila: indo.add(ex.submit(_tenta, fila.pop(0), q, n))
-            prontas, indo = F.wait(indo, timeout=PACIENCIA if fila else None, return_when=F.FIRST_COMPLETED)
-            r = next((x.result() for x in prontas if x.result() is not None), None)
-            if r is not None: _guarda(q, n, r, disco); return r
+            if fila:
+                f = fila.pop(0); x = ex.submit(_tenta, f, q, n); x.de = f.__name__; indo.add(x)
+            prontas, indo = F.wait(indo, timeout=(NO_NAVEGADOR if any(x.de == "_navegador" for x in indo) else PACIENCIA) if fila else None, return_when=F.FIRST_COMPLETED)
+            x = next((x for x in prontas if x.result() is not None), None)
+            if x is not None:
+                _conta_a_troca(x.de); _guarda(q, n, x.result(), disco); return x.result()
         return None
     finally: ex.shutdown(wait=False)
 
@@ -229,7 +265,7 @@ def busca(consultas, n=6, disco=True):
     """([páginas de qualquer site], deu pra consultar). Uma consulta em cada buscador, ao mesmo tempo; a mesma página achada nos dois entra uma vez, na frente."""
     qs = list(dict.fromkeys(q.strip() for q in consultas if q and q.strip()))[:4]
     if not qs: return [], True
-    minhas = tuple(_com_as_minhas()); ordens = ((_exa, _paralelo, _tavily, *minhas), (_paralelo, _exa, _tavily, *minhas))
+    minhas = (*_com_as_minhas(), *((_navegador,) if _pelo_navegador() else ())); ordens = ((*minhas, _exa, _paralelo, _tavily), (*minhas, _paralelo, _exa, _tavily))  # a chave da pessoa, o navegador dela, e só então os sem conta
     with F.ThreadPoolExecutor(4) as ex: rs = [x.result() for x in [ex.submit(_um, q, n, ordens[i % 2], disco) for i, q in enumerate(qs)]]
     juntas = {}
     for r in rs:
@@ -240,16 +276,20 @@ def busca(consultas, n=6, disco=True):
 
 def no_limite():
     """Todos os buscadores pediram um tempo (o uso grátis tem limite)."""
-    return all(_PAUSA.get(u, 0) > time.time() for u in (*_DE.values(), *("chave:" + b for b in chaves())))
+    return all(_PAUSA.get(u, 0) > time.time() for u in _todos())
 def volta_em():
     """Segundos até o primeiro buscador voltar. 0: já tem um livre."""
     if not no_limite(): return 0
-    return max(1, min(_PAUSA[u] for u in (*_DE.values(), *("chave:" + b for b in chaves() if _SITUACAO.get(b) == "descansa"))) - time.time())
+    return max(1, min(_PAUSA[u] for u in _todos() if not u.startswith("chave:") or _SITUACAO.get(u[6:]) == "descansa") - time.time())
 
 def le(urls, letras=12_000):
     """O texto inteiro de páginas que a busca já achou (o buscador é que abre o site, não este PC). {url: texto}"""
     urls = [u for u in urls if u.startswith(("http://", "https://"))][:4]
     if not urls: return {}
+    if _pelo_navegador():
+        import navegador as nav
+        r = {u: limpa(t)[:letras] for u, t in (_tenta(nav.folheia, urls) or {}).items()}
+        if r: return r
     t = _tenta(_chama, EXA, "web_fetch_exa", {"urls": urls, "maxCharacters": letras})
     if t:
         achou = {}

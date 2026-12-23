@@ -394,6 +394,10 @@ def _faz_acao(r, emite, acoes_):
 
 def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None, pode=False):
     projeto, usa_mem = c["projeto"], CFG.get("chat_memoria", True); temporaria = banco is TEMP[0]
+    def trocou(t):  # a pesquisa mudou de caminho: a pessoa vê na hora, e fica escrito embaixo da resposta
+        ja = r["extra"].setdefault("trocas", [])
+        if t not in ja: ja.append(t); r["extra"]["nota"] = " ".join(ja); emite({"t": "etapa", "x": t.split(". ")[-1].rstrip(".")})
+    web.AVISA[0] = trocou
     # 1) "guarda na memória que..."
     m = GUARDA_ISSO.match(sa(texto))
     if m and not arquivos and not any(a == "relogio" for a, _ in comandos.interpretar(texto, CFG.get("correcoes_de_fala")) or []):  # "lembra que amanhã às 9..." é lembrete
@@ -425,7 +429,7 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
         if ag: _agente(banco, c, ag, texto_ia, emite, id_eu, r, usa_mem and not temporaria, skill, modo, pode)
         else: _pensa(banco, c, texto_ia, texto, arquivos, modo, emite, id_eu, marcado, r, usa_mem and not temporaria, skill)
     finally: parar.set()
-    if any(c.get("tipo") == "google" for c in r["extra"].get("cartoes", [])) and web.no_limite(): r["extra"]["nota"] = "Os buscadores abertos chegaram no limite de uso agora, então só olhei a Wikipédia e parecidos. Pergunta de novo daqui a uns minutos, ou coloca uma chave grátis sua em Skills e agentes, Buscadores."
+    if any(c.get("tipo") == "google" for c in r["extra"].get("cartoes", [])) and web.no_limite(): r["extra"]["nota"] = "Os buscadores abertos chegaram no limite de uso agora, então só olhei a Wikipédia e parecidos. Pergunta de novo daqui a uns minutos, ou vai em Skills e agentes, Buscadores: dá pra ligar o seu navegador ou colocar uma chave grátis sua."
     if lembrete: _faz_acao(r, emite, lembrete)
     # 4) apareceu algo que vale guardar? pergunta, nunca guarda sozinho
     if usa_mem and not temporaria and not arquivos and not marcado:

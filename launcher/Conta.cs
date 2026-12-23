@@ -130,7 +130,7 @@ partial class Janela
         var pc = Rotulo(a, "Nada do que ele faz. O nome deste PC (" + ContaPC.NomePC + ") fica guardado na conta.", 10, false, Cor.Sub, S(84), S(125), cw - S(104), S(62)); pc.UseMnemonic = false;
         var b = cFica = new Cartao { Location = new Point(cw + S(12), y), Size = new Size(cw, h) }; pConta.Controls.Add(b);
         Rotulo(b, "Continua só neste PC", 12, true, Cor.Texto, S(20), S(16), cw - S(40), S(26));
-        string[] fica = { "O áudio da sua voz e a calibragem", "O que você fala com o Jarvis", "As chaves do Spotify, do Discord e do ar", "As configurações, até você ligar o que quer guardar" };
+        string[] fica = { "O áudio da sua voz e a calibragem", "O que você fala com o Jarvis", "As chaves do Spotify, do Discord e do ar", "As configurações, até você ligar" };
         for (int i = 0; i < fica.Length; i++) { b.Controls.Add(new Marca { Location = new Point(S(20), S(56) + i * S(38)), Size = new Size(S(24), S(24)) }); Rotulo(b, fica[i], 10.5f, false, Cor.Texto, S(56), S(57) + i * S(38), cw - S(76), S(24)); }
 
         tConta.Tick += (s, e) => BateConta();

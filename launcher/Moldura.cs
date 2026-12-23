@@ -32,13 +32,15 @@ partial class Janela
     void AchaLugar()
     {
         int f = GetSystemMetrics(32) + GetSystemMetrics(92); var t = Screen.FromPoint(Cursor.Position).WorkingArea; int w = Math.Min(LW + 2 * f, t.Width), h = Math.Min(LH + f, t.Height);
-        MinimumSize = new Size(Math.Min(S(620), t.Width), Math.Min(S(540), t.Height)); Bounds = new Rectangle(t.X + (t.Width - w) / 2, t.Y + (t.Height - h) / 2, w, h);
+        MinimumSize = new Size(Math.Min(S(940), t.Width), Math.Min(S(600), t.Height)); Bounds = new Rectangle(t.X + (t.Width - w) / 2, t.Y + (t.Height - h) / 2, w, h);
+        var tam = SoPrint ? (Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_TAM") ?? "").Split('x') : new string[0]; if (tam.Length == 2) { Size = new Size(int.Parse(tam[0]), int.Parse(tam[1])); return; }
         foreach (var arq in new[] { ArqJanela, Path.Combine(N.Dados, "chat", "janela.txt") })  // o segundo é de quando o chat era uma janela separada: a primeira vez aproveita o tamanho dela
             try
             {
                 if (!File.Exists(arq)) continue; var p = File.ReadAllText(arq).Trim().Split(' '); var n = p.Take(5).Select(int.Parse).ToArray(); var r = new Rectangle(n[0], n[1], n[2], n[3]); var topo = new Rectangle(r.X + 40, r.Y, Math.Max(1, r.Width - 80), 40);
                 if (p.Length > 5) paginaSalva = p[5];
-                if (r.Width >= MinimumSize.Width && r.Height >= MinimumSize.Height && Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, topo); return i.Width > 120 && i.Height > 20; })) { Bounds = r; if (n[4] == 1) WindowState = FormWindowState.Maximized; }
+                r.Width = Math.Max(r.Width, MinimumSize.Width); r.Height = Math.Max(r.Height, MinimumSize.Height);
+                if (Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, topo); return i.Width > 120 && i.Height > 20; })) { Bounds = r; if (n[4] == 1) WindowState = FormWindowState.Maximized; }
                 return;
             }
             catch (Exception) { }  // arquivo torto: fica no meio
@@ -101,16 +103,37 @@ partial class Janela
 
     Panel Pagina() { var p = new Panel { Size = new Size(LW - MENU - S(64), LH - S(88)), BackColor = Cor.Fundo, Visible = false }; area.Controls.Add(p); paginas.Add(p); return p; }
 
-    /// Põe cada parte no lugar pelo tamanho da janela. As páginas têm tamanho fixo: sobrou espaço, ficam no meio; faltou, rolam. O chat usa tudo.
+    /// Põe cada parte no lugar pelo tamanho da janela. A página aberta acompanha a largura e a altura (Fluido.cs); as outras se ajustam quando abrem.
     void Arruma()
     {
         if (barraT == null || pChat == null || WindowState == FormWindowState.Minimized) return;
         int w = ClientSize.Width, h = ClientSize.Height, topo = S(40); barraT.Bounds = new Rectangle(0, 0, w, topo - 1); ArrumaTopo();
         var livre = new Rectangle(MENU + 1, topo + 1, Math.Max(1, w - MENU - 1), Math.Max(1, h - topo - 1)); pChat.Bounds = livre;
-        if (area.Bounds != livre || paginas.Any(p => p.Left == 0)) { area.AutoScrollPosition = Point.Empty; area.Bounds = livre; foreach (var p in paginas) p.Location = new Point(Math.Max(S(31), (livre.Width - p.Width) / 2), Math.Max(S(23), Math.Min(S(64), (livre.Height - p.Height) / 2))); }
+        if (area.Bounds != livre) { area.AutoScrollPosition = Point.Empty; area.Bounds = livre; }
+        ArrumaPagina();
         int passo = Math.Min(S(66), (h - topo - S(14)) / Math.Max(1, menu.Count));
-        for (int i = 0; i < menu.Count; i++) menu[i].Bounds = new Rectangle(S(6), i == menu.Count - 1 ? h - S(6) - passo : topo + S(8) + i * passo, MENU - S(12), passo - S(4));  // Configurações fica no pé
+        for (int i = 0; i < menu.Count; i++) menu[i].Bounds = new Rectangle(S(6), i >= menu.Count - 2 ? h - S(6) - (menu.Count - i) * passo : topo + S(8) + i * passo, MENU - S(12), passo - S(4));  // Conta e Configurações ficam no pé
         Invalidate();
+    }
+    readonly System.Windows.Forms.Timer assenta = new System.Windows.Forms.Timer { Interval = 180 }; bool assentaLigado;
+    void ArrumaPagina()
+    {
+        var p = paginas.FirstOrDefault(x => x.Visible); if (p == null || !area.Visible) return;
+        int lado = area.Width < S(1000) ? S(18) : S(31), w = Math.Min(S(1560), area.Width - 2 * lado), h = area.Height - S(46); bool rola = p.AutoScroll || p == pClipes; if (!rola) h = Math.Max(h, LH - S(88));
+        if (h + S(46) > area.Height) w -= SystemInformation.VerticalScrollBarWidth;  // vai aparecer a barra de rolagem
+        int antes = p.Width; Fluido.Ajusta(p, w, h); var lugar = new Point(Math.Max(lado, (area.Width - w) / 2), S(23) + (rola ? 0 : area.AutoScrollPosition.Y)); if (p.Location != lugar) p.Location = lugar;
+        if (!assentaLigado) { assentaLigado = true; assenta.Tick += (s, e) => { assenta.Stop(); Assentou(); }; }
+        if (antes != w || p == pPrincipal) { assenta.Stop(); assenta.Start(); }
+    }
+    string novCru;
+    /// Parou de mexer no tamanho: os textos que são cortados na medida exata do espaço são cortados de novo.
+    void Assentou()
+    {
+        if (ocupado || IsDisposed) return;
+        if (pPrincipal.Visible && cFala.Visible) { if (novCru != null) lNovidades.Text = Encaixa(novCru, lNovidades); MostraFala(); }
+        if (pRelato.Visible) MostraResolvidos();
+        if (pClipes.Visible) DesenhaClipes();
+        if (SoPrint && Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_TAM") != null) try { File.WriteAllLines(Path.Combine(N.Dados, "apertados.txt"), paginas.Where(x => x.Visible).SelectMany(x => Fluido.Apertados(x)).ToArray()); } catch (IOException) { }
     }
     void ArrumaTopo()
     {

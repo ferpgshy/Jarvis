@@ -151,7 +151,7 @@ function copiar(id, b){navigator.clipboard.writeText(document.getElementById(id)
  b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){mouse=true;estado()}});b.addEventListener('pointerleave',()=>{mouse=false;mira=null;pilula();estado()});
  b.addEventListener('focusin',e=>{foco=e.target.matches(':focus-visible');estado()});b.addEventListener('focusout',e=>{if(!b.contains(e.relatedTarget)){foco=false;estado()}});
  aqui.addEventListener('click',()=>{fixa=!fixa;estado();pilula()});document.addEventListener('pointerdown',e=>{if(fixa&&!b.contains(e.target)){fixa=false;estado()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fixa){fixa=false;estado();aqui.focus()}});
- as.forEach(a=>a.addEventListener('pointerenter',()=>{mira=a;pilula()}));
+ as.forEach(a=>a.addEventListener('pointerenter',()=>{mira=a;pilula()}));lk.addEventListener('pointerleave',()=>{mira=null;pilula()});
  try{if(localStorage.getItem('jarvis-conta')){const e=b.querySelector('.entrar');e.textContent=innerWidth<900?'Conta':'Minha conta';e.href='/conta/'}}catch{}
  estado();pilula();document.fonts?.ready.then(()=>{estado();pilula()});setTimeout(()=>b.classList.add('pronta'),120)})();
 /* link pra um tutorial da Ajuda (o launcher também usa): chega com ele já aberto */

@@ -102,8 +102,29 @@ class Web(unittest.TestCase):
         self.com_chave({"api.tavily.com": 401, "api.exa.ai": 402, "google.serper.dev": 400, "ydc-index.io": 500}, "Not enough credits")
         for b, k, diz in (("tavily", "tvly-errada-000", "não aceitou"), ("exa", "exa-gasta-00000", "cota"), ("serper", "serper-gasta-00", "cota"), ("you", "you-fora-do-ar", "não respondeu"), ("exa", "", "não parece"), ("exa", "tem espaço no meio", "não parece"), ("exa", "quebra\nX-Outro: 1", "não parece"), ("outro", "x" * 20, "não conheço")):
             self.assertIn(diz, web.poe_chave(b, k)); self.assertEqual(web.chaves(), {})
-    def test_so_gasta_a_chave_quando_precisa(self):
-        with mock.patch.object(web, "chaves", lambda: {"exa": "k" * 20}): web.busca(["syandana"]); self.assertFalse([p for p in self.pedidos if "api.exa.ai" in p[0]])
+    # ---------- a ordem: a chave, o navegador, e só então os sem conta ----------
+    def cena(self, chave=False, nav=None, impede=""):
+        """nav: o que o navegador devolve (None: a pessoa não ligou)."""
+        import navegador; self.avisos = []; self.no_nav = []; web.AVISA[0] = self.avisos.append; self.addCleanup(web.AVISA.__setitem__, 0, None)
+        def procura(q, n):
+            self.no_nav.append(q)
+            if isinstance(nav, Exception): raise nav
+            return nav
+        for p in (mock.patch.object(web, "chaves", lambda: {"exa": "k" * 20} if chave else {}), mock.patch.object(navegador, "quer_busca", lambda: nav is not None), mock.patch.object(navegador, "por_que_nao", lambda: impede), mock.patch.object(navegador, "procura", procura), mock.patch.object(navegador, "folheia", lambda us: {us[0]: "O texto inteiro da página, lido em segundo plano."})): p.start(); self.addCleanup(p.stop)
+    ACHOU = [{"titulo": "Do navegador", "url": "https://n.exemplo/a", "trecho": "Trecho do buscador com um tamanho bom de texto."}]
+    def test_com_chave_vai_por_ela(self):
+        self.cena(chave=True, nav=self.ACHOU); self.com_chave(); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "e.exemplo"); self.assertEqual((self.no_nav, self.avisos, self.pedidos, web.configurou()), ([], [], [], "chave"))
+    def test_sem_chave_cai_direto_no_navegador(self):
+        self.cena(nav=self.ACHOU); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "n.exemplo"); self.assertIn("texto inteiro", ps[0]["texto"]); self.assertEqual((self.pedidos, self.avisos, web.configurou()), ([], [], "navegador"))
+    def test_a_cota_acabou_segue_no_navegador_e_conta(self):
+        self.cena(chave=True, nav=self.ACHOU); self.com_chave({"api.exa.ai": 402}); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "n.exemplo"); self.assertEqual(len(self.avisos), 1); self.assertIn("chegou no limite. Continuei pelo seu navegador", self.avisos[0])
+    def test_sem_nada_ligado(self): self.cena(); self.assertTrue(web.busca(["syandana"])[1]); self.assertEqual((web.configurou(), self.avisos), ("", []))
+    def test_navegador_fechado_ou_jogo_ele_conta(self):
+        for porque in ("O seu navegador está fechado", "Tem jogo em tela cheia, então não mexi no seu navegador"):
+            with self.subTest(porque): web._LIDO.clear(); web.esquece(); self.cena(nav=self.ACHOU, impede=porque); self.assertTrue(web.busca(["syandana"])[0]); self.assertEqual(self.no_nav, []); self.assertIn(porque + ". Usei os buscadores sem conta", self.avisos[0])
+    def test_verificacao_de_robo_ele_para_e_conta(self):
+        import navegador; self.cena(nav=navegador.Cansou("x")); self.assertTrue(web.busca(["syandana"])[0]); self.assertIn("não é robô", self.avisos[0]); self.assertGreater(web._PAUSA["navegador"], time.time() + 1700); web.busca(["outra coisa"]); self.assertEqual(len(self.no_nav), 1)
+    def test_navegador_sem_resultado_passa_pra_frente(self): self.cena(nav=[]); self.assertTrue(web.busca(["syandana"])[0]); self.assertEqual(len(self.no_nav), 1)
     def test_a_cota_acabou_passa_pra_proxima(self):
         self.com_chave(); web.poe_chave("exa", "e" * 20); web.poe_chave("serper", "s" * 20); self.com_chave({"api.exa.ai": 402}); ps, ok = web.busca(["syandana"]); self.assertEqual(ps[0]["site"], "s.exemplo")
         self.assertEqual({x["id"]: x["situacao"] for x in web.pra_janela()["lista"] if x["tem"]}, {"exa": "acabou", "serper": ""}); self.foi.clear(); web.busca(["outra coisa"]); self.assertEqual([c for c, _ in self.foi], ["google.serper.dev"], "quem acabou não é chamado de novo"); self.assertFalse(web.no_limite())

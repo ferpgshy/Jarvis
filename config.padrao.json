@@ -17,6 +17,7 @@
     }
   },
   "limite_chamadas_dia": 60,
+  "busca_navegador": true,
   "modelo_local": "qwen3.5:4b",
   "minutos_ia_carregada": 30,
   "minutos_ia_na_ram": 2,

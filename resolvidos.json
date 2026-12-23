@@ -1,4 +1,8 @@
 [
+ {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Sem chave, a pesquisa do chat parava nos buscadores grátis", "agora": "Vai direto pelo seu navegador, numa janela minimizada que abre e fecha sozinha."},
+ {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "As telas do launcher não acompanhavam o tamanho da janela", "agora": "Usam a largura toda, se ajustam quando ela diminui e têm tamanho mínimo."},
+ {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A página do projeto no chat desperdiçava espaço", "agora": "Escrever e ver as conversas ocupa o lado grande, com o resto num painel."},
+ {"versao": "2.5.4", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "No menu do site, o azul ficava preso no item errado", "agora": "Volta pro lugar quando o mouse sai."},
  {"versao": "2.5.3", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "Em pesquisa grande, os buscadores grátis chegavam no limite e o chat ficava na mão", "agora": "São três se revezando, o que já foi pesquisado não gasta de novo, e dá pra usar uma chave grátis sua."},
  {"versao": "2.5.3", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "A IA do chat recusava pedido por causa do assunto", "agora": "Dá pra escolher a IA Sem trava (9b) em Configurações."},
  {"versao": "2.5.2", "contado": "22/12/2026", "resolvido": "22/12/2026", "era": "O chat era uma janela separada do launcher e não mostrava quando o Jarvis reiniciava", "agora": "É uma janela só, e o chat mostra na hora se o Jarvis dorme ou reinicia."},
