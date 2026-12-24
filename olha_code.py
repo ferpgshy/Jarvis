@@ -134,7 +134,7 @@ def vistoria(url, parou=lambda: False, clica=True, largura=0):
     clica: também aperta o carrinho, com a internet do navegador cortada. largura: só esta tela."""
     exe = edge()
     if not exe: return None
-    d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis_olho_")); p = aba = None; marca = pasta.vigia(); r = {"telas": [], "carregou": [], "sem": [], "mini": None, "tom": None}; js = (pasta.PREVIA / "vistoria.js").read_text("utf-8")
+    d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis_olho_")); p = aba = None; marca = pasta.vigia(); r = {"telas": [], "carregou": [], "sem": [], "mini": None, "tom": None, "grade": 0}; js = (pasta.PREVIA / "vistoria.js").read_text("utf-8")
     try:
         p = subprocess.Popen([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-component-extensions-with-background-pages", "--disable-sync", "--mute-audio", "--disable-background-networking", "--disable-features=msSmartScreenProtection",
                               f"{UA.replace('JarvisClica', 'JarvisOlho/' + marca)}", f"--user-data-dir={d / 'perfil'}", "--window-size=1280,900", "--hide-scrollbars", "--remote-debugging-port=0", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, cwd=d, creationflags=pasta.SEM_JANELA | pasta.BAIXA)
@@ -157,7 +157,7 @@ def vistoria(url, parou=lambda: False, clica=True, largura=0):
             acha += [{"id": str(x["id"])[:20], "t": str(x["t"])[:300], "leve": bool(x.get("leve")), "sel": str(x.get("sel") or "")[:60]} for x in m.get("acha") or []]; h2 = min(max(h, int(m.get("alto") or h)), ALTO)
             o = _olho(aba.js("document.documentElement.dataset.jarvisOlho")); e = problema({**o, "visual": []}) if o else ""; acha = ([{"id": "erro", "t": e, "leve": False}] if e else []) + [x for x in acha if not e or x["id"] != "semestilo"]
             r["telas"].append({"nome": nome, "w": w, "h": h2, "foto": aba.foto(w, h2), "acha": acha}); r["sem"] = r["sem"] or [str(x)[:40] for x in m.get("sem") or []]
-            if w > 500: r["mini"] = aba.foto(w, min(h2, 1700), 0.5); r["tom"] = m.get("tom")
+            if w > 500: r["mini"] = aba.foto(w, min(h2, 1700), 0.5); r["tom"] = m.get("tom"); r["grade"] = int(m.get("grade") or 0)
             if clica and w > 500:
                 aba.manda("Network.emulateNetworkConditions", offline=True, latency=0, downloadThroughput=-1, uploadThroughput=-1)
                 k = aba.js("__jarvisAbre()")

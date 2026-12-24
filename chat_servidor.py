@@ -471,7 +471,10 @@ def _a_apaga(d): b, i, _ = _id(d["id"]); b.apaga_arquivo(i)
 @rota(POSTS, "ouve")
 def _ouve(d):
     if not chat.GANCHO["ouve"]: raise Erro("O microfone só funciona com o Jarvis aberto.")
-    return {"texto": chat.GANCHO["ouve"]() or ""}
+    t = chat.GANCHO["ouve"]() or ""
+    if t and d.get("ecode"): import conversa_voz; t = conversa_voz.do_code(t, _tem_shad(None, d))
+    return {"texto": t}
+def _tem_shad(i, d): import codigo; return codigo.usa_shad(chat.disco(), str(i or d.get("conversa") or ""), str(d.get("pasta") or ""))
 @rota(POSTS, "viva")
 def _viva(d, emite):
     """A conversa ao vivo: esta ligação fica aberta enquanto o microfone estiver. Fechou a janela, ele para de ouvir."""
@@ -479,7 +482,7 @@ def _viva(d, emite):
     import conversa_voz
     base = {k: d.get(k) for k in ("projeto", "temp", "pasta", "code", "agente")}
     def manda(texto, conversa): return _pedido({**({} if conversa else base), "agente": d.get("agente"), "conversa": conversa, "texto": texto, "modo": "rapido", "janela": True}, True)
-    conversa_voz.comeca(conversa_voz.Viva(chat.GANCHO["viva"], manda, chat.para, lambda i: palco.agora(i), emite, str(d["conversa"]) if d.get("conversa") else None, bool(d.get("ecode"))))
+    conversa_voz.comeca(conversa_voz.Viva(chat.GANCHO["viva"], manda, chat.para, lambda i: palco.agora(i), emite, str(d["conversa"]) if d.get("conversa") else None, bool(d.get("ecode")), shad=lambda i: _tem_shad(i, d)))
 @rota(POSTS, "viva/faz")
 def _viva_faz(d):
     import conversa_voz

@@ -2,7 +2,7 @@
 A IA só pede; quem faz é o código daqui. O que aparece como "mudou" e "rodou" sai dos arquivos e dos comandos, nunca do que ela diz que fez."""
 import base64, difflib, codecs, hashlib, json, os, pathlib, re, shutil, threading, time, unicodedata
 from glob import escape as glob_escape
-import caixa, cerebro, estilo_code, experimenta, fontes, npm_code, olha_code, pasta_code as pasta, previa_viva, separa_code, shad_code, validacao
+import caixa, capricho_code, cerebro, estilo_code, experimenta, fontes, npm_code, olha_code, pasta_code as pasta, previa_viva, separa_code, shad_code, validacao
 
 # Cada escolha da tela, com o que a pessoa ganha e o que ela perde
 FORCAS = [
@@ -195,6 +195,11 @@ def pedido_inteiro(texto, hist, longe=()):
     perg = next((x.strip() for x in reversed(antes.split("\n")) if "?" in x and _OFERECEU.search(_semac(x))), "")
     return "\n".join(ps) + (f"\n(Você perguntou: {perg[:300]})" if perg else "") + (f"\n(A pessoa respondeu: {texto.strip()}. É pra fazer agora.)" if sim else f"\n(Depois a pessoa corrigiu, e isto vale mais do que o que está acima: {texto.strip()})") if ps else texto, bool(ps)
 
+def usa_shad(banco, conversa, onde=""):
+    """Nesta conversa do Code, shadcn faz sentido? O projeto tem os componentes, ou a pessoa já falou dele."""
+    c = banco.conversa(conversa) if conversa else None; onde = (c or {}).get("pasta") or onde
+    if not onde: return False
+    b = pathlib.Path(onde); return any(shad_code.PEDIU.search(m["texto"] or "") for m in (banco.mensagens(conversa) if c else ())) or (b / "components.json").is_file() or any((b / x / "components/ui").is_dir() for x in ("", "src", "public/src", "app", "frontend/src", "client/src", "web/src"))
 _EXATO = re.compile(r"`([^`\n]{1,80})`|\"([^\"\n]{1,80})\"|“([^”\n]{1,80})”|(\b\w+\([^()\n]{0,60}\))|(\b\d+(?:[.,]\d+)?\s?%(?: d[eo] \d+(?:[.,]\d+)?)?)")
 # "separa em pastas", "cadê as pastas?", "organiza os componentes": quem separa é o separa_code, que não reescreve nada
 _PASTAS = re.compile(r"\b(?:pastas?|diretorios?|modulariz\w*|componentiz\w*|estrutura (?:de |do |das )?(?:pastas?|diretorios?|projeto|arquivos?))\b|\b(?:separ|divid|quebr|organiz|reorganiz|refator|arquitet)\w*\b[^.!?\n]{0,40}\b(?:componentes?|arquivos?|projeto|codigo|modulos?|app\.?jsx|partes)\b|\b(?:um|1) (?:componente|arquivo) (?:por|pra cada|para cada) (?:arquivo|componente|um)\b")
@@ -290,9 +295,9 @@ class Obra:
         s.perm = cfg["perm"]; s.tr = r["tr"]; s.passos = r["extra"].setdefault("passos", []); s.rodou, s.mexido, s.previa, s.testou, s.quebrado, s.agora = [], [], None, "", [], {}; s.faz = False; s.acabou, s.presos = False, None; s.hist, s.imagens = list(hist), list(imagens)
         s.resta = PASSOS["maxima" if cfg["ultra"] else cfg["forca"]] // (1 if lugar == "gpu" else 2)
         s.ctx = caixa.Ctx(emite, parou, pode, pedido=pedido); s._muda_lugar(lugar); s.ctx.viu = s.tr.site; s.ctx.no_disco = bool(getattr(banco, "onde", None))
-        s.ctx.alguem, s.ctx.desiste = r.get("alguem") or (lambda: True), r.get("desiste") or (lambda: None)
+        s.ctx.parado = s.tr.esperou; s.ctx.alguem, s.ctx.desiste = r.get("alguem") or (lambda: True), r.get("desiste") or (lambda: None)
         s.viva, s.t_viva = "", 0.0; s.novo, s.era = False, ""; s.plano, s.fiz, s.fala, s.olhou, s.vivo, s.cortei, s.errou_em, s.partes = [], [], "", "", None, set(), {}, []
-        s.deixou, s.negou = set(), set(); s.vao, s.ficou, s.segura = [], {}, False; s.livres, s.abria, s.tentei, s.separei, s.sei, s.bom = set(), False, 0, [], set(), None; s.vist, resto = validacao.pede(pedido); s.visual = bool(s.vist) or validacao.visual(pedido); s.val, s.v0, s.vu, s.ligou, s.vi, s.comparo, s.pus, s.arrumei, s.desfiz = None, None, None, [], "", False, set(), [], False  # validação visual: quem faz é o Jarvis, com print, e não a IA dizendo que fez
+        s.deixou, s.negou = set(), set(); s.vao, s.ficou, s.segura = [], {}, False; s.livres, s.abria, s.tentei, s.separei, s.sei, s.bom = set(), False, 0, [], set(), None; s.vist, resto = validacao.pede(pedido); s.visual = bool(s.vist) or validacao.visual(pedido); s.val, s.v0, s.vu, s.ligou, s.vi, s.comparo, s.pus, s.arrumei, s.desfiz, s.cara = None, None, None, [], "", False, set(), [], False, ""  # validação visual: quem faz é o Jarvis, com print, e não a IA dizendo que fez
         if s.vist == "junto": s.pedido = s.pedido.replace(pedido, resto, 1) + validacao.AVISO
         s.react, s.ja_disse = s._e_react(), False; s.lidos, s.avisei, s.testando, s.denovo, s.segredo, s.roteiro, s.fs = set(), set(), False, False, False, [], s._ferramentas(); s.sis = SIS + (REACT if s.react else "") + npm_code.regra(s.npm, s.react) + (SIS_PLANO if s.perm == "plano" else "") + base_sis
 
@@ -366,7 +371,7 @@ class Obra:
             l = f"{i}\t{ls[i - 1][:1200]}"; soma += len(l) + 1
             if soma > cabe and saida: ate = i - 1; break
             saida.append(l)
-        s.lidos.add(p); return "\n".join(saida) + (f"\n({nome} tem {n} linhas e você viu da {de} à {ate}. Pra continuar: ler com da_linha={ate + 1})" if ate < n else "") if t.strip() else f"({nome} está vazio)"
+        s.lidos.add(p); s.agora["leu"] = nome, de, ate; return "\n".join(saida) + (f"\n({nome} tem {n} linhas e você viu da {de} à {ate}. Pra continuar: ler com da_linha={ate + 1})" if ate < n else "") if t.strip() else f"({nome} está vazio)"
     def _procurar(s, a, ctx): return "\n".join(pasta.procura(s.base, a["texto"], a.get("pasta") or ".")) or "Não apareceu em nenhum arquivo."
 
     def _pesquisar(s, a, ctx):
@@ -412,7 +417,7 @@ class Obra:
             raise pasta.Erro(f"esse trecho não está em {s._nome(p)}, está em {aqui}") if aqui else e
         k = shad_code.peca(s._nome(p))
         if k and s._tudo_shad() and s._oficiais().get(k) == s._nome(p) and k not in shad_code.quais(re.sub(r"(?i)https?://\S+", " ", s.pedido))[0]: s.denovo = True; raise pasta.Erro(f"{s._nome(p)} é o {k} oficial do shadcn e está certo. Não mude ele. Se é a aparência num lugar, ponha a classe onde ele é usado, em className")
-        s._levou(p, t, novo); r = s._salva(p, t, novo, cod, crlf); s.errou_em.pop(s._nome(p), None)
+        s._levou(p, t, novo); s._sem_solto(p, t, novo); r = s._salva(p, t, novo, cod, crlf); s.errou_em.pop(s._nome(p), None)
         if s.visual and s.v0 and s._nome(p) not in s.v0["carregou"] + s.ligou and p.suffix.lower() in (".css", ".js", ".jsx", ".ts", ".tsx", ".html", ".htm"): r += f"\nAtenção: a página aberta não carrega {s._nome(p)}, então isto não aparece na tela. Ela usa: {', '.join(s.v0['carregou'][:12])}."
         return r + s._sobrou(a["trocar"], por) + s._sumiu(t, novo)
     def _sobrou(s, saiu, entrou):
@@ -453,8 +458,8 @@ class Obra:
             if era and not s._pode_reescrever(nome) and (_letras(era) or "").count("\n") > PEQUENO:  # apagou pra escrever tudo de novo: volta o que existia, e muda só o trecho
                 p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(era); s.banco.code_depois(s.msg, nome, _sha(era)); s.lidos.add(p); s.emite({"t": "mudou"})
                 raise pasta.Erro(f"você apagou {nome} pra escrever tudo de novo, e isso perde o que já estava pronto. Voltei o arquivo como era. Mude só os trechos com editar")
-            return s._salva(p, None, novo)
-        t, cod, crlf = pasta.le(p); nome = s._nome(p)
+            s._sem_solto(p, "", novo); return s._salva(p, None, novo)
+        t, cod, crlf = pasta.le(p); nome = s._nome(p); s._sem_solto(p, t, t + novo if a.get("no_fim") else novo)
         if a.get("no_fim"):
             junto = t + ("" if t.endswith("\n") or not t else "\n") + novo; rs = [x for x in pasta.repetidos(junto, nome) if x not in pasta.repetidos(t, nome)]
             if rs:  # mandou o arquivo inteiro de novo como se fosse a continuação: ficariam duas versões coladas, e a página não abre
@@ -465,6 +470,17 @@ class Obra:
         if t.strip() and p not in s.lidos: raise pasta.Erro(f"{nome} já existe. Leia ele primeiro")
         if t == novo: raise pasta.Erro("o arquivo já está exatamente assim")
         s._levou(p, t, novo); return s._salva(p, t, novo, cod, crlf) + s._sumiu(t, novo)
+    def _tw(s):
+        """O projeto usa Tailwind? Sai do CSS e da página, e não do que a IA acha."""
+        ns = s.carr or (s.v0 or {}).get("carregou") or []; ns = ns if any(n.lower().endswith(".css") for n in ns) else [s._nome(p) for p in pasta.arquivos(s.base, 600)]; return any(re.search(r"""@import\s+["']tailwindcss|@tailwind\s+\w|@theme\b|cdn\.tailwindcss\.com|@tailwindcss/browser""", s._le(n)) for n in ns if n.lower().endswith((".css", ".html", ".htm")))
+    def _jsx(s): return s._telas() or [n for n in (s._nome(p) for p in pasta.arquivos(s.base, 600)) if n.lower().endswith((".jsx", ".tsx")) and "/ui/" not in "/" + n]
+    def _sem_solto(s, p, t, novo):
+        """Projeto de Tailwind: ".hero { margin-top: 40px }" no fim do CSS briga com as classes da tela e deixa pior. A IA recebe onde a classe está e o que escrever lá."""
+        if p.suffix.lower() != ".css" or not s.react or re.search(r"\bcss\b", fontes.sa(s.cru)) or not (xs := capricho_code.soltas(novo) - capricho_code.soltas(t)) or not s._tw(): return
+        ts = {n: s._le(n) for n in s._jsx()}; xs &= capricho_code.usadas(ts)
+        if not xs: return
+        onde = [f"{n}:{i + 1}: {l.strip()[:140]}" for n, x in ts.items() for i, l in enumerate(x.split("\n")) if "className" in l and any(re.search(rf"(?<![\w-]){re.escape(c)}(?![\w-])", l) for c in xs)][:5]
+        s.denovo = True; raise pasta.Erro(f"este projeto usa Tailwind, e {', '.join('.' + x for x in sorted(xs)[:4])} em CSS solto briga com as classes da tela. Não mexa no CSS: mude o className onde a classe é usada, com editar (espaço: mt-16, gap-6, px-6 py-16; grade: grid gap-6 sm:grid-cols-2 lg:grid-cols-4; no meio: mx-auto max-w-xl).\n" + "\n".join(onde))
     def _oficiais(s):
         """{"button": "src/components/ui/button.tsx"}: as peças do shadcn que já estão no projeto."""
         d = {}
@@ -746,6 +762,34 @@ class Obra:
         try: s._tudo_ou_nada(lambda poe, tira: [poe(k, x) for k, x in novos.items()], s._qual_pagina()); s.passos[i].update(e="feito", d=f"{quantos(n, 'trecho', 'trechos')}, por regra: estilo solto virou classe do Tailwind, e tag crua virou componente oficial"); s.separei.append("Passei pro shadcn o que ainda era estilo solto ou tag crua: " + _e(f"{quantos(q, 'trecho', 'trechos')} do `{k}`" for k, q in quanto.items()) + ".")
         except (caixa.Recusado, pasta.Erro) as e: s.passos[i].update(e="recusado" if isinstance(e, caixa.Recusado) else "erro", d=str(e)[:200]); n = 0
         s.emite({"t": "passo", "i": i, "p": s.passos[i]}); return n
+    def _capricha(s, pag):
+        """"Tá feio", sem apontar nada certo: quem redesenha é a regra (capricho_code), com print antes e depois. A IA pequena não vê a tela, e pra "feio" ela colava CSS que deixava pior. -> redesenhou?"""
+        if not (s.visual and s.v0 and s.react) or s.perm == "plano" or s.vist or s.resta <= 0 or not capricho_code.so_a_cara(s.cru) or not s._tw(): return False
+        ts = {n: t for n in s._telas() if (t := s._le(n)).strip()}; v = s.vu[0] if s.vu else s.v0; agora = {n: _bytes(s.base / n) for n in s.mexido}; eram = list(s.mexido)
+        if not ts: return False
+        usa = capricho_code.usadas(ts); css, sem = {}, set(); primeiro = {}
+        for l in s.banco.code_antes(s.conv): primeiro.setdefault(l["caminho"], l["antes"])
+        for n in v["carregou"]:
+            if not n.lower().endswith(".css") or n not in primeiro: continue
+            t = s._le(n); x, nomes = capricho_code.sem_soltas(t, usa, _letras(primeiro[n] or b"") or ""); sem |= nomes
+            if nomes: css[n] = x
+        fala = lambda c: any("className" not in l for l in pasta.procura(s.base, rf"[.#\"'`]{re.escape(c)}\b", ".", 20) if re.match(r"[^:]+:\d+: ", l) and l.split(":")[0] not in css)  # o programa procura essa classe pelo nome: ela fica
+        mortas = {c for c in sem | capricho_code.sem_dono(v.get("sem") or []) if c in usa and not fala(c)}; of = {x for n in s._oficiais().values() for x in shad_code.exporta(s._le(n))[0]}; cols = capricho_code.colunas(v.get("grade") or 0)
+        for regras in (capricho_code.REGRAS, capricho_code.CALMAS):
+            novos, fiz = capricho_code.capricha(ts, of, cols, mortas, regras); novos = {n: x for n, x in novos.items() if not pasta.confere(s.base / n, x)}
+            if not novos and not css: return False
+            s.tr.det("fazer", "Redesenhando a página"); i = s._passo("Redesenhar " + ", ".join(n.rsplit("/", 1)[-1] for n in novos or css))
+            try: s._tudo_ou_nada(lambda poe, tira: [poe(n, x) for n, x in {**css, **novos}.items()], pag); s.passos[i].update(e="feito", d="; ".join(fiz)[:300] or "Tirei o CSS solto que brigava com a tela")
+            except (caixa.Recusado, pasta.Erro) as e:
+                s.passos[i].update(e="recusado" if isinstance(e, caixa.Recusado) else "erro", d=str(e)[:200]); s.emite({"t": "passo", "i": i, "p": s.passos[i]})
+                if isinstance(e, caixa.Recusado): return False
+                continue
+            s.emite({"t": "passo", "i": i, "p": s.passos[i]}); v1 = s._fotografa(pag)
+            if v1 and validacao.nota(v1) <= validacao.nota(v):
+                s.vu = v1, {n: _bytes(s.base / n) for n in s.mexido}
+                s.cara = "**Redesenhei a página.** O que mudou:\n" + "\n".join("- " + x[:1].upper() + x[1:] for x in [*(["tirei o CSS solto que estava entortando a tela: " + ", ".join(f"`.{x}`" for x in sorted(sem))] if css else []), *fiz]) + "\n\nFora isso, os textos, os preços e o que cada botão faz continuam iguais. Se não gostar, clica em **Desfazer**."; return True
+            s._volta_pro_bom(agora); s.mexido = eram
+        return False
     def _completa_shad(s, sis):
         """Pediu o projeto todo em shadcn: a IA pequena troca um pedaço e diz que acabou. Aqui ela recebe, arquivo por arquivo, o que ainda está fora."""
         if not s._tudo_shad(): return
@@ -918,7 +962,7 @@ class Obra:
         todas = s.fs
         if so_le: s.fs = {k: f for k, f in todas.items() if k in ("listar", "ler", "procurar", "pesquisar")}
         if so_faz: s.fs = {k: f for k, f in todas.items() if k not in ("listar", "ler", "procurar", "pesquisar")}  # já leu tudo o que precisava
-        voltas, feito, usadas, repetiu, recusas, cortou, errou, iguais, seguidos = [], [], {}, 0, 0, 0, False, {}, 0; vistas, reli, erros = set(), 0, {}
+        voltas, feito, usadas, repetiu, recusas, cortou, errou, iguais, seguidos = [], [], {}, 0, 0, 0, False, {}, 0; vistas, reli, erros, linhas = set(), 0, {}, {}
         try:
             for _ in range(max(1, limite)):
                 if s.parou(): raise chat.Parou
@@ -946,10 +990,12 @@ class Obra:
                                 k = re.sub(r"\d+", "#", do_erro(r)); erros[k] = erros.get(k, 0) + 1; repetiu += erros[k] >= 3
                                 if erros[k] >= 2: r += f"\n\n(É a {erros[k]}ª vez que dá este mesmo erro. Chamar de outro jeito não resolve: ache a causa, ou siga sem este comando.)"
                         elif est == "feito" and nome in ("ler", "listar", "procurar"):  # o que ele leu já saiu da memória, e ele fica lendo tudo de novo em roda
-                            reli += chave in vistas; vistas.add(chave)
+                            novas = None
+                            if s.agora.get("leu"): q, a_, b_ = s.agora["leu"]; ja = linhas.setdefault(q, set()); novas = set(range(a_, b_ + 1)) - ja; ja |= novas  # pedir uma linha a menos não é leitura nova
+                            reli += chave in vistas or novas == set(); vistas.add(chave)
                             if reli >= 8: repetiu = 3
                             elif reli >= 4 and chave: r += "\n\n(Você já leu isto antes, e nada mudou desde então. " + ("Pare de reler: faça agora a próxima mudança com editar ou escrever, ou termine e conte o que falta.)" if s.faz and not so_le else "Pare de reler e responda com o que você já sabe.)")
-                        if est == "feito" and nome in ("editar", "escrever", "separar", "componentes"): vistas, reli, erros = set(), 0, {}
+                        if est == "feito" and nome in ("editar", "escrever", "separar", "componentes"): vistas, reli, erros, linhas = set(), 0, {}, {}
                         if est == "feito" and nome in ("editar", "escrever"): usadas = {}; iguais = {}; seguidos = 0  # mudou alguma coisa: ler e rodar de novo volta a fazer sentido
                         if s.passos: v["linhas"].append(s.passos[-1]["x"] + (": " + s.passos[-1]["d"] if s.passos[-1]["d"] and (ruim or nome in ("editar", "escrever", "rodar", "procurar")) else ""))
                     v["ms"].append({"role": "tool", "tool_name": nome or "?", "content": f"<resultado>\n{r}\n</resultado>"})
@@ -986,10 +1032,11 @@ class Obra:
             if faz and (ja := s._prepara()): ms[-1] = {**ms[-1], "content": ms[-1]["content"] + ja}; ms[0] = {"role": "system", "content": s.sis + s._pasta()}
             if faz and (diz := s._instala()[0]): ms[-1] = {**ms[-1], "content": ms[-1]["content"] + diz}
             if faz: s._passa_shad()
+            fez_cara = bool(ve) and s._capricha(pag)
             pronto = faz and s._tudo_shad() and bool(s._telas()) and not s._sobra_shad()  # o shadcn já está todo no lugar: sem o que decidir, a IA pequena ficava minutos pensando
             if pronto: ms[-1] = {**ms[-1], "content": ms[-1]["content"] + "\n\nEu já passei as telas pro shadcn: os style={{...}} viraram classes do Tailwind e as tags cruas viraram componentes oficiais, em " + ", ".join(s._telas()) + ". Contei nos arquivos e não sobrou nenhum. Se o pedido era só isso, não leia nem mude mais nada: responda em uma ou duas frases o que ficou pronto. Se ele pede outra coisa além disso, faça só essa outra coisa."}
-            so = pronto and not s.imagens and all((s.base / n).is_file() for n in s.plano) and so_shad(s.pedido)  # era só isso, e a regra já fez: a IA pequena ainda ia mexer no que está certo
-            t = "O projeto está todo no shadcn. Contei nas telas que a página abre: não sobrou estilo solto nem tag comum que tenha componente oficial." if so else s.volta(ms, s.resta, pensa and not pronto)
+            so = fez_cara or pronto and not s.imagens and all((s.base / n).is_file() for n in s.plano) and so_shad(s.pedido)  # era só isso, e a regra já fez: a IA pequena ainda ia mexer no que está certo
+            t = "" if fez_cara else "O projeto está todo no shadcn. Contei nas telas que a página abre: não sobrou estilo solto nem tag comum que tenha componente oficial." if so else s.volta(ms, s.resta, pensa and not pronto)
             if faz: t = s._cobra(ms, t)
             for _ in range(2):  # mudou o package.json no caminho: instala o que entrou
                 diz, certo = s._instala() if faz else ("", True)
@@ -1228,7 +1275,7 @@ class Obra:
         return foi
     def _vi_antes(s, pag):
         """Antes de mexer no visual: tira o print, acha o que está errado e o que a página nem carrega. A IA começa sabendo, em vez de adivinhar."""
-        s.fase("ver", "Tirar print de como está agora"); s._abre(pasta.previa(s.base, pag), pag); v = s.v0 = s._fotografa(pag, "antes"); s.comparo = bool(v)  # só dá pra dizer "nada mudou" se tirei print antes de mexer
+        s.fase("ver", "Tirar print de como está agora"); s._abre(pasta.previa(s.base, pag), pag); v = s.v0 = s._fotografa(pag, "antes"); s.comparo = bool(v); s.carr = (v or {}).get("carregou") or s.carr  # só dá pra dizer "nada mudou" se tirei print antes de mexer
         if not v: s.tr.feito("ver", "Não consegui abrir aqui", "parou"); return
         solto = pasta.sem_dono(s.base, pag, v["carregou"], v["sem"]) if s.perm != "plano" and s.vist != "olha" else []; agora = {n: _bytes(s.base / n) for n in s.mexido}
         if solto and (foi := s._liga(pag, v, solto)):
@@ -1241,7 +1288,7 @@ class Obra:
             if v1 and validacao.nota(v1) < validacao.nota(v): falta = {x["id"] for x in validacao.achados(v1)}; s.pus = {x["id"] for x in novos}; s.arrumei = [x["t"] for x in novos if x["id"] not in falta]; v = v1; s.vu = v1, {n: _bytes(s.base / n) for n in s.mexido}
             else: s._volta_pro_bom(agora)
         xs = sorted(validacao.achados(v), key=lambda x: not validacao.fala_de(x, s.cru)); usa = [n for n in v["carregou"] if n.lower().endswith((".html", ".htm", ".css", ".js", ".jsx", ".ts", ".tsx", ".mjs"))]
-        s.vi = f"\n\nAntes de você começar, eu abri {pag} num navegador de verdade, no computador e no celular, tirei print e medi." + (f" Ela não carregava {', '.join(s.ligou)}, por isso o que se mudava ali não aparecia: já liguei." if s.ligou else "") + (" Já arrumei sozinho, não mexa nisso de novo: " + "; ".join(x[:110] for x in s.arrumei) + "." if s.arrumei else "") + f" A página carrega só estes arquivos: {', '.join(usa)}. Mudar CSS em qualquer outro não muda nada na tela." + (f" Classes da página que nenhum CSS carregado define: {', '.join(v['sem'])}." if v["sem"] else "") + (f"\nO que está errado nela agora:\n{validacao.pra_ia(xs)}" if xs else "\nNão medi nada quebrado: o que falta é gosto e capricho.") + "\nQuando você terminar, eu abro e tiro print de novo. Não diga que conferiu a tela: quem confere sou eu."
+        s.vi = f"\n\nAntes de você começar, eu abri {pag} num navegador de verdade, no computador e no celular, tirei print e medi." + (f" Ela não carregava {', '.join(s.ligou)}, por isso o que se mudava ali não aparecia: já liguei." if s.ligou else "") + (" Já arrumei sozinho, não mexa nisso de novo: " + "; ".join(x[:110] for x in s.arrumei) + "." if s.arrumei else "") + f" A página carrega só estes arquivos: {', '.join(usa)}. Mudar CSS em qualquer outro não muda nada na tela." + (f" Classes da página que nenhum CSS carregado define: {', '.join(v['sem'])}." if v["sem"] else "") + (f"\nO que está errado nela agora:\n{validacao.pra_ia(xs, s._tw())}" if xs else "\nNão medi nada quebrado: o que falta é gosto e capricho.") + (_TAILWIND if s._tw() else "") + "\nQuando você terminar, eu abro e tiro print de novo. Não diga que conferiu a tela: quem confere sou eu."
         s.tr.feito("ver", f"Achei {quantos(len(xs), 'coisa errada', 'coisas erradas')}" if xs else "Nada quebrado")
     def _so_valida(s, pag):
         """"Fez a validação visual? Tirou print?": abre, tira, mede, conserta e tira de novo."""
@@ -1268,7 +1315,7 @@ class Obra:
             elif not igual and (novos := [x for x in xs if x["id"] not in base]) and s._poe_base(pag, v, novos): base |= {x["id"] for x in novos}  # campo, botão e espaço têm conserto certo e na hora: a IA fica com o resto
             else:
                 s.tr.det("validar", "Consertando: " + (xs[0]["t"] if xs else "nada mudou na tela")); antes = guarda(); usa = [n for n in v["carregou"] if n.lower().endswith((".html", ".htm", ".css", ".js", ".jsx", ".ts", ".tsx", ".mjs"))]
-                s.volta([sis, s._eu((f"Pedido: {s.pedido}\n\n" if s.vist != "so" else "") + f"Eu abri a página {pag} num navegador de verdade, no computador e no celular, tirei print e medi." + (f" Você mudou {', '.join(s.mexido)} e nada mudou na tela: o print de antes e o de depois são idênticos. O que você escreveu não vale pra esta página: confira o nome das classes e onde o estilo está." if igual else "") + (f" Estes arquivos que você mexeu a página não carrega: {', '.join(fora)}. Importe onde são usados." if fora else "") + (f"\nIsto está errado:\n{validacao.pra_ia(xs[:5])}" if xs else "") + f"\n\nA página carrega só estes arquivos: {', '.join(usa)}." + (f" Classes dela que nenhum CSS carregado define: {', '.join(v['sem'])}." if v["sem"] else "") + f"\n\n{s._codigo(usa)}\n\nConserte cada item da lista com editar, só o trecho que precisa, sem tirar nada do que já funciona. Não rode nada e não diga que conferiu: eu abro e tiro print de novo quando você terminar.")], max(6, s.resta // 2), pensa and not vez)
+                s.volta([sis, s._eu((f"Pedido: {s.pedido}\n\n" if s.vist != "so" else "") + f"Eu abri a página {pag} num navegador de verdade, no computador e no celular, tirei print e medi." + (f" Você mudou {', '.join(s.mexido)} e nada mudou na tela: o print de antes e o de depois são idênticos. O que você escreveu não vale pra esta página: confira o nome das classes e onde o estilo está." if igual else "") + (f" Estes arquivos que você mexeu a página não carrega: {', '.join(fora)}. Importe onde são usados." if fora else "") + (f"\nIsto está errado:\n{validacao.pra_ia(xs[:5], s._tw())}" if xs else "") + f"\n\nA página carrega só estes arquivos: {', '.join(usa)}." + (f" Classes dela que nenhum CSS carregado define: {', '.join(v['sem'])}." if v["sem"] else "") + f"\n\n{s._codigo(usa)}\n\nConserte cada item da lista com editar, só o trecho que precisa, sem tirar nada do que já funciona. Não rode nada e não diga que conferiu: eu abro e tiro print de novo quando você terminar.")], max(6, s.resta // 2), pensa and not vez)
                 s._sintaxe([sis, s._eu(s.pedido)], "")
                 if antes == guarda(): break  # não mudou nada: abrir de novo daria no mesmo
             v = s._fotografa(pag, "depois") or v; n = validacao.nota(v)
@@ -1284,7 +1331,7 @@ class Obra:
         s._fecha_val(v, list(achou.values()))
     def _poe_base(s, pag, v, xs):
         """O conserto que não depende da IA: a base de estilo e a troca exata de preço e ano. -> mudou alguma coisa?"""
-        css = validacao.receita(xs, v.get("tom")); foi = bool(css) and s._poe_css(pag, v, css); return bool(s._poe_certo(v, {x["id"] for x in xs}) if s.resta > 0 else 0) or foi
+        css = validacao.receita([x for x in xs if x["id"] not in ("titulo", "encosta", "sozinho")] if s._tw() else xs, v.get("tom")); foi = bool(css) and s._poe_css(pag, v, css); return bool(s._poe_certo(v, {x["id"] for x in xs}) if s.resta > 0 else 0) or foi
     def _poe_certo(s, v, ids):
         """Preço e ano: troca exata, linha por linha, nos arquivos que a página carrega."""
         foi = 0; ts = {n: pasta.le(s.base / n)[0] for n in v["carregou"] if n.lower().endswith((".html", ".htm", ".js", ".jsx", ".ts", ".tsx", ".mjs")) and (s.base / n).is_file() and (s.base / n).stat().st_size < 200_000}
@@ -1517,6 +1564,7 @@ class Obra:
         return saida
 
 
+_TAILWIND = "\nEste projeto usa Tailwind: a aparência fica nas classes do className, dentro dos .jsx. Mude lá, e não crie regra de CSS pra isso."
 _VE = {}
 def _enxerga():
     """O modelo escolhido entende imagem? Pergunta uma vez pro Ollama."""
@@ -1634,6 +1682,7 @@ def responde(banco, c, texto, arquivos, emite, id_eu, r, pode=True, mais_sis="",
         chat._diz(r, emite, f"**Não terminei: a página não abre.** {o.olhou}\n\n" + (f"Tentei consertar {quantos(o.tentei, 'vez', 'vezes')} e o navegador ainda recusa. " if o.tentei else "") + "Clica em **Continuar consertando** que eu sigo tentando daqui." + (" Antes deste pedido ela abria: se quiser ela de volta como era, clica em **Desfazer**." if o.abria else "") + (f"\n\nAté aqui: {feito[0].lower() + feito[1:]}" if o.mexido else "") + "".join("\n\n" + x for x in o.separei)); return
     fim = "\n\n".join(x for x in (t, validacao.conta(o.val, o.vist in ("so", "olha"), o._antes_eu(), o.mexido)) if x) if o.val else t or _relato(o)
     if o.faz and not o.val and not ex["mudou"] and not o.rodou and "?" not in fim[-200:] and not re.search(r"\bnao (?:mudei|mexi|alterei|fiz)\b|\bparei\b", fontes.sa(fim)): fim = "**Não mudei nenhum arquivo.** " + fim  # pediu pra fazer, e o que a IA conta não pode parecer que foi feito
+    if o.cara: fim = o.cara + "\n\n" + (validacao.conta(o.val, False, o._antes_eu(), o.mexido) if o.val else fim)  # quem redesenhou foi a regra, e a lista sai do que ela fez
     if igual: fim += "\n\nConferi no arquivo: " + (f"a tag `<{igual[0]}>` ficou como estava." if len(igual) == 1 else "as tags " + ", ".join(f"`<{x}>`" for x in igual) + " ficaram como estavam.")
     fim += "".join("\n\n" + x for x in o.separei)
     if ficou := {n: q for n, q in o.ficou.items() if (base / n).is_file()}: fim += "\n\nNão apaguei " + ("isto, porque outro arquivo ainda usa:\n" + "\n".join(f"- `{n}`, usado em {_e(f'`{x}`' for x in q)}" for n, q in ficou.items()) if len(ficou) > 1 else "".join(f"`{n}`: {_e(f'`{x}`' for x in q)} ainda {'usa' if len(q) == 1 else 'usam'}." for n, q in ficou.items()))

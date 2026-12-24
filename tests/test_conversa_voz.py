@@ -46,6 +46,27 @@ class Entende(unittest.TestCase):
         for x in ("Mude isso para vermelho.", "Espere, muda a cor.", "Era para ser do lado direito.", "Me enanei. É no carrinho.", "Não. Quero o botão azul."): s.assertEqual(cv.entende(x, True)[1]["como"], "corrige", x)
         s.assertEqual(cv.entende("Para. Faz o menu azul.", True), ("troca", "Faz o menu azul.")); s.assertEqual(cv.entende("Azul.", True, False, True)[0], "pedido")  # ele tinha perguntado a cor
         for x in ("continua", "Publica.", "Desfaz.", "Brasília?"): s.assertEqual(cv.entende(x)[0], "pedido", x)
+    def test_pergunta_no_meio_do_trabalho(s):
+        """Pergunta no meio do trabalho ("espera, o que você tá fazendo?") ia pro pedido como correção, e ninguém respondia."""
+        for x in """não, mas o que é que você tá arrumando aí?|não, o que você tá fazendo?|Não, não, mas o que cê tá fazendo aí?|mas o que você tá fazendo?|tá, mas o que tu tá fazendo?|então, o que você está fazendo agora|calma, o que você tá fazendo?|pera, o que é que você tá fazendo?|espera aí, o que vc tá mexendo?|me fala o que você tá fazendo|fala pra mim o que você tá fazendo|me diz como tá indo|me conta o que você tá aprontando
+deixa eu ver, como está o site?|deixa eu perguntar uma coisa, já terminou?|quero saber o que você tá fazendo|eu só queria saber quanto falta|uma pergunta, falta muito?|só me fala quanto falta|explica o que você está fazendo|não, mas já acabou?|não, mas falta muito?|não, e quanto tempo falta?|não mano, o que você tá fazendo?|o que que você tá fazendo?|o que você está fazendo no site?|o que você tá fazendo nesse momento?|tá fazendo o quê agora?|você está fazendo o quê?
+o que você já fez?|o que você fez até agora?|o que você mudou até agora?|em que você tá trabalhando?|no que você tá mexendo?|qual arquivo você tá mexendo?|em qual parte você tá?|ainda tá fazendo?|você ainda tá trabalhando nisso?|você travou?|tá travado?|travou?|por que tá demorando tanto?|mas por que está demorando?|tá demorando, hein|vai demorar muito ainda?|falta muito pra acabar?|quanto tempo ainda?|quanto ainda falta?|tá em quantos por cento já?|Não, mas como é que tá?|cara, e aí, terminou?""".replace("\n", "|").split("|"):
+            with s.subTest(x): s.assertEqual(cv.entende(x, True, False, False, 1)[0], "como")
+        for x in "não, faz azul|não, o botão é verde|não, mas deixa maior|não, quero o que estava antes|espera, muda o título|não, o menu ficou torto|mas o que você fez no menu ficou ruim|não, falta o rodapé|não, tá demorando pra abrir a página, conserta|o que você fez até agora ficou feio, refaz|me fala como funciona o carrinho|explica como você fez o carrinho|quero saber o preço do dólar|por que o site está demorando pra abrir?|não, não é isso que eu pedi".split("|"):
+            with s.subTest(x): s.assertEqual(cv.entende(x, True, False, False, 1)[0], "pedido")
+        for x in ("não, faz azul", "não, mas deixa maior", "espera, muda o título"): s.assertEqual(cv.entende(x, True)[1]["como"], "corrige", x)
+    def test_nome_tecnico_que_o_ouvido_troca(s):
+        """Medido em 24/12/2026: "shadcn" falado de seis jeitos, por duas vozes, do jeito que o reconhecimento escreveu."""
+        for x in """não acho que você esteja usando o chat CN. A página ficou estranha.|coloque os componentes do chat CN.|quero tudo com ché de cena.|usa o Shed SN no projeto inteiro.|quero tudo com Ché de Cien.|coloque os componentes do chat Siena.|use o chat CN no projeto inteiro.|passe os botões para o chá de cena.|segue o padrão do chá de CN.|quero tudo com chá de cena.|usa o chad no projeto inteiro.|passe os botões para o chad.|segue o padrão do chad.|quero tudo com Chade.|segue o padrão do chad sim.|quero tudo com ched sim.
+Não acho que você esteja usando o chat CEM. A página ficou estranha.|coloque os componentes do chat C em.|usa o charcy no projeto inteiro.|Não parece ché de CN.|coloque os componentes do chat Cn.|Não acho que você esteja usando o chat Cien e a página ficou estranha.|Quero tudo com cheque de ciene.|Não parece chéciene.|não parece Cédicina.|Faça os botões para o chá de Cn.|usa o chade no projeto inteiro.|Faça os botões por chade.|os o chá de Ciem no projeto inteiro.|Faça os botões por chat CM.|Segue o padrão do chat si em.
+Não acho que você esteja usando o chat CM. A página ficou estranha.|Não acho que você esteja usando o chá de sirene e a página ficou estranha.|Quero tudo com chá de cn.|quero tudo com chedcy em.|coloque os componentes do chat em.|Não parece ché de C.|deixa no estilo do chat C.N.""".replace("\n", "|").split("|"):
+            with s.subTest(x): r = cv.do_code(x); s.assertIn("shadcn", r); s.assertNotRegex(r, r"(?i)\bch[aáeé]")
+        for x in "Não acho que você esteja usando o chat, a página ficou estranha.|usa o chat no projeto inteiro|passe os botões para o chat.|passa tudo pro chat|segue o padrão do chat|coloca os componentes do chat|quero tudo com chat|quero o site inteiro no chat|não parece o chat|deixa com a cara do chat|usa a biblioteca do chat|instala o chat|segue a documentação do chat|quero os cartões do chat|você não está utilizando o chat|usei o chat errado?|100% em chat|não acho que você esteja usando o chat sim".split("|"):
+            with s.subTest(x): s.assertIn("shadcn", cv.do_code(x, True)); s.assertNotIn("shadcn", cv.do_code(x))
+        for x in "cria um chat no site|coloca um chat de atendimento|usa o chat pra responder os clientes|bota o botão do chat ao vivo|usa o chat do WhatsApp|abre outro chat|apaga as mensagens do chat|quero um chat com suporte|coloca chá de camomila na lista|vende chá verde e café|chama o cliente|troca a chave|a página de checkout|usa esse chat|o Chade é um país da África" .split("|")[:-1]:
+            with s.subTest(x): s.assertEqual(cv.do_code(x, True), x)
+        for x, y in (("use o teu Wind nas classes.", "use o Tailwind nas classes."), ("usa o teu ind nas classes", "usa o Tailwind nas classes"), ("roda o NP menstar.", "roda o npm install."), ("Roda o NP me install.", "Roda o npm install."), ("O Hiet não carregou.", "O React não carregou."), ("muda o fundo pra white", "muda o fundo pra white")): s.assertEqual(cv.do_code(x), y)
+        s.assertEqual(cv.do_code("Não acho que você esteja usando o chat, ele tem botão pronto.", True), "Não acho que você esteja usando o shadcn, ele tem botão pronto.")
     def test_permissao(s):
         for x in (*SIM, "Zim.", "Sim. Pode apagar.", "Pode. Valeu."): s.assertEqual(cv.entende(x, True, True)[0], "sim", x)
         for x in NAO: s.assertEqual(cv.entende(x, True, True)[0], "nao", x)
@@ -127,19 +148,19 @@ class Viva(unittest.TestCase):
         d = s.vai("arruma o menu", s.fazendo(), "faz o rodapé", f, s.larga, s.fazendo(2), "repete", s.larga, s.acabou()); s.assertNotIn("Agora: faz o rodapé.", d[:d.index("Pronto, fiz.") + 2])
     def test_permissao_por_voz(s):
         def pede(p, r):
-            c = types.SimpleNamespace(liberadas=set(), pode=True, emite=p.emite, parou=lambda: False, desiste=lambda: None); r.append(caixa.pergunta(c, "Apagar styles.css?", "Ele some da pasta.")); p.emite({"t": "fim", "m": {"texto": "Fim.", "extra": {}}})
+            c = types.SimpleNamespace(liberadas=set(), pode=True, emite=p.emite, parou=lambda: False, desiste=lambda: None, parado=lambda seg: None); r.append(caixa.pergunta(c, "Apagar styles.css?", "Ele some da pasta.")); p.emite({"t": "fim", "m": {"texto": "Fim.", "extra": {}}})
         for frase, quer in (("pode", True), ("não", False)):
             r = []; s.manda = lambda t, c: ("98", palco.comeca("98", lambda p: pede(p, r))); d = s.vai("apaga o css antigo", lambda: s.v.pede, 0.02, frase, lambda: r); s.assertEqual(r, [quer]); s.assertTrue(any("Apagar styles.css? O detalhe está na tela. Pode?" == x for x in d), d)
     def test_nao_entendeu_a_resposta_pergunta_de_novo(s):
         r = []
         def manda(t, c):
-            def f(p): x = types.SimpleNamespace(liberadas=set(), pode=True, emite=p.emite, parou=lambda: False, desiste=lambda: None); r.append(caixa.pergunta(x, "Apagar tudo?")); p.emite({"t": "fim", "m": {"texto": "", "extra": {}}})
+            def f(p): x = types.SimpleNamespace(liberadas=set(), pode=True, emite=p.emite, parou=lambda: False, desiste=lambda: None, parado=lambda seg: None); r.append(caixa.pergunta(x, "Apagar tudo?")); p.emite({"t": "fim", "m": {"texto": "", "extra": {}}})
             return "96", palco.comeca("96", f)
         s.manda = manda; d = s.vai("apaga o css antigo", lambda: s.v.pede, 0.02, "Elia.", 0.02, "não", lambda: r); s.assertEqual(r, [False]); s.assertIn("Não entendi. Pode, ou não?", d)
     def test_conversa_qualquer_nao_vale_como_sim(s):
         r = []
         def manda(t, c):
-            def f(p): x = types.SimpleNamespace(liberadas=set(), pode=True, emite=p.emite, parou=lambda: s.v.fim.is_set(), desiste=lambda: None); r.append(caixa.pergunta(x, "Apagar tudo?")); p.emite({"t": "fim", "m": {"texto": "", "extra": {"parou": True}}})
+            def f(p): x = types.SimpleNamespace(liberadas=set(), pode=True, emite=p.emite, parou=lambda: s.v.fim.is_set(), desiste=lambda: None, parado=lambda seg: None); r.append(caixa.pergunta(x, "Apagar tudo?")); p.emite({"t": "fim", "m": {"texto": "", "extra": {"parou": True}}})
             return "97", palco.comeca("97", f)
         s.manda = manda; s.vai("apaga o css antigo", lambda: s.v.pede, "e o rodapé, como fica?", 0.05); fim = time.time() + 3
         while not r and time.time() < fim: time.sleep(0.02)

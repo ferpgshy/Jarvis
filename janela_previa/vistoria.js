@@ -52,6 +52,17 @@ window.__jarvisVistoria = (cel) => {
     const s = st(g); if (!/grid|flex/.test(s.display) || g.children.length < 4 || !ve(g)) continue; const f = [...g.children].filter(ve).map((e) => [e, cx(e)]); if (f.length < 4 || f.some(([e, r]) => !pinta(e) || r.width < 120 || r.height < 80 || Math.abs(r.width - f[0][1].width) > 3)) continue;
     const ls = []; for (const x of f) { const l = ls.find((y) => Math.abs(y[0][1].top - x[1].top) < 4); if (l) l.push(x); else ls.push([x]); } if (ls.length < 2 || ls[0].length < 2) continue; if (ls[ls.length - 1].length === 1 && s.justifyContent !== 'center') { poe('sozinho', 'Sobrou 1 sozinho na última linha (' + f.length + ' em ' + ls[0].length + ' colunas), com um buraco do lado: ' + quem(g), true, f.length === 4 && ls[0].length === 3 && s.display === 'grid' && (g.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - 3 * (parseFloat(s.columnGap) || 0)) / 4 >= 225 ? unico(g) : ''); break; }
   }
+  // --- texto que escapa do próprio botão; e título ou conteúdo espremido numa coluna, com a outra vazia
+  const vz = botoes.concat([...document.querySelectorAll('a')].filter((a) => ve(a) && pinta(a))).filter((e) => { if (!/BUTTON|^A$/.test(e.tagName) || !limpo(e.innerText) || /hidden|clip|auto|scroll/.test(st(e).overflowX)) return false; const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), q = cx(e); return r.width > 3 && pinta(e) && (r.right > q.right + 2 || r.left < q.left - 2); });
+  if (vz.length) poe('vaza', 'O texto escapa pra fora do botão: ' + junta(vz, (e) => diz(nomeDe(e)), 2));
+  if (W >= 1000) for (const g of tudo) {
+    const s = st(g); if (s.display !== 'grid' || !ve(g) || !/^(?:SECTION|MAIN|ARTICLE|DIV|BODY)$/.test(g.tagName)) continue; const q = cx(g), dentro = q.width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), cols = s.gridTemplateColumns.split(' ').filter((x) => parseFloat(x) > 0).length, f = [...g.children].filter((e) => ve(e) && !/^(?:absolute|fixed)$/.test(st(e).position)).map((e) => [e, cx(e)]); if (cols < 2 || dentro < 600 || !f.length) continue;
+    const t = f.find(([e, r]) => /^H[1-3]$/.test(e.tagName) && r.width < dentro * 0.7 && f.some(([b, o]) => b !== e && Math.abs(o.top - r.top) < 60 && o.left >= r.right - 2 && o.height > 260)), so = f.length === 1 && f[0][1].width < dentro * 0.62 && f[0][1].height > 200 && f[0][1].left - q.left < dentro * 0.1 ? f[0] : null;
+    if (t) { const h = document.createRange(); h.selectNodeContents(t[0]); if (h.getBoundingClientRect().height < 160) { poe('metade', 'O título ' + diz(t[0].innerText) + ' ficou sozinho numa coluna, com um buraco embaixo, e o conteúdo espremido do lado: ' + quem(g)); break; } }
+    if (so) { poe('metade', 'O conteúdo ocupa só a metade da esquerda, e o resto está vazio: ' + quem(g)); break; }
+  }
+  // quantos cartões iguais a maior grade tem: é daqui que sai quantos por linha
+  const grade = Math.max(0, ...tudo.filter((g) => /grid|flex/.test(st(g).display) && g.children.length > 1 && ve(g)).map((g) => { const f = [...g.children].filter(ve).map((e) => [e, cx(e)]); return f.length > 1 && f.every(([e, r]) => pinta(e) && r.width >= 120 && r.height >= 60 && Math.abs(r.width - f[0][1].width) < 4) ? f.length : 0; }));
   if (cel) {
     if (!document.querySelector('meta[name=viewport]')) poe('viewport', 'Falta o <meta name="viewport">: no celular a página aparece miudinha');
     const pq = botoes.filter((b) => cx(b).height < 24); if (pq.length) poe('dedo', 'Botão pequeno demais pro dedo: ' + junta(pq, (e) => diz(nomeDe(e))), true);
@@ -59,7 +70,7 @@ window.__jarvisVistoria = (cel) => {
   // o que tem nome de estilo e nenhum estilo: não é defeito sozinho, é a pista de onde mexer
   const usa = new Map(), tem = new Set(); let fora = false; const anda = (rs) => { for (const r of rs) { if (r.selectorText) for (const m of r.selectorText.matchAll(/\.((?:\\.|[\w\-\u0080-\uffff])+)/g)) tem.add(m[1].replace(/\\(.)/g, '$1')); if (r.cssRules) anda(r.cssRules); } }; for (const f of document.styleSheets) { try { anda(f.cssRules); } catch { fora = true; } } for (const e of tudo) for (const c of e.classList) usa.set(c, (usa.get(c) || 0) + 1);
   const bt = botoes.concat([...document.querySelectorAll('a')].filter(ve)).map((b) => [cor(st(b).backgroundColor), st(b)]).find(([c]) => c && c[3] === 1 && Math.max(...c.slice(0, 3)) - Math.min(...c.slice(0, 3)) > 40);
-  return { acha, tom: bt ? [bt[1].backgroundColor, bt[1].color] : null, sem: fora ? [] : [...usa.keys()].filter((c) => !tem.has(c)).slice(0, 14), alto: Math.ceil(document.documentElement.scrollHeight) };
+  return { acha, grade, tom: bt ? [bt[1].backgroundColor, bt[1].color] : null, sem: fora ? [] : [...usa.keys()].filter((c) => !tem.has(c)).slice(0, 14), alto: Math.ceil(document.documentElement.scrollHeight) };
 };
 // Aperta o que abre alguma coisa (carrinho, menu) e vê se apareceu na tela. A internet já está cortada quando isto roda.
 window.__jarvisAbre = async () => {

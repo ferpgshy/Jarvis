@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`2D38684D14C28DC71DF18998C6AECCF533D63CDCFFB7F0C871700B6377830BA0` (versão 2.6.7)<!--/sha-->
+<!--sha-->`F07C85C58D61A06CAD241EEFC6B366A3ABFAFAB02351C90AB270DF84BE98BA69` (versão 2.6.8)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -47,6 +47,7 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **Muda só o trecho**: arquivo que já existe não é escrito de novo inteiro, a não ser que você mande refazer.
 - **Ele abre o que fez**: a prévia monta projeto em React sem `npm install`. No fim ele abre a página num navegador escondido (o Edge do Windows, num perfil vazio), mede erro, página em branco, falta de estilo e texto ilegível, conserta o que achar e abre de novo. Em projeto novo também clica nos botões de adicionar e comprar. Página que não abre nunca sai como pronta: a resposta começa por "Não terminei", com o arquivo, a linha e o motivo em português, e o botão **Continuar consertando** segue dali.
 - **Validação visual**: pergunte "fez a validação visual? tirou print?" (ou reclame: "tá feio", "não mudou nada"). Ele abre a página no computador, no celular e com o carrinho aberto, tira os prints, mede o que está torto, conserta e tira print de novo. O antes e o depois ficam na conversa, e o resumo separa o que ele consertou do que ainda falta, pelo que a tela mostra e não pela palavra da IA. "Só olha, não mexe" também vale.
+- **"Tá feio" ele redesenha**: em projeto React com Tailwind, cabeçalho, chamada, cartões, formulário, carrinho e rodapé são arrumados por regra, em segundos, sem mudar preço nem o que os botões fazem. Só fica se o print de depois não sair pior que o de antes.
 - **Não se perde**: fechou a janela, o trabalho continua. Caiu a luz ou o Jarvis reiniciou, ele volta de onde parou. Parou no meio, tem o botão **Continuar de onde parei**.
 - **Do lado direito**: a prévia da página (tamanho de PC ou de celular) ou do servidor que ele ligou, as mudanças linha por linha e os arquivos do projeto.
 - **Permissões**: perguntar sempre (o padrão), editar sozinho, só planejar ou sem perguntar. Apagar, mandar pro Git, publicar, mexer no Windows ou fora da pasta ele pergunta em todas. O que é pra apagar vem num pedido só, com a lista inteira, e arquivo que outro ainda usa não sai. Só um programa que ele escreve e roda pode escapar disso: "sem perguntar" é pra pasta de confiança.
@@ -90,11 +91,11 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **Mutar a call**: no "Ei Jarvis" ele aperta o atalho de mutar do Discord e aperta de novo quando entende o pedido (modo Alternar), ou segura o "Pressionar para silenciar" (modo Segurar). Liga e desliga em Configurações → **Mutar a call enquanto falo**; em **Tecla de mutar a call** tem o passo a passo do Discord.
 - **Clipes**: escolha o programa favorito (Medal, NVIDIA App, AMD Software, Xbox Game Bar ou Steam) na aba Clipes. "Clipa isso", "salva essa jogada", "marca esse momento", "começa a gravar", "encerra a gravação" e mais de 200 outros jeitos apertam a tecla dele, até em jogo, e a ilha mostra o que aconteceu com a cara do programa (pela tecla do teclado também). "Clipe salvo" só aparece com o vídeo na pasta. A tecla você marca apertando; dá pra abrir os atalhos do programa e desligar os dos outros (ele guarda como estava e devolve).
 - **Ar LG (opcional)**: cole o token da sua conta LG ThinQ e fale "liga o ar", "ar em 23", "deixa mais gelado", "sobe dois graus", "modo frio" ([passo a passo com prints](https://ei-jarvis.vercel.app/ajuda/#ar)).
-- **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, microfone e limite de chamadas de IA. Muda na hora. A cidade do clima ele acha sozinho pela internet (aproximada, sem GPS) e troca se você mudar de lugar.
+- **Configurações**: ilha (no topo, por cima de jogos, com ícone real dos apps e capa da música; tema escuro, claro ou automático (segue o Windows); tamanho pequeno, normal ou grande, que também muda o núcleo), confirmar antes de desligar, atualizar sozinho, abrir com o Windows, iniciar minimizado (desligado de fábrica: ao iniciar, a janela aparece), microfone e limite de chamadas de IA. Muda na hora. A cidade do clima ele acha sozinho pela internet (aproximada, sem GPS) e troca se você mudar de lugar.
 - **Conta (opcional)**: liga este PC à sua conta do site com um código de 6 letras e números, sem senha no launcher. Em [Minha conta](https://ei-jarvis.vercel.app/conta/) você vê os PCs ligados e desliga qualquer um. Você escolhe, com uma chave pra cada, o que acompanha a conta: apelidos e atalhos de voz, jogos (só o nome), aparência da ilha e anotações. Vem tudo desligado, nada muda num PC sem você clicar em **Trazer**, e se dois PCs estiverem diferentes ele pergunta qual vale. Voz, conversas e chaves nunca vão. O segredo que fica no PC é cifrado pelo Windows e não abre a conta.
 - **Desinstalar**: remove tudo e guarda as suas configurações em `%LOCALAPPDATA%\Jarvis\dados`.
 
-Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), um atalho "Jarvis" na Área de Trabalho e no Menu Iniciar (dormindo, acorda; acordado, abre o launcher) e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.
+Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada à mão), um atalho "Jarvis" na Área de Trabalho e no Menu Iniciar (acorda o Jarvis e abre a janela dele) e abertura com o Windows (dá pra desligar no launcher). Ele se atualiza sozinho.
 
 ## Para quem desenvolve
 

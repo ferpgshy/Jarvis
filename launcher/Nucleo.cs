@@ -406,6 +406,12 @@ static class N
         catch { return null; }
     }
 
+    /// "Iniciar minimizado" nas Configurações: o Jarvis acorda sem a janela aparecer. Desligado de fábrica.
+    public static bool IniciaMinimizado() { var v = ConfigEfetiva("iniciar_minimizado"); return v is bool && (bool)v; }
+    [DllImport("shell32")] static extern int SHQueryUserNotificationState(out int estado);
+    /// Jogo em tela cheia exclusiva: abrir uma janela agora tiraria a pessoa da partida.
+    public static bool JogoNaTela() { int q; try { return SHQueryUserNotificationState(out q) == 0 && q == 3; } catch { return false; } }
+
     static readonly object travaConfig = new object(); public static Action<ICollection<string>> ConfigMudou;  // a tela Conta quer saber
     public static void SalvarConfig(string chave, object valor) { SalvarConfigs(new Dictionary<string, object> { { chave, valor } }); }
     public static void SalvarConfigs(Dictionary<string, object> novos)
@@ -622,7 +628,7 @@ static class N
         if (File.Exists(arq) && string.Equals((string)l.TargetPath, alvo, StringComparison.OrdinalIgnoreCase) && (string)l.Arguments == args && string.Equals((string)l.IconLocation, icone, StringComparison.OrdinalIgnoreCase) && LeAppId(arq) == APP_ID)
         { Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh); return false; }  // já está certo: não mexe (regravar a cada atualização fazia a pesquisa do Iniciar guardar ícone em branco)
         l.TargetPath = alvo; l.Arguments = args; l.WorkingDirectory = Raiz; l.IconLocation = (File.Exists(IconeArq) ? IconeArq : alvo) + ",0";
-        l.Description = args == "/abrir" ? "Acorda o Jarvis. Se ele já estiver acordado, abre o launcher." : "Abre o launcher: atualizar, calibrar a voz, IA e configurações.";
+        l.Description = args == "/abrir" ? "Acorda o Jarvis e abre a janela dele." : "Abre o launcher: atualizar, calibrar a voz, IA e configurações.";
         l.Save();
         Marshal.FinalReleaseComObject(l); Marshal.FinalReleaseComObject(sh);
         try { GravaAppId(arq, APP_ID); } catch (Exception e) { Log("AppUserModelID: " + e.Message); }

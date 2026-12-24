@@ -11,11 +11,12 @@ class Ocupado(Exception): "Já está respondendo nesta conversa."
 
 
 class Palco:
-    def __init__(s, id): s.id, s.temp = str(id), str(id).startswith("t"); s.ja, s.fios, s.trava, s.acabou, s.t0, s._recados = {}, [], threading.Condition(), False, time.time(), []
+    def __init__(s, id): s.id, s.temp = str(id), str(id).startswith("t"); s.ja, s.fios, s.trava, s.acabou, s.t0, s._recados = {}, [], threading.Condition(), False, time.time(), []; s.pediu_em = 0  # tem pergunta na tela desde esta hora: o relógio fica parado até o clique
     def emite(s, d):
         """Uma novidade. Nunca falha: não ter ninguém olhando não é motivo pra parar."""
         if d.get("t") == "vivo": return
         if d["t"] == "desde": s.t0 = time.time() - d["s"]
+        if d["t"] in ("pede", "pediu"): s.pediu_em = time.time() if d["t"] == "pede" else 0
         d = json.loads(json.dumps(d, ensure_ascii=False))  # uma foto de agora: o motor continua mexendo no original
         with s.trava:
             s._guarda(d)
@@ -47,7 +48,7 @@ class Palco:
     def assiste(s, emite):
         """Conta tudo que já foi e segue ao vivo até acabar. Volta quando acabou, ou quando a janela foi embora."""
         fio = collections.deque()
-        with s.trava: fio.append({"t": "desde", "s": round(time.time() - s.t0)}); fio.extend(json.loads(json.dumps(list(s.ja.values())))); s.fios.append(fio)
+        with s.trava: fio.append({"t": "desde", "s": round((s.pediu_em or time.time()) - s.t0)}); fio.extend(json.loads(json.dumps(list(s.ja.values())))); s.fios.append(fio)
         try:
             while True:
                 with s.trava:

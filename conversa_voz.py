@@ -22,7 +22,16 @@ TROCA = re.compile(rf"{_ANTES}{_LARGA}(?: (?:tudo|isso|com isso|essa|esse|ai|ago
 REPETE = _re(r"(?:repete|repita|repetir)(?: (?:isso|essa|a ultima|o que (?:voce |vc )?(?:disse|falou)|tudo))?(?: de novo)?|(?:fala|fale|diz|diga|conta|le|leia)(?: isso)? (?:de novo|novamente|outra vez|mais uma vez)|(?:de novo|outra vez|mais uma vez|novamente)|(?:eu )?nao (?:te )?(?:ouvi|escutei|peguei)(?: (?:nada|direito|bem|o final|o fim))?|o que (?:foi que )?(?:voce |vc |tu )?(?:disse|falou)|hein|como e(?: que e)?|que foi que voce disse")
 _COISA = r"(?: (?:indo|andando|ficando|as coisas|isso|ai|tudo|o (?:site|projeto|trabalho|servico|codigo|pedido|negocio|andamento)|a (?:pagina|tarefa|coisa|lista|fila)))*"
 COMO_TA = _re(rf"(?:e )?como (?:e que )?(?:ta|esta|tao|estao|vai|vao|anda|andam|ficou){_COISA}|(?:ja |voce ja |vc ja )?(?:acabou|terminou|ta pronto|esta pronto|ficou pronto|conseguiu|fez|deu certo)(?: (?:isso|ai|tudo|o que eu pedi))?|(?:ainda )?(?:falta|vai demorar|demora) muito|quanto(?: tempo)? (?:falta|vai demorar|demora)(?: (?:pra|para) (?:acabar|terminar))?|quanto tempo|(?:o )?que (?:e que )?(?:voce |vc |tu |ce )?(?:ta|esta) (?:fazendo|mexendo|arrumando)|(?:ta|esta) fazendo o que"
-              r"|em que (?:pe|parte|ponto|passo) (?:ta|esta|estamos|voce (?:ta|esta))|(?:qual (?:e )?(?:o )?|me (?:da|de|fala|diz) (?:o |um )?)(?:status|andamento|progresso|situacao|resumo)(?: (?:disso|ai|do (?:trabalho|projeto|pedido)))?|(?:ta|esta) (?:em )?quantos por cento|quantos por cento|(?:o )?que (?:tem|ta|esta|falta|ficou|sobrou)(?: ai| ainda)?(?: (?:na (?:lista|fila)|pra fazer|fazer|pendente))?|(?:qual|quais|le|leia|mostra|fala)(?: (?:e|sao))? (?:a|as) (?:lista|fila|pendencias|tarefas)|(?:to|estou) esperando|e ai|cade|terminou ou nao")
+              r"|em que (?:pe|parte|ponto|passo) (?:ta|esta|estamos|voce (?:ta|esta))|(?:qual (?:e )?(?:o )?|me (?:da|de|fala|diz) (?:o |um )?)(?:status|andamento|progresso|situacao|resumo)(?: (?:disso|ai|do (?:trabalho|projeto|pedido)))?|(?:ta|esta) (?:em )?quantos por cento|quantos por cento|(?:o )?que (?:tem|ta|esta|falta|ficou|sobrou)(?: ai| ainda)?(?: (?:na (?:lista|fila)|pra fazer|fazer|pendente))?|(?:qual|quais|le|leia|mostra|fala)(?: (?:e|sao))? (?:a|as) (?:lista|fila|pendencias|tarefas)|(?:to|estou) esperando|e ai|cade|terminou ou nao"
+              r"|(?:o )?que (?:e que |que )?(?:voce |vc |tu |ce )?(?:ta|esta) (?:fazendo|mexendo|arrumando|aprontando|trabalhando)(?: (?:n[oa]|com [oa]|d[oa]) (?:site|projeto|codigo|pagina|momento|arquivo)| nesse (?:momento|instante)| de (?:bom|util))?|(?:voce |vc |tu |ce )?(?:ta|esta) (?:fazendo|mexendo em|trabalhando em) (?:o )?que"
+              r"|(?:o )?que (?:e que )?(?:voce |vc |tu |ce )?(?:ja )?(?:fez|mudou|arrumou|conseguiu|terminou)(?: ate (?:agora|aqui|o momento)| ja)|(?:o )?que (?:e que )?(?:voce |vc |tu |ce )?ja (?:fez|mudou|arrumou|conseguiu|terminou)|(?:em|no|n) ?que (?:e que )?(?:voce|vc|tu|ce) (?:ta|esta) (?:mexendo|trabalhando)|(?:em |n)?(?:qual|que) (?:arquivo|parte|passo|etapa) (?:e que )?(?:voce |vc |tu |ce )?(?:ta|esta)(?: (?:mexendo|fazendo|trabalhando))?"
+              r"|(?:voce |vc |tu |ce )?(?:ainda )?(?:ta|esta) (?:fazendo|trabalhando|mexendo)(?: nisso)?(?: ainda)?|(?:voce |vc |tu )?(?:travou|(?:ta|esta) travado)|(?:mas )?por ?que (?:e que )?(?:ta|esta) demorando(?: (?:tanto|muito))?|(?:ta|esta) demorando(?: (?:muito|demais|tanto))?|(?:ainda )?(?:falta|vai demorar|demora) muito(?: tempo)?(?: (?:ainda|mais|(?:pra|para) (?:acabar|terminar)))*|quanto(?: tempo)? (?:ainda )?(?:falta|vai demorar|demora)(?: (?:ainda|mais))?|quanto tempo (?:mais|ainda)|quantos por cento (?:ta|esta|ja (?:foi|fez))")
+# o que a pessoa fala antes de perguntar: "espera, o que você tá fazendo?" é pergunta, e virava correção do pedido
+_ANTES_DE_PERGUNTAR = re.compile(r"^(?:(?:nao|nn|mas|tipo|escuta|pera|perai|espera|calma|po|poxa|ue|gente|e|jarvis|cara|mano|vei|entao|ta|ta bom|beleza|so|(?:me |so me )?(?:fala|diz|conta|explica|responde)(?: (?:ai|uma coisa|so|pra mim|isso))?|deixa eu (?:perguntar|ver|saber|entender)(?: uma coisa)?|(?:eu )?(?:so )?(?:queria|quero) (?:saber|entender)|uma (?:pergunta|duvida|coisa))\s+)+")
+_PERGUNTANDO = re.compile(r"(?:o que|que|como|quant|em que|em qual|no que|n?qual|cade|por ?que)")
+def _quer_saber(n, texto):
+    if COMO_TA.fullmatch(n): return True
+    x = _ANTES_DE_PERGUNTAR.sub("", n); return x != n and bool(COMO_TA.fullmatch(x)) and ("?" in texto or bool(_PERGUNTANDO.match(x)))
 AQUI = _re(r"(?:voce |vc |ce )?(?:ta|esta) (?:ai|me ouvindo|me escutando|ouvindo|escutando|vivo|acordado|na escuta)|(?:me )?(?:ouviu|escutou|ta ouvindo|consegue me ouvir)|alo+|tem alguem ai|(?:oi|ola|fala|opa|e ai)(?: jarvis| ai| tudo bem| beleza| mano| cara)*")
 OBRIGADO = _re(r"(?:muito |mt )?(?:obrigad[oa]|brigad[oa]|valeu|vlw|agradecid[oa]|thanks)(?: (?:demais|mesmo|mano|cara|pela (?:ajuda|forca)|por (?:tudo|isso)|de novo))*|tamo junto|e nois")
 NADA = re.compile(r"(?:(?:hu+m+|u+hu+m|a+h+a+m|a+h+|e+h+|e|hm+|u+h+|o+h+|ahn|ta|ta bom|tabom|ok|okay|beleza|blz|certo|certinho|show|show de bola|massa|legal|top|perfeito|maravilha|otimo|boa|isso(?: ai| mesmo)?|joia|fechou|sei|aham|uhum|nossa|caramba|bacana|entendo|exato|exatamente|pois e|verdade|bom|ue|eita|opa|cara|mano|jarvis|tipo|entao|sim)\s*)+")
@@ -51,6 +60,17 @@ def limpo(t):
     n = re.sub(r"\s+", " ", fontes.sa(str(t or ""))).strip()
     for a, b in _OUVIU: n = a.sub(b, n)
     return n
+# nome de programador que o ouvido troca por palavra comum. Só no Code. Medido em 24/12/2026 falando as frases com duas vozes sintéticas: "shadcn" sai "chat CN", "chá de cena", "chad", "chat sim", e às vezes só "chat"
+_CN = r"(?:c\.? ?n|cm|c ?em|cena|cien[ae]?|ciem|siena|sirene|si ?em|s\.? ?n|cem)"
+_SHAD = re.compile(rf"\b(?:(?:chat|ch[aáàeé]|x[aáeé]d?i?) (?:de )?{_CN}|(?:chad|ched|shed|shad|xad|xed)[ei]?(?: (?:de )?(?:{_CN}|sim))?|chedcy(?: em)?|charcy|ch[eé]ciene?|c[eé]dicina|cheque de cien[ae]|cha[td]cn|ch[eé] de c(?=[.,!?]|$)|chat em(?=[.,!?]|$))(?!\w)(?:\s+(?:u ?i|iu ai)\b)?", re.I)
+_CHAT = re.compile(r"(\b(?:us(?:a|e|ar|ou|ando|ei)|utiliz\w+|segu(?:e|ir|indo|iu)|instal\w+|parec\w+|convert\w+ (?:tudo |isso )?(?:para|pra|pro)|pass[ae]\w*(?: \S+){0,4}? (?:para|pra|pro)|(?:padr[aã]o|padr[oõ]es|componentes?|biblioteca|estilo|cara|jeito|tema|documenta[cç][aã]o|bot(?:[aã]o|[oõ]es)|cart(?:[aã]o|[oõ]es)) d|(?:tudo|todo|toda|inteir[oa]|100 ?%|cem por cento) (?:em|com|n))\s*(?:pro |o |no |do |com o |com |em )?)chat(?: sim)?\b", re.I)
+_E_CHAT = re.compile(r"\b(?:mensag\w+|atend\w+|suporte|convers\w+|bate ?papo|online|whats\w*|clientes?|respond\w+|vendedor\w*|jarvis|(?:um|esse|este|nesse|neste|outro|novo|desse) chat|chat (?:ao vivo|do|da|de|com|pra|para|que|novo|aqui))\b")
+_TECNICO = [(re.compile(a, re.I), b) for a, b in ((r"\bteu (?:wind|ind)\b|\b(?:tail|teil|tel) ?(?:wind|uind|ind)\b", "Tailwind"), (r"\bn\.? ?p(?:\.? ?m)?\.? (?:menstar|me install|mi install|instal|in ?stall)\b", "npm install"), (r"\b[HR]iet\b", "React"))]
+def do_code(t, shad=False):
+    """A fala, com os nomes técnicos consertados. shad: o projeto usa shadcn ou a pessoa já falou dele, então "usando o chat" é ele, a não ser que ela esteja falando de um chat de verdade."""
+    t = _SHAD.sub("shadcn", t)
+    for a, b in _TECNICO: t = a.sub(b, t)
+    return _CHAT.sub(r"\1shadcn", t) if shad and not _E_CHAT.search(limpo(t)) else t
 # uma palavra solta que vale como pedido. Outra qualquer é som mal ouvido ("in", "elia"): vira aviso na tela, e não trabalho pra IA
 _SOLTA = re.compile(r"(?:continu|segu|prosseg|refa|desfa|test|resolv|public|rod[ae]|arrum|corrij|corrig|consert|melhor|expli|resum|traduz|salv|abr[ae]|pesquis|procur|mostr|instal|commit|play|paus|aument|diminu|proxim|anterior|volt|avanc|finaliz|complet|termin|revis|valid|simplific|detalh|exemplo|ajuda|clima|hora|tempo)\w*")
 def e_sim(t):
@@ -79,7 +99,7 @@ def entende(texto, ocupado=False, pede=False, perguntei=False, fila=0):
     if PARA.fullmatch(n): return "para", None
     if REPETE.fullmatch(n): return "repete", None
     if AQUI.fullmatch(n) and not (ocupado and COMO_TA.fullmatch(n)): return "aqui", None
-    if (ocupado or fila) and COMO_TA.fullmatch(n): return "como", None
+    if (ocupado or fila) and _quer_saber(n, texto): return "como", None
     if OBRIGADO.fullmatch(n): return "obrigado", None
     if NADA.fullmatch(n) and not perguntei: return "nada", None
     if m := _FRENTE.match(n): return "pedido", {"x": _corta(texto, n[m.end():]) or texto, "como": "frente"}
@@ -130,9 +150,9 @@ def _tempo(s): return f"{s:.0f} segundos" if s < 90 else f"{s / 60:.0f} minutos"
 class Viva:
     QUIETO, MEIO, NOVO = 300, 3.5, 9  # segundos: quieto demais, encerra; frase que parou no meio espera a continuação; pedido recém-começado ainda aceita complemento
     VOU = ("Beleza, já tô nisso.", "Deixa comigo.", "Vou fazer.", "Tá, fazendo.")
-    def __init__(s, io, manda, para, agora_de, emite, conversa=None, code=False, relogio=time.time):
-        """io: dono() -> tem a voz do dono gravada?, abre(), fecha(), ouve(espera, nivel, parou, entendendo) -> (parou(): True ou "leve", ver _parou) (texto, "outro" se não é a voz do dono), fala(texto, cala) -> True se falou tudo. manda(texto, conversa) -> (id, palco)."""
-        s.io, s.manda, s.para_, s.agora_de, s.conversa, s.code, s.t = io, manda, para, agora_de, conversa, code, relogio
+    def __init__(s, io, manda, para, agora_de, emite, conversa=None, code=False, relogio=time.time, shad=lambda c: False):
+        """shad(conversa) -> o projeto dela usa shadcn? io: dono() -> tem a voz do dono gravada?, abre(), fecha(), ouve(espera, nivel, parou, entendendo) -> (parou(): True ou "leve", ver _parou) (texto, "outro" se não é a voz do dono), fala(texto, cala) -> True se falou tudo. manda(texto, conversa) -> (id, palco)."""
+        s.io, s.manda, s.para_, s.agora_de, s.conversa, s.code, s.t, s.shad = io, manda, para, agora_de, conversa, code, relogio, shad
         s._emite, s.trava, s._fio = emite, threading.RLock(), threading.Lock(); s.fim, s.cala = threading.Event(), threading.Event()
         s.lista, s.falas, s.fazendo, s.pede, s.meio, s.meio_t = [], [], None, None, "", 0.0
         s.mudo, s.ultima, s.perguntei, s.passo, s.n, s.vou, s.saindo, s.motivo = False, "", False, "", 0, 0, None, ""; s.ouvi_em = s.nivel_em = s.t(); s.est = None
@@ -189,12 +209,16 @@ class Viva:
     def disse(s, f, digitou=False):
         with s.trava:
             s.ouvi_em = s.t(); f = f.strip()
+            if s.code and not digitou: f = do_code(f, s._tem_shad())
             if s.meio: f = s.meio + " " + f[:1].lower() + f[1:]; s.meio = ""
             s.ouvi = f.strip(" .!"); s.emite({"t": "ouvi", "x": f}); fila = [i for i in s.lista if i["e"] == "fila"]; o, d = entende(f, bool(s.fazendo), bool(s.pede), s.perguntei, len(fila))
             if o == "pedido" and _PENDE.search(limpo(f)) and len(limpo(f).split()) > 1: s.meio, s.meio_t = f, s.t(); return  # parou no meio da frase: espera o resto
             if o == "duvida" and digitou: o, d = "pedido", {"x": f, "como": "novo"}
             if o not in ("nada", "duvida"): s.perguntei = False
             getattr(s, "_o_" + o)(d)
+    def _tem_shad(s):
+        try: return bool(s.shad(s.conversa))
+        except Exception as e: print("[conversa] projeto:", type(e).__name__); return False
     def _solta_meio(s):
         with s.trava: f, s.meio = s.meio, ""; o, d = entende(f, bool(s.fazendo), False, True); s._o_pedido(d if o == "pedido" else {"x": f, "como": "novo"})
     def _o_nada(s, d): pass

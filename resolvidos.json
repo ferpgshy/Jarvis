@@ -1,5 +1,19 @@
 [
  {
+  "versao": "2.6.8",
+  "contado": "24/12/2026",
+  "resolvido": "24/12/2026",
+  "era": "Iniciei o Jarvis e nada apareceu na tela",
+  "agora": "A janela aparece ao iniciar, pelo atalho ou com o Windows. Quem prefere quieto liga \"Iniciar minimizado\" nas Configurações."
+ },
+ {
+  "versao": "2.6.8",
+  "contado": "24/12/2026",
+  "resolvido": "24/12/2026",
+  "era": "Falei pro Code que o site estava feio e ele piorou, relendo o mesmo arquivo sem parar",
+  "agora": "Ele redesenha a página por regra, confere com print e só fica com a mudança se não piorou. E entende \"shadcn\" falado."
+ },
+ {
   "versao": "2.6.7",
   "contado": "23/12/2026",
   "resolvido": "24/12/2026",

@@ -657,7 +657,7 @@ def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     base = "\n" + _hoje() + (f"\nComo agir neste projeto ({projeto['nome']}): {projeto['regra']}" if projeto and projeto["regra"] else "") + ("\n<memoria>\n" + "\n".join("- " + m["texto"] for m in ms)[:1200] + "\n</memoria>" if ms else "") + (skills.instrucao(skill) if skill else "") + (_voz() if r.get("falado") else "")
     hist, _ = _historico(banco, c["id"], id_eu, 900 if lugar == CPU else 3000); docs = [a["id"] for a in banco.arquivos(c["projeto"], c["id"]) if a["tipo"] != "IMG"]
     ctx = caixa.Ctx(emite, PARAR.is_set, pode, lambda q: [{**{k: v for k, v in f.items() if k != "partes"}, "trecho": "\n".join(t for _, t in f["partes"])} for f in _fontes_dos_arquivos(banco, docs, q, 3) if any(fontes.raizes(q) & fontes.raizes(t) for _, t in f["partes"])], 1700 if lugar == CPU else 3200, GANCHO["executa"], texto)
-    ctx.viu = (r.get("tr") or trabalho.Trabalho()).site  # os sites que o agente abre entram no cartão
+    tr = r.get("tr") or trabalho.Trabalho(); ctx.viu, ctx.parado = tr.site, tr.esperou  # os sites que o agente abre entram no cartão
     ctx.alguem, ctx.desiste, ctx.agiu, ctx.para = r.get("alguem") or ctx.alguem, r.get("desiste") or ctx.desiste, r.get("agiu") or ctx.agiu, para_esta()
     ctx.no_disco = banco is not TEMP[0]  # conversa temporária não deixa pesquisa guardada
     agentes.roda(ag, texto, ctx, r, emite, base, hist, lugar, modo, " ".join([*(m["texto"] for m in ms), *(h["content"] for h in hist)]))

@@ -438,7 +438,7 @@ partial class Janela : Form
     readonly string chatInicial;
     public Janela(string[] a, string chat = null)
     {
-        args = a; chatInicial = chat; modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
+        args = a; chatInicial = chat; junto = a.Contains("/abrir"); modoAtualizar = a.Contains("/atualizar"); modoInstalar = a.Contains("/instalar"); modoDesinstalar = a.Contains("/desinstalar"); fecharAoTerminar = a.Contains("/fechar-ao-terminar");
         // 15% mais espaço que antes (botões, margens, janela); o texto continua do mesmo tamanho, então nada fica espremido.
         // Nunca maior que 88% da altura da tela (notebook com escala alta).
         using (var g = CreateGraphics()) k = Math.Min(g.DpiX / 96f, Screen.PrimaryScreen.WorkingArea.Height * 0.9f / 800f);
@@ -771,6 +771,7 @@ partial class Janela : Form
         });
     }
 
+    bool junto;  // aberto pelo atalho "Jarvis" ou com o Windows (/abrir): a janela aparece e o Jarvis acorda junto
     string Estado()
     {
         if (!N.Instalado()) return "Instalar";
@@ -839,6 +840,7 @@ partial class Janela : Form
         lStatus.Text = v == null && inst != null ? "Sem internet agora. O Jarvis abre a versão instalada." : est == "Instalar" ? "Vai ficar em " + N.Raiz : "";
         Extras(inst != null && N.Instalado());
         N.Log("ESTADO: " + est + " | instalada " + (inst ?? "-") + " | mais nova " + (v ?? "offline"));
+        if (junto) { junto = false; if ((est == "Abrir" || est == "Instalar a IA") && N.Calibrado() && !N.JarvisRodando() && !N.JarvisIniciando()) AcordaAqui(); }  // uma vez só: quem botou ele pra dormir depois não é contrariado. Sem a IA ele acorda igual: os comandos comuns não dependem dela
         if (!inicio) return;  // conferir de novo só atualiza a tela, não repete o que veio pela linha de comando
         if (modoDesinstalar && N.Instalado()) { Mostra(pDesinstalar); if (args.Contains("/sim")) bSim.Clicar(); }
         else if (args.Contains("/calibrar") && N.Instalado()) { AbreCalibrar(!N.Calibrado()); bComecar.Clicar(); }
@@ -883,7 +885,7 @@ partial class Janela : Form
         if (est == "Abrir" && !N.Calibrado()) { AbreCalibrar(true); return; }  // primeiro uso: calibrar é obrigatório
         if (est == "Abrir" && Vivo() == 2) { Close(); return; }  // já acordado: o botão só fecha o launcher (antes a ilha mostrava "Já estou rodando")
         if (est == "Abrir" && Vivo() == 1) return;               // acordando: espera
-        if (est == "Abrir") { N.AbrirJarvis(maisNova == null ? "Sem internet: não deu pra conferir atualização" : null); Close(); return; }
+        if (est == "Abrir") { AcordaAqui(); if (N.IniciaMinimizado()) Close(); return; }
         if (est == "Instalar a IA")
         {
             Roda("Instalando a IA", (msg, prog) => N.InstalarIA(msg, prog), () =>
@@ -907,6 +909,14 @@ partial class Janela : Form
             if (fecharAoTerminar || modoAtualizar) { Close(); return; }
             if (est != "Instalar") { N.ReabrirLauncher(); Close(); }  // atualizou: reinicia pra mostrar a interface nova
         });
+    }
+
+    /// Acorda o Jarvis e deixa esta janela na tela. O botão já vira "Acordando…": sem isso dava pra clicar duas vezes enquanto ele carrega.
+    void AcordaAqui()
+    {
+        try { N.AbrirJarvis(maisNova == null ? "Sem internet: não deu pra conferir atualização" : null); }
+        catch (Exception e) { N.Log("ERRO ao acordar: " + e); lStatus.Text = "Não consegui acordar o Jarvis. Clique em Acordar o Jarvis pra tentar de novo."; return; }
+        vivo = 1; semSinal = -6; acordado = null; VeSeAcordado();
     }
 
     /// Roda um trabalho pesado fora da tela, com barra e mensagens; erro em português com o caminho do log.
@@ -1353,8 +1363,9 @@ partial class Janela : Form
         chave("Por cima de jogos", "As respostas aparecem sem sair do jogo", "Cobre um pedaço do topo. Só em janela sem bordas", () => liga("ilha_em_jogo"), v => N.SalvarConfig("ilha_em_jogo", v));
         chave("Música tocando", "Nome e capa da música sempre à vista", "A ilha fica na tela enquanto a música toca", () => liga("ilha_musica"), v => N.SalvarConfig("ilha_musica", v));
 
-        grupo("Comportamento", 0, y2, col, 5 * hg);
+        grupo("Comportamento", 0, y2, col, 6 * hg);
         chave("Abrir com o Windows", "Já ouve \"Ei Jarvis\" assim que o PC liga", "Usa memória o tempo todo (veja em Desempenho)", () => N.AbreComWindows(), v => N.DefineAbrirComWindows(v));
+        chave("Iniciar minimizado", "Ele acorda quieto, só com o ícone perto do relógio", "A janela não aparece: abra por esse ícone ou pelo atalho", () => N.IniciaMinimizado(), v => N.SalvarConfig("iniciar_minimizado", v));
         chave("Só a minha voz", "Outra pessoa ou um vídeo não acordam ele", "Rouco ou em outro microfone, pode falhar", () => SoMinhaVoz(), v => N.SalvarConfig("so_minha_voz", v));
         chave("Mutar a call enquanto falo", MUDO_GANHA, MUDO_PERDE, () => MudoLigado(), v => LigaMudo(v));
         chave("Confirmar antes de desligar", "O PC não desliga nem reinicia por engano", "Você precisa responder \"sim\" toda vez", () => liga("confirmar_desligar"), v => N.SalvarConfig("confirmar_desligar", v));
@@ -1419,7 +1430,7 @@ partial class Janela : Form
         tLimite.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; pConfig.Focus(); } };
         atualizaConfig.Add(() => { var cid = Convert.ToString(N.ConfigEfetiva("cidade") ?? ""); bool tem = cid != "" && Convert.ToString(N.ConfigEfetiva("cidade_ponto") ?? "") != ""; lCidade.Text = tem ? cid : "Procurando…"; lCidade.ForeColor = tem ? Cor.Texto : Cor.Sub; tLimite.Text = Convert.ToString(N.ConfigEfetiva("limite_chamadas_dia") ?? ""); });
 
-        grupo("Atalhos", x2, y2, col, 5 * hg);
+        grupo("Atalhos", x2, y2, col, 6 * hg);
         chave("No Menu Iniciar", "Você acha o launcher pesquisando no Iniciar", "Nada: é só um atalho", () => N.AtalhoNoIniciar(), v => N.DefineAtalhoIniciar(v));
         chave("Na área de trabalho", "Abre o launcher com dois cliques", "Um ícone a mais na área de trabalho", () => N.AtalhoNaArea(), v => N.DefineAtalhoArea(v));
         var bFixar = botao("Fixar no Iniciar", "O Windows pede que você mesmo fixe", S(100)); bFixar.Text = "Mostrar…"; bFixar.Click += (s, e) => N.MostraAtalhoPraFixar();
@@ -1427,7 +1438,7 @@ partial class Janela : Form
         if (TemAtalhos()) { var bAtalhos = botao("Atalhos de voz antigos", "Os que você já cadastrou; clipe agora é na aba Clipes", S(100)); bAtalhos.Text = "Abrir…"; bAtalhos.Click += (s, e) => { pConfig.Focus(); AbreAtalhos(); }; }
         atualizaConfig.Add(() => { var c = TeclaMudo(); bTeclaMudo.Text = c.Length == 0 ? "Escolher…" : c.Length <= 10 ? c.ToUpper() : "Mudar…"; bTeclaMudo.Invalidate(); });
 
-        int y3 = y2 + S(48) + 5 * hg + S(16);
+        int y3 = y2 + S(48) + 6 * hg + S(16);
         grupo("Chat", 0, y3, W, 2 * hg); int meio = y;  // duas colunas dentro do mesmo cartão
         Rotulo(card, "Atalho do chat rápido", 10, false, Cor.Texto, S(18), y + S(4), col - S(220), S(20)); GanhaPerde(card, "Pergunta sobre o texto marcado, sem trocar de janela", "Outro programa que use a mesma tecla não recebe ela", S(18), y + S(27), col - S(36));
         var tChat = new CapturaTecla { Location = new Point(col - S(18) - S(160), y - S(2)), Size = new Size(S(160), S(28)), Font = Desenho.Fonte(10, true), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, AccessibleDescription = "Atalho do chat rápido" }; card.Controls.Add(tChat);
@@ -1857,9 +1868,9 @@ static class Programa
             return;
         }
 
-        // atalho "Jarvis" (/abrir): com o Jarvis dormindo, só acorda ele (sem janela); com ele já acordado, abre a janela
-        // (onde dá pra fazer ele dormir). Também abre a janela se tiver atualização ou faltar instalar.
-        if (args.Contains("/abrir") && N.Instalado() && !N.JarvisRodando() && N.Calibrado())
+        // atalho "Jarvis" e abrir com o Windows (/abrir): a janela aparece e acorda o Jarvis junto (MostraEstado). Com "Iniciar minimizado" ligado, ou com um jogo
+        // ocupando a tela, só acorda ele e fica o ícone perto do relógio. A janela ainda abre se ele já estiver acordado, se tiver atualização ou se faltar instalar.
+        if (args.Contains("/abrir") && (N.IniciaMinimizado() || N.JogoNaTela()) && N.Instalado() && !N.JarvisRodando() && N.Calibrado())
         {
             var v = N.VersaoMaisNova();
             if (N.AutoAtualizar(v, args, VERSAO)) return;

@@ -134,6 +134,7 @@
     "epic games": "https://store.epicgames.com"
   },
   "atualizar_sozinho": true,
+  "iniciar_minimizado": false,
   "voz_motor": "piper",
   "voz_kokoro": "pm_alex",
   "volume_voz": 80,

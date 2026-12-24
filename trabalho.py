@@ -11,6 +11,9 @@ class Trabalho:
         s.emite, s.d, s.t0, s.ult = emite, {"tarefas": [], "sites": [], "notas": [], "pensou": "", "s": 0}, time.time(), 0
         if extra is not None: extra["trabalho"] = s.d
     def _manda(s, k): s.d["s"] = round(time.time() - s.t0); s.emite({"t": "w", "k": k, "v": s.d[k]})
+    def esperou(s, seg):
+        """A pergunta ficou na tela esperando o clique: isso não é tempo de trabalho."""
+        s.t0 += max(0, seg); s.emite({"t": "desde", "s": max(0, round(time.time() - s.t0))})
     def _acha(s, id): return next((t for t in s.d["tarefas"] if t["id"] == id), None)
 
     # ---------- tarefas ----------

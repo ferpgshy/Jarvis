@@ -154,6 +154,14 @@ class NavegadorDeVerdade(unittest.TestCase):
             boa, ruim, de_novo = olha_code.vistoria(pc.previa(b, "boa.html")), olha_code.vistoria(pc.previa(b, "ruim.html")), olha_code.vistoria(pc.previa(b, "boa.html")); pc.para()
         s.assertEqual(v.achados(boa), []); s.assertTrue(v.iguais(boa, de_novo)); s.assertFalse(v.iguais(boa, ruim)); s.assertEqual([t["nome"] for t in boa["telas"]], ["Computador", "Celular"]); s.assertEqual([t["nome"] for t in ruim["telas"]], ["Computador", "Carrinho aberto", "Celular"]); s.assertTrue(all(t["foto"][:2] == b"\xff\xd8" for t in ruim["telas"]))
         s.assertEqual(ruim["carregou"], ["a.css", "ruim.html"]); ids = {x["id"] for x in v.achados(ruim)}; s.assertEqual({"campo", "colado", "titulo", "semfoto", "abre", "sobra", "preco", "ano", "sozinho", "largo"} - ids, set())
+    def test_texto_que_escapa_do_botao_e_titulo_sozinho_na_coluna(s):
+        """O que passou batido em 24/12/2026: a página estava torta e a medida não acusou."""
+        cartao = "<div class=cartao><h3>Item</h3><p>Uma descrição de duas linhas pra dar altura</p><p>R$ 9,90</p></div>"; grade = "<div style='display:grid;grid-template-columns:repeat(%d,1fr);gap:24px'>" + cartao * 4 + "</div>"
+        torta = s.BASE % ("0", "section{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}.b{width:150px;white-space:nowrap}", "<h1>Loja</h1><section style='margin-top:40px'><h2>Produtos</h2>" + grade % 2 + "</section><button class=b style='margin-top:40px'>Adicionar este item ao carrinho agora</button>")
+        certa = s.BASE % ("0", ".l{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}.b{white-space:nowrap;margin-top:24px}", "<h1>Loja</h1><h2 style='margin:40px 0 16px'>Produtos</h2>" + grade % 4 + "<div class=l><div><h2>Sobre</h2><p>" + "Um texto de verdade do lado do título. " * 8 + "</p></div><div class=cartao>" + "<p>Outro bloco com conteúdo.</p>" * 5 + "</div></div><button class=b>Adicionar este item ao carrinho agora</button>")
+        with tempfile.TemporaryDirectory() as d:
+            b = pathlib.Path(d).resolve(); (b / "torta.html").write_text(torta, "utf-8"); (b / "certa.html").write_text(certa, "utf-8"); t, c = olha_code.vistoria(pc.previa(b, "torta.html")), olha_code.vistoria(pc.previa(b, "certa.html")); pc.para()
+        s.assertEqual({"vaza", "metade"} - {x["id"] for x in v.achados(t)}, set()); s.assertEqual([x["id"] for x in v.achados(c) if x["id"] in ("vaza", "metade")], []); s.assertEqual(c["grade"], 4)
     def test_o_carrinho_vira_uma_caixa_na_frente_e_continua_fechando(s):
         """Tanto o que só existe depois do clique quanto o que já estava escondido na página (esse não pode ficar aberto pra sempre)."""
         caixa = "<h2>Seu carrinho</h2><p>1 item</p><button>Finalizar</button>"; corpo = "<button id=b>Carrinho</button><div class=cartao><h1>Loja</h1></div><div style='height:1200px'></div>%s<script>%s</script>"

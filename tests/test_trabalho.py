@@ -29,6 +29,19 @@ class TestaCartao(unittest.TestCase):
         self.t.pensa("um "); self.t.pensa("dois"); self.assertEqual([d["x"] for d in self.saiu], ["um ", "dois"]); self.assertEqual(self.ex["trabalho"]["pensou"], "um dois")
         for _ in range(9): self.t.pensa("x" * 4000)
         self.assertLess(len(self.ex["trabalho"]["pensou"]), MAX_PENSOU + 4001)
+    def test_esperar_o_clique_nao_e_trabalho(self):
+        """Achado em 24/12/2026: uma permissão esperando 23 minutos aparecia como "Trabalhou 24 min"."""
+        import threading, time; from unittest import mock; import caixa
+        agora = [1000.0]; ds = []
+        with mock.patch.object(time, "time", lambda: agora[0]):
+            t = Trabalho(ds.append, ex := {}); t.vai("a", "A"); agora[0] += 40
+            agora[0] += 1380; t.esperou(1380.0); self.assertEqual(ds[-1], {"t": "desde", "s": 40}); agora[0] += 5; t.fecha(); self.assertEqual(ex["trabalho"]["s"], 45)
+        import palco
+        with mock.patch.object(time, "time", lambda: agora[0]):  # fechou a janela com a pergunta na tela e voltou depois: o relógio está onde parou
+            p = palco.Palco("9"); agora[0] += 30; p.emite({"t": "pede", "id": "a", "titulo": "Rodar?"}); agora[0] += 900; p.acabou = True; visto = []; p.assiste(visto.append); self.assertEqual(visto[0], {"t": "desde", "s": 30}); self.assertEqual(visto[1]["t"], "pede")
+            p.emite({"t": "desde", "s": 30}); p.emite({"t": "pediu", "id": "a", "r": "sim"}); agora[0] += 5; visto = []; p.assiste(visto.append); self.assertEqual(visto, [{"t": "desde", "s": 35}])
+        foi = []; ctx = caixa.Ctx(lambda d: d["t"] == "pede" and threading.Timer(0.35, caixa.decide, (d["id"], "sim")).start()); ctx.parado = foi.append
+        self.assertTrue(caixa.pergunta(ctx, "Rodar?")); self.assertEqual(len(foi), 1); self.assertGreater(foi[0], 0.25); self.assertLess(foi[0], 3)
     def test_nota_repetida_nao_entra(self): self.t.nota("Vou  procurar"); self.t.nota("Vou procurar"); self.t.nota(" "); self.assertEqual(self.ex["trabalho"]["notas"], ["Vou procurar"])
 
     def test_fases_do_code_sempre_na_ordem(self):

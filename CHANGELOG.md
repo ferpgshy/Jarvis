@@ -1,5 +1,16 @@
 # Novidades do Jarvis
 
+## 2.6.8
+- Iniciou o Jarvis, a janela dele aparece: pelo atalho ou junto com o Windows. Antes ele acordava só com o ícone perto do relógio, e parecia que nada tinha acontecido.
+- Prefere quieto? Configurações, Comportamento, **Iniciar minimizado**. Vem desligado. Com um jogo ocupando a tela inteira, a janela não entra na frente.
+- Clicou em "Acordar o Jarvis", a janela continua aberta, e o botão mostra "Acordando…".
+- Code: disse que o site ficou feio, ele redesenha. Em projeto React com Tailwind, o cabeçalho, a chamada, os cartões, o formulário, o carrinho e o rodapé são arrumados por regra, em segundos. Ele tira print antes e depois, e se piorar, volta como estava. Antes ele colava CSS no fim do arquivo e a página entortava.
+- Code: em projeto Tailwind, ele não espalha mais CSS solto por cima do que a página usa. O que ele mesmo colou e estragou, ele tira.
+- Code: agora ele percebe texto escapando do botão e título sozinho numa coluna, com o resto espremido do lado.
+- Code: não fica mais relendo o mesmo arquivo até acabarem os passos.
+- Code: o tempo esperando você clicar na permissão não conta como tempo de trabalho.
+- Conversa ao vivo no Code: "espera, o que você tá fazendo?" é respondido. Antes virava correção do pedido. E ele entende "shadcn", "Tailwind" e "npm install" falados: "shadcn" virava "o chat".
+
 ## 2.6.7
 - "Cala a boca, Jarvis!", "fica quieto", "ninguém te chamou", "por que você respondeu?": ele para, calado. Antes respondia "Não entendi. Fala de novo?". Vale também na conversa ao vivo, onde isso virava pedido pro Code.
 - O nome no fim da frase não atrapalha mais. "Quem descobriu o Brasil, Jarvis?" recebia "Não entendi", e "abre o Spotify, Jarvis" procurava um programa chamado "spotify jarvis".

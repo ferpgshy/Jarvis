@@ -47,7 +47,13 @@ def _bate(t): return not _NAO.search(t) and any(x.search(t) for x in _VISTORIA)
 
 _FEIO = re.compile(r"\b(?:fei[oa]s?|feinh[oa]|horrive(?:l|is)|horroros[oa]|amador(?:a|es)?|sem graca|pai[ao]s?|zoad[oa]s?|zuad[oa]s?|tosc[oa]s?|breg[oa]s?|cafona|datad[oa]|mal ?feit[oa]|ridicul[oa]|patetic[oa]|tort[oa]s?|desalinhad[oa]s?|desproporciona(?:l|is)|espremid[oa]s?|apertad[oa]s?|colad[oa]s?|grudad[oa]s?|amontoad[oa]s?|embolad[oa]s?|baguncad[oa]s?|quadrad[oa]s?|cortad[oa]s?|cortando|vazando|sobrepost[oa]s?|estourad[oa]s?|sem espaco|espacamento|fora do lugar|sem estilo|cru|crua|(?:pequen|grand)\w+ demais|ilegive(?:l|is)|desorganizad[oa]s?|poluid[oa]s?)\b"
                    r"|\bnao (?:mud(?:ou|aram|a)|alter(?:ou|a)|melhorou|atualizou|apareceu) (?:nada|nadinha|porra nenhuma|merda nenhuma|quase nada|em nada|o visual|a tela|a pagina|o site)\b|\bnada (?:mudou|muda|mudo)\b|\b(?:ta|esta|ficou|continua|segue|permanece|ainda ta)\s+(?:(?:tudo|toda?|a|na|o|do|no)\s+)*(?:mesm[ao] (?:coisa|jeito|merda|bosta|cara)|igual(?:zinho)?)\b|\bcade (?:a|as|o)? ?(?:mudancas?|melhorias?|diferencas?)\b|\bnao (?:vi|vejo|notei|percebi) (?:nenhuma )?(?:diferenca|mudanca)\b"
-                   rf"|\b(?:melhor|capric|embelez|moderniz|refin|estiliz)\w*\b[^.!?\n]{{0,18}}\b{_ONDE}\b|\b(?:melhor|capric|embelez|moderniz)\w*(?:\s+(?:isso|ai|tudo|mais|muito|vei|mano|cara|por favor))*\s*$|\bmais (?:bonit|modern|profissiona|elegante|estilos|clean|premium|chique|vivo|caprichad)\w*|\bd[ae] um (?:trato|talento|tapa|grau|up|jeito)\b|\b(?:redesign|redesenh|repagin)\w*")
+                   rf"|\b(?:melhor|capric|embelez|moderniz|refin|estiliz)\w*\b[^.!?\n]{{0,18}}\b{_ONDE}\b|\b(?:melhor|capric|embelez|moderniz)\w*(?:\s+(?:isso|ai|tudo|mais|muito|vei|mano|cara|por favor))*\s*$|\bmais (?:bonit|modern|profissiona|elegante|estilos|clean|premium|chique|vivo|caprichad)\w*|\bd[ae] um (?:trato|talento|tapa|grau|up|jeito)\b|\b(?:redesign|redesenh|repagin)\w*"
+                   r"|\b(?:nao|nem)\s+(?:parec\w+|sint\w+|vej\w+|lembr\w+|tem (?:a |nada )?(?:cara|jeito|pinta)|(?:ta|esta|ficou) com (?:a )?(?:cara|jeito))\b[^.!?\n]{0,45}\b(?:shad ?cn|site de verdade|profissiona(?:l|is)|loja de verdade|app de verdade|site serio)\b|\bcade (?:o |esse )?shad ?cn\b"
+                   r"|\b(?:nao|nem|nada|longe de)\s+(?:(?:ta|esta|ficou|fica|achei|e|era|ser|estar|parece|muito|tao|nada|isso|o site|a pagina)\s+){0,4}(?:bonit[oa]s?|lind[oa]s?|profissiona(?:l|is)|modern[oa]s?|elegantes?|caprichad[oa]s?|apresentave(?:l|is))\b"
+                   r"|\b(?:nao (?:gostei|curti|gosto|curto)|odiei|detestei|nao me agrad\w+)\b[^.!?\n]{0,24}\b(?:visual|layout|design|aparencia|cara|estilo|como (?:ficou|ta|esta)|jeito que (?:ficou|ta|esta)|resultado|tela|pagina|site)\b"
+                   r"|\bparec\w+ (?:um |uma |ate )?(?:site|trabalho|coisa|pagina|projeto) d[eao]s? (?:19\d\d|20[01]\d|anos|escola|crianca|iniciante|faculdade|estagiario|amador)|\bcara de (?:amador|trabalho|escola|template|iniciante|velho|antigo)\b"
+                   r"|\b(?:visual|layout|design|site|pagina|tela|aparencia)\b[^.!?\n]{0,16}\b(?:frac[oa]|fraquinh[oa]|pobre|simples demais|basic[oa] demais)\b|\b(?:frac[oa]|fraquinh[oa]|pobre)\b[^.!?\n]{0,12}\b(?:visual|layout|design|site|pagina|tela|aparencia)\b|^\W*(?:(?:isso|ai|cara|mano|ainda)\s+)*(?:ta|esta|ficou|achei)\s+(?:muito |bem |meio |tao |mt )?(?:pobre|simples|basico|fraco|fraquinho)(?: demais)?\W*$"
+                   r"|\b(?:fique|ficar|ficasse|deixa|deixe|deixar)\b[^.!?\n]{0,20}\b(?:lind|bonit|modern|profissiona|elegante|impecavel|chique)\w*|\bvisual (?:mais |bem )?(?:limp|modern|bonit|lind|clean|profissiona)\w*")
 _CODIGO = re.compile(r"\b(?:codigo|funcao|funcoes|variave(?:l|is)|classe|api|banco|query|backend|testes?|script|commit|readme|json)\b")
 def visual(texto):
     """Reclamou da cara da página, ou de que nada mudou nela?"""
@@ -68,6 +74,8 @@ SOBRE = {
     "titulo": ("dê margin-top a esse título, uns 40px.", r"titulo|espac|margin"),
     "encosta": ("dê margin-top a esse bloco, uns 40px.", r"espac|margin|encost"),
     "fura": ("ele está mais largo que o espaço que tem: width: 100%, box-sizing: border-box e nada de margin-left ou margin-right.", r"alinhad|margin|bot(?:ao|oes)"),
+    "vaza": ("deixe o botão crescer com o texto: width: 100%, height: auto, white-space: normal, ou mais largura pro cartão.", r"bot(?:ao|oes)|texto|vaz"),
+    "metade": ("tire a grade de quem segura o título e o conteúdo: o título fica em cima, e o conteúdo embaixo ocupa a largura toda.", r"metade|buraco|vazi|espac|grade|grid"),
     "imagem": ("conserte o endereço da imagem ou troque por uma que existe.", r"image|foto"),
     "esticada": ("use object-fit: cover na imagem.", r"image|foto"),
     "semfoto": ("preencha a caixa de cada produto com o símbolo (emoji) que combina com ele, com font-size de uns 80px, no meio, em cima de um fundo em degradê. Ou uma imagem que existe na pasta, com <img>. Não invente endereço de imagem.", r"image|foto|icone|emoji"),
@@ -98,7 +106,10 @@ def nota(v): return sum(100 if x["id"] in ("erro", "vazia") else 30 if x["id"] =
 def fala_de(x, pedido):
     """A pessoa reclamou disto com as palavras dela? Vai na frente."""
     return bool(re.search(SOBRE.get(x["id"], ("", r"\b\B"))[1], limpo(pedido)))
-def pra_ia(xs): return "\n".join(f"{i + 1}. {x['t']}\n   Como consertar: {SOBRE[x['id']][0]}" if x["id"] in SOBRE else f"{i + 1}. {x['t']}" for i, x in enumerate(xs))
+# as mesmas coisas, ditas pra quem mexe em Tailwind: em CSS solto elas brigariam com as classes da tela
+_TW = {"titulo": "ponha mt-10 no className desse título.", "encosta": "ponha mt-10 no className desse bloco, ou gap-6 no pai dos dois.", "sozinho": "no className do pai deles, se são 4, use grid gap-6 sm:grid-cols-2 lg:grid-cols-4. Se é outro número, use flex flex-wrap justify-center gap-6.", "colado": "ponha espaço no className: grid gap-2 em volta do nome e do campo, e grid gap-5 no formulário.", "rotulo": "ponha grid gap-2 no className de quem segura o nome e o campo.", "fura": "ponha w-full no className dele, e tire ml- e mr-.", "largo": "tire a largura fixa do className (w-[400px], min-w-...) e use w-full com max-w-. Se é uma linha, flex-wrap.", "esticada": "ponha object-cover no className da imagem.", "miudo": "troque text-[10px] ou text-xs por text-sm.", "dedo": "ponha min-h-10 no className do botão.",
+       "vaza": "o botão é estreito pro texto: ponha w-full h-auto whitespace-normal no className dele, ou dê mais largura pro cartão.", "metade": "tire a grade de quem segura o título e o conteúdo: o título fica em cima, e o conteúdo embaixo ocupa a largura toda. Formulário fica com mx-auto w-full max-w-xl."}
+def pra_ia(xs, tw=False): return "\n".join(f"{i + 1}. {x['t']}\n   Como consertar: {tw and _TW.get(x['id']) or SOBRE[x['id']][0]}" if x["id"] in SOBRE else f"{i + 1}. {x['t']}" for i, x in enumerate(xs))
 def iguais(a, b):
     """Os prints saíram idênticos? Aí nada mudou na tela, com certeza."""
     f = lambda v: [t["foto"] for t in (v or {}).get("telas", ()) if t["nome"] != "Carrinho aberto"]; return bool(f(a)) and f(a) == f(b)

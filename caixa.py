@@ -34,7 +34,7 @@ class Ctx:
     """O que uma tarefa carrega: onde escrever, as fontes juntadas, o que a pessoa liberou e o que já foi feito."""
     def __init__(s, emite=lambda d: None, parou=lambda: False, pode=True, docs=None, letras=2600, acao=None, pedido=""):
         s.emite, s.parou, s.pode, s.docs, s.letras, s.acao, s.pedido = emite, parou, pode, docs or (lambda q: []), letras, acao, pedido
-        s.juntos, s.liberadas, s.feitos, s.guarda = [], set(), [], {}; s.alguem, s.agiu, s.desiste, s.para = lambda: True, lambda: None, lambda: None, lambda: None  # para: o Parar só desta tarefa. agiu: vai mexer em alguma coisa (não repete sozinho depois de um reinício). desiste: ninguém respondeu: para a tarefa, guardando onde ela estava
+        s.juntos, s.liberadas, s.feitos, s.guarda = [], set(), [], {}; s.alguem, s.agiu, s.desiste, s.para = lambda: True, lambda: None, lambda: None, lambda: None; s.parado = lambda seg: None  # parado: quanto a pergunta ficou parada até o clique. para: o Parar só desta tarefa. agiu: vai mexer em alguma coisa (não repete sozinho depois de um reinício). desiste: ninguém respondeu: para a tarefa, guardando onde ela estava
     def fonte(s, titulo, site, trecho, url="", **mais):
         """Junta uma fonte numerada (a mesma página e o mesmo trecho não entram duas vezes) e devolve o número."""
         for j in s.juntos:
@@ -72,14 +72,14 @@ def pergunta(ctx, texto, detalhe="", chave="", libera=True):
     if not ctx.pode: return False
     detalhe = INVISIVEL.sub("[letra invisível]", detalhe); texto = INVISIVEL.sub("[letra invisível]", texto)
     if len(detalhe) > MAX_DETALHE: raise ValueError("isso é grande demais pra pessoa conferir antes de deixar; faz em partes menores")
-    i = uuid.uuid4().hex; p = PEDIDOS[i] = {"ev": threading.Event(), "r": "nao"}
+    i = uuid.uuid4().hex; p = PEDIDOS[i] = {"ev": threading.Event(), "r": "nao"}; comeco = time.time()
     try:
         ctx.emite({"t": "pede", "id": i, "titulo": texto, "detalhe": detalhe, "libera": bool(chave) and libera}); fim = time.time() + ESPERA
         while not p["ev"].wait(0.3):
             if ctx.parou() or time.time() > fim: break
             if int(time.time() * 2) % 20 == 0: ctx.emite({"t": "vivo"})
         if not p["ev"].is_set() and not ctx.parou(): ctx.desiste()
-    finally: PEDIDOS.pop(i, None)
+    finally: PEDIDOS.pop(i, None); ctx.parado(time.time() - comeco)
     r = p["r"] if p["ev"].is_set() else "nao"
     ctx.emite({"t": "pediu", "id": i, "r": r})
     if r == "tarefa" and chave and libera: ctx.liberadas.add(chave)

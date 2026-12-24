@@ -143,7 +143,7 @@ def roda(ag, pedido, ctx, r, emite, base="", hist=(), lugar="cpu", modo="rapido"
     try: rascunho = t.roda()
     except Erro as e: chat._diz(r, emite, str(e)); return
     finally:
-        r["extra"]["demorou"] = round(time.time() - t0); r["extra"]["fez"] = len(ctx.feitos)
+        r["extra"]["demorou"] = round(time.time() - (r["tr"].t0 if r.get("tr") else t0)); r["extra"]["fez"] = len(ctx.feitos)
         caixa.encerra(ctx)
     livre = livre + " " + pedido + " " + ag["instrucoes"]
     feitos = [p for p in t.passos if p["e"] == "feito" and p["x"] in ctx.feitos]; nao = [p for p in t.passos if p["e"] in ("erro", "recusado")]
