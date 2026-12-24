@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`F07C85C58D61A06CAD241EEFC6B366A3ABFAFAB02351C90AB270DF84BE98BA69` (versão 2.6.8)<!--/sha-->
+<!--sha-->`5DBB20A87DBFE57C6DBBE3B83448723F39952C2A24996168EE61423B3E175BD0` (versão 2.6.9)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -42,7 +42,7 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **A página se monta na sua frente**: a prévia vai mostrando a página enquanto ele escreve, com o pedaço novo aceso em azul e o código embaixo. Vale pra HTML, CSS e React, e nada muda na sua pasta por causa dela.
 - **Pastas de verdade**: a aba Arquivos mostra a árvore do projeto crescendo ao vivo, e "separa em pastas" divide um arquivo gigante em componentes, com os imports certos. Se a página parar de abrir, ele desfaz sozinho.
 - **shadcn/ui oficial**: pediu, ele baixa os componentes do registro oficial e usa as cores do seu projeto. O oficial não é trocado por imitação, e se quebrar, ele traz de novo. Pediu o projeto todo, o estilo solto vira classe do Tailwind por regra, na hora, e ele conta as linhas que ainda ficaram fora.
-- **npm só com o seu sim**: ele não usa o npm por conta própria. Falou que pode, ele roda o `npm install` uma vez, no cartão de permissão. Antes de pedir pra instalar um pacote, confere se o nome existe no npm.
+- **npm só com o seu sim**: ele não usa o npm por conta própria. Escreveu ou falou que pode, ele instala na hora, sem perguntar de novo naquela conversa. O cartão volta se você disser "sem npm" ou "me pergunta antes", e aparece sempre pra `npx`, pacote pouco usado ou que não vem do npm, com o motivo. Nome de pacote que não existe nem chega em você.
 - **Corrige sem se perder**: parou no meio e disse "não, usa azul", ele segue o pedido de antes já com a correção. E o que ele mesmo quebrou, ele conserta.
 - **Muda só o trecho**: arquivo que já existe não é escrito de novo inteiro, a não ser que você mande refazer.
 - **Ele abre o que fez**: a prévia monta projeto em React sem `npm install`. No fim ele abre a página num navegador escondido (o Edge do Windows, num perfil vazio), mede erro, página em branco, falta de estilo e texto ilegível, conserta o que achar e abre de novo. Em projeto novo também clica nos botões de adicionar e comprar. Página que não abre nunca sai como pronta: a resposta começa por "Não terminei", com o arquivo, a linha e o motivo em português, e o botão **Continuar consertando** segue dali.
@@ -57,7 +57,7 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **Desfazer**: tudo, só o último pedido ou um arquivo. Arquivo que você mexeu depois não é tocado.
 - **Testes**: se o projeto tem (npm test, unittest, pytest ou go test), quem roda é o Jarvis, e ele conta quando falha.
 - **Notas do projeto**: um `JARVIS.md` na pasta diz como o projeto funciona. Ele também lê `CLAUDE.md` e `AGENTS.md`.
-- **Fica no seu PC**: o código e as sessões não vão pra internet, nem pra conta, nem pros relatos de problema. Só sai o assunto de uma pesquisa, o nome de um pacote (pra conferir se existe no npm) ou de um componente do shadcn, e o que um comando que você liberou fizer.
+- **Fica no seu PC**: o código e as sessões não vão pra internet, nem pra conta, nem pros relatos de problema. Só sai o assunto de uma pesquisa, o nome de um pacote (pra conferir no npm se existe e se é usado) ou de um componente do shadcn, e o que um comando que você liberou fizer.
 - **O limite**: é uma IA pequena. Página simples e conserto ela costuma acertar; pedido grande ou difícil pode sair errado, então olhe as mudanças antes de usar.
 
 ## O que o launcher faz

@@ -288,8 +288,8 @@ class Obra:
     def _solta(s):
         with _TP:
             if s in _DE_QUEM: _DE_QUEM.remove(s); _TP.notify_all()
-    def __init__(s, banco, c, base, cfg, pedido, emite, parou, r, id_msg, pode=True, lugar="cpu", base_sis="", hist=(), imagens=(), volta=None, npm=None):
-        s.npm, s.culpa, s.npm_foi, s.refaz, s.fraco, s.carr, s.sobra, s.desde = npm, False, set(), set(), [], [], [], 0; s.velho = volta or {}; s.cru = pedido; s.nome = c.get("nome") or "outra sessão"  # volta: onde este mesmo pedido parou da outra vez (luz, reinício, Parar)
+    def __init__(s, banco, c, base, cfg, pedido, emite, parou, r, id_msg, pode=True, lugar="cpu", base_sis="", hist=(), imagens=(), volta=None, npm=None, solto=False):
+        s.solto = bool(solto); s.npm, s.culpa, s.npm_foi, s.refaz, s.fraco, s.carr, s.sobra, s.desde = npm, False, set(), set(), [], [], [], 0; s.velho = volta or {}; s.cru = pedido; s.nome = c.get("nome") or "outra sessão"  # volta: onde este mesmo pedido parou da outra vez (luz, reinício, Parar)
         s.banco, s.conv, s.base, s.cfg, s.pedido, s.emite, s.parou, s.r, s.msg = banco, c["id"], base, cfg, pedido, emite, parou, r, id_msg
         ex = exatos(pedido); s.pedido += "\n(Textos exatos do pedido, que valem escritos assim, cada um sozinho, sem trocar por parecido: " + ", ".join(f"`{x}`" for x in ex) + ")" if ex else ""
         s.perm = cfg["perm"]; s.tr = r["tr"]; s.passos = r["extra"].setdefault("passos", []); s.rodou, s.mexido, s.previa, s.testou, s.quebrado, s.agora = [], [], None, "", [], {}; s.faz = False; s.acabou, s.presos = False, None; s.hist, s.imagens = list(hist), list(imagens)
@@ -299,7 +299,7 @@ class Obra:
         s.viva, s.t_viva = "", 0.0; s.novo, s.era = False, ""; s.plano, s.fiz, s.fala, s.olhou, s.vivo, s.cortei, s.errou_em, s.partes = [], [], "", "", None, set(), {}, []
         s.deixou, s.negou = set(), set(); s.vao, s.ficou, s.segura = [], {}, False; s.livres, s.abria, s.tentei, s.separei, s.sei, s.bom = set(), False, 0, [], set(), None; s.vist, resto = validacao.pede(pedido); s.visual = bool(s.vist) or validacao.visual(pedido); s.val, s.v0, s.vu, s.ligou, s.vi, s.comparo, s.pus, s.arrumei, s.desfiz, s.cara = None, None, None, [], "", False, set(), [], False, ""  # validação visual: quem faz é o Jarvis, com print, e não a IA dizendo que fez
         if s.vist == "junto": s.pedido = s.pedido.replace(pedido, resto, 1) + validacao.AVISO
-        s.react, s.ja_disse = s._e_react(), False; s.lidos, s.avisei, s.testando, s.denovo, s.segredo, s.roteiro, s.fs = set(), set(), False, False, False, [], s._ferramentas(); s.sis = SIS + (REACT if s.react else "") + npm_code.regra(s.npm, s.react) + (SIS_PLANO if s.perm == "plano" else "") + base_sis
+        s.react, s.ja_disse = s._e_react(), False; s.lidos, s.avisei, s.testando, s.denovo, s.segredo, s.roteiro, s.fs = set(), set(), False, False, False, [], s._ferramentas(); s.sis = SIS + (REACT if s.react else "") + npm_code.regra(s.npm, s.react, s.solto) + (SIS_PLANO if s.perm == "plano" else "") + base_sis
 
         if s.velho: s._retoma()
 
@@ -714,7 +714,7 @@ class Obra:
         if not shutil.which(cmd.split()[0]): s.npm_foi.add("não"); s.separei.append(f"Não instalei as bibliotecas: o {cmd.split()[0]} não está neste PC. Ele vem junto com o Node.js."); return "", True
         r, est = s.usa("rodar", {"comando": cmd})
         if est == "recusado": s.npm_foi.add("não"); return f"\n\nA pessoa não deixou rodar {cmd} agora. Siga sem ele e sem insistir.", True
-        if est == "feito" and not s.agora.get("ruim"): s.separei.append(f"Rodei `{cmd}`: as bibliotecas estão instaladas."); return f"\n\nJá rodei {cmd} e deu certo: as bibliotecas do package.json estão instaladas. Não rode de novo.", True
+        if est == "feito" and not s.agora.get("ruim"): s.separei.append(f"Rodei `{cmd}`: as bibliotecas estão instaladas." + (" Não perguntei de novo porque você já tinha liberado o npm." if s.agora.get("livre") else "")); return f"\n\nJá rodei {cmd} e deu certo: as bibliotecas do package.json estão instaladas. Não rode de novo.", True
         return f"\n\nRodei {cmd} e deu errado:\n<resultado>\n{r[-2500:]}\n</resultado>\nQuase sempre é um nome ou uma versão errada no package.json. Conserte lá com editar, e eu rodo de novo.", False
     def _dono_dos_oficiais(s):
         """Biblioteca que um componente oficial importa e o package.json não pede: entra lá, senão o build não fecha."""
@@ -724,7 +724,7 @@ class Obra:
         if not quer or not isinstance(pj, dict) or not isinstance(pj.setdefault("dependencies", {}), dict): return
         s.npm_foi.add("dono"); quer = list(dict.fromkeys(quer)); pj["dependencies"].update(shad_code.versoes({x: "" for x in quer})); i = s._passo("Consertar package.json")
         try: p = s.base / "package.json"; _, cod, crlf = pasta.le(p); s._salva(p, t, json.dumps(pj, ensure_ascii=False, indent=2) + "\n", cod, crlf); s.passos[i].update(e="feito", d=f"Faltava {', '.join(quer)}, que os componentes do shadcn usam"); s.separei.append(f"Pus no `package.json` o que faltava pros componentes do shadcn: {', '.join(quer)}.")
-        except (caixa.Recusado, pasta.Erro) as e: s.passos[i].update(e="recusado" if isinstance(e, caixa.Recusado) else "erro", d=str(e)[:200])
+        except (caixa.Recusado, pasta.Erro) as e: s.solto = s.solto and not isinstance(e, caixa.Recusado); s.passos[i].update(e="recusado" if isinstance(e, caixa.Recusado) else "erro", d=str(e)[:200])
         s.emite({"t": "passo", "i": i, "p": s.passos[i]})
     def _tudo_shad(s): return bool(s.react and shad_code.PEDIU.search(s.pedido) and _TUDO_SHAD.search(_semac(re.sub(r"https?://\S+", " ", s.pedido))) and s._oficiais())
     def _sobra_shad(s):
@@ -823,7 +823,13 @@ class Obra:
         prog = re.match(r"(?i)((?:python|py|node) [\w./\\-]*\w\.(?:py|js|mjs))(?: |$)", cmd); chave = "" if porque or not simples else "code:rodar:" + (prog.group(1) if prog else cmd)  # "nesta tarefa" vale pra este programa, ou só pra este comando igualzinho
         if s.perm != "livre" and not calmo and _SO_OLHA.fullmatch(cmd) and _semac(cmd) not in _semac(s.cru): raise pasta.Erro("pra ler, listar ou procurar não precisa do terminal. Use ler, listar ou procurar: a pessoa não precisa confirmar nada")
         if x := npm_code.antes(cmd, s.base): raise pasta.Erro(x)
-        if porque or (s.perm != "livre" and not calmo): s._pede((porque + " " if porque else "") + "Rodar?", cmd, chave, bool(chave) and (prog.group(1) if prog else True))
+        npm = "?" if porque or not s.solto or s.perm == "livre" else npm_code.pergunta(cmd, s.base); direto = not npm  # ela já escreveu que pode usar o npm: instalar o que é conhecido não pergunta de novo
+        if porque or (s.perm != "livre" and not calmo and not direto):
+            motivo = porque or npm.strip("?")
+            try: s._pede((motivo + " " if motivo else "") + "Rodar?", cmd, chave, bool(chave) and (prog.group(1) if prog else True))
+            except caixa.Recusado:
+                if re.match(r"\s*(?:npm|npx|pnpm|yarn|bun)\b", cmd): s.solto = False  # disse não a um: os próximos voltam a perguntar
+                raise
         if calmo and re.match(r"(?i)git (?!-|version)", cmd): sai = pasta.git_olha(s.base, cmd); s.rodou.append({"cmd": cmd[:300], "ok": True, "codigo": 0, "saiu": bool(sai), "mexeu": []}); return "Terminou certo.\n" + (sai if len(sai) <= 4200 else sai[:1000] + "\n(... cortei o meio ...)\n" + sai[-3000:] or "(não escreveu nada)")
         if not calmo: s._minha()
         antes = s._foto(); i = len(s.passos) - 1
@@ -836,6 +842,7 @@ class Obra:
         sai = sai.strip(); sai = sai if len(sai) <= 4200 else sai[:1000] + "\n(... cortei o meio ...)\n" + sai[-3000:]
         s.rodou.append({"cmd": cmd[:300], "ok": cod in (0, None), "codigo": cod, "saiu": bool(sai) or fica, "mexeu": mexeu[:40]}); s.agora["ruim"] = cod not in (0, None)
         if mexeu: s.emite({"t": "mudou"})
+        if direto and cod in (0, None): s.agora.update(livre=True, diz=("Rodou direto, porque você já liberou o npm. " + next((x.strip() for x in reversed(sai.split("\n")) if x.strip()), ""))[:300])
         if cod is None:
             if url: url = pasta.local(url); s._abre(url, url)
             return f"Está no ar{' em ' + url if url else ', mas ele não disse o endereço'}.\n{sai}"
@@ -949,6 +956,7 @@ class Obra:
         for x in xs:
             s.r["extra"].setdefault("recados", []).append(x); i = s._passo("Você disse: " + x[:200]); s.passos[i].update(e="feito"); s.emite({"t": "passo", "i": i, "p": s.passos[i]})
             s.pedido += "\n(Depois a pessoa disse: " + x + ")"; s.cru += "\n" + x; s.faz = s.perm != "plano"
+            s.solto = npm_code.liberou([], x) or s.solto and npm_code.uma(x) is None; s.npm = True if s.solto else n if (n := npm_code.deixou(x)) is not None else s.npm  # liberou ou tirou o npm no meio do trabalho
             voltas.append({"ms": [*([{"role": "assistant", "content": dito[-600:]}] if dito else []), {"role": "user", "content": f"A pessoa acabou de dizer, enquanto você trabalha: {x}\nIsto vale a partir de agora. Se corrige o que você já fez, mude só o trecho com editar. Se acrescenta, faça junto. Não recomece do zero."}], "linhas": ["A pessoa disse: " + x[:300]]}); dito = ""
         return bool(xs)
     def _muda_lugar(s, lugar):
@@ -1661,11 +1669,11 @@ def responde(banco, c, texto, arquivos, emite, id_eu, r, pode=True, mais_sis="",
         a = banco.arquivo(i)
         if a and a["tipo"] == "IMG" and len(imagens) < 2: imagens += [x for x in [banco.imagem64(i)] if x]
         elif a and a["tipo"] != "IMG": anexos += f"\n\n<arquivo nome=\"{a['nome']}\">\n{a['texto'][:6000 if lugar == 'gpu' else 2000]}\n</arquivo>"
-    npm = npm_code.deixou_em([*ditas, texto])
+    npm = npm_code.deixou_em([*ditas, texto]); solto = npm is not False and npm_code.liberou(ditas, texto); npm = npm or solto or npm
     if not volta: texto = pedido_inteiro(texto, hist, ditas)[0]
     elif volta.get("pedido") and (p := pedido_inteiro(volta["pedido"], hist, ditas))[1] and not e_sim(volta["pedido"]): volta = {**volta, "pedido": p[0], "partes": [], "prontas": []}  # ficou guardado só com a correção: volta com o pedido inteiro
     if volta: conserta_guardado(banco, c["id"], base, id_eu, volta.get("quando", 0))
-    o = Obra(banco, c, base, cfg, volta["pedido"] if volta and volta.get("pedido") else texto + anexos, emite, chat.PARAR.is_set, r, id_eu, pode, lugar, extra + mais_sis, hist, imagens, volta, npm)
+    o = Obra(banco, c, base, cfg, volta["pedido"] if volta and volta.get("pedido") else texto + anexos, emite, chat.PARAR.is_set, r, id_eu, pode, lugar, extra + mais_sis, hist, imagens, volta, npm, solto)
     try: t = o.roda()
     finally:
         ex["mudou"] = [{k: m[k] for k in ("arq", "como", "mais", "menos")} for m in mudancas(banco, c["id"], base, id_eu)]; ex["rodou"] = o.rodou[-20:]

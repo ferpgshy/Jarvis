@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.6.9
+- Code: escreveu ou falou que pode usar o npm, ele não pergunta de novo a cada `npm install`: roda na hora, e a tela diz por que não perguntou. Vale naquela conversa. "Sem npm", "não instala mais nada" ou "me pergunta antes" traz a pergunta de volta, e "só dessa vez" vale só pra aquele pedido.
+- Code: o cartão continua aparecendo pra pacote pouco usado (menos de 5 mil downloads na semana), que não vem do npm, ou que ele não conseguiu conferir, e agora diz o motivo. `npx`, instalação fora do projeto e script desconhecido do `package.json` também perguntam.
+- Code: frase que só cita o npm ("o projeto usa npm", "como usar npm?") não conta como permissão.
+
 ## 2.6.8
 - Iniciou o Jarvis, a janela dele aparece: pelo atalho ou junto com o Windows. Antes ele acordava só com o ícone perto do relógio, e parecia que nada tinha acontecido.
 - Prefere quieto? Configurações, Comportamento, **Iniciar minimizado**. Vem desligado. Com um jogo ocupando a tela inteira, a janela não entra na frente.

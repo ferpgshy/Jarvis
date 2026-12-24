@@ -95,7 +95,7 @@ class Conversa(tp.NoCode):
         super().setUp(); s.rodou = []
         def roda(cmd, base, *a, **k): s.rodou.append(cmd); return s.sai(cmd)
         s.sai = lambda cmd: (0, "added 9 packages", "")
-        for alvo, n, v in ((pc, "roda", roda), (npm_code, "_tem", lambda n: n != "tinitailwind")): m = mock.patch.object(alvo, n, v); m.start(); s.addCleanup(m.stop)
+        for alvo, n, v in ((pc, "roda", roda), (npm_code, "_tem", lambda n: n != "tinitailwind"), (npm_code, "_baixados", lambda ns: {n: 12 if n.startswith("raro") else 10 ** 6 for n in ns})): m = mock.patch.object(alvo, n, v); m.start(); s.addCleanup(m.stop)
     def para(s, texto, fila, id=None, **cfg):
         """Manda, e a pessoa clica em Parar no meio."""
         i, m = s.manda(texto, fila, id, **cfg); b = s.banco(); b._faz("update mensagens set texto='', extra=? where id=?", json.dumps({**m["extra"], "parou": True}), m["id"]); return i
@@ -106,17 +106,32 @@ class Conversa(tp.NoCode):
         i = s.para("quero 100% no shadcn", [fala("Fazendo.")]); s.q.pedidos.clear(); s.ped.clear()
         _, m = s.manda("nao mano, pode rodar npm install", [fala("Pronto.")], i); t = str(s.q.pedidos[0]["messages"][-1]["content"]); sis = str(s.q.pedidos[0]["messages"][0]["content"])
         s.assertIn("quero 100% no shadcn", t); s.assertIn("pode rodar npm install", t); s.assertIn("DEIXOU usar o npm", sis); s.assertNotIn("não rode npm", sis)
-        s.assertEqual(s.rodou, ["npm install"]); s.assertEqual([x for x in s.ped if "Rodar" in x], ["Rodar?"]); s.assertIn("Já rodei npm install", t); s.assertIn("Rodei `npm install`", m["texto"])
+        s.assertEqual(s.rodou, ["npm install"]); s.assertEqual([x for x in s.ped if "Rodar" in x], []); s.assertIn("Já rodei npm install", t); s.assertIn("Rodei `npm install`", m["texto"]); s.assertIn("já tinha liberado o npm", m["texto"])
+        s.assertIn("roda na hora", sis); s.assertTrue(any("já liberou o npm" in (x.get("d") or "") for x in m["extra"]["passos"]))  # a tela diz por que não perguntou
+    def test_liberou_antes_e_o_npm_nao_pergunta_mais(s):
+        i, _ = s.manda("pode usar npm install", [fala("Beleza.")]); s.ped.clear(); s.rodou.clear()
+        s.manda("põe uma busca", [tc("rodar", comando="npm install zod"), fala("Pronto.")], i); s.assertIn("npm install zod", s.rodou); s.assertEqual([x for x in s.ped if "Rodar" in x], [])
+        s.manda("agora sem npm", [tc("rodar", comando="npm install zod"), fala("Pronto.")], i); s.assertEqual(len([x for x in s.ped if "Rodar" in x]), 1)
+    def test_liberar_o_npm_nao_libera_o_resto(s):
+        s.manda("cria a busca, pode usar npm", [*(tc("rodar", comando=c) for c in ("npx criar-x", "node x.js", "npm install zod; node x.js", "npm install -g zod")), fala("Pronto.")]); s.assertEqual(len([x for x in s.ped if "Rodar" in x]), 4, s.ped)
+        s.ped.clear(); s.manda("arruma, pode usar npm", [tc("rodar", comando="npm install; Remove-Item src -Recurse"), fala("Pronto.")]); s.assertEqual([x for x in s.ped if "Rodar" in x], ["Este comando apaga coisa. Rodar?"])
+    def test_pacote_pouco_usado_ainda_pergunta(s):
+        s.deixa = lambda t: "raro-demais" not in t; s.manda("cria a busca, pode usar npm", [tc("rodar", comando="npm install raro-demais"), tc("rodar", comando="npm install zod"), fala("Pronto.")]); ps = [x for x in s.ped if "Rodar" in x]
+        s.assertIn("raro-demais é pouco usado no npm (12 downloads", ps[0]); s.assertEqual(ps[1], "Rodar?"); s.assertEqual([c for c in s.rodou if "raro" in c], [])  # disse não a um: o próximo volta a perguntar
+    def test_libera_ou_tira_o_npm_no_meio(s):
+        import palco; falta = [(lambda: True, "pode usar npm"), (lambda: "npm install dayjs" in s.rodou, "não instala mais nada")]
+        with mock.patch.object(palco, "recados", lambda c: [falta.pop(0)[1]] if falta and falta[0][0]() else []): s.manda("cria a busca", [tc("rodar", comando="npm install zod"), tc("rodar", comando="npm install dayjs"), tc("rodar", comando="npm install clsx"), fala("Pronto.")])
+        s.assertEqual([x for x in s.ped if "Rodar" in x], ["Rodar?"], s.rodou); s.assertEqual([c for c in s.rodou if "install " in c], ["npm install zod", "npm install dayjs", "npm install clsx"])
     def test_sem_falar_de_npm_ele_nao_roda(s):
         s.manda("quero 100% no shadcn", [fala("Pronto.")]); s.assertEqual(s.rodou, []); sis = str(s.q.pedidos[0]["messages"][0]["content"]); s.assertIn("não é pedido da pessoa", sis)
         s.q.pedidos.clear(); s.manda("quero 100% no shadcn, sem npm", [fala("Pronto.")]); s.assertEqual(s.rodou, []); s.assertIn("pediu pra não usar o npm", str(s.q.pedidos[0]["messages"][0]["content"]))
     def test_nao_deixou_o_npm_e_ele_nao_insiste(s):
-        s.deixa = lambda t: "Rodar" not in t; s.manda("quero 100% no shadcn, pode usar npm", [fala("Segui sem.")]); s.assertEqual(s.rodou, []); s.assertEqual(len([x for x in s.ped if "Rodar" in x]), 1); s.assertIn("não deixou rodar npm install", str(s.q.pedidos[0]["messages"][-1]["content"]))
+        s.deixa = lambda t: "Rodar" not in t; s.manda("quero 100% no shadcn, pode rodar npm install?", [fala("Segui sem.")]); s.assertEqual(s.rodou, []); s.assertEqual(len([x for x in s.ped if "Rodar" in x]), 1); s.assertIn("não deixou rodar npm install", str(s.q.pedidos[0]["messages"][-1]["content"]))
     def test_npm_deu_errado_e_a_ia_conserta(s):
         n = []; s.sai = lambda cmd: n.append(cmd) or ((1, "npm error 404 Not Found - GET https://registry.npmjs.org/tinitailwind - Not found", "") if len(n) == 1 else (0, "ok", "")); p = json.loads(s.le("package.json")); p["dependencies"]["tinitailwind"] = "^1.0.0"; (s.b / "package.json").write_text(json.dumps(p, indent=2), "utf-8")
         s.manda("instala as dependências", [tc("ler", arquivo="package.json"), tc("editar", arquivo="package.json", trocar=',\n    "tinitailwind": "^1.0.0"', por=""), fala("Tirei o que não existe.")]); s.assertIn("tinitailwind não existe no npm", str(s.q.pedidos[0]["messages"][-1]["content"])); s.assertEqual(s.rodou, ["npm install"] * 2)
     def test_comando_sem_futuro_nem_pergunta(s):
-        _, m = s.manda("arruma o tailwind, pode usar npm", [tc("rodar", comando="npm install -D postcss && npx tinitailwind init"), tc("rodar", comando="npx tailwindcss init -p"), tc("rodar", comando="Get-Content package.json"), fala("Não deu.")]); s.assertEqual([c for c in s.rodou if c != "npm install"], []); s.assertEqual([x for x in s.ped if "Rodar" in x], ["Rodar?"])  # só o npm install
+        _, m = s.manda("arruma o tailwind, pode usar npm", [tc("rodar", comando="npm install -D postcss && npx tinitailwind init"), tc("rodar", comando="npx tailwindcss init -p"), tc("rodar", comando="Get-Content package.json"), fala("Não deu.")]); s.assertEqual([c for c in s.rodou if c != "npm install"], []); s.assertEqual([x for x in s.ped if "Rodar" in x], [])
         ds = " ".join(x.get("d") or "" for x in m["extra"]["passos"]); s.assertIn("tinitailwind não existe", ds); s.assertIn("não tem mais o comando init", ds); s.assertIn("não precisa do terminal", ds)
     def test_recado_interno_nao_aparece(s):
         _, m = s.manda("cria o src/a.js", [tc("escrever", arquivo="src/a.js", conteudo="export const a = 1;\n"), fala("Agora use a próxima ferramenta ou escreva a resposta inteira pra pessoa. Criei o `src/a.js`. Vou usar a próxima ferramenta. Ele exporta o valor 1.")]); s.assertNotIn("próxima ferramenta", m["texto"]); s.assertIn("Criei o `src/a.js`", m["texto"]); s.assertIn("exporta o valor 1", m["texto"])

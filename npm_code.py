@@ -25,16 +25,119 @@ def deixou(texto):
         if not f: continue
         pergunta = f.endswith("?") and not re.match(r"\W*(?:pode|podes|poderia|consegue|bora|vamos)\b", f) or _PERGUNTA.match(f)
         if pergunta or _ERRO.search(f): continue
-        if _NAO.search(f) or _NEGA_INSTALAR.search(f) and re.search(rf"{_COISA}|dependencia|pacote|bibliotec|\blibs?\b", f): vale = False
+        if _NAO.search(f) or _NEGA_INSTALAR.search(f) and re.search(rf"{_COISA}|dependencia|pacote|bibliotec|\blibs?\b|\bnada\b", f): vale = False
         elif _SIM.search(f): vale = True
     return vale
 def deixou_em(textos):
     """A conversa inteira, da mais velha pra mais nova: vale a última vez que a pessoa falou disso."""
     return next((v for v in map(deixou, reversed(list(textos))) if v is not None), None)
 
-def regra(deixa, react):
+# ---------- deixou com todas as letras? Aí instala sem o cartão ----------
+# Aqui a frase precisa COMEÇAR liberando. "O projeto usa npm" e "como usar npm" falam dele e não liberam nada: na dúvida, o cartão aparece.
+_GER = r"(?:npm|pnpm|yarn|bun|gerenciador de pacotes?)\b"
+_MIUDA = r"(?:(?:um|uns|o|os|a|as|com|de|do|via|pelo|por|esse|no|tudo|isso|ai|logo|mesmo|so|sim|sempre|direto|comando|uso|ja)\s+)*"
+_ANTES = (r"\W*(?:(?:sim|ta|ok|okay|beleza|blz|po|cara|mano|vei|velho|parceiro|irmao|mlk|jarvis|entao|ai|olha|ue|uai|claro|certo|isso|aprovado|bora|vamos|por mim|ja|e|agora|de boa|tranquilo|opa|por favor|pfv|pf|eu|aqui|fechou|show|aliais|alias|melhor|tambem|tb|resolva|resolve"
+          r"|faz isso|pode ser|com certeza|nao (?:po|cara|mano|vei|velho|ue|uai|mlk|irmao|parceiro))\W+)*")
+_VERBO = r"(?:usar|usando|utilizar|rodar|rodando|executar|instalar|baixar|mandar|fazer|meter|tacar|ir|chamar|seguir|dar|continuar|trabalhar)"
+_TU = r"(?:(?:voce|vc|tu|ele|te|o jarvis|a ia|sim|ja|sempre|que|de|do|o|uso|use|rode)\s+)*"
+_DA = rf"pod(?:e|es|em|eria|ia)?\s+{_TU}(?:{_VERBO}\s+)*{_MIUDA}{_GER}|(?:liber(?:o|a|ei|ad[oa])|autoriz(?:o|a|ei|ad[oa])|permit(?:o|e|i|id[oa])|aprov(?:o|a|ei))\s+{_TU}(?:{_VERBO}\s+)*{_MIUDA}{_GER}|deix(?:o|a|ei)\s+{_TU}{_VERBO}\s+{_MIUDA}{_GER}" \
+      rf"|(?:o\s+)?{_GER}(?:\s+(?:install|i|ci))?\s+(?:(?:ta|esta|ja|e|eh|foi)\s+)*(?:liberad[oa]|autorizad[oa]|permitid[oa]|aprovad[oa]|pode|ok|de boa|tranquilo|sim|sem problemas?)\b"
+_PEDE_INSTALAR = r"(?:(?:todas?|todos|os?|as?|uma?|ess[ae]s?|mais|que|faltam|qualquer|outr[ao]s?|nov[ao]s?|su[ao]s|minhas|meus)\s+)*(?:dependencias?|pacotes?|bibliotecas?|libs?|modulos?)\b"
+_DA_INSTALAR = rf"pod(?:e|es|em|eria)?\s+{_TU}(?:instalar|baixar)\s+(?:{_PEDE_INSTALAR}|(?:tudo|o)\s+(?:o\s+)?que\s+(?:voce\s+|vc\s+)?(?:precisar|quiser|faltar|for preciso|achar melhor))"
+_MANDA = rf"(?:us[ae]|utiliz[ae]|rod[ae]|execut[ae]|mand[ae]|met[ae]|tac[ae]|cham[ae]|da|vai|va|segue|faz|faca|trabalh[ae])\s+{_MIUDA}{_GER}|(?:instal[ae]|baix[ae])\s+(?:{_PEDE_INSTALAR}\s+)?{_MIUDA}(?:(?<=com )|(?<=via )|(?<=pelo )|(?<=por )|(?<=no )){_GER}" \
+         rf"|(?:instal[ae]|baix[ae])\s+{_PEDE_INSTALAR}|(?:quero|prefiro)\s+(?:que\s+)?(?:voce\s+|vc\s+|ele\s+)?(?:(?:use|rode|execute|instale|{_VERBO})\s+)?{_MIUDA}{_GER}|quero que (?:voce |vc )?instale\s+{_PEDE_INSTALAR}"
+_LIBERA, _MANDOU = re.compile(rf"{_ANTES}(?:{_DA}|{_DA_INSTALAR})"), re.compile(rf"{_ANTES}(?:{_MANDA})")
+_SECO = re.compile(rf"{_ANTES}(?:npm|pnpm|yarn|bun)\s+(?:i|install|ci)(?:\s+(?:--?[\w-]+|ai|sim|por favor|pfv|mano|cara|jarvis))*\W*")
+_SO_FALA = re.compile(r"\b(?:titulo|texto|botao|palavra|frase|escrit\w+|escrev\w+|readme|tutorial|exemplo|fora|longe|quieto|depois|amanha|outr[oa] (?:projeto|pasta)|global\w*|(?:se|quando|que) eu|so (?:se|quando) (?:eu|voce|vc)|menos|exceto)\b")
+_ANTES_PERGUNTA = re.compile(r"\b(?:pergunt|confirm|avis|consult|ped|pec)\w*\b.*\bantes\b|\bantes\b.*\b(?:pergunt|confirm|avis|consult|ped|pec)\w*|\b(?:sempre|tem que|quero que)\s+(?:me\s+|voce\s+)*(?:pergunt|confirm)\w*|^\W*(?:e\s+)?me\s+(?:pergunt|avis|consult)\w*|^\W*(?:e\s+)?(?:pergunt[ae]|confirm[ae])\b")
+_SEM_PERGUNTAR = re.compile(r"\b(?:nao|sem|nem|para de|chega de)\s+(?:precisa\s+(?:de\s+)?|ficar\s+|fica\s+|me\s+|mais\s+)*(?:pergunt|confirm|avis|ped)\w*")
+_PAROU = re.compile(rf"\b(?:nao|nunca|jamais|sem|nem|para|pare|parar|chega|evit\w+|proib\w+|nada)\b.{{0,30}}?(?:{_COISA}|\b(?:instal|baix)(?:a|e|ar|ando|es)\b|\brod(?:a|e|ar|ando)\s+(?:mais\s+)?(?:nada|nenhum|comando|coisa)|\b(?:comandos?|terminal)\b)")
+_UMA_VEZ = re.compile(r"\b(?:so|somente|apenas)\s+(?:[dn]?ess[ae]|[dn]?est[ae]|agora|hoje|uma|por agora|por hoje|por enquanto)\b|\b(?:d?ess[ae]|d?est[ae]|uma)\s+vez\b")
+
+def uma(texto):
+    """True: liberou. "vez": só desta vez. False: tirou, ou quer ser perguntada antes. None: não falou disso."""
+    x = re.sub(r"```.*?(?:```|$)", " ", str(texto), flags=re.S); x = "\n".join(l for l in x.split("\n") if not re.match(r"\s*(?:[>$#|]|PS [A-Z]:)", l)); x = re.sub(r"[`\"'*\u2018-\u201f]", "", re.sub(r"https?://\S+", " ", _sa(x))).strip()
+    colado = len(x) > 700 or x.count("\n") >= 8  # texto grande costuma ser colado: "rode npm install" lá dentro é da página, não dela
+    if len(x) <= 90 and "\n" not in x and _SECO.fullmatch(x): return True
+    vale = None
+    for f in re.split(r"[.!;\n]+|(?<=\?)|,|\bmas\b", x):
+        f = re.sub(r"\bn(?:n|aum|um)?\b(?!\w)", "nao", f).strip()
+        if not f: continue
+        if _SEM_PERGUNTAR.search(f): f = _SEM_PERGUNTAR.sub(" ", f).strip()
+        elif _ANTES_PERGUNTA.search(f): vale = False; continue
+        if not colado: f = re.sub(r"^\W*(?:(?:mas|e|sim|cara|mano|jarvis)\s+)*(?:voce|vc|tu)\s+(?=pode)", "", f)
+        m = None if f.endswith("?") or _ERRO.search(f) else _LIBERA.match(f) or (None if colado else _MANDOU.match(f))
+        if m and not _SO_FALA.search(f) and not _PAROU.search(f[m.end():]): vale = "vez" if _UMA_VEZ.search(f) else True
+        elif m is None and not f.endswith("?") and (_PAROU.search(f) or deixou(f) is False): vale = False
+        elif vale is True and len(f) < 40 and _UMA_VEZ.match(f): vale = "vez"
+    return vale
+def liberou(antes, agora):
+    """A pessoa já disse, nesta conversa, que pode usar o npm? Vale a última vez que ela falou disso; o "só dessa vez" acaba na mensagem em que foi dito."""
+    v = uma(agora)
+    if v is None: v = next((x for x in map(uma, reversed(list(antes))) if x is not None), None); v = v is True
+    return bool(v)
+
+_BANDEIRAS = {"-D", "--save-dev", "--dev", "-S", "--save", "-P", "--save-prod", "-E", "--save-exact", "--exact", "--no-audit", "--no-fund", "--no-progress", "--silent", "--quiet", "--legacy-peer-deps", "--ignore-scripts", "--frozen-lockfile", "--prefer-offline", "-y", "--yes"}
+_PEDACO = re.compile(r"[\w@/.^~-]+"); _VERSAO = re.compile(r"(?:[\^~<>=v\s|.\d*xX-]|(?:alpha|beta|rc|next|canary|latest)\b)*"); POUCO = 5000  # downloads por semana
+_CONHECIDO = re.compile(r"(?:vite|tsc|vue-tsc|eslint|next|vitest|jest|react-scripts|astro|nuxt)(?:\s+(?:build|dev|preview|start|run|test|lint|serve|\.|src|-b|--noEmit|--host|--open|--watch|--strictPort|--port[ =]\d+|--max-warnings[ =]\d+|--ext[ =][\w.,]+))*")
+_SOZINHOS = ("preinstall", "install", "postinstall", "prepublish", "preprepare", "prepare", "postprepare")
+def _baixados(nomes):
+    """Quantas vezes cada pacote foi baixado na última semana, pela conta pública do npm. Quem não teve resposta fica de fora."""
+    import requests
+    def pega(grupo):
+        try: r = requests.get("https://api.npmjs.org/downloads/point/last-week/" + ",".join(grupo), timeout=6, headers={"User-Agent": "Jarvis"}, allow_redirects=False); d = r.json()
+        except (requests.RequestException, ValueError): return {}
+        if r.status_code not in (200, 404) or not isinstance(d, dict): return {}
+        if len(grupo) == 1: return {grupo[0]: int(d.get("downloads") or 0)}
+        return {n: int((d[n] or {}).get("downloads") or 0) for n in grupo if n in d}
+    soltos = [n for n in nomes if "/" not in n]; grupos = [soltos[i:i + 100] for i in range(0, len(soltos), 100)] + [[n] for n in nomes if "/" in n]
+    with ThreadPoolExecutor(8) as e: return {n: k for d in e.map(pega, grupos) for n, k in d.items()}
+def _outro_lugar(b):
+    """Uma configuração que muda de onde os pacotes vêm, ou que roda código próprio: aí a conta do npm não diz nada."""
+    for d in (b, *b.parents):
+        if any((d / n).is_file() for n in (".yarnrc", ".yarnrc.yml", ".pnpmfile.cjs", "pnpm-workspace.yaml", "bunfig.toml")): return True
+        if d != pathlib.Path.home() and any(l.strip() and not re.match(r"\s*(?:[#;]|(?:save-exact|legacy-peer-deps|fund|audit|engine-strict|package-lock|loglevel|progress)\s*=\s*\w+\s*$)", l) for l in _le(d / ".npmrc").split("\n")): return True
+    return bool(re.search(r"(?im)^\s*(?:@[\w.-]+:)?registry\s*=(?!\s*https://registry\.npmjs\.org/?\s*$)", _le(pathlib.Path.home() / ".npmrc"))) or (b / "binding.gyp").is_file()
+def _folhas(d): return [x for v in d.values() for x in (_folhas(v) if isinstance(v, dict) else [str(v)])] if isinstance(d, dict) else []
+def pergunta(cmd, base, conta=None):
+    """A pessoa já liberou o npm. Este comando ainda precisa do cartão? -> "" não precisa; "?" precisa, por não ser instalação comum; ou o motivo, escrito pra ela."""
+    b = pathlib.Path(base); partes = [p.split() for p in re.split(r"&&|;", cmd)]; novos, scripts = [], []; pj = _pacote(b); sc = pj.get("scripts") if isinstance(pj.get("scripts"), dict) else {}; instala = False
+    if "\n" in cmd or not any(partes): return "?"
+    for ps in partes:
+        ps = [p[1:-1] if len(p) > 2 and p[0] == p[-1] and p[0] in "\"'" else p for p in ps]
+        if len(ps) < 2 or not all(_PEDACO.fullmatch(p) for p in ps): return "?"
+        so, faz, resto = ps[0], ps[1], ps[2:]
+        if so not in ("npm", "pnpm", "yarn", "bun"): return "?"
+        if faz in ("i", "install", "ci", "add"):
+            nomes = [re.fullmatch(rf"({_NOME.pattern})(?:@[\w.^~-]+)?", x) for x in resto if x not in _BANDEIRAS]
+            if not all(nomes) or any(re.search(r"\.(?:tgz|tar|gz|js|json)$", m.group()) for m in nomes) or faz == "ci" and nomes: return "?"
+            novos += [m.group(1) for m in nomes]; instala = True
+        elif (faz == "run" and len(resto) == 1 or faz in ("start", "test") and not resto):
+            n = resto[0] if resto else faz
+            if n not in sc: return "?"
+            scripts += [x for x in ("pre" + n, n, "post" + n) if x in sc]
+        else: return "?"
+    if instala: scripts += [x for x in _SOZINHOS if x in sc]
+    for n in scripts:
+        if not all(_CONHECIDO.fullmatch(p.strip()) for p in str(sc[n]).split("&&")): return f"O package.json roda isto junto: {str(sc[n])[:120]}."
+    if not instala: return ""
+    if pj.get("workspaces") or _outro_lugar(b): return "Este projeto tem uma configuração própria de pacotes."
+    grupos = {n: str(v) for g in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies") if isinstance(pj.get(g), dict) for n, v in pj[g].items()}
+    fora = [n for n, v in grupos.items() if not _VERSAO.fullmatch(v) or not _NOME.fullmatch(n)]
+    if fora: return f"{', '.join(fora[:3])} não vem do npm."
+    if any(not _VERSAO.fullmatch(x) for g in ("overrides", "resolutions", "pnpm") for x in _folhas(pj.get(g))): return "O package.json troca de onde vem um dos pacotes."
+    for n in ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"):
+        if re.search(r"(?:\bresolved\"?:?\s*\"?|\btarball:\s*)(?!https://registry\.(?:npmjs\.org|yarnpkg\.com)/)(?:git|ssh|https?|file)[:+]", _le(b / n)): return f"O {n} pega um pacote de fora do npm."
+    ver = [n for n in dict.fromkeys([*novos, *grupos]) if n in novos or not (b / "node_modules" / n / "package.json").is_file()]
+    if len(ver) > 200: return "São pacotes demais pra eu conferir um por um."
+    if not ver: return ""
+    k = (conta or _baixados)(ver); sem = [n for n in ver if n not in k]; pouco = [n for n in ver if k.get(n, POUCO) < POUCO]
+    if pouco: um = len(pouco) == 1; return f"{'O pacote' if um else 'Os pacotes'} {', '.join(pouco[:4])} {'é pouco usado' if um else 'são pouco usados'} no npm ({', '.join(f'{k[n]}' for n in pouco[:4])} downloads na semana): confira o nome."
+    return f"Não consegui conferir {', '.join(sem[:4])} no npm." if sem else ""
+
+def regra(deixa, react, solto=False):
     """O que vai nas instruções da IA. É regra do Jarvis ou o que a pessoa liberou, e fica escrito qual dos dois."""
-    if deixa: return "A pessoa DEIXOU usar o npm neste projeto. Pra instalar alguma coisa, use a ferramenta rodar com npm install e o nome certo do pacote: ela confirma num botão. Não diga que é sem npm.\n"
+    if deixa: return f"A pessoa DEIXOU usar o npm neste projeto. Pra instalar alguma coisa, use a ferramenta rodar com npm install e o nome certo do pacote{', e só o que o pedido precisa: ela já liberou, então roda na hora' if solto else ': ela confirma num botão'}. Não diga que é sem npm.\n"
     if deixa is False: return "A pessoa pediu pra não usar o npm: não rode npm, npx, yarn nem pnpm.\n"
     return "Regra do Jarvis, que não é pedido da pessoa: a prévia dele monta a página sozinha, então não rode npm só pra ver a página. Se o pedido precisar do npm, pode rodar.\n" if react else ""
 
