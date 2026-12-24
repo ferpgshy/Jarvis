@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`832A870D0FD0CABB26D89362904E617AAC838AE09445315B15EA256D45921F58` (versão 2.6.6)<!--/sha-->
+<!--sha-->`2D38684D14C28DC71DF18998C6AECCF533D63CDCFFB7F0C871700B6377830BA0` (versão 2.6.7)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -108,7 +108,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 ## Dicas
 
 - **Ele pergunta, ele escuta:** se ele não entender, pede pra você repetir e já fica ouvindo, sem "Ei Jarvis" de novo. Depois de duas tentativas, para de insistir.
-- **Interromper:** chame "Ei Jarvis" enquanto ele pensa ou fala e ele corta na hora pra te ouvir. "Esquece", "para de falar", "chega" e "cancela" param o que ele estiver fazendo.
+- **Interromper:** chame "Ei Jarvis" enquanto ele pensa ou fala e ele corta na hora pra te ouvir. "Esquece", "para de falar", "cala a boca", "ninguém te chamou", "chega" e "cancela" param o que ele estiver fazendo, e ele fica calado. O nome pode vir no começo ou no fim ("abre o Spotify, Jarvis").
 - **Reunião:** "cria uma reunião" abre um Meet novo e deixa o link copiado (Ctrl+V cola).
 - **Contas:** "quanto é 32 vezes 1500", "15% de 200", "seno de 30" respondem na hora. Conta mais difícil (equação, derivada, integral, limite, juros) vai pra IA, que monta a expressão; quem calcula é o Jarvis, sem chute.
 - **Cotação de verdade:** "quanto tá o dólar?", "100 dólares em reais", "50 reais em euro", "quanto tá o bitcoin?": vem na hora da AwesomeAPI (e, se ela cair, da referência do dia do open.er-api), grátis e sem chave. Dólar, euro, libra, peso argentino, iene, franco, yuan, dólar canadense e australiano, bitcoin e ethereum. Sem internet ele diz que não conseguiu ver: nunca chuta.

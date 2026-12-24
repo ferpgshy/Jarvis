@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.6.7
+- "Cala a boca, Jarvis!", "fica quieto", "ninguém te chamou", "por que você respondeu?": ele para, calado. Antes respondia "Não entendi. Fala de novo?". Vale também na conversa ao vivo, onde isso virava pedido pro Code.
+- O nome no fim da frase não atrapalha mais. "Quem descobriu o Brasil, Jarvis?" recebia "Não entendi", e "abre o Spotify, Jarvis" procurava um programa chamado "spotify jarvis".
+- Pergunta com "por que" é respondida. Antes, "por que o céu é azul?" dito por voz tocava uma música com esse nome.
+
 ## 2.6.6
 - Chat: a resposta agora vem inteira: primeiro a resposta direta, depois a explicação com o que as fontes trazem. Curta é só a da ilha e a da conversa por voz, ou quando você pede ("em uma frase", "sem enrolar", "só o número"). Se você já guardou na memória que gosta de resposta curta, continua valendo.
 - Chat: desabafo e "o que eu faço?" ganham conselho de verdade. Antes ele procurava na memória e chegava a dizer que você tinha contado coisa que não contou. E "o que eu faço pra tirar passaporte?" agora é pesquisado.

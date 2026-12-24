@@ -11,6 +11,59 @@ NADA = (r"(?!(?:por|pra|para|o) que\b)(?:(?:dai|ai|eu|e|eh|ah|oh|hum|ta|to|tava|
         r"precisa|precisava|precisando|chamei|so|ja|que|isso|mais|agora|hoje|por enquanto)\s+){0,6}(?:nada|na da)(?:\s+(?:nao|nada|mesmo|demais|disso|ai|agora|hoje|por enquanto|ta|po|mano|cara|vei|velho|parceiro|jarvis|com voce|com vc|pra voce|pra vc|de voce)){0,4}|(?:(?:e|ah|jarvis)\s+)?(?:voce|vc) nada(?: nao)?")
 NAO_E_COM_ELE = (r"(?:(?:eu|jarvis|mano|cara|ah|oi)\s+){0,2}nao (?:te chamei|(?:falei|disse|chamei|e|era|foi|(?:to|tava|estou|estava) falando) (?:nada )?(?:com |pra |para )?(?:voce|vc|contigo|ti|ninguem))(?: nao| jarvis| mano| cara){0,2}|"
                  r"(?:eu )?(?:to|tava|estou|estava) falando (?:sozinh[oa]|com (?:outr[oa](?: pessoa)?|alguem|el[ea]s?|(?:o |a )?(?:meu|minha|um|uma) \w+))")
+# "cala a boca", "fica quieto", "ninguém te chamou", "por que você respondeu?": é pra ele parar, calado. A IA respondia, ou ele dizia "Não entendi. Fala de novo?"
+_VC = r"(?:voce|vc|tu|ce|o jarvis)"
+_ENFEITE_CALA = (r"(?:jarvis|mano|cara|vei|velho|po|poxa|porra|caralho|cacete|merda|droga|caramba|que (?:saco|inferno|merda|porra|droga|chato|coisa chata)|af+|ah|ai|ae|oh|o|e|ei|meu|meu deus(?: do ceu)?|pelo amor de deus|ja|logo|agora|de uma vez|por favor|pfv|"
+                 r"um (?:pouco|pouquinho|minuto|instante|segundo)|vai|ta|ne|entao|mas|nossa|(?:seu |sua )?(?:chat[oa]|maluc[oa]|doid[oa]|robo|praga|idiota|burr[oa]|inferno|desgracad[oa])|serio|(?:eu )?(?:ja )?(?:falei|disse|mandei)(?: pra)?|(?:voce |vc )?(?:pode|quer|consegue|da pra)|quero que (?:voce|vc)|faz favor(?: de)?)")
+CALA = re.compile(rf"(?:se |te )?cal(?:a|e|ar|em)(?:[ -](?:se|te))?|cal(?:a|e|ar|em) ?(?:(?:a|essa|esta|sua|tua) ){{0,2}}boca|calaboca|cala a bo[ck]|(?:(?:fica|fique|ficar|continua|to pedindo) )?(?:(?:bem|mais) )?(?:calad|quiet|caladinh|quietinh)[oa]|"
+                  rf"(?:fica|fique|ficar) (?:n[ao] (?:sua|tua|seu canto|teu canto)|de (?:boa|bico (?:fechado|calado)|boca (?:fechada|calada))|em silencio)|(?:(?:faz|faca|fazer|quero|um) )?silencio|sh+|ps+(?:iu|i+)|xi+u*|"
+                  rf"fech(?:a|e|ar) (?:(?:a|o|essa|esse|sua|seu|tua|teu) ){{0,2}}(?:boca|bico|matraca)|(?:bico|boca) (?:calad|fechad)[oa]|"
+                  rf"(?:para|pare|parar|chega|ja chega|parou) (?:de|com) (?:me |se )?(?:fal(?:ar|acao)|respond(?:er|endo)|convers(?:ar|a|inha)|tagarel(?:ar|ice)|meter|intrometer|papo|dar palpite|ler|encher(?: o saco)?)(?: (?:sozinho|toda hora|sem eu (?:te )?(?:chamar|pedir)|comigo|demais|tanto|mais))?|"
+                  rf"nao (?:fal[ae]|respond[ae]|se met[ae]|se intromet[ae]|(?:precis(?:a|ava)|era pra|e pra)(?: {_VC})?(?: ter)? (?:fal(?:ar|ado)|respond(?:er|ido)))(?: (?:mais|nada|mais nada|nao|comigo))?|"
+                  rf"(?:(?:mas|e) )?(?:quem|ninguem)(?: (?:foi|e))?(?: que)? (?:te |lhe )?(?:cham(?:ou|a)|pergunt(?:ou|a)|falou com|(?:ta|tava|esta|estava) falando com|pediu)(?: (?:nada|{_VC}|(?:nada )?(?:pra|com) {_VC}|(?:a )?sua opiniao))?(?: aqui| nao)?|"
+                  rf"(?:eu )?nao te (?:chamei|perguntei|pedi)(?: (?:nada|pra (?:falar|responder)|nao))?|(?:eu )?nao (?:pedi|quero) (?:(?:a )?sua opiniao|resposta)|(?:isso )?(?:nao )(?:e|era|foi) (?:com|pra|para) (?:{_VC}|ti|contigo)(?: nao)?|nao e da sua conta|"
+                  rf"(?:por ?que|pq)(?: (?:foi|e))?(?: que)? (?:{_VC} )?(?:me |ja |se |ta |esta |tava |estava ){{0,2}}(?:respond(?:eu|endo|e)|fal(?:ou|ando)|met(?:eu|endo)|intromet(?:eu|endo)|acord(?:ou|ado)|ativ(?:ou|ado)|apareceu)(?: comigo)?"
+                  rf"(?: (?:do nada|sozinho|a toa|agora|sem eu (?:te )?chamar|sem ninguem (?:te )?chamar|se (?:eu nao|ninguem) (?:te )?(?:chamei|chamou|falei com {_VC}|falou com {_VC}|perguntei|perguntou)(?: nada)?))?")
+_SOBRE_A_FRASE = re.compile(r"\b(?:o que (?:significa|quer dizer|e)|quem (?:canta|disse|falou)|como (?:se )?(?:diz|fala|escreve)|traduz\w*|significado|qual (?:e )?a (?:musica|traducao))\b")
+# o que pode vir junto: só reclamação dele ("por que ele respondeu?", "você é muito chato"). Qualquer outra coisa é pedido, e pedido não se joga fora
+_RECLAMA = re.compile(r"(?=.*\b(?:respond\w*|fal(?:ei|ou|ando|o)|cham(?:ei|ou|ando)|acord\w+|aparec\w+|ouvi\w*|escut\w+|met\w+|voce|vc|tu|jarvis)\b)(?:e |mas |ai |entao |olha |nossa |caramba |porra |mano |cara )*(?:por ?que|pq|como assim|quem|ninguem|voce|vc|tu|(?:o |esse )?jarvis|ele|eu (?!quero|queria|preciso|pedi pra|gostaria)|nao (?:te|aguento|era|foi|e|to|tava|falei|chamei)|(?:to|tava|estou|estava) falando|ta)\b.*")
+def _so_o_miolo(p):
+    ant = None; p = todo = norm(p).strip()
+    while p != ant:
+        ant = p
+        if CALA.fullmatch(p): return p
+        p = re.sub(rf"^{_ENFEITE_CALA}(?:\s+|$)", "", p)
+        if not CALA.fullmatch(p): p = re.sub(rf"(?:^|\s+){_ENFEITE_CALA}$", "", p)
+    return p if not p or re.fullmatch(NAO_E_COM_ELE, p) else todo
+def manda_calar(texto):
+    """"cala a boca, Jarvis!", "por que ele respondeu? fica quieto", "não era com você, cala a boca" -> True.
+    "toca Cala a Boca", "para de falar, abre o Discord", "ele falou: cala a boca" -> False."""
+    if re.search(r"(?i)\b(?:falou|disse|gritou|falei|fala|diz|fale|diga|falar|dizer)\s*[:,\"“']", texto) and not re.search(r"(?i)\bjarvis\b[\s.,!?]*$", texto): return False
+    ps = [x for x in (_so_o_miolo(p) for p in re.split(r"[.,;:!?…]+|\s+(?:e|entao|então)\s+(?=(?:cala|cale|fecha|fica|para de|pare de)\b)", texto)) if x]
+    e = [bool(CALA.fullmatch(p) or re.fullmatch(NAO_E_COM_ELE, p)) for p in ps]
+    if not any(e): return False
+    if all(e): return True
+    if not re.search(r"(?i)[.!?…]\s*\w+(?:\s+jarvis)?\W*$|jarvis\W*$", texto): e = [x and not re.fullmatch(r"(?:cal|quiet|silenc|sh|ps|xi)\w*", p) for x, p in zip(e, ps)]  # "saiu pela metade, calada": palavra solta no fim de uma frase não é ordem
+    if not any(e): return False
+    resto = [p for p, x in zip(ps, e) if not x]
+    if any(_SOBRE_A_FRASE.search(p) or not _RECLAMA.fullmatch(p) for p in resto): return False
+    return not any((r := um(p) or _outro_verbo(p)) and r[0] not in ("parar", "responder", "cancelar") for p in resto)  # junto veio um pedido de verdade: vale o pedido
+
+# o nome dele no fim só está chamando: "abre o Spotify, Jarvis" abria "spotify jarvis", e "quem descobriu o Brasil, Jarvis?" virava "Não entendi"
+_NOME_NO_FIM = re.compile(r"^(?P<a>.*[^\s,;.!?…-])(?P<p>[\s,;.!?…-]+)jarvis(?P<f>[\s,;.!?…]*)$", re.I | re.S)
+_E_DELE = re.compile(r"(?:o|a|os|as|do|da|de|pro|pra|para|no|na|ao|com|sem|e|eh|sou|foi|ser|esse|este|aquele|ess[ea]|meu|seu|ou|que|quem|sobre|chamad[oa]|nome|pasta|arquivo|projeto|site|app|aplicativo|programa|jogo|personagem|filme|musica|som|rap|tema|playlist|canal|video|voz|assistente|amigo|palavra|"
+                     r"ei|hey|oi|ola|opa|salve|fala|eai|iai|dia|tarde|noite|tchau|obrigad[oa]|valeu|(?:deslig|encerr|fech|desativ|finaliz|atualiz|instal|dorm|durm|descans|reinici|abr|mostr|escond|minimiz|maximiz|cham|toc|toqu|pesquis|procur|busc|digit|escrev|lig)(?:a|e|o|ar|er|ir|ue|uei|ou|em|am|ando|indo)?|mat(?:a|e|ar))")
+_SO_NELE = re.compile(r"(?:(?:pode|agora|ja|vai|entao|ei|hey|ok) )*(?:(?:deslig|encerr|fech|desativ|finaliz|atualiz|reinici|abr|mostr|escond|minimiz|cham)\w*|oi|ola|ei|hey|opa|salve|fala|eai|e ai|tchau|(?:bom|boa) (?:dia|tarde|noite))")
+def sem_nome(texto):
+    """"abre o spotify, Jarvis!" -> "abre o spotify!". "desliga o Jarvis", "bom dia, Jarvis" e "abre a pasta Jarvis" ficam como estão."""
+    m = _NOME_NO_FIM.match(texto or "")
+    if not m: return texto
+    a = norm(m.group("a")); ps = a.split()
+    if not ps or resumo_dia.regra(norm(texto)) or _SO_NELE.fullmatch(a): return texto  # "voltei, Jarvis" e "desliga, Jarvis" são com ele mesmo
+    if re.match(r"(?:digit|escrev)\w* (?!(?:(?:um|uma) \w+ )?(?:pro|pra|para)\b)", a): return texto  # "escreve bom dia, Jarvis": pode ser parte do texto
+    if not m.group("p").strip() and (_E_DELE.fullmatch(ps[-1]) or len(ps) < 2 and not CALA.fullmatch(a)): return texto  # sem vírgula, "abre a pasta Jarvis" é o nome da pasta
+    return m.group("a") + ("?" if "?" in m.group("f") else "")
+
 def norm(t):
     t = unicodedata.normalize("NFD", t.lower())
     t = "".join(c for c in t if unicodedata.category(c) != "Mn")
@@ -423,7 +476,7 @@ def agente(texto):
 def atalho_de_voz(texto, atalhos, jogo=False):
     """("atalho", {...}) se a frase é um atalho cadastrado no launcher. Frase pode ter variações separadas por | ("clipa|clipe|salva o clipe")."""
     from rapidfuzz import fuzz
-    t = re.sub(r"^(?:(?:ei|hey|ok)\s+)?jarvis\s+", "", norm(texto)).strip(" .,!?")
+    t = re.sub(r"^(?:(?:ei|hey|ok)\s+)?jarvis\s+", "", norm(sem_nome(texto))).strip(" .,!?")
     # enrolação no fim e no começo não conta: "clipe isso", "clipa ai", "salva o clipe agora", "faz um clipe", "da uma clipada"
     fim = r"(?:\s+(?:isso|isto|ai|ae|agora|ja|logo|rapido|pra mim|para mim|por favor|mano|cara|ai mano|isso ai|isso aqui|aqui|that|this|now|please|bro))+$"
     sem_fim = re.sub(fim, "", t)
@@ -523,6 +576,8 @@ def cidade_do_clima(t):
     return achou
 
 def interpretar(texto, correcoes=None):
+    if manda_calar(texto): return [("parar", {})]
+    texto = sem_nome(texto)
     texto = re.sub(r"(?i)\b(?:chat|bate.?papo) r[aá]pido\b", "chatinho", texto)  # aqui "rápido" é o nome da janelinha, não pressa
     r = _recomecou(texto, correcoes) or _interpretar(texto, correcoes)
     if r is None:

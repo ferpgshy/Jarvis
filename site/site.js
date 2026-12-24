@@ -20,7 +20,7 @@ function tiraEnrolacao(t){ // a mesma ideia do Jarvis: "você pode", "pra mim", 
  for(let k=0;k<3;k++){
   t=t.replace(/^(?:(?:ei|hey|rei|e ai|eai|eae|ola|oi|fala|opa|bom dia|boa tarde|boa noite) )?(?:jarvis )?/,'')
    .replace(/^(?:(?:por favor|voce pode|vc pode|pode|tem como|consegue|da pra|eu quero que voce|faz o seguinte|me fala|me diz|voce pode me falar) )+/,'')
-   .replace(/^(\w+) (?:pra mim|para mim|rapidinho|por favor) /,'$1 ').replace(/ (?:por favor|pra mim|para mim|ai|agora|mano|valeu|rapidinho|now|please)+$/,'').trim();
+   .replace(/^(\w+) (?:pra mim|para mim|rapidinho|por favor) /,'$1 ').replace(/ (?:por favor|pra mim|para mim|ai|agora|mano|valeu|rapidinho|now|please)+$/,'').replace(/^((?!pode (?:deslig|fech|encerr|dorm|atualiz)\w* jarvis$).+ (?!(?:o|a|do|da|de|pro|pra|no|na|ao|com|e|sobre|pasta|site) )\w+|cala|pausa|quieto|silencio|cancela|esquece) jarvis$/,'$1').trim();
   t=t.replace(/^(?:da|faz) um (skip|search|print|mute)\b/,(m,v)=>({skip:'proxima',search:'pesquisa',print:'tira um print',mute:'muta'}[v])).replace(/^open\b/,'abre').replace(/^close\b/,'fecha').replace(/^skip\b/,'proxima').replace(/^volume up\b/,'aumenta o volume')}
  return t}
 const CLAUDE=[{icone:'estrela',texto:'Pedindo pro Claude.',ms:1700},{pensa:1,ms:1300},{icone:'estrela',texto:'O Claude quer organizar 42 arquivos em 6 pastas. Posso?',ms:3900},{ouve:'Sim',ms:1500},{icone:'estrela',texto:'Beleza. O Claude está fazendo, te aviso quando terminar.',ms:3300,feito:1},{icone:'estrela',texto:'Tudo pronto. Organizei 42 arquivos nos Downloads.',ms:3600}];
@@ -35,7 +35,7 @@ function entender(original){
  const t=tiraEnrolacao(n0);let m;
  const r=(icone,texto,extra={})=>({icone,texto,...extra});
  if(/^(?:entra|vai|vamos|me (?:bota|coloca|poe)|bora)\b.*\b(?:call|canal|chamada)\b/.test(t))return{call:{},texto:'',mudo:1,p:'Na call'};if(/^(?:me )?(?:muta|mutar)\b|^fica mudo/.test(t))return{call:{mudo:1},mudo:1,p:'Mudo'};if(/^(?:me )?desmuta/.test(t))return{call:{},mudo:1,p:'No ar'};if(/^sai(?:r)? da (?:call|chamada)/.test(t))return{call:{frase:'Saí da'},mudo:1};
- if(/^(esquece|deixa pra la|para de falar|cala a boca|chega|silencio|nada nao)/.test(t))return r('x','Beleza, parei.');
+ if(/^(esquece|deixa pra la|par[ae] de (?:falar|responder)|cal[ae](?: \w+)? ?boca|chega|silencio|nada nao|fica (?:quieto|calado|na (?:sua|tua))|quieto|calado|fecha (?:a|o|essa|esse) (?:boca|bico)|(?:quem|ninguem) te chamou|por que voce (?:ta )?(?:respondeu|falando))/.test(t))return r('x','Beleza, parei.');
  if(/(?:cri|fa[zc]|abr|ger|inici|comec)\w* (?:uma? )?(?:nova )?(?:reuniao|call|meet|videochamada)|link (?:do|de) (?:meet|reuniao)|nova reuniao/.test(t))return r('camera','Reunião criada. O link está copiado, é só colar.');
  if(/nucleo|rede neural/.test(t))return r('estrela','Mostrando o núcleo.',{nucleo:1});
  if(/^(clip[ae]|novo clipe|(faz|tira|salva|cria) (um |o |esse )?clipe|salva (essa|esse|o (clipe|replay)|os ultimos)\b|essa merece)/.test(t))return{clipe:'medal-clipar',volta:1};if(/^(para|encerra|termina|chega|salva) (de |a )?grava/.test(t))return{clipe:'medal-parar'};if(/^(comeca a gravar|grava|inicia a gravacao|bota pra gravar)\b/.test(t))return{clipe:'medal-gravar'};if(/^(marca (isso|esse|essa|aqui)|coloca um marcador|bookmark)/.test(t))return{clipe:'medal-marcar'};

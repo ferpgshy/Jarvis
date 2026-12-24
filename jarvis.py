@@ -691,7 +691,7 @@ def _atende(frase, papo=False):
     CONTEXTO.pop("cartao", None); CONTEXTO.pop("tempo", None); CONTEXTO.update(acao=None, args={})  # pedido novo: nada do anterior decide o ícone
     at = comandos.atalho_de_voz(frase, captura.como_atalhos(CFG), acoes.em_jogo())  # atalho cadastrado e clipe vêm antes de tudo: têm que ser instantâneos
     if at: executar(*at); return
-    falta = captura.falta_tecla(CFG, clipe.acao(norm(frase), acoes.em_jogo()))  # "clipa isso" com um app que não tem (ou não cadastrou) essa tecla
+    falta = captura.falta_tecla(CFG, clipe.acao(norm(comandos.sem_nome(frase)), acoes.em_jogo()))  # "clipa isso" com um app que não tem (ou não cadastrou) essa tecla
     if falta: falar(falta); return
     busca = cerebro.resposta_da_oferta(frase)  # "Quer que eu pesquise no Google?" -> "sim, quero": pesquisa de verdade
     if busca: executar("pesquisar", {"texto": busca, "onde": "google"}); return
@@ -704,7 +704,7 @@ def _atende(frase, papo=False):
             if c: cmds = c; break
     if cmds is None:  # "vai tomar no... não, brincadeira, Jarvis dormir": vale o que vem depois do último "Jarvis"
         m = re.search(r"(?i)\bjarvis\b[\s,.!]*(?!.*\bjarvis\b)(.+)$", frase)
-        if m and m.group(1).strip(): cmds = interpretar(m.group(1), CFG["correcoes_de_fala"])
+        if m and re.search(r"\w", m.group(1)): cmds = interpretar(m.group(1), CFG["correcoes_de_fala"])
     cmds = _continua(frase, cmds); VIGIA.entendeu(frase, cmds, time.time() - t_ini)  # "aumenta mais" logo depois de "aumenta o Spotify": continua no Spotify
     if cmds == []: telemetria.nao_entendi(frase); falar("Não entendi. Fala de novo?" if TENTATIVA[0] < 2 else "Não peguei. Me chama de novo quando quiser."); return
     if cmds:

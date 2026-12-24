@@ -2,7 +2,7 @@
 organiza sozinho: correção entra no que está sendo feito, pedido novo vai pra lista, "antes disso" passa na frente, "para" para, "como tá?" é respondido na hora.
 Quem decide o que é cada fala é a REGRA daqui, nunca a IA. O som (microfone e voz) vem do jarvis.py por fora, então isto roda nos testes sem fazer barulho."""
 import re, threading, time
-import caixa, chat, fontes
+import caixa, chat, comandos, fontes
 
 VOZ = ("\nA pessoa está conversando com você por voz, ao vivo, e vai OUVIR a resposta: responda como quem fala, em até 3 frases curtas, sem lista, tabela, link nem código, a não ser que ela peça. "
        "O que ela disse foi escrito por uma máquina que ouve: se uma palavra parece trocada por outra de som parecido, entenda pelo sentido.\n")
@@ -75,7 +75,7 @@ def entende(texto, ocupado=False, pede=False, perguntei=False, fila=0):
     if fila and (m := TIRA_N.fullmatch(n)): return "tira", _POS[m.group(1)]
     if fila and (m := TIRA_P.fullmatch(n)): return "tira", m.group(1)
     if TCHAU.fullmatch(n): return "tchau", None
-    if CALA.fullmatch(n): return "cala", None
+    if CALA.fullmatch(n) or comandos.manda_calar(texto): return "cala", None  # "ninguém te chamou", "por que você respondeu? cala a boca, Jarvis" virava pedido pro Code
     if PARA.fullmatch(n): return "para", None
     if REPETE.fullmatch(n): return "repete", None
     if AQUI.fullmatch(n) and not (ocupado and COMO_TA.fullmatch(n)): return "aqui", None

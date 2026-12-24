@@ -9,6 +9,8 @@ TOCAR = (r"(?:toc(?:a|ar|o|ae)|toque|reproduz(?:ir|a)?|da (?:um |o )?play(?: em|
          r"(?:eu )?(?:quero|queria|vou) (?:ouvir|escutar)|(?:me )?deixa (?:eu )?(?:ouvir|escutar)|escut(?:a|ar)|ouv(?:e|ir|i))")
 POR = r"(?:coloc(?:a|ar)|coloque|bot(?:a|ar|e)|po(?:e|r)|ponha|solt(?:a|ar|e)|mand(?:a|ar|e))"
 GIRIA = r"(?:bot(?:a|ar|e)|po(?:e|r)|ponha|solt(?:a|ar|e)|mand(?:a|ar|e))"  # "bota um zeca pagodinho", "solta vai malandra": música mesmo sem dizer "música"
+# "por que o céu é azul?" tocava uma música chamada "que o céu é azul": esse "por" não é o verbo pôr
+NAO_E_POR = r"por ?(?:que|quanto|quantas?|quantos|qual|quais|quem|onde)\b|por (?:favor|mim|exemplo|enquanto|acaso|isso|isto|causa|ai|la|aqui|volta|fora|cima|baixo|ultimo|fim|sinal|conta|cento|voce|vc|ele|ela|nada|pouco|hoje|agora|que|meio|dentro|perto|sorte|azar|incrivel|mais que)\b"
 NAO_MUSICA = (r"\b(?:tela|janela|monitor|resolucao|fundo|papel de parede|volume|timer|alarme|mudo|fila|aleatorio|repet\w*|mensagem|mensagens|email|e-mail|zap|whatsapp|audio|"
               r"pc|computador|arquivo|pasta|programa|jogo|site|link|foto|print|youtube|netflix|steam|discord|chrome|brave|navegador|valorant|lembrete|senha|recado|beijo|abraco)\b")  # verbos genéricos: só valem com cara de música
 GENEROS = (r"rock|funk|pagode|sertanejo|samba|rap|trap|mpb|pop|eletronica|eletronico|lofi|lo fi|jazz|blues|gospel|forro|piseiro|reggae|metal|"
@@ -126,7 +128,7 @@ def entender(t):
     t = _limpa(_verbo(re.sub(r"(?<=[a-z])-(?=[a-z])", " ", t)))  # "toca-me", "deixa-no", "lo-fi"
     t = re.sub(r"(?<=\w) (?:me|te) (?=\w)", " ", t, count=1) if re.match(r"\w+ (?:me|te) ", t) else t
     t = re.sub(r"(?<!^)\bpara\b(?! de )", "pra", t); t = re.sub(r"\bpra o\b", "pro", t); t = re.sub(r"\bpra a\b", "pra", t)
-    if not t: return None
+    if not t or re.match(NAO_E_POR, t): return None
     m = re.search(r"^(?:(?:eu )?(?:quero|queria)(?: (?:ouvir|escutar|uma musica|musica|um som))?|bota|coloca|toca|poe|ouvir|escutar)\b.*?\b(?:uma |a |minha |aquela )?playlist (?:d[aeo]s? |chamada |que se chama )?(.+)$", t)
     if m and not re.search(r"\b(?:curtidas|favoritas)\b", m.group(1)): return ("tocar", {"busca": m.group(1).strip(), "tipo": "playlist"})
     # "trocar X" quase sempre é "tocar X" mal ouvido (o r a mais). "troca de música"/"troca essa" continua sendo próxima.
