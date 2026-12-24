@@ -266,13 +266,19 @@ def _confere(p, texto):
         try: json.loads(texto)
         except ValueError as e: return str(e)[:160]
     elif shutil.which("node") and (s in (".jsx", ".tsx", ".ts") or s == ".js" and _tem_jsx(texto)):  # JSX e TypeScript o Node não lê sozinho
-        try: return subprocess.run([shutil.which("node"), str(PREVIA / "confere.js"), str(p)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=SEM_JANELA, env=_ambiente(), stdin=subprocess.DEVNULL).stdout[:200]
+        try: return subprocess.run([shutil.which("node"), str(PREVIA / "confere.js"), str(p)], input=texto.encode("utf-8", "replace"), capture_output=True, timeout=10, creationflags=SEM_JANELA, env=_ambiente()).stdout.decode("utf-8", "replace")[:200]  # o texto vai junto: o do disco ainda pode ser o de antes
         except (OSError, subprocess.TimeoutExpired): return ""
     elif s in (".js", ".mjs", ".cjs") and shutil.which("node"):
         try: r = subprocess.run([shutil.which("node"), "--check", str(p)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=SEM_JANELA, env=_ambiente(), stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired): return ""
         if r.returncode: m = re.search(r":(\d+)\n(?:.*\n)*?(\w*Error: .+)", r.stderr); return f"linha {m.group(1)}: {m.group(2)[:140]}" if m else ""
     return ""
+
+def sem_tipos(texto):
+    """Um .jsx com TypeScript no meio ("type Props", "x as string") não abre em lugar nenhum. -> o mesmo arquivo sem os tipos, ou "" se o erro é outro."""
+    if not shutil.which("node"): return ""
+    try: r = subprocess.run([shutil.which("node"), str(PREVIA / "tira_tipos.js")], input=texto.encode("utf-8"), capture_output=True, timeout=10, creationflags=SEM_JANELA, env=_ambiente()); return r.stdout.decode("utf-8", "replace").replace("\r\n", "\n") if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired): return ""
 
 def _leve(texto):
     """Até quantas letras por linha esta expressão regular termina logo (0: nunca se sabe). Repetição dentro de repetição ("(a+)+") pode levar anos numa linha só e travar o Jarvis inteiro, a voz junto."""

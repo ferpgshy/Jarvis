@@ -73,7 +73,7 @@ def planeja(texto, nome, existe=lambda n: False):
     if r := pasta.repetidos(texto, nome): raise pasta.Erro(f"não separei porque tem coisa repetida: {pasta._diz_repetidos(r)}")
     topo, bs = _blocos(texto); imps = [_le_import(b) for b in bs if b.tipo == "import"]; ds = [b for b in bs if b.tipo in ("funcao", "valor", "tipo")]; dono = {n: b for b in bs if b.tipo != "padrao" for n in b.nomes}
     raiz = {n for b in bs if b.tipo == "padrao" for n in b.nomes} | {b.nome for b in ds if b.padrao} | {pathlib.PurePosixPath(nome).stem}; casa = posixpath.dirname(nome); ts = ext in (".ts", ".tsx"); cx, cj = (".tsx", ".ts") if ts else (".jsx", ".js")
-    if posixpath.basename(casa) in ("components", "pages", "ui"): casa = posixpath.dirname(casa)
+    while posixpath.basename(casa) in ("components", "pages", "ui"): casa = posixpath.dirname(casa)  # de components/ui sobe dois: senão nasce um components/components
     j = lambda *a: posixpath.normpath(posixpath.join(casa, *a)); movo = [b for b in ds if not b.preso and not (set(b.nomes) & raiz)]
     for b in bs:  # quem é trocado por outro pedaço (total = 0) não pode ir embora: um import não deixa trocar o valor
         for n in b.usa & set(dono):
@@ -88,6 +88,8 @@ def planeja(texto, nome, existe=lambda n: False):
     for b in comps:
         ui = next((u for u in sorted(_UI, key=len, reverse=True) if re.match(rf"{u}(?![a-z])", b.nome)), "")
         b.para = j("components/ui", (ui if any(o.nome == ui for o in comps) else b.nome) + cx) if ui and (b.nome == ui or any(o.nome == ui for o in comps)) else j("pages" if _PAG.search(b.nome) else "components", b.nome + cx)
+    peca = pathlib.PurePosixPath(nome).stem.replace("-", "").lower()
+    if re.search(r"(?:^|/)ui/[^/]+$", nome) and all(b.nome.lower().startswith(peca) for b in comps): raise pasta.Erro(f"{nome} é uma peça só: no shadcn/ui, {pathlib.PurePosixPath(nome).stem} e as partes dela ficam juntas, no mesmo arquivo")
     if not comps: raise pasta.Erro(f"{nome} já é um componente só" if not movo else f"{nome} não tem componente pra separar")
     ajuda = j("lib", "utils" + cj); ajuda = j("lib", "ajuda" + cj) if existe(ajuda) else ajuda
     for b in movo:

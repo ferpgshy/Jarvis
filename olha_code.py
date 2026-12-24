@@ -39,7 +39,7 @@ def _le(dom, avisos):
             if c and c.group(1).startswith("Uncaught") and not c.group(2).startswith("chrome-extension:"): erros.append(f"{c.group(1)[:300]} ({c.group(2).split('?')[0]}, linha {c.group(3)})")
     corpo = re.sub(r"(?is)<(script|style|noscript|template)\b.*?</\1\s*>|<!--.*?-->", " ", dom); t = re.search(r"(?is)<title[^>]*>(.*?)</title>", corpo); corpo = re.sub(r"(?is)<head\b.*?</head\s*>", " ", corpo)
     texto = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", corpo))).strip()
-    return {"erros": list(dict.fromkeys(erros))[:6], "vazia": bool(d["vazia"]) if "vazia" in d else not texto and not re.search(r"(?i)<(?:img|canvas|svg|video|iframe|input|button)\b", corpo), "estilo": d.get("estilo") if isinstance(d.get("estilo"), dict) else None, "visual": [str(v)[:300] for v in d.get("visual") or []][:3], "mortos": [str(v)[:80] for v in d.get("mortos") or []][:8], "nada": [str(v)[:80] for v in d.get("nada") or []][:5], "carrinho": d.get("carrinho") is True, "titulo": re.sub(r"\s+", " ", html.unescape(t.group(1))).strip()[:120] if t else "", "texto": texto[:1500]}
+    return {"erros": list(dict.fromkeys(erros))[:6], "vazia": bool(d["vazia"]) if "vazia" in d else not texto and not re.search(r"(?i)<(?:img|canvas|svg|video|iframe|input|button)\b", corpo), "estilo": d.get("estilo") if isinstance(d.get("estilo"), dict) else None, "visual": [str(v)[:500] for v in d.get("visual") or []][:3], "fraco": [str(v)[:500] for v in d.get("fraco") or []][:2], "mortos": [str(v)[:80] for v in d.get("mortos") or []][:8], "nada": [str(v)[:80] for v in d.get("nada") or []][:5], "carrinho": d.get("carrinho") is True, "titulo": re.sub(r"\s+", " ", html.unescape(t.group(1))).strip()[:120] if t else "", "texto": texto[:1500]}
 
 def olha(url, parou=lambda: False, largura=1280, altura=900, clica=False, troca=None):
     for espera in ESPERA:
@@ -128,7 +128,7 @@ class _Aba:
 
 def _do_olho(vis):
     """As frases do olho.js no jeito da vistoria, uma de cada tipo."""
-    acha = [{"id": "largo" if v.startswith("A página fica mais larga") else "cor" if "cor do fundo" in v else "apagado" if "apagad" in v else "em cima", "t": str(v)[:300], "leve": False} for v in vis]; return list({x["id"]: x for x in reversed(acha)}.values())[::-1]
+    acha = [{"id": "largo" if v.startswith("A página fica mais larga") else "cor" if "cor do fundo" in v else "apagado" if "apagad" in v else "em cima", "t": str(v)[:500], "leve": False} for v in vis]; return list({x["id"]: x for x in reversed(acha)}.values())[::-1]
 def vistoria(url, parou=lambda: False, clica=True, largura=0):
     """-> {"telas": [{"nome", "w", "h", "foto" (JPEG), "acha": [{"id", "t", "leve"}]}], "carregou": [arquivos do projeto que a página pediu], "sem": [classes sem estilo]}. None se não deu.
     clica: também aperta o carrinho, com a internet do navegador cortada. largura: só esta tela."""

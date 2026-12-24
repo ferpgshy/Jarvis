@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`3A4887CD19FA69B7698ED1E086ED73A5EA0B1FF50C6AC0D56EC977B31A129D70` (versão 2.6.5)<!--/sha-->
+<!--sha-->`832A870D0FD0CABB26D89362904E617AAC838AE09445315B15EA256D45921F58` (versão 2.6.6)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -24,6 +24,7 @@ Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu compu
 - **Pergunta com print**: cola a imagem e pergunta "como pego isso?". Ele lê o nome que está nela, pesquisa e responde com a fonte. A imagem não sai do PC, só o nome vira pesquisa.
 - **Várias conversas ao mesmo tempo**: uma está respondendo, abre outra e manda. O botão de parar vale só pra que está na tela. Elas dividem a mesma IA: duas andam juntas no processador ou com a 4b numa placa a partir de 8 GB (a 9b, a partir de 16 GB); no resto elas se revezam, e a que espera avisa. O navegador, o mouse e o teclado são de uma conversa por vez.
 - **Imagem que abre grande**: clica nela pra ver com zoom e passar pra próxima. Em cada uma dá pra copiar, salvar em Downloads ou perguntar de novo.
+- **Resposta inteira no chat, curta na ilha**: por escrito ele responde primeiro e explica depois, com o que as fontes trazem. Na ilha e na conversa por voz ele fala curto. Quer curto no chat também? Pede ("em uma frase", "sem enrolar") ou manda guardar na memória.
 - **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa na internet inteira, sem lista de sites (pela sua chave, pelo seu navegador ou pelos buscadores sem conta, mais Wikipédia, Wikidata, Stack Overflow e MDN), lê as páginas, confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
 - **Você vê ele trabalhando**: um cartão ao vivo mostra a lista de tarefas, os sites que ele abriu e o que ele pensou. Quando acaba, vira uma linha que abre de novo.
 - **Sua mensagem tem botões**: passa o mouse pra copiar, voltar pra ela e editar, ou seguir dali em outra conversa sem mexer na original.
@@ -40,7 +41,9 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **Ao vivo**: o arquivo aparece sendo escrito, linha por linha, com a porcentagem e as tarefas na ordem em que acontecem, cada passo dentro da sua.
 - **A página se monta na sua frente**: a prévia vai mostrando a página enquanto ele escreve, com o pedaço novo aceso em azul e o código embaixo. Vale pra HTML, CSS e React, e nada muda na sua pasta por causa dela.
 - **Pastas de verdade**: a aba Arquivos mostra a árvore do projeto crescendo ao vivo, e "separa em pastas" divide um arquivo gigante em componentes, com os imports certos. Se a página parar de abrir, ele desfaz sozinho.
-- **shadcn/ui oficial**: pediu, ele baixa os componentes do registro oficial, sem `npm`, e usa as cores do seu projeto.
+- **shadcn/ui oficial**: pediu, ele baixa os componentes do registro oficial e usa as cores do seu projeto. O oficial não é trocado por imitação, e se quebrar, ele traz de novo. Pediu o projeto todo, o estilo solto vira classe do Tailwind por regra, na hora, e ele conta as linhas que ainda ficaram fora.
+- **npm só com o seu sim**: ele não usa o npm por conta própria. Falou que pode, ele roda o `npm install` uma vez, no cartão de permissão. Antes de pedir pra instalar um pacote, confere se o nome existe no npm.
+- **Corrige sem se perder**: parou no meio e disse "não, usa azul", ele segue o pedido de antes já com a correção. E o que ele mesmo quebrou, ele conserta.
 - **Muda só o trecho**: arquivo que já existe não é escrito de novo inteiro, a não ser que você mande refazer.
 - **Ele abre o que fez**: a prévia monta projeto em React sem `npm install`. No fim ele abre a página num navegador escondido (o Edge do Windows, num perfil vazio), mede erro, página em branco, falta de estilo e texto ilegível, conserta o que achar e abre de novo. Em projeto novo também clica nos botões de adicionar e comprar. Página que não abre nunca sai como pronta: a resposta começa por "Não terminei", com o arquivo, a linha e o motivo em português, e o botão **Continuar consertando** segue dali.
 - **Validação visual**: pergunte "fez a validação visual? tirou print?" (ou reclame: "tá feio", "não mudou nada"). Ele abre a página no computador, no celular e com o carrinho aberto, tira os prints, mede o que está torto, conserta e tira print de novo. O antes e o depois ficam na conversa, e o resumo separa o que ele consertou do que ainda falta, pelo que a tela mostra e não pela palavra da IA. "Só olha, não mexe" também vale.
@@ -53,7 +56,7 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **Desfazer**: tudo, só o último pedido ou um arquivo. Arquivo que você mexeu depois não é tocado.
 - **Testes**: se o projeto tem (npm test, unittest, pytest ou go test), quem roda é o Jarvis, e ele conta quando falha.
 - **Notas do projeto**: um `JARVIS.md` na pasta diz como o projeto funciona. Ele também lê `CLAUDE.md` e `AGENTS.md`.
-- **Fica no seu PC**: o código e as sessões não vão pra internet, nem pra conta, nem pros relatos de problema. Só sai o assunto de uma pesquisa, e o que um comando que você liberou fizer.
+- **Fica no seu PC**: o código e as sessões não vão pra internet, nem pra conta, nem pros relatos de problema. Só sai o assunto de uma pesquisa, o nome de um pacote (pra conferir se existe no npm) ou de um componente do shadcn, e o que um comando que você liberou fizer.
 - **O limite**: é uma IA pequena. Página simples e conserto ela costuma acertar; pedido grande ou difícil pode sair errado, então olhe as mudanças antes de usar.
 
 ## O que o launcher faz

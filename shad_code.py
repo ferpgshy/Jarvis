@@ -21,10 +21,18 @@ def quais(texto):
     """"button, card e modal" -> os nomes de lá. Nome que não existe volta separado."""
     xs = [_OUTRO.get(x, x) for x in re.findall(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", pasta_sa(texto)) if x not in ("e", "o", "a", "os", "as", "do", "da", "ui", "shadcn", "componentes", "components", "componente", "and")]
     return list(dict.fromkeys(x for x in xs if x in NOMES)), list(dict.fromkeys(x for x in xs if x not in NOMES))
+def peca(nome):
+    """"src/components/ui/DropdownMenu.jsx" -> "dropdown-menu", se é uma peça que o shadcn tem. Senão, "" """
+    m = re.search(r"/ui/([\w-]+)\.(?:jsx?|tsx?)$", "/" + nome); k = re.sub(r"(?<=[a-z])(?=[A-Z])", "-", m.group(1)).lower() if m else ""; return k if k in NOMES else ""
+def oficial(nome, texto): return bool(peca(nome)) and nome.endswith(".tsx") and "data-slot" in texto
 def pasta_sa(t):
     import unicodedata
     return "".join(c for c in unicodedata.normalize("NFKD", str(t)) if not unicodedata.combining(c)).lower()
 
+def usa(texto):
+    """As bibliotecas que o arquivo importa de verdade, sem o React."""
+    ns = re.findall(r"""(?m)^\s*(?:import|export)\b[^;'"]*?\bfrom\s*["']([^"'.][^"']*)["']|^\s*import\s*["']([^"'.][^"']*)["']""", texto or ""); ns = [re.match(r"((?:@[a-z0-9][\w.-]*/)?[a-z0-9][\w.-]*)(?:/|$)", a or b) for a, b in ns]
+    return list(dict.fromkeys(m.group(1) for m in ns if m and m.group(1) not in ("react", "react-dom")))
 def baixa(nomes, pega=_pega):
     """-> ({"components/ui/button.tsx": conteúdo, ...}, {bibliotecas}). Traz junto os componentes de que cada um precisa."""
     feitos, fila, arqs, libs = set(), [n for n in nomes if n in NOMES], {}, {}
@@ -41,6 +49,7 @@ def baixa(nomes, pega=_pega):
                 m = re.fullmatch(r"registry/new-york-v4/(ui|hooks|lib)/([a-z0-9-]+\.tsx?)", str(a.get("path"))); t = a.get("content")
                 if not m or not isinstance(t, str): continue
                 t = re.sub(r"@/registry/new-york-v4/ui/", "@/components/ui/", t.replace("\r\n", "\n")); t = re.sub(r"@/registry/new-york-v4/(hooks|lib)/", r"@/\1/", t); arqs[("components/ui/" if m.group(1) == "ui" else m.group(1) + "/") + m.group(2)] = t
+                for x in usa(t): libs.setdefault(x, "")  # o site esquece de listar algumas, e sem elas o build não fecha
             fila += [x for x in d.get("registryDependencies") or [] if isinstance(x, str) and _NOME.fullmatch(x)]
     if not arqs: raise pasta.Erro("o site do shadcn não entregou nenhum arquivo")
     return arqs, libs

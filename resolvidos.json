@@ -1,5 +1,19 @@
 [
  {
+  "versao": "2.6.6",
+  "contado": "24/12/2026",
+  "resolvido": "24/12/2026",
+  "era": "No chat a resposta vinha curta demais, do tamanho da que a ilha fala",
+  "agora": "No chat ela vem completa. Curta, só na ilha, na conversa por voz ou quando você pede."
+ },
+ {
+  "versao": "2.6.6",
+  "contado": "23/12/2026",
+  "resolvido": "24/12/2026",
+  "era": "No Code, corrigir um pedido no meio fazia ele esquecer o que tinha sido pedido, insistir em comando que não existe e deixar a página em branco",
+  "agora": "Ele junta a correção com o pedido, confere se o pacote existe antes de pedir pra instalar, e conserta o que ele mesmo quebrou."
+ },
+ {
   "versao": "2.6.5",
   "contado": "23/12/2026",
   "resolvido": "23/12/2026",

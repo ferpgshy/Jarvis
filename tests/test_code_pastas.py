@@ -113,7 +113,7 @@ class Shad(unittest.TestCase):
     def test_so_escreve_no_lugar_certo(s):
         """O que vem de fora não escolhe onde é gravado nem o que mais buscar."""
         mau = {**_item("button", "ui", BOTAO), "registryDependencies": ["../../x", "https://exemplo.com/a", "Card"], "dependencies": ["ok-lib", "x; calc", "../fora"]}; mau["files"] += [{"path": "registry/new-york-v4/ui/../../fora.tsx", "content": "x"}, {"path": "C:/Windows/a.tsx", "content": "x"}, {"path": "registry/new-york-v4/ui/a.exe", "content": "x"}]; idas = []
-        a, l = shad.baixa(["button"], lambda u: idas.append(u) or mau); s.assertEqual((list(a), list(l), len(idas)), (["components/ui/button.tsx"], ["ok-lib"], 1))
+        a, l = shad.baixa(["button"], lambda u: idas.append(u) or mau); s.assertEqual((list(a), list(l), len(idas)), (["components/ui/button.tsx"], ["ok-lib", *shad.usa(BOTAO)], 1))
         ruim = {"cssVarsV4": {"light": {"background": "red; } body { display:none", "primary": "oklch(0 0 0)"}, "dark": {}}}; t = shad.tema(pega=lambda u: ruim); s.assertNotIn("display:none", t); s.assertIn("--primary: oklch(0 0 0);", t)
     def test_as_cores_do_projeto_valem(s):
         claro, escuro = shad.cores_do(":root {\n  --background: 0 0% 100%;\n  --primary: 222.2 47.4% 11.2%;\n  --radius: 0.5rem;\n}\n.dark {\n  --primary: 210 40% 98%;\n}\n"); t = shad.tema(claro, escuro, pega)

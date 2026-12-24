@@ -1,5 +1,20 @@
 # Novidades do Jarvis
 
+## 2.6.6
+- Chat: a resposta agora vem inteira: primeiro a resposta direta, depois a explicação com o que as fontes trazem. Curta é só a da ilha e a da conversa por voz, ou quando você pede ("em uma frase", "sem enrolar", "só o número"). Se você já guardou na memória que gosta de resposta curta, continua valendo.
+- Chat: desabafo e "o que eu faço?" ganham conselho de verdade. Antes ele procurava na memória e chegava a dizer que você tinha contado coisa que não contou. E "o que eu faço pra tirar passaporte?" agora é pesquisado.
+- Chat: "valeu, ajudou muito" não vira mais pesquisa.
+- Code: parou no meio e corrigiu com "não, pode usar npm"? Ele segue o que você tinha pedido, já com a correção. Antes a correção virava o pedido inteiro e o resto se perdia.
+- Code: você deixou usar o npm, ele roda o `npm install` uma vez, no cartão de permissão. Se você não falou de npm, ele não usa, e não diz mais que foi você quem proibiu.
+- Code: antes de pedir pra instalar um pacote, ele confere se o nome existe no npm. O `tailwindcss init`, que o Tailwind 4 não tem mais, também não chega em você. E o mesmo erro não se repete sem fim.
+- Code: pediu o projeto todo no shadcn, o estilo solto vira classe do Tailwind e a tag comum vira o componente oficial na hora, por regra, com as cores do seu tema. O que a regra não resolve vai pra IA. Se sobrar alguma coisa, ele diz quantos trechos e em que linhas, em vez de falar que está 100%.
+- Code: em projeto shadcn, componente oficial não é apagado nem trocado por imitação. Se um deles quebrou, ele traz o do site de novo.
+- Code: TypeScript dentro de um `.jsx` deixava a página em branco. Agora sai na hora, sem mudar o resto.
+- Code: o que ele mesmo quebrou, ele conserta. Antes, dizia que já estava assim.
+- Code: texto difícil de ler em página com Tailwind 4 passava como legível. Agora ele mede as cores novas e o degradê, conserta a cor da letra no shadcn e diz qual texto ainda está ruim.
+- Code: não relê os mesmos arquivos sem parar, e não pede permissão só pra ler um arquivo.
+- Code: "separa em pastas" não cria mais uma pasta `components` dentro da outra.
+
 ## 2.6.5
 - Chat e Code: Ctrl + e Ctrl - aumentam e diminuem a tela, e Ctrl 0 volta ao normal. Vale no teclado numérico e com o cursor dentro da prévia do Code. O tamanho fica guardado pra próxima vez que você abrir.
 
