@@ -2,7 +2,7 @@
 A IA só pede; quem faz é o código daqui. O que aparece como "mudou" e "rodou" sai dos arquivos e dos comandos, nunca do que ela diz que fez."""
 import base64, difflib, codecs, hashlib, json, os, pathlib, re, threading, time, unicodedata
 from glob import escape as glob_escape
-import caixa, cerebro, experimenta, fontes, olha_code, pasta_code as pasta, separa_code, shad_code, validacao
+import caixa, cerebro, experimenta, fontes, olha_code, pasta_code as pasta, previa_viva, separa_code, shad_code, validacao
 
 # Cada escolha da tela, com o que a pessoa ganha e o que ela perde
 FORCAS = [
@@ -271,7 +271,7 @@ class Obra:
         s.resta = PASSOS["maxima" if cfg["ultra"] else cfg["forca"]] // (1 if lugar == "gpu" else 2)
         s.ctx = caixa.Ctx(emite, parou, pode, pedido=pedido); s._muda_lugar(lugar); s.ctx.viu = s.tr.site; s.ctx.no_disco = bool(getattr(banco, "onde", None))
         s.ctx.alguem, s.ctx.desiste = r.get("alguem") or (lambda: True), r.get("desiste") or (lambda: None)
-        s.novo, s.era = False, ""; s.plano, s.fiz, s.fala, s.olhou, s.vivo, s.cortei, s.errou_em, s.partes = [], [], "", "", None, set(), {}, []
+        s.viva, s.t_viva = "", 0.0; s.novo, s.era = False, ""; s.plano, s.fiz, s.fala, s.olhou, s.vivo, s.cortei, s.errou_em, s.partes = [], [], "", "", None, set(), {}, []
         s.deixou, s.negou = set(), set(); s.livres, s.abria, s.tentei, s.separei, s.sei, s.bom = set(), False, 0, [], set(), None; s.vist, resto = validacao.pede(pedido); s.visual = bool(s.vist) or validacao.visual(pedido); s.val, s.v0, s.vu, s.ligou, s.vi, s.comparo, s.pus, s.arrumei, s.desfiz = None, None, None, [], "", False, set(), [], False  # validação visual: quem faz é o Jarvis, com print, e não a IA dizendo que fez
         if s.vist == "junto": s.pedido = s.pedido.replace(pedido, resto, 1) + validacao.AVISO
         s.react, s.ja_disse = s._e_react(), False; s.lidos, s.avisei, s.testando, s.denovo, s.segredo, s.roteiro, s.fs = set(), set(), False, False, False, [], s._ferramentas(); s.sis = SIS + (REACT if s.react else "") + (SIS_PLANO if s.perm == "plano" else "") + base_sis
@@ -649,7 +649,7 @@ class Obra:
             if s.vivo and x.get("logprobs") and not m.get("thinking") and not m.get("content"):
                 try: s.vivo.le(x["logprobs"])
                 except _Corta as e:
-                    f = s.vivo.f; vem.close(); s.vivo = None; s.tr.escreve(); a = {"arquivo": str(e), "conteudo": "(parei aqui)"} if f == "escrever" else {"arquivo": str(e), "trocar": GRANDE, "por": GRANDE}
+                    f = s.vivo.f; vem.close(); s.vivo = None; s.tr.escreve(); previa_viva.solta(s.base); a = {"arquivo": str(e), "conteudo": "(parei aqui)"} if f == "escrever" else {"arquivo": str(e), "trocar": GRANDE, "por": GRANDE}
                     return "", [(f, a)], {"role": "assistant", "content": t, "tool_calls": [{"function": {"name": f, "arguments": a}}]}, "stop"
             pensou += m.get("thinking") or ""; s.tr.pensa(m.get("thinking") or ""); t += m.get("content") or ""; fim = x.get("done_reason") or fim
             if len(pensou) > PENSA_ATE * (2 if s.cfg["ultra"] else 1) and not t and not cs:  # modelo pequeno às vezes fica dando volta no pensamento: chega, agora age com o que já pensou
@@ -677,8 +677,22 @@ class Obra:
         except (AttributeError, ValueError, KeyError, TypeError): return []
         return [re.sub(r"\s+", " ", x if isinstance(x, str) else " ".join(str(y) for y in x.values()) if isinstance(x, dict) else str(x)).strip()[:400] for x in (v if isinstance(v, list) else []) if x]
 
-    def _comecou(s, arq, modo): s.emite({"t": "etapa", "x": ("Mudando " if modo == "troca" else "Escrevendo ") + (arq or "o arquivo")}); s.tr.escreve(arq[:200], modo); s._marca_plano(arq)
-    def _saiu(s, pedacos): s.tr.escreve(pedacos=pedacos); s.anda()
+    def _comecou(s, arq, modo): s.emite({"t": "etapa", "x": ("Mudando " if modo == "troca" else "Escrevendo ") + (arq or "o arquivo")}); s.viva = s._pag_viva(arq) if previa_viva.comeca(s.base, arq, modo) else ""; s.tr.escreve(arq[:200], modo, pag=s.viva); s._marca_plano(arq)
+    def _saiu(s, pedacos):
+        s.tr.escreve(pedacos=pedacos); s.anda()
+        if previa_viva.soma(s.base, pedacos): s._monta()
+    def _pag_viva(s, arq):
+        """A página em que dá pra ver este arquivo aparecendo. "" se não tem, ou se quem mostra é um servidor do projeto (ele mesmo se atualiza)."""
+        n = (s.previa or {}).get("nome") or ""
+        if re.match(r"(?i)https?:", n): return ""
+        return pasta.curto(s.base, pasta.dentro(s.base, arq)) if arq.lower().endswith((".html", ".htm")) else n or pasta.pagina(s.base)
+    def _monta(s, ja=False):
+        """Avisa a janela que a página já tem mais um pedaço pra mostrar. É ela que decide quando olhar, então PC lento só vê menos quadros."""
+        if not s.viva or not ja and time.monotonic() - s.t_viva < 0.5: return
+        s.t_viva = time.monotonic()
+        try:
+            if (s.base / s.viva).is_file() or previa_viva.textos(s.base): s.emite({"t": "w", "k": "monta", "nome": s.viva, "url": pasta.previa(s.base, s.viva, True)})
+        except (ValueError, OSError): pass
     def _marca_plano(s, agora=""):
         if s.plano: s.tr.itens("fazer", [(n, "feito" if n in s.mexido else "fazendo" if n == agora else "espera") for n in s.plano])
     def _passo(s, titulo): s.passos.append({"x": titulo[:200], "e": "fazendo", "d": "", "f": s.tr.agora()}); s.emite({"t": "passo", "i": len(s.passos) - 1, "p": s.passos[-1]}); return len(s.passos) - 1
@@ -698,6 +712,7 @@ class Obra:
         s.passos[i].update(e="erro" if est == "feito" and s.agora.get("ruim") else est, d=re.sub(r"^Erro: ", "", det)[:300], k=nome, **{k: s.agora[k] for k in ("mais", "menos") if k in s.agora}); s.emite({"t": "passo", "i": i, "p": s.passos[i]})
         if nome in ("escrever", "editar"):
             if s.vivo and s.vivo.abriu: s.vivo = None; s.tr.escreve()
+            if previa_viva.solta(s.base): s._monta(True)  # agora vale o que ficou na pasta
             s._marca_plano()
             if nome == "escrever" and est == "feito" and not pag and s.mexido[-1:] and s.mexido[-1].lower().endswith((".html", ".htm")): s._abre(pasta.previa(s.base, s.mexido[-1]), s.mexido[-1], True)  # quem clicar em Prévia já vê a página enquanto ele escreve o resto
         s.fiz.append(s.passos[i]["x"] + (": " + s.passos[i]["d"] if s.passos[i]["d"] and (s.passos[i]["e"] != "feito" or nome in ("editar", "escrever", "rodar")) else "")); s.anda(); s.salva(); return r, est
@@ -1359,7 +1374,7 @@ def responde(banco, c, texto, arquivos, emite, id_eu, r, pode=True, mais_sis="",
         if o.ctx.juntos: r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "lingua")} | {"trecho": j["trecho"][:700]} for j in o.ctx.juntos][:12]
         paginas = [m["arq"] for m in ex["mudou"] if m["como"] != "apagado" and m["arq"].lower().endswith((".html", ".htm"))]
         if paginas and not o.previa: n = pasta.pagina(base, paginas); o._abre(pasta.previa(base, n), n)  # fez uma página: ela já abre do lado
-        o.salva(); o._solta()
+        previa_viva.solta(base); o.salva(); o._solta()
     igual = o.iguais(t); t, cortou = o.honesto(t)
     if o.val:
         t, c2 = validacao.sem_mentira(t, o.val); cortou = cortou or c2

@@ -853,7 +853,7 @@ def viva_abre():
     if not voz: raise chat_jarvis.erro_do_chat("Ainda estou ligando o microfone. Tenta de novo em alguns segundos.")
     if SURDO.is_set(): raise chat_jarvis.erro_do_chat("O Jarvis está com os ouvidos desligados. Liga de novo no ícone dele, perto do relógio.")
     fim = time.time() + 12
-    while FALANDO.is_set() and time.time() < fim: time.sleep(0.05)
+    while (FALANDO.is_set() or (PEDIDO[0] and PEDIDO[0].is_alive() and not CONFIRMANDO.is_set())) and time.time() < fim: time.sleep(0.05)  # quem pediu por voz ainda está ouvindo o "Bora"
     if CONFIRMANDO.is_set() or (PEDIDO[0] and PEDIDO[0].is_alive()): raise chat_jarvis.erro_do_chat("Estou te atendendo por voz agora. Termina lá e clica de novo.")
     CONFIRMANDO.set(); _SOBRA.clear(); _RABO.clear()  # o laço principal solta o microfone
     try: voz.preparar(); muta_call(True); bip(); esvaziar()

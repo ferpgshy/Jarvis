@@ -60,10 +60,10 @@ class Trabalho:
         """A porcentagem nunca volta, e só chega em 100 quando acabou."""
         p = max(s.d.get("pct") or 0, min(99, int(p)))
         if p != s.d.get("pct"): s.d["pct"] = p; s._manda("pct")
-    def escreve(s, arq=None, modo="", pedacos=()):
+    def escreve(s, arq=None, modo="", pedacos=(), pag=""):
         """O arquivo que a IA está escrevendo agora. escreve(arq, modo) começa, pedacos soma [(lado, texto)], e escreve() tira da tela."""
         if pedacos: s.emite({"t": "w", "k": "escreve", "xs": [list(x) for x in pedacos]})
-        else: s.emite({"t": "w", "k": "escreve", "v": {"arq": arq, "modo": modo} if arq is not None else None})
+        else: s.emite({"t": "w", "k": "escreve", "v": {"arq": arq, "modo": modo, **({"pag": pag} if pag else {})} if arq is not None else None})  # pag: a página que mostra este arquivo
 
     def prints(s, v): s.d["prints"] = v; s._manda("prints")
 

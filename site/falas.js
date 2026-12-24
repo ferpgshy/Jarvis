@@ -88,7 +88,7 @@ const L={
 'abre o valorant e aumenta o volume':()=>({clipe:'abrir-valorant',p:'Valorant',texto:'Abrindo o VALORANT no Riot Client. Clica em Jogar, que a Riot não deixa abrir o jogo sozinho.',dura:7000}),
 'ei jarvis dormir':()=>r('lua','Indo dormir. Até mais.'),'tchau jarvis':()=>r('lua','Indo dormir. Até mais.'),
 'abre suas configuracoes':()=>r('check','Abrindo o launcher do Jarvis.'),
-'abre o chat':()=>r('teclado','Abrindo o chat.'),'quero digitar':()=>r('teclado','Pergunta rápida',{mudo:1}),
+'abre o chat':()=>r('teclado','Abrindo o chat.'),'vamos conversar':()=>r('teclado','Bora. Depois do apito, é só falar.'),'vamos conversar no code':()=>r('teclado','Bora. Depois do apito, é só falar.'),'quero digitar':()=>r('teclado','Pergunta rápida',{mudo:1}),
 'guarda na memoria que eu prefiro andar a pe':()=>r('check','Guardei na memória. Você prefere andar a pé.'),'o que voce sabe de mim':()=>r('teclado','Abrindo o chat.'),
 'eae jarvis':()=>r('check','Tô aqui. Pode pedir.'),
 'acha o pdf do contrato':()=>r('janela','Achei Contrato em Documentos. Mostrei na pasta.'),

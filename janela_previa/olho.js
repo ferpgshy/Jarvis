@@ -1,7 +1,7 @@
 'use strict';
 // Entra sozinho nas páginas da prévia do Jarvis (o arquivo do projeto não muda). Conta pra janela do Code se a página deu erro ou abriu em branco.
 (() => {
-  const erros = []; let espera = 0, agindo = '', fixo = null, teste = {};
+  const viva = 'vivo' in document.currentScript.dataset, erros = []; let espera = 0, agindo = '', fixo = null, teste = {};
   // anota quem escuta clique, pra saber depois qual botão não faz nada
   const ouve = new WeakSet(), poe = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, ...r) { const q = this || window; if (/^(?:click|mouse(?:down|up)|pointer(?:down|up)|touch(?:start|end))$/.test(t)) ouve.add(q); return poe.call(q, t, ...r); };
   const mortos = () => {
@@ -72,7 +72,25 @@
     agindo = ''; teste = { nada, carrinho: !!pos && VAZIO.test(document.body.innerText) }; conta();
   };
   const tenta = (f) => { try { return f(); } catch { return null; } };
-  const conta = () => { clearTimeout(espera); espera = setTimeout(() => { const d = { jarvis: 'previa', erros: erros.slice(0, 8), ...(fixo || { vazia: vazia(), estilo: tenta(estilo), visual: tenta(visual), mortos: tenta(mortos) }), ...teste }; document.documentElement.dataset.jarvisOlho = JSON.stringify(d); if (parent !== window) parent.postMessage(d, '*'); }, document.readyState === 'complete' ? 250 : 900); };
+  const conta = () => { clearTimeout(espera); espera = setTimeout(() => { const d = { jarvis: 'previa', erros: erros.slice(0, 8), ...(viva ? { vazia: vazia() } : fixo || { vazia: vazia(), estilo: tenta(estilo), visual: tenta(visual), mortos: tenta(mortos) }), ...teste }; document.documentElement.dataset.jarvisOlho = JSON.stringify(d); if (parent !== window) parent.postMessage(d, '*'); if (d.vazia) chegou(); }, viva ? 100 : document.readyState === 'complete' ? 250 : 900); };
+  // com o PC ocupado o React leva segundos pra desenhar: "em branco" só vale enquanto estiver em branco. Assim que aparece alguma coisa, mede de novo
+  let olhando = 0; const chegou = () => { clearTimeout(olhando); olhando = setTimeout(() => (vazia() ? chegou() : conta()), 300); };
+  // A prévia ao vivo: a janela do Code troca uma versão da página pela outra. Aqui ela diz o que tem na tela, e a próxima acha o que é novo, rola até lá e acende
+  if (viva) {
+    poe.call(document, 'DOMContentLoaded', () => { setTimeout(conta, 900); });  // um arquivo de fora que não responde não segura a página
+    const s = document.createElement('style'); s.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;transition:none!important}'; document.documentElement.append(s); let mao = false;  // a entrada animada da página recomeçaria a cada pedaço
+    const marca = (e) => { let t = e.tagName + ' ' + (e.getAttribute('class') || '') + ' '; for (const n of e.childNodes) if (n.nodeType === 3) t += n.data.trim(); let x = 7; for (let i = 0; i < t.length && i < 300; i++) x = (x * 31 + t.charCodeAt(i)) | 0; return x; };
+    const quais = () => [...document.body.querySelectorAll('*:not(script,style,link,option,svg *)')].slice(0, 3000).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; });
+    for (const n of ['wheel', 'touchmove', 'keydown', 'pointerdown']) poe.call(window, n, () => { mao = true; }, { passive: true });
+    poe.call(window, 'scroll', () => { if (mao) parent.postMessage({ jarvis: 'rolou', y: scrollY, fim: innerHeight + scrollY > document.documentElement.scrollHeight - 40 }, '*'); }, { passive: true });
+    poe.call(window, 'message', (e) => {
+      const d = e.data; if (e.source !== parent || !d || d.jarvis !== 'rola') return; const es = quais(), tinha = new Map(); for (const m of Array.isArray(d.antes) ? d.antes : []) tinha.set(m, (tinha.get(m) || 0) + 1);
+      const partes = es.map(marca), novos = tinha.size ? es.filter((_, i) => { const n = tinha.get(partes[i]) || 0; if (n) tinha.set(partes[i], n - 1); return !n; }) : [], u = novos[novos.length - 1]; scrollTo({ top: +d.y || 0, behavior: 'instant' });
+      if (d.segue && u) { const r = u.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) u.scrollIntoView({ block: r.height > innerHeight ? 'end' : 'center', behavior: 'instant' }); }
+      const sao = new Set(novos); novos.filter((x) => !sao.has(x.parentElement)).slice(-4).forEach((x) => x.animate([{ outline: '3px solid #22d3ee', outlineOffset: '-3px' }, { outline: '3px solid #22d3ee00', outlineOffset: '-3px' }], { duration: 1300 }));
+      parent.postMessage({ jarvis: 'pronta', y: scrollY, partes }, '*');
+    });
+  }
   // o React da prévia é o compacto: em vez da frase ele manda um número e um link. A pessoa e a IA precisam da frase (cada um destes foi provocado e conferido no React daqui)
   const REACT = { 31: 'um objeto foi posto direto na tela ($1). Mostre um campo dele, como {item.nome}, e não o objeto inteiro', 62: 'o style de uma tag recebeu um texto. No React ele é um objeto: style={{ color: "red" }}', 130: 'um componente usado na tela não existe (veio $1). O nome está errado, ou o import e o export dele não combinam', 137: 'a tag <$1> não pode ter nada dentro', 185: 'um componente muda o próprio estado dentro de um efeito sem parar', 299: 'o elemento onde o app entra não existe na página. O createRoot procura um id, e o .html não tem nenhum elemento com esse id: falta algo como <div id="root"></div> no <body>, antes do <script>', 300: 'um componente chamou menos hooks do que antes. Nenhum return pode vir antes de um useState ou useEffect', 301: 'um componente muda o próprio estado toda vez que é desenhado, e isso não acaba nunca. O set do estado tem que ficar num clique ou num useEffect', 310: 'um componente chamou mais hooks do que antes. useState e useEffect não podem ficar dentro de if ou de laço' };
   const claro = (t) => t.replace(/Minified React error #(\d+); visit (\S+) for the full message or use the non-minified dev environment for full errors and additional helpful warnings\.?/g, (tudo, n, u) => { let a = ''; try { a = new URL(u).searchParams.get('args[]') || ''; } catch { /* sem o detalhe */ } return REACT[n] ? 'no React, ' + REACT[n].replace('$1', () => a.replace('object with keys', 'objeto com') || 'vazio') : tudo; }).replace(/Cannot read properties of null \(reading '(use[A-Z]\w*)'\)/g, (tudo, h) => tudo + '. No React, ' + h + ' só pode ser chamado dentro de um componente');
@@ -80,8 +98,8 @@
   const linha = (f, l) => { f = f.replace(/^https?:\/\/[^/]+/, ''); const n = +l - (window.__jarvisMeu?.(f) ? 2 : 0); return ' (' + f + (n > 0 ? ', linha ' + n : '') + ')'; };  // arquivo montado na hora ganha 2 linhas em cima
   const rastro = (e) => { for (const m of String(e?.stack || '').matchAll(/((?:https?:\/\/[^\s/()]+)?\/[^\s():?]+\.(?:jsx?|tsx?|mjs)):(\d+):\d+/g)) if (!m[1].includes('/__jarvis/')) return linha(m[1], m[2]); return ''; }; window.__jarvisOnde = rastro;
   const onde = (e) => rastro(e.error) || (e.filename && !e.filename.includes('/__jarvis/') ? linha(e.filename, e.lineno) : '');
-  addEventListener('error', (e) => { const a = e.target; if (a && a !== window && a.tagName) junta('Não abriu ' + (a.src || a.href || a.tagName)); else junta((e.error && e.error.__jarvis) || (e.message || e.error) + onde(e)); }, true);
+  addEventListener('error', (e) => { const a = e.target; if (viva && a && a.getAttribute && /^(?:https?:)?\/\//.test(a.getAttribute('src') || a.getAttribute('href') || '')) fetch('/__jarvis/morto?' + encodeURIComponent(a.getAttribute('src') || a.getAttribute('href'))).catch(() => 0); if (a && a !== window && a.tagName) junta('Não abriu ' + (a.src || a.href || a.tagName)); else junta((e.error && e.error.__jarvis) || (e.message || e.error) + onde(e)); }, true);
   addEventListener('unhandledrejection', (e) => junta((e.reason && (e.reason.__jarvis || (e.reason.message && e.reason.message + rastro(e.reason)))) || e.reason));
   const ce = console.error; console.error = (...a) => { junta(a.map((x) => (x && x.message) || (typeof x === 'object' ? '' : x)).join(' ')); ce.apply(console, a); };
-  addEventListener('load', () => { conta(); setTimeout(conta, 1500); if (/JarvisClica/.test(navigator.userAgent)) setTimeout(() => { fixo = { vazia: vazia(), estilo: tenta(estilo), visual: tenta(visual), mortos: tenta(mortos) }; if (!fixo.vazia && !erros.length) clica().catch(() => { agindo = ''; }); }, 2100); }); window.__jarvisOlho = junta; if (/JarvisOlho/.test(navigator.userAgent)) window.__jarvisVe = () => tenta(() => visual(true)) || [];
+  addEventListener('load', () => { conta(); setTimeout(conta, 1500); if (/JarvisClica/.test(navigator.userAgent)) { const desde = performance.now(), fecha = () => { if (vazia() && !erros.length && performance.now() - desde < 3600) { setTimeout(fecha, 200); return; } fixo = { vazia: vazia(), estilo: tenta(estilo), visual: tenta(visual), mortos: tenta(mortos) }; if (fixo.vazia) fixo = null; else if (!erros.length) clica().catch(() => { agindo = ''; }); }; setTimeout(fecha, 2100); } }); window.__jarvisOlho = junta; if (/JarvisOlho/.test(navigator.userAgent)) window.__jarvisVe = () => tenta(() => visual(true)) || [];
 })();

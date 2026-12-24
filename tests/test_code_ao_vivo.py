@@ -272,7 +272,7 @@ class NavegadorDeVerdade(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
         L = "<!doctype html><meta charset=utf-8><a id=c href='#'>Carrinho (<b id=n>0</b>)</a><button id=a>Adicionar ao carrinho</button><p id=v></p><script>let q=[];"
         casos = {"boa": (L + "a.onclick=()=>{q.push(1);n.textContent=q.length};c.onclick=()=>{v.textContent=q.length+' item'}</script>", ""), "calada": (L + "a.onclick=()=>{q.push(1)}</script>", "nada mudou na tela"), "vazio": (L + "a.onclick=()=>{q.push(1);n.textContent=q.length};c.onclick=()=>{v.textContent='Seu carrinho está vazio.'}</script>", "continua vazio"),
-                 "clique": (L + "a.onclick=()=>{naoExiste()}</script>", "Ao clicar em"), "morto": ("<!doctype html><button>Entrar</button>", "não fazem nada"), "branco": ("<!doctype html><div id=root></div>", "em branco"), "erro": ("<!doctype html><p>oi</p><script>naoExiste()</script>", "naoExiste"), "texto": ("<!doctype html><body style='background:#fff'><p style='color:#fefefe'>some</p>", "cor do fundo"),
+                 "clique": (L + "a.onclick=()=>{naoExiste()}</script>", "Ao clicar em"), "morto": ("<!doctype html><button>Entrar</button>", "não fazem nada"), "branco": ("<!doctype html><div id=root></div>", "em branco"), "demorada": ("<!doctype html><div id=r></div><script>setTimeout(()=>{r.innerHTML='<h1>Minha loja</h1>'},3000)</script>", ""), "erro": ("<!doctype html><p>oi</p><script>naoExiste()</script>", "naoExiste"), "texto": ("<!doctype html><body style='background:#fff'><p style='color:#fefefe'>some</p>", "cor do fundo"),
                  "degradê": ("<!doctype html><style>.faixa p{color:#64748b;opacity:.9}</style><div class=faixa style='background:linear-gradient(135deg,#0891b2,#0e7490);padding:40px'><p>some no azul</p></div>", "vem da regra .faixa p."), "degradê bom": ("<!doctype html><div style='background:linear-gradient(90deg,#fff,#0e7490);padding:40px'><p style='color:#fff'>lê do lado escuro</p><p style='color:#111'>lê do claro</p></div>", ""), "risco embaixo": ("<!doctype html><p style='color:#0891b2;background:linear-gradient(#0891b2,#0891b2) no-repeat 0 100%/100% 2px'>sublinhado</p>", "")}
         with tempfile.TemporaryDirectory() as d:
             b = pathlib.Path(d).resolve(); [(b / (n + ".html")).write_text(h, "utf-8") for n, (h, _) in casos.items()]
@@ -281,6 +281,11 @@ class NavegadorDeVerdade(unittest.TestCase):
                 x = (olha_code.problema(r) + " " + olha_code.botoes(r)).strip()
                 with s.subTest(n): s.assertIn(quer, x) if quer else s.assertEqual(x, "")
             s.assertFalse(any("jarvis" in (b / (n + ".html")).read_text("utf-8").lower() for n in casos)); pc.para()
+    def test_pagina_demorada_nao_e_pagina_em_branco(s):
+        """Com o PC ocupado o React leva segundos pra desenhar: a medida ficava presa no "abriu em branco" com a página aberta."""
+        with tempfile.TemporaryDirectory() as d:
+            b = pathlib.Path(d).resolve(); (b / "a.html").write_text("<!doctype html><div id=r></div><script>setTimeout(()=>{r.innerHTML='<h1>Minha loja</h1><p>oi</p>'},4000)</script>", "utf-8")
+            v = olha_code.vistoria(pc.previa(b, "a.html"), clica=False, largura=1280); s.assertEqual([a["t"] for a in v["telas"][0]["acha"] if a["id"] == "erro"], []); pc.para()
     def test_react_diz_o_que_falta_em_portugues(s):
         """O React compacto só manda um número e um link. A pessoa e a IA precisam saber o que é, em qual arquivo, e a página boa não pode ser acusada."""
         from concurrent.futures import ThreadPoolExecutor

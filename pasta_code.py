@@ -1,6 +1,7 @@
 """A pasta em que o Code trabalha: achar e ler arquivo sem sair dela, branch do Git, rodar comando, mostrar a página pronta e desfazer.
 Nada aqui decide sozinho: quem chama é a IA (com a permissão da pessoa, em codigo.py) ou um clique na janela."""
-import atexit, ctypes, difflib, http.server, json, os, pathlib, re, secrets, shutil, subprocess, threading, time, urllib.parse
+import atexit, ctypes, difflib, html, http.server, json, os, pathlib, re, secrets, shutil, subprocess, threading, time, urllib.parse
+import previa_viva
 
 IGNORA = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next", ".nuxt", ".cache", ".pytest_cache", ".mypy_cache", "target", ".idea", ".vs", "coverage", ".turbo", ".gradle"}
 SECRETO = re.compile(r"""(?ix)^(?: \.env(?:rc|\.(?!example$|sample$|exemplo$).*)?  |  .*\.(?:pem|key|pfx|p12|keystore|jks|ppk|kdbx)(?:\.(?:bak|old|txt))?  |  id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$)(?:[._-].*)?
@@ -475,7 +476,9 @@ atexit.register(para)
 
 # ---------- a prévia ----------
 # Cada pasta tem o endereço dela (http://<bilhete>.localhost), que pro navegador é outro site: a página de um projeto não enxerga o chat, nem outro projeto, nem a IA do PC.
-_P = {"srv": None, "pastas": {}, "pediu": {}, "troca": {}}; _PT = threading.Lock()
+_P = {"srv": None, "pastas": {}, "pediu": {}, "troca": {}, "mortos": {}}; _PT = threading.Lock(); _L = threading.local()  # _L.vivo: o arquivo que a IA está escrevendo agora, só pra quem está vendo a prévia ao vivo
+def _saindo(p): return getattr(_L, "vivo", None) and _L.vivo.get(p)
+def _texto(p): x = _saindo(p); return x if x else le(p)[0]
 TIPOS = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
          ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".pdf": "application/pdf", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".xml": "application/xml"}
 
@@ -484,7 +487,7 @@ def _acha(base, raiz, caminho):
     for pai in dict.fromkeys((raiz, base, base / "public")):
         try: p = dentro(base, curto(base, pai) + "/" + caminho.lstrip("/"))
         except Erro: continue
-        if p.is_file(): return None if SECRETO.match(p.name) else p
+        if _saindo(p) or p.is_file(): return None if SECRETO.match(p.name) else p
 
 # Projeto em React, JSX ou TypeScript só abre no navegador depois de "npm install" e "build". Na prévia, o janela_previa/monta.js faz isso na hora, dentro da página.
 _IMPORTA = re.compile(r"""(?m)(?:^|;)\s*(?:import|export)\b[^'"`;()]*?["']([^'"\n]+)["']""")
@@ -492,7 +495,7 @@ def _precisa_montar(base, raiz, p, mapa, vistos=()):
     """Este script só abre montado? (JSX, TypeScript, import de biblioteca ou de .css, ou outro arquivo dele que é assim)"""
     if p.suffix.lower() in (".jsx", ".tsx", ".ts"): return True
     if p.suffix.lower() not in (".js", ".mjs") or p in vistos or len(vistos) > 40: return False
-    try: t = le(p)[0]
+    try: t = _texto(p)
     except (OSError, Erro): return False
     if _tem_jsx(t): return True
     for q in _IMPORTA.findall(t):
@@ -522,11 +525,15 @@ def _entradas(base, raiz, pagina, t):
         if p and _precisa_montar(base, raiz, p, mapa): achei.append("/" + curto(base, p))
     return achei, novo
 
+_DE_FORA = re.compile(r"""(?is)<(?:script|link)\b[^>]*?\b(?:src|href)\s*=\s*(?:"((?:https?:)?//[^"]*)"|'((?:https?:)?//[^']*)')[^>]*>(?:\s*</script\s*>)?""")
 _DO_REACT = {"react": "Children,Component,Fragment,Profiler,PureComponent,StrictMode,Suspense,cloneElement,createContext,createElement,createFactory,createRef,forwardRef,isValidElement,lazy,memo,startTransition,useCallback,useContext,useDebugValue,useDeferredValue,useEffect,useId,useImperativeHandle,useInsertionEffect,useLayoutEffect,useMemo,useReducer,useRef,useState,useSyncExternalStore,useTransition,version",
              "react-dom": "createPortal,createRoot,findDOMNode,flushSync,hydrate,hydrateRoot,render,unmountComponentAtNode,unstable_batchedUpdates,version", "react-dom/client": "createRoot,hydrateRoot", "react/jsx-runtime": "Fragment,jsx,jsxs"}
 def _pagina(base, raiz, pagina, p):
     """O .html como vai pra prévia: com quem avisa erro e, se precisa, com quem monta o React. O arquivo da pasta não muda."""
-    t = le(p)[0].replace("%PUBLIC_URL%", ""); entra, t = _entradas(base, raiz, pagina, t); poe = '<script src="/__jarvis/olho.js"></script>'
+    viva = getattr(_L, "vivo", None) is not None
+    t = _texto(p).replace("%PUBLIC_URL%", "")
+    if viva: t = _DE_FORA.sub(lambda m: "" if time.time() - _P["mortos"].get(html.unescape(next(x for x in m.groups() if x is not None)), 0) < 60 else m.group(), t)  # não existe: esperar por ele de novo a cada pedaço travava a página
+    entra, t = _entradas(base, raiz, pagina, t); poe = f'<script src="/__jarvis/olho.js"{" data-vivo" if viva else ""}></script>'
     if entra:
         versoes = {}
         for d in (base, raiz):
@@ -534,7 +541,7 @@ def _pagina(base, raiz, pagina, p):
             except (OSError, Erro, ValueError, AttributeError): pass
         attr = lambda d: json.dumps(d).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
         if not re.search(r"(?i)type\s*=\s*[\"']?importmap", t): poe += '<script type="importmap">' + json.dumps({"imports": {k: f"/__jarvis/{k.replace('/', '_')}.mjs" for k in _DO_REACT}}) + "</script>"
-        poe += '<script src="/__jarvis/react.js"></script><script src="/__jarvis/sucrase.js"></script>' + f'<script src="/__jarvis/monta.js" data-entra="{attr(entra)}" data-versoes="{attr(versoes)}"></script>'
+        poe += '<script src="/__jarvis/react.js"></script><script src="/__jarvis/sucrase.js"></script>' + f'<script src="/__jarvis/monta.js" data-entra="{attr(entra)}" data-versoes="{attr(versoes)}"{" data-vivo" if viva else ""}></script>'
     m = re.search(r"(?i)<head\b[^>]*>|<html\b[^>]*>|<!doctype[^>]*>", t); i = m.end() if m else 0
     m = re.search(r"(?i)<head\b[^>]*>", t); i = m.end() if m else i
     return t[:i] + poe + t[i:]
@@ -545,17 +552,20 @@ def _traz(base, raiz, quer, de):
     for fim in ("", ".jsx", ".tsx", ".js", ".ts", ".mjs", ".json", "/index.jsx", "/index.tsx", "/index.js", "/index.ts"):
         p = _acha(base, raiz, q + fim)
         if p: break
-    else: return {"erro": (f"Não achei {quer.lstrip('/')}." if de == "/" else f'{de.lstrip("/")} pede "{quer}", e esse arquivo não existe.')}
+    else:
+        if getattr(_L, "vivo", None) is not None and re.match(r"\.{0,2}/|[@~]/", quer) and not re.search(r"(?i)\.(?:css|json|svg|png|jpe?g|webp|gif)$", quer): return {"url": q, "tipo": "falta"}  # ele ainda vai escrever este: a página se monta sem ele
+        return {"erro": (f"Não achei {quer.lstrip('/')}." if de == "/" else f'{de.lstrip("/")} pede "{quer}", e esse arquivo não existe.')}
     s = p.suffix.lower(); tipo = "js" if s in (".js", ".jsx", ".ts", ".tsx", ".mjs") else "css" if s == ".css" else "json" if s == ".json" else "outro"
-    return {"url": "/" + curto(base, p), "tipo": tipo, "texto": le(p)[0] if tipo != "outro" else ""}
+    return {"url": "/" + curto(base, p), "tipo": tipo, "texto": _texto(p) if tipo != "outro" else ""}
 
 class _Previa(http.server.BaseHTTPRequestHandler):
     server_version = "Previa"; sys_version = ""; timeout = 20
     def log_message(self, *a): pass
     def do_GET(self):
         try:
-            m = re.fullmatch(r"([0-9a-f]{32})\.localhost:(\d+)", self.headers.get("Host", "")); base, raiz = _P["pastas"].get(m.group(1), (None, None)) if m and int(m.group(2)) == self.server.server_address[1] else (None, None)
+            m = re.fullmatch(r"([0-9a-f]{32})\.localhost:(\d+)", self.headers.get("Host", "")); base, raiz, viva = _P["pastas"].get(m.group(1), (None, None, False)) if m and int(m.group(2)) == self.server.server_address[1] else (None, None, False)
             if not base: return self._diz(403, "Essa prévia já fechou.".encode())
+            _L.vivo = previa_viva.textos(base) if viva else None
             if self.headers.get("Service-Worker"): return self._diz(404, b"")  # ficaria morando no navegador depois da prévia fechada
             u = urllib.parse.urlsplit(self.path); c = urllib.parse.unquote(u.path)
             if c.startswith("/__jarvis/"): return self._meu(base, raiz, c[10:], u.query)
@@ -575,7 +585,7 @@ class _Previa(http.server.BaseHTTPRequestHandler):
         if m and p and m.group(1) in _P["pediu"]: _P["pediu"][m.group(1)].add(curto(base, p))
     def _no_lugar(self, p):
         """O arquivo, ou a versão dele que o navegador escondido está experimentando: assim ninguém escreve na pasta da pessoa só pra testar."""
-        b = self._trocado(p); return p.read_bytes() if b is None else b
+        b = self._trocado(p); x = _saindo(p); return x.encode("utf-8") if x else p.read_bytes() if b is None else b
     def _trocado(self, p): m = re.search(r"JarvisOlho/([0-9a-f]{16})", self.headers.get("User-Agent", "")); return _P["troca"].get(m.group(1), {}).get(p) if m else None
     def _meu(self, base, raiz, nome, q):
         """O que é do Jarvis dentro da prévia: quem monta o React e quem conta os erros."""
@@ -587,6 +597,9 @@ class _Previa(http.server.BaseHTTPRequestHandler):
                 p = _acha(base, raiz, d["url"].split("?")[0]); self._anota(base, p); b = self._trocado(p)
                 if b is not None and d.get("tipo") != "outro": d["texto"] = b.decode("utf-8")
             return self._diz(200, json.dumps(d, ensure_ascii=False).encode(), TIPOS[".json"])
+        if nome == "morto" and _L.vivo is not None:
+            if len(_P["mortos"]) > 60: _P["mortos"].clear()
+            _P["mortos"][urllib.parse.unquote(q)[:600]] = time.time(); return self._diz(200, b"")
         if nome in ("olho.js", "monta.js", "react.js", "sucrase.js"): return self._diz(200, (PREVIA / nome).read_bytes(), TIPOS[".js"])
         k = next((k for k in _DO_REACT if nome == k.replace("/", "_") + ".mjs"), None)
         if not k: return self._diz(404, b"")
@@ -654,18 +667,22 @@ def sem_dono(base, pagina, carregou, classes):
         if sum(1 for c in classes if re.search(r"\." + re.escape(c) + r"(?![\w-])", t)) >= min(2, len(classes) or 9): saida.append(n)
     return fora(base, pagina, carregou, saida)
 
-def previa(base, arquivo):
-    """O endereço de um arquivo da pasta, pra abrir do lado."""
-    p = dentro(base, arquivo, True); raiz = base
+def previa(base, arquivo, viva=False):
+    """O endereço de um arquivo da pasta, pra abrir do lado. viva: a versão que se monta enquanto a IA escreve, num endereço só dela."""
+    _L.vivo = previa_viva.textos(base) if viva else None
+    try: return _previa(base, arquivo, viva)
+    finally: _L.vivo = None
+def _previa(base, arquivo, viva):
+    p = dentro(base, arquivo); p = p if _saindo(p) else dentro(base, arquivo, True); raiz = base
     if p.name.lower() == "index.html" and p.parent != base:  # public/index.html que chama "/main.js": pra essa página, a raiz do site é a pasta dela
-        try: t = le(p)[0]; raiz = p.parent if re.search(r"""(?i)\b(?:src|href)\s*=\s*["']?(?:/(?!/)|%PUBLIC_URL%)""", t) or _entradas(base, p.parent, "/", t)[0] else base
+        try: t = _texto(p); raiz = p.parent if re.search(r"""(?i)\b(?:src|href)\s*=\s*["']?(?:/(?!/)|%PUBLIC_URL%)""", t) or _entradas(base, p.parent, "/", t)[0] else base
         except (OSError, Erro): pass
     with _PT:
         if not _P["srv"]:
             class S(http.server.ThreadingHTTPServer): daemon_threads = True; request_queue_size = 128; allow_reuse_address = False; handle_error = lambda *a: None  # com a fila de fábrica (5), a prévia e o navegador escondido juntos derrubavam pedido, e a página não montava
             _P["srv"] = S(("127.0.0.1", 0), _Previa); threading.Thread(target=_P["srv"].serve_forever, args=(0.2,), daemon=True, name="previa").start()
-        b = next((k for k, v in _P["pastas"].items() if v == (base, raiz)), None)
-        if not b: b = secrets.token_hex(16); _P["pastas"][b] = (base, raiz)
+        b = next((k for k, v in _P["pastas"].items() if v == (base, raiz, viva)), None)
+        if not b: b = secrets.token_hex(16); _P["pastas"][b] = (base, raiz, viva)
     c = curto(raiz, p) if p != base else ""
     return f"http://{b}.localhost:{_P['srv'].server_address[1]}/{urllib.parse.quote(c[:-10] if c.lower() == 'index.html' or c.lower().endswith('/index.html') else c)}"
 

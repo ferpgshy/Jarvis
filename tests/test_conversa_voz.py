@@ -196,6 +196,11 @@ class Microfone(unittest.TestCase):
         s.J.SURDO.set()
         with s.assertRaisesRegex(Exception, "ouvidos desligados"): s.J.viva_abre()
         s.assertFalse(s.J.CONFIRMANDO.is_set())
+    def test_pedida_por_voz_espera_ele_acabar_de_falar(s):
+        """"Ei Jarvis, vamos conversar": a página liga enquanto ele ainda está dizendo "Bora". Antes dava "estou te atendendo por voz agora"."""
+        fica = threading.Event(); th = threading.Thread(target=fica.wait, daemon=True); th.start(); threading.Timer(0.3, fica.set).start(); t = time.time()
+        with mock.patch.object(s.J, "PEDIDO", [th]): s.J.viva_abre()
+        s.assertGreater(time.time() - t, 0.2); s.assertTrue(s.J.CONFIRMANDO.is_set()); s.J.viva_fecha()
     def test_so_a_voz_do_dono(s):
         n, e = [], []
         with s.dono(0.5): s.assertEqual(s.J.viva_ouve(1, n.append, lambda: False, lambda: e.append(1)), ("faz o menu", "dono"))

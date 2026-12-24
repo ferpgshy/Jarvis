@@ -17,6 +17,7 @@
   }
   async function traz(quer, de) {
     const r = await fetch('/__jarvis/acha?' + new URLSearchParams({ quer, de }), { cache: 'no-store' }), a = await r.json(); if (a.erro) throw erro(a.erro); if (mods.has(a.url)) return a.url;
+    if (a.tipo === 'falta') { mods.set(a.url, { url: a.url, pronto: new Proxy({ __esModule: true }, { get: (_, k) => (k === '__esModule' ? true : typeof k === 'string' ? (p) => (p && p.children) || null : undefined) }) }); return a.url; }  // só na prévia ao vivo: o arquivo que ele ainda vai escrever
     const m = { mapa: {}, url: a.url }; mods.set(a.url, m);
     if (a.tipo === 'css') { if (/@tailwind\s|@import\s+["']tailwindcss/.test(a.texto)) await tailwind(a.texto); else await folha(a.url); m.pronto = /\.module\.\w+$/.test(a.url) ? { __esModule: true, default: new Proxy({}, { get: (_, k) => String(k) }) } : {}; return a.url; }
     if (a.tipo === 'json') { m.pronto = JSON.parse(a.texto); return a.url; } if (a.tipo !== 'js') { m.pronto = { __esModule: true, default: a.url }; return a.url; }

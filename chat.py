@@ -173,6 +173,7 @@ _INDAGA = re.compile(r"^(?:(?:jarvis|mano|cara|e|ei)[\s,]+)*(?:quem|qual|quais|q
 def _so_parece(t, acao, args):
     """Pergunta de fato que a regra de voz confunde com comando: "qual a temperatura de ebulição da água" não é o clima de uma cidade."""
     if acao == "clima": return bool(_CIENCIA.search(t))
+    if acao == "chat": return args.get("cmd") == "vivo" and not re.search(r"\b(?:ao vivo|modo|voz)\b", t)  # escrito aqui dentro, "vamos conversar" é só papo
     if acao == "tocando_agora": return bool(re.search(r"\b(?:quem canta|quem cantou|de quem (?:e|eh)|qual (?:e |eh )?(?:o )?nome d\w+)\b", t) and not re.search(r"\b(?:ess[ae]|est[ae]|iss?o|isto|tocando|cantando|rolando|ai|agora|aqui|dess[ae]|dest[ae])\b", t) and not re.search(r"(?:musica|som|canta)\W*$", t))
     if acao == "data": return bool(re.search(r"\bdata (?:de|da|do|das|dos|em que|que)\b(?! (?:hoje|agora|amanha|ontem)\b)", t))
     if acao == "nota": return bool(re.search(r"^\W*(?:qual|quais|que|quanto)\b.*\bnotas? (?:d[eoa]s?|que|tirou|para|pra|n[oa]s?|media|minima|maxima)\b", t) and not re.search(r"\b(?:minhas?|eu|anot\w+)\b", t))  # "qual a nota do Elden Ring no Metacritic" não é o caderno

@@ -6,7 +6,7 @@ import agentes_chat, arquivos, caixa, caminhos, chat, conversas, leitura, mcp_cl
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
-_E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
+_E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "vivo": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src http://localhost:* http://*.localhost:*; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 AJUSTES = {"chat_memoria": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
@@ -221,7 +221,8 @@ def _tudo(q):
 @rota(GETS, "pulso")
 def _pulso(q):
     _E["pulsos"] = time.time(); ir, _E["abrir"] = _E["abrir"], None; palco.retoma_tudo()
-    return {"mudou": chat.disco().mudou, "abrir": ir, "onde": _onde(), "andando": palco.andando(), "esperando": palco.esperando()}
+    v, _E["vivo"] = _E["vivo"], None  # "vamos conversar" por voz: vale por pouco tempo, pra não ligar o microfone de surpresa se a janela só abrir bem depois
+    return {"mudou": chat.disco().mudou, "abrir": ir, "vivo": v[0] if v and time.time() - v[1] < 40 else None, "onde": _onde(), "andando": palco.andando(), "esperando": palco.esperando()}
 @rota(GETS, "conversa")
 def _conversa(q):
     b, i, t = _id(q["id"]); c = b.conversa(i)

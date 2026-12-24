@@ -1,6 +1,6 @@
 """As rotas do Code na janela do chat: pasta, branch, escolhas, modelo, o que mudou, os arquivos e a página do lado. Quem trabalha é o codigo.py; a pasta é o pasta_code.py."""
 import json, os, pathlib, subprocess
-import chat, codigo, modelos_ia, pasta_code as pasta
+import chat, codigo, modelos_ia, pasta_code as pasta, previa_viva
 from chat_servidor import GETS, POSTS, Erro, rota
 
 def _erro(f):
@@ -93,6 +93,7 @@ def _previa(d):
     if not n:
         n = pasta.pagina(p)
         if not n: return {"url": "", "nome": ""}
+    if previa_viva.nasce(p, n): return {"url": "", "nome": n, "vem": True}  # ele está escrevendo esta página agora, e ela ainda não existe na pasta
     return {"url": pasta.previa(p, n), "nome": n}
 @rota(POSTS, "code/para")
 def _para(d): b, c, _ = _conv(d["id"]); pasta.para(d.get("tarefa"), None if d.get("tarefa") else c["id"]); return {"rodando": pasta.rodando(c["id"])}

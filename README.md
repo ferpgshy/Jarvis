@@ -12,13 +12,13 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`0B31E71D505127637F2146C033703E38D98AE2AB5E9831F0DA4444C5FE3FAC36` (versão 2.6.2)<!--/sha-->
+<!--sha-->`F1E1E10377DC6057CC9C70911E3A0AFB937C2B5A9E248498A90726EFFB54A07B` (versão 2.6.3)<!--/sha-->
 
 ## Chat com IA no seu PC
 
 Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu computador. Fale "abre o chat", clique no ícone perto do relógio, em **Chat** no menu da janela do Jarvis, ou aperte **Ctrl+Alt+J** pra janelinha rápida ([ver no site](https://ei-jarvis.vercel.app/chat/)).
 
-- **Conversa ao vivo** (no Chat e no Code): clica no botão de onda e vai falando. Ele responde em voz alta e trabalha enquanto você fala: pedido novo entra na lista, correção entra no que ele está fazendo, "antes disso" passa na frente, "como tá indo?" e "para tudo" funcionam na hora. Com a sua voz gravada no launcher, dá pra interromper falando por cima. O som é entendido no seu PC e não vai pra internet.
+- **Conversa ao vivo** (no Chat e no Code): fala "Ei Jarvis, vamos conversar", ou clica no botão de onda, e vai falando. Ele responde em voz alta e trabalha enquanto você fala: pedido novo entra na lista, correção entra no que ele está fazendo, "antes disso" passa na frente, "como tá indo?" e "para tudo" funcionam na hora. Com a sua voz gravada no launcher, dá pra interromper falando por cima. O som é entendido no seu PC e não vai pra internet.
 - **Janela própria**: sem barra do Windows, com o menu do Jarvis no botão direito (fixar, mudar o nome, mover, duplicar, arquivar, apagar). Usa o WebView2 que já vem com o Windows; sem ele, abre pelo Edge.
 - **Uma janela só**: o chat é uma página da janela do Jarvis, junto de Conexões, Clipes, Jogos e Configurações. Se o Jarvis dorme ou reinicia, o chat mostra na hora e volta sozinho na mesma conversa.
 - **Pergunta com print**: cola a imagem e pergunta "como pego isso?". Ele lê o nome que está nela, pesquisa e responde com a fonte. A imagem não sai do PC, só o nome vira pesquisa.
@@ -38,6 +38,7 @@ Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu compu
 Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. Ele lê o projeto, muda os arquivos, roda e mostra o resultado, com a IA do seu computador ([ver no site](https://ei-jarvis.vercel.app/code/)).
 
 - **Ao vivo**: o arquivo aparece sendo escrito, linha por linha, com a porcentagem e as tarefas na ordem em que acontecem, cada passo dentro da sua.
+- **A página se monta na sua frente**: a prévia vai mostrando a página enquanto ele escreve, com o pedaço novo aceso em azul e o código embaixo. Vale pra HTML, CSS e React, e nada muda na sua pasta por causa dela.
 - **Pastas de verdade**: a aba Arquivos mostra a árvore do projeto crescendo ao vivo, e "separa em pastas" divide um arquivo gigante em componentes, com os imports certos. Se a página parar de abrir, ele desfaz sozinho.
 - **shadcn/ui oficial**: pediu, ele baixa os componentes do registro oficial, sem `npm`, e usa as cores do seu projeto.
 - **Muda só o trecho**: arquivo que já existe não é escrito de novo inteiro, a não ser que você mande refazer.

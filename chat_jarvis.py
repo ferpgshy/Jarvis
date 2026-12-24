@@ -17,10 +17,29 @@ RAPIDO = re.compile(rf"{_ANTES}(?:{_ABRE}\s+)?{_ART}(?:chat rapido|chatinho|jane
 MEMORIA = re.compile(rf"{_ANTES}(?:{_ABRE}\s+{_ART}(?:memorias?|lembrancas?)(?: d[oa] (?:jarvis|chat))?|(?:{_ABRE}\s+)?(?:o\s+)?que (?:e que )?(?:voce|vc|o jarvis|tu) (?:ja )?(?:sabe|lembra|guardou|aprendeu|decorou|conhece) (?:de|sobre|a respeito de) mim){_DEPOIS}")
 GUARDA = re.compile(r"(?:(?:guard|salv|grav|registr|bot|coloc|poe|anot)\w*\s+(?:(?:isso|ai|essa)\s+)*na (?:sua |tua |minha )?memoria|(?:lembr|decor|memoriz)\w*\s+(?:(?:sempre|pra sempre|isso|ai|bem)\s+)*(?=que (?:eu (?!tenho que|preciso|vou)|meu|minha|meus|minhas|nosso|nossa)\b))(?:\s*[:,]?\s*(?:que|o seguinte|isso))*\s*[:,]?\s*(.*)")
 
+# a conversa ao vivo: "vamos conversar", "liga a conversa ao vivo", "bora trocar uma ideia no code"
+_BORA = r"(?:(?:vamos|vamo|vamu|vambora|bora|boa|bola|simbora|partiu|quero|quer|queria|gostaria de|t?o querendo|estou querendo|(?:t?o|estou|ta) a ?fim de|precis[oa]?|posso|podemos|(?:a gente )?pode(?:ria)?|da pra|vem|que tal|topa|e hora de|hora de)\s+(?:a gente\s+)?(?:ficar\s+)?(?:a (?=conversar))?)"
+_COMIGO = r"(?:com (?:voce|vc|vce|o jarvis|a ia)|contigo|comigo|com a gente)"
+_PAPEAR = r"(?:conversar?|conversando|papear|prosear|bater (?:um |uns |o )?(?:bate ?-?)?papos?|levar (?:um |uma )(?:papo|ideia|prosa)|t(?:r)?ocar (?:uma |umas |um )?(?:ideias?|papo)|ter (?:uma conversa|um papo))"
+_PAPEIA = r"(?:conversa|converse|papeia|proseia|ba(?:t[ae]|ixe) (?:um )?papo|tr?oca (?:uma |umas )?ideias?|troque (?:uma |umas )?ideias?|lev[ae] (?:um papo|uma ideia))"
+_FALANDO = r"(?:ao vivo|a vivo|por vo[zs]|de vo[zs]|com vos|na voz|com a voz|vivo|por fala|falando|conversando|falad[ao]|em tempo real|sem parar|direto|continu[ao])"
+_SOLTO = rf"(?:\s+(?:{_COMIGO}|{_FALANDO}|a gente|(?:so )?nos dois|juntos|um pouco|um pouquinho|um bocado|de boa|hoje|ligad[ao]|ativad[ao]|ai|agora|entao|aqui|por favor|por gentileza|pra mim|rapidinho|de novo|jarvis|mano|cara))*"
+_CODE = r"(?:code|cod|coude?|kode?|codigo|modo code|coach|couch|[kc]ude?)"
+_ONDE = rf"(?:\s+(?P<code>(?:la |aqui )?(?:no|pelo|dentro do|com o|do|n[ao] (?:aba|janela|parte|tela) d[oe]) {_CODE}))?"
+_LIGA = r"(?:(?:abr|lig|ativ|inici|comec|entr|coloc|bot|habilit|acion|cham|pux|volt|mostr)\w*|poe|quero|quer|queria|preciso d[ao]|(?:vamos|bora|vai) (?:pr[ao]|para [oa])|pode (?:abrir|ligar|ativar|iniciar|comecar))"
+_AVIVO = rf"(?:(?:modo (?:de )?)?(?:convers[ae]r?|convete|conversacao|bate ?-?papo|papo|chat|t?chete?|microfone) {_FALANDO}|modo (?:de )?(?:convers[aeo]r?|convete|conversacao|bate ?-?papo|papo)|(?<=um )(?:bate ?-?papo|papo)|(?<=uma )conversa(?= {_COMIGO}))"
+VIVO = re.compile(rf"{_ANTES}(?:{_BORA}?{_PAPEAR}{_SOLTO}|{_PAPEIA}\s+(?:{_COMIGO}|{_FALANDO}){_SOLTO}|{_BORA}(?:te )?falar\s+(?:{_COMIGO}|ao vivo){_SOLTO}|quer falar com (?:voce|vc){_SOLTO}|(?:(?:fala|fale|falar)(?:\s+{_COMIGO})?|{_COMIGO})\s+ao vivo{_SOLTO}"
+                  rf"|(?:{_LIGA}\s+(?:ai\s+)?)?(?:(?:o|a|um|uma|no|na|em|esse|essa|nosso|nossa)\s+)*{_AVIVO}{_SOLTO}"
+                  rf"|(?:(?:fica|fique|continu[ae]|segue|siga)\s+(?:so )?(?:me )?(?:ouvindo|escutando)|me (?:ouve|ouca|escuta|escute)\s+(?:sem parar|direto|o tempo todo))(?:\s+(?:sem parar|direto|o tempo todo|sempre|eu falar|o que eu (?:falo|falar|disser)))?{_SOLTO}"
+                  rf"){_ONDE}{_SOLTO}")
+VIVO_CODE = re.compile(rf"{_ANTES}{_BORA}?(?:programar|a?codar|codificar|desenvolver|mexer|trabalhar)(?:\s+(?:n[oa]s?|em) (?:(?:meu|nosso|seu|esse|um) )?(?:{_CODE}|projeto|site|programa|app))?\s+{_FALANDO}{_SOLTO}{_ONDE}{_SOLTO}")
+
 def regra(t):
     t = t.strip(" .!?")
     if RAPIDO.fullmatch(t): return ("chat", {"cmd": "rapido"})
     if ABRIR.fullmatch(t) or ESCREVER.fullmatch(t): return ("chat", {"cmd": "abrir"})
+    m = VIVO.fullmatch(t)
+    if m or VIVO_CODE.fullmatch(t): return ("chat", {"cmd": "vivo", "onde": "code" if not m or m.group("code") else ""})
     if MEMORIA.fullmatch(t): return ("chat", {"cmd": "memoria"})
     if FECHAR.fullmatch(t): return ("chat", {"cmd": "fechar"})
     m = GUARDA.fullmatch(t)
@@ -32,7 +51,7 @@ def regra(t):
 CFG = {}; _E = {"dados": None, "em_jogo": lambda: False, "thread": 0}
 JOGO = "Tem jogo em tela cheia. Não abro o chat agora pra não te tirar da partida. Sai dele e me pede de novo."
 
-def comando(cmd="abrir", texto=""):
+def comando(cmd="abrir", texto="", onde=""):
     if cmd == "guardar":
         import chat
         if not texto: return "Guardar o quê? Fala assim: guarda na memória que eu prefiro andar a pé."
@@ -42,8 +61,16 @@ def comando(cmd="abrir", texto=""):
     if cmd == "fechar": return "" if fechar_janela() else "O chat não tá aberto."
     if _E["em_jogo"](): return JOGO
     if cmd == "rapido": return rapido()
+    if cmd == "vivo": return ao_vivo(onde)
     import chat_servidor
     return chat_servidor.abrir("memoria" if cmd == "memoria" else "")
+
+def ao_vivo(onde="", abre=True):
+    """"Vamos conversar": a janela abre (ou vem pra frente) e a página liga a conversa ao vivo sozinha, na conversa que estiver nela. O microfone só abre depois que ele acaba de falar."""
+    import chat, chat_servidor
+    if not chat.GANCHO["viva"]: return "Agora eu não estou usando o microfone, então não dá pra conversar ao vivo."
+    if abre: chat_servidor.abrir()
+    chat_servidor._E["vivo"] = (onde or "aqui", time.time()); return "Bora. Depois do apito, é só falar."
 
 def fechar_janela():
     import chat_servidor
@@ -60,6 +87,9 @@ def executa(acao, args, confirmado=False):
     """Roda uma ação que a REGRA entendeu (nunca a IA). O que é perigoso volta como pergunta; só roda se a pessoa clicar em Confirmar."""
     import acoes, notas, relogio, telemetria
     if acao == "_desfaz": return {"ok": _desfaz(args)}
+    if acao == "chat" and args.get("cmd") == "vivo":
+        import conversa_voz
+        return {"texto": "Já estamos conversando. É só falar." if conversa_voz.AGORA[0] else ao_vivo(args.get("onde") or "", abre=False)}
     if acao == "chat": return {"texto": "Você já tá nele." if args.get("cmd") in ("abrir", "rapido") else "Tá no botão Memória, aí do lado." if args.get("cmd") == "memoria" else "É só trocar de página no menu da esquerda, ou fechar a janela."}
     if acao == "responder": return {"texto": args.get("texto", "")}
     if acao == "hora": a = datetime.datetime.now(); return {"texto": f"{'É' if a.hour == 1 else 'São'} {a.hour}h{a.minute:02d}."}  # escrito, "17 e 06" fica estranho

@@ -1,5 +1,12 @@
 [
  {
+  "versao": "2.6.3",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "No Code, a prévia avisava que a página não abria, com ela aberta na tela",
+  "agora": "O aviso só aparece quando é verdade, e diz se a página não abre ou se só faltou um arquivo dela. Enquanto ele trabalha, você vê a página se montando."
+ },
+ {
   "versao": "2.6.2",
   "contado": "23/12/2026",
   "resolvido": "23/12/2026",

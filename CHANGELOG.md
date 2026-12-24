@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 2.6.3
+- Code: a prévia se monta ao vivo. Enquanto ele escreve a página, ela vai aparecendo do lado, sem piscar, e o pedaço novo acende em azul. O código sai embaixo dela. Vale pra HTML, CSS e React.
+- Code: em "Perguntar sempre", você vê na prévia como a página ficaria antes de permitir. Negou, volta a de antes. Nada é gravado na sua pasta por causa da prévia.
+- Code: o aviso amarelo da prévia dizia "abriu em branco" ou "ainda não abre" com a página aberta. Agora, enquanto ele trabalha e a página abre, não aparece nada. No fim, o aviso diz o que é: não abre, faltou um arquivo ou deu um erro nela.
+- Code: página que demora uns segundos pra aparecer não conta mais como página em branco, nem na prévia nem na conferência que ele faz no fim.
+- Conversa ao vivo: liga falando. "Ei Jarvis, vamos conversar" abre a janela já ouvindo, na conversa que está na tela. "Vamos conversar no Code" vai pro Code, e se faltar a pasta, ele começa a ouvir assim que você escolher.
+- Voz: "bora trocar uma ideia" não vira mais música.
+
 ## 2.6.2
 - Chat e Code: conversa ao vivo. Clica no botão de onda do lado do microfone e vai falando. Ele responde em voz alta e faz as coisas enquanto você continua falando.
 - Conversa ao vivo: ele se organiza sozinho. Pedido novo entra na lista, "não, quero azul" entra no que ele já está fazendo, "antes disso" passa na frente, "depois" vai pro fim. A lista fica na tela, e dá pra tirar ou subir cada um.

@@ -4,7 +4,7 @@ Object.assign(I, { onda: 'M4 10v4M8 6.5v11M12 3.5v17M16 7v10M20 10v4', mudo: 'M9
 const V = { on: false, e: 'ouvindo', x: '', ouvi: '', nota: '', lista: [], dono: true, mudo: false, id: null, conv: null, no: null, corta: null };
 const vivaAqui = () => V.on && (S.v === 'conversa' || S.v === 'code') && (S.id != null ? String(S.id) === String(V.id) : S.conv === V.conv);
 const vivaFaz = (o, d = {}) => manda('viva/faz', { o, ...d }).catch((e) => { if (V.on) avisa(e.message); });
-const botaoViva = () => h('button.quadrado', { type: 'button', id: 'aovivo', 'aria-label': 'Conversar ao vivo', title: 'Conversar ao vivo: você vai falando e ele vai fazendo', onclick: () => vivaLiga() }, ic('onda', 21));
+const botaoViva = () => h('button.quadrado', { type: 'button', id: 'aovivo', 'aria-label': 'Conversar ao vivo', title: 'Conversar ao vivo: você vai falando e ele vai fazendo. Dá pra ligar falando: Ei Jarvis, vamos conversar', onclick: () => vivaLiga() }, ic('onda', 21));
 
 function vivaPainel() {
   if (V.no) return V.no;
@@ -57,5 +57,13 @@ const vivaLiga = tenta(async () => {
   } catch (e) { if (e.name !== 'AbortError') throw e instanceof TypeError ? new Error('O Jarvis fechou, então a conversa ao vivo parou.') : e; }
   finally { clearInterval(r0); V.on = false; V.no?.remove(); V.no = null; vivaPoe(); pintaVai(); }
 });
+/** Escolheu a pasta logo depois de pedir por voz: agora dá pra ligar. */
+function vivaComPasta() { const t = V.espera; V.espera = 0; if (t && Date.now() - t < 120000 && C.pasta && S.v === 'code') vivaLiga(); }
+/** "Ei Jarvis, vamos conversar": liga na conversa que está na tela. Em outra página, começa uma nova. Pediu no Code, vai pro Code. */
+async function vivaPorVoz(onde) {
+  if (V.on) return; if (onde === 'code' && !naAba()) await abre('code'); else if (S.v !== 'conversa' && S.v !== 'code') nova();
+  if (S.v === 'code' && !C.pasta) { V.espera = Date.now(); avisa('Escolhe a pasta, que aí eu já começo a ouvir.'); return; }
+  vivaLiga();
+}
 /** Digitar com a conversa ligada vale como falar: entra na mesma lista. */
 function vivaDigitou() { const t = $('#msg'), x = t?.value.trim(); if (!vivaAqui() || !x || S.anexos.length) return false; vivaFaz('diz', { x }); t.value = ''; S.rascunho[chaveR()] = ''; anotaRascunho(); cresce(t); pintaVai(); return true; }
