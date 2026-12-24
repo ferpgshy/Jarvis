@@ -489,6 +489,45 @@ def _acha(base, raiz, caminho):
         except Erro: continue
         if _saindo(p) or p.is_file(): return None if SECRETO.match(p.name) else p
 
+# ---------- quem usa quem ----------
+_TEM_USO = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".html", ".htm", ".css", ".scss", ".sass", ".less", ".vue", ".svelte", ".astro", ".json", ".py"}
+_NOTA = re.compile(r"<!--.*?-->|/\*.*?\*/|^[ \t]*//[^\n]*$", re.S | re.M); _CAMINHO = re.compile(r"""[^\s"'`()<>\[\]{}|,;=]+""")
+_DE_PY = re.compile(r"(?m)^[ \t]*(?:from[ \t]+(\.*)([\w.]*)[ \t]+import[ \t]+([^\n#]+)|import[ \t]+([^\n#]+))")
+_FINS = ("", ".jsx", ".tsx", ".js", ".ts", ".mjs", ".cjs", ".json", ".css", ".scss", ".vue", ".svelte", "/index.jsx", "/index.tsx", "/index.js", "/index.ts")
+def _pedidos(f, t, pais, pontas):
+    """O que este arquivo pede: [(pastas onde procurar, da mais perto pra mais longe, [caminhos possíveis])]."""
+    perto = [d / x if x else d for d in pais for x in ("", "src", "public", "public/src", "static", "templates")]
+    if f.suffix.lower() == ".py":
+        for m in _DE_PY.finditer(t):
+            pontos, mod, nomes, soltos = m.groups(); limpa = lambda y: [z.split()[0] for z in re.split(r"[,()]", y or "") if z.strip()]; mods = [mod, *(f"{mod}.{n}" if mod else n for n in limpa(nomes))] if soltos is None else limpa(soltos); de = f.parent
+            for _ in range(len(pontos or "") - 1): de = de.parent
+            for x in mods:
+                if x and x.rsplit(".", 1)[-1].lower() in pontas: x = x.replace(".", "/"); yield [de] if pontos else perto, [x + ".py", x + "/__init__.py"]
+    if " " in "".join(pontas): t += "\n" + "\n".join(re.sub(" ", "%20", x) for x in re.findall(r"""["'(]([^"'()<>\n]* [^"'()<>\n]*)["')]""", t))
+    for u in set(_CAMINHO.findall(t)):
+        if "/" in u or "." in u:
+            u = urllib.parse.unquote(re.split(r"[?#]", u)[0]); ponta = u.rstrip("/").rsplit("/", 1)[-1].lower()
+            if re.match(r"(?i)[a-z][a-z0-9+.-]*:|//", u) or not (ponta in pontas or ponta.rsplit(".", 1)[0] in pontas): continue
+            resto = u[2:] if u[:2] in ("@/", "~/") else u.lstrip("/"); yield [f.parent] if u.startswith(".") else perto, [resto + y for y in _FINS] + ([resto[:-3] + y for y in (".ts", ".tsx")] if resto.endswith(".js") else [])
+def quem_usa(base, saem):
+    """{arquivo que vai sair: [quem ainda precisa dele]}. Só conta quem ficaria sem: se "./ui/button" também acha o Button.jsx, o button.tsx pode ir."""
+    norma = lambda p: os.path.normcase(os.path.normpath(p)); vai = {norma(base / n): n for n in saem}; r = {}
+    pontas = {x.lower() for n in saem for p in [pathlib.PurePosixPath(n)] for x in (p.name, p.stem, *([p.parent.name] if p.stem.lower() in ("index", "__init__") else []))}
+    for f in arquivos(base, 4000) if vai else ():
+        if f.suffix.lower() not in _TEM_USO or f.name.lower() == "package-lock.json" or norma(f) in vai: continue
+        try:
+            if f.stat().st_size > 400_000: continue
+            t = _NOTA.sub(" ", le(f)[0])
+        except (OSError, Erro): continue
+        for casas, nomes in _pedidos(f, t, [d for d in f.parents if d == base or base in d.parents], pontas):
+            for d in casas:
+                acho = {norma(d / n) for n in nomes if n and os.path.isfile(d / n)}
+                if not acho: continue
+                for x in acho if acho <= vai.keys() else ():
+                    if curto(base, f) not in r.setdefault(vai[x], []): r[vai[x]].append(curto(base, f))
+                break
+    return r
+
 # Projeto em React, JSX ou TypeScript só abre no navegador depois de "npm install" e "build". Na prévia, o janela_previa/monta.js faz isso na hora, dentro da página.
 _IMPORTA = re.compile(r"""(?m)(?:^|;)\s*(?:import|export)\b[^'"`;()]*?["']([^'"\n]+)["']""")
 def _precisa_montar(base, raiz, p, mapa, vistos=()):

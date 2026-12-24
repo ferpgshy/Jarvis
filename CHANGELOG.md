@@ -1,5 +1,10 @@
 # Novidades do Jarvis
 
+## 2.6.4
+- Code: um pedido só pra apagar. Antes ele abria um cartão por arquivo, um atrás do outro. Agora ele marca o que não serve enquanto trabalha e, quando acaba de mexer, pergunta uma vez, com a lista inteira.
+- Code: arquivo que outro ainda usa não é apagado. Ele confere os imports, o HTML e o CSS, deixa o arquivo onde está e conta quem usa. Se você pedir esse arquivo pelo nome, ele avisa quem usa e quem decide é você.
+- Code: se você não deixou apagar, ou o arquivo ficou, a resposta não diz mais que apagou.
+
 ## 2.6.3
 - Code: a prévia se monta ao vivo. Enquanto ele escreve a página, ela vai aparecendo do lado, sem piscar, e o pedaço novo acende em azul. O código sai embaixo dela. Vale pra HTML, CSS e React.
 - Code: em "Perguntar sempre", você vê na prévia como a página ficaria antes de permitir. Negou, volta a de antes. Nada é gravado na sua pasta por causa da prévia.

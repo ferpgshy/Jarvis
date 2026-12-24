@@ -1,5 +1,12 @@
 [
  {
+  "versao": "2.6.4",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "O Code pedia permissão pra apagar um arquivo de cada vez",
+  "agora": "Ele junta tudo e pergunta uma vez só, com a lista. E não apaga mais arquivo que outro ainda usa."
+ },
+ {
   "versao": "2.6.3",
   "contado": "23/12/2026",
   "resolvido": "23/12/2026",
