@@ -12,14 +12,14 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`30CAA8A3F0E38B016452314A0C8E1C9F90CE85348AF5CC9795BDB7D37DFA4C8F` (versão 2.6.4)<!--/sha-->
+<!--sha-->`3A4887CD19FA69B7698ED1E086ED73A5EA0B1FF50C6AC0D56EC977B31A129D70` (versão 2.6.5)<!--/sha-->
 
 ## Chat com IA no seu PC
 
 Conversa por escrito com o Qwen, a IA que o Jarvis já usa, rodando no seu computador. Fale "abre o chat", clique no ícone perto do relógio, em **Chat** no menu da janela do Jarvis, ou aperte **Ctrl+Alt+J** pra janelinha rápida ([ver no site](https://ei-jarvis.vercel.app/chat/)).
 
 - **Conversa ao vivo** (no Chat e no Code): fala "Ei Jarvis, vamos conversar", ou clica no botão de onda, e vai falando. Ele responde em voz alta e trabalha enquanto você fala: pedido novo entra na lista, correção entra no que ele está fazendo, "antes disso" passa na frente, "como tá indo?" e "para tudo" funcionam na hora. Com a sua voz gravada no launcher, dá pra interromper falando por cima. O som é entendido no seu PC e não vai pra internet.
-- **Janela própria**: sem barra do Windows, com o menu do Jarvis no botão direito (fixar, mudar o nome, mover, duplicar, arquivar, apagar). Usa o WebView2 que já vem com o Windows; sem ele, abre pelo Edge.
+- **Janela própria**: sem barra do Windows, com o menu do Jarvis no botão direito (fixar, mudar o nome, mover, duplicar, arquivar, apagar). Ctrl + e Ctrl - mudam o tamanho da tela, e Ctrl 0 volta ao normal. Usa o WebView2 que já vem com o Windows; sem ele, abre pelo Edge.
 - **Uma janela só**: o chat é uma página da janela do Jarvis, junto de Conexões, Clipes, Jogos e Configurações. Se o Jarvis dorme ou reinicia, o chat mostra na hora e volta sozinho na mesma conversa.
 - **Pergunta com print**: cola a imagem e pergunta "como pego isso?". Ele lê o nome que está nela, pesquisa e responde com a fonte. A imagem não sai do PC, só o nome vira pesquisa.
 - **Várias conversas ao mesmo tempo**: uma está respondendo, abre outra e manda. O botão de parar vale só pra que está na tela. Elas dividem a mesma IA: duas andam juntas no processador ou com a 4b numa placa a partir de 8 GB (a 9b, a partir de 16 GB); no resto elas se revezam, e a que espera avisa. O navegador, o mouse e o teclado são de uma conversa por vez.

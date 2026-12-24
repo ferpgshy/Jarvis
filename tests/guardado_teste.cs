@@ -9,6 +9,7 @@ static class GuardadoTeste
     static void Main(string[] a)
     {
         Console.OutputEncoding = new UTF8Encoding(false); System.Net.WebRequest.DefaultWebProxy = null; var js = new JavaScriptSerializer(); Dictionary<string, object> v; Dictionary<string, Guardado.Situacao> s = null; Func<int, string[]> l = i => a.Length > i && a[i].Length > 0 ? a[i].Split(',') : null;
+        if (a[0] == "zoom") { Console.WriteLine(js.Serialize(a.Skip(1).Select(x => { var p = x.Split('|'); return PainelChat.Passo(double.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture), (System.Windows.Forms.Keys)Enum.Parse(typeof(System.Windows.Forms.Keys), p[1])); }).ToArray())); return; }
         if (a[0] == "limpa") { Console.WriteLine(js.Serialize(Math.Round(N.LimparSobras() * 1e9))); return; }
         if (a[0] == "novo") { ContaPC.Pede("pc-novo", null, new Dictionary<string, object> { { "nome", ContaPC.NomePC } }, out v); ContaPC.Guarda(new Dictionary<string, object> { { "segredo", v["segredo"] } }); Console.WriteLine(js.Serialize(v["codigo"])); return; }
         if (a[0] == "liga" || a[0] == "desliga") { foreach (var g in l(1)) Guardado.Escolhe(g, a[0] == "liga"); }

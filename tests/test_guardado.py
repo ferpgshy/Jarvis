@@ -87,4 +87,12 @@ class Guardado(unittest.TestCase):
         s.a.cfg(modelo_local="qwen3.5:4b", modelos_baixados=["huihui_ai/qwen3.5-abliterated:9b"]); r = limpa(**aqui); s.assertEqual(r.returncode, 0, r.stderr)
         s.assertEqual(tem(), ["manifests-v2/ollama.com/library/da-pessoa/latest", "manifests-v2/ollama.com/library/qwen3.5/4b", "manifests/registry.ollama.ai/library/da-pessoa/latest", "manifests/registry.ollama.ai/library/qwen3.5/4b"])
         s.assertTrue(130000 < float(r.stdout) < 133000, r.stdout); s.assertEqual(s.a.cfg()["modelos_baixados"], []); s.assertEqual(float(limpa(**aqui).stdout), 0)
+    def test_ctrl_mais_e_ctrl_menos_mudam_o_zoom_do_chat(s):
+        """A janela desliga os atalhos do navegador (F5, imprimir, buscar), e o zoom ia junto. 0: a tecla não é de zoom."""
+        casos = (("1|Control, Oemplus", 1.1), ("1|Control, Shift, Oemplus", 1.1), ("1|Control, Add", 1.1), ("1.1|Control, OemMinus", 1), ("1|Control, Subtract", 0.9), ("2|Control, D0", 1), ("0.5|Control, NumPad0", 1), ("3|Control, Add", 3), ("0.5|Control, OemMinus", 0.5),
+                 ("1.2|Control, Oemplus", 1.25), ("1.2|Control, OemMinus", 1.1), ("1|Oemplus", 0), ("1|Shift, Oemplus", 0), ("1|Control, Alt, Oemplus", 0), ("1|Alt, Subtract", 0), ("1|Control, B", 0), ("1|Control, D1", 0))  # 1.2: parou no meio, pela rodinha do mouse
+        for (c, quer), veio in zip(casos, s.a.faz("zoom", *(c for c, _ in casos))): s.assertEqual(veio, quer, c)
+        z, teclas = 1, 0
+        while (n := s.a.faz("zoom", f"{z}|Control, Add")[0]) != z: s.assertGreater(n, z); z = n; teclas += 1
+        s.assertEqual((z, teclas), (3, 7)); fonte = (R / "launcher" / "JanelaChat.cs").read_text("utf-8"); s.assertIn("controle.AoTeclar(this", fonte); s.assertIn("a.AtalhosDoNavegador(0)", fonte)
 if __name__ == "__main__": unittest.main()

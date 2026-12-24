@@ -3,7 +3,9 @@
 // WebView2: a ordem dos métodos é o contrato.
 using System;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -23,13 +25,17 @@ static class WV
     [ComImport, Guid("34acb11c-fc37-4418-9132-f9c21d1eafb9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface IJanelaNovaArgs { [return: MarshalAs(UnmanagedType.LPWStr)] string Uri(); void PoeJanela(IPagina p); IPagina Janela(); void Tratei(int v); }
     [ComImport, Guid("79e0aea4-990b-42d9-aa1d-0fcc2e5bc7f1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface ICaiu { void Invoke(IPagina p, ICaiuArgs a); }
     [ComImport, Guid("8155a9a4-1474-4a86-8cae-151b0fa6b8ca"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface ICaiuArgs { int Tipo(); }
+    [StructLayout(LayoutKind.Sequential)] public struct TeclaFisica { public uint vezes, codigo; public int estendida, alt, estava, soltou; }
+    [ComImport, Guid("b29c7e28-fa79-41a8-8e44-65811c76dcb2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface ITeclou { void Invoke(IControle c, ITeclouArgs a); }
+    [ComImport, Guid("9f760f8a-fb79-42be-9990-7b56900fa9c7"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface ITeclouArgs { int Tipo(); uint Tecla(); int LParam(); TeclaFisica Fisica(); int GetTratei(); void Tratei(int v); }
+    [ComImport, Guid("b52d71d6-c4df-4543-a90c-64a3e60f38cb"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface IZoomMudou { void Invoke(IControle c, IntPtr a); }
 
     [ComImport, Guid("b96d755e-0319-4e92-a296-23436f46a1fc"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] public interface IAmbiente { void CriaControle(IntPtr janela, IControlePronto p); }
     [ComImport, Guid("4d00c0d1-9434-4eb6-8078-8697a560334f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IControle
     {
-        int GetVisivel(); void Visivel(int v); Caixa GetLugar(); void Lugar(Caixa c); double GetZoom(); void Zoom(double z); void _a(IntPtr h, out Ficha f); void _b(Ficha f); void LugarEZoom(Caixa c, double z); void Foco(int motivo);
-        void _c(IntPtr h, out Ficha f); void _d(Ficha f); void _e(IntPtr h, out Ficha f); void _f(Ficha f); void _g(IntPtr h, out Ficha f); void _h(Ficha f); void _i(IntPtr h, out Ficha f); void _j(Ficha f);
+        int GetVisivel(); void Visivel(int v); Caixa GetLugar(); void Lugar(Caixa c); double GetZoom(); void Zoom(double z); void AoMudarZoom(IZoomMudou h, out Ficha f); void _b(Ficha f); void LugarEZoom(Caixa c, double z); void Foco(int motivo);
+        void _c(IntPtr h, out Ficha f); void _d(Ficha f); void _e(IntPtr h, out Ficha f); void _f(Ficha f); void _g(IntPtr h, out Ficha f); void _h(Ficha f); void AoTeclar(ITeclou h, out Ficha f); void _j(Ficha f);
         IntPtr GetMae(); void Mae(IntPtr h); void MaeMexeu(); void Fecha(); IPagina Pagina();
     }
     [ComImport, Guid("76eceacb-0462-4d94-ac83-423a6793775e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -77,7 +83,7 @@ static class WV
 }
 
 /// Página "Chat" do menu. Carrega na primeira vez que a pessoa abre e fica viva enquanto a janela estiver aberta: trocar de página não perde nada.
-class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV.IVaiNavegar, WV.IJanelaNova, WV.ICaiu
+class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV.IVaiNavegar, WV.IJanelaNova, WV.ICaiu, WV.ITeclou, WV.IZoomMudou
 {
     public Action<string> Recado = t => { }; public Action Mudou = () => { }; public Action<string> Botao = t => { };  // o que a página pede, quando ela carrega ou cai, e o clique no botão do aviso
     public bool Pronto { get { return pagina != null && falou; } }
@@ -116,6 +122,26 @@ class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV
         try { if (ve) controle.Lugar(new WV.Caixa { l = 0, t = 0, r = Width, b = Height }); controle.Visivel(ve ? 1 : 0); } catch (COMException) { }
     }
 
+    // ---------- zoom: Ctrl + e Ctrl -, como em qualquer navegador. Ctrl 0 volta ao normal, e da próxima vez ela abre do jeito que ficou ----------
+    static readonly double[] ZOOMS = { 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3 }; double zoom = 1; string ArqZoom { get { return Path.Combine(pasta, "zoom.txt"); } }
+    /// O zoom depois desta tecla. 0: não é tecla de zoom.
+    public static double Passo(double z, Keys t)
+    {
+        if ((t & Keys.Modifiers & ~Keys.Shift) != Keys.Control) return 0;  // o AltGr chega como Ctrl + Alt, e aí a pessoa está escrevendo
+        switch (t & Keys.KeyCode)
+        {
+            case Keys.Oemplus: case Keys.Add: return ZOOMS.Where(x => x > z + 0.005).DefaultIfEmpty(z).First();
+            case Keys.OemMinus: case Keys.Subtract: return ZOOMS.Where(x => x < z - 0.005).DefaultIfEmpty(z).Last();
+            case Keys.D0: case Keys.NumPad0: return 1;
+        }
+        return 0;
+    }
+    public bool Tecla(Keys t) { double z = Passo(zoom, t); if (z == 0 || controle == null) return false; if (z != zoom) { zoom = z; PoeZoom(); } return true; }
+    void PoeZoom() { try { controle.Zoom(zoom); File.WriteAllText(ArqZoom, zoom.ToString(CultureInfo.InvariantCulture)); } catch (COMException) { } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    void LeZoom() { double z; try { if (File.Exists(ArqZoom) && double.TryParse(File.ReadAllText(ArqZoom), NumberStyles.Float, CultureInfo.InvariantCulture, out z) && z >= ZOOMS[0] && z <= ZOOMS.Last()) zoom = z; } catch (IOException) { } catch (UnauthorizedAccessException) { } if (zoom != 1) PoeZoom(); }
+    void WV.ITeclou.Invoke(WV.IControle c, WV.ITeclouArgs a) { var t = (Keys)a.Tecla() | ModifierKeys; if (Passo(zoom, t) == 0) return; a.Tratei(1); if (a.Tipo() == 0) BeginInvoke((Action)(() => Tecla(t))); }  // vale também com o cursor dentro da prévia do Code
+    void WV.IZoomMudou.Invoke(WV.IControle c, IntPtr a) { BeginInvoke((Action)(() => { try { double z = controle == null ? 0 : Math.Round(controle.GetZoom(), 3); if (z < ZOOMS[0] || z > ZOOMS.Last() || Math.Abs(z - zoom) < 0.005) return; zoom = z; PoeZoom(); } catch (COMException) { } })); }  // mudou pela rodinha do mouse: o teclado segue daí
+
     // ---------- a página ----------
     void WV.IAmbientePronto.Invoke(int erro, WV.IAmbiente a) { if (IsDisposed) return; if (erro < 0 || a == null) { Falhou(new COMException("ambiente", erro)); return; } try { a.CriaControle(Handle, this); } catch (Exception x) { Falhou(x); } }
     void WV.IControlePronto.Invoke(int erro, WV.IControle c)
@@ -125,7 +151,7 @@ class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV
         {
             controle = c; pagina = c.Pagina(); var a = (WV.IAjustes3)pagina.Ajustes(); bool teste = Environment.GetEnvironmentVariable("JARVIS_CHAT_TESTE") == "1";
             a.MenuDoNavegador(0); a.AtalhosDoNavegador(0); a.BarraDeStatus(0); a.Objetos(0); a.DevTools(teste ? 1 : 0);
-            WV.Ficha f; pagina.AoNavegar(this, out f); pagina.AoNavegarQuadro(new Quadro(), out f); pagina.AoAbrirJanela(this, out f); pagina.AoFalar(this, out f); pagina.AoCair(this, out f);
+            WV.Ficha f; pagina.AoNavegar(this, out f); pagina.AoNavegarQuadro(new Quadro(), out f); pagina.AoAbrirJanela(this, out f); pagina.AoFalar(this, out f); pagina.AoCair(this, out f); LeZoom(); controle.AoTeclar(this, out f); controle.AoMudarZoom(this, out f);
             controle.Lugar(new WV.Caixa { l = 0, t = 0, r = Math.Max(1, Width), b = Math.Max(1, Height) }); Encaixa(); pagina.Vai(endereco);
         }
         catch (Exception x) { Falhou(x); }

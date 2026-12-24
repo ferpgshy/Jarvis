@@ -1,5 +1,12 @@
 [
  {
+  "versao": "2.6.5",
+  "contado": "23/12/2026",
+  "resolvido": "23/12/2026",
+  "era": "Ctrl + e Ctrl - não faziam nada no chat e no Code",
+  "agora": "Aumentam e diminuem a tela, e Ctrl 0 volta ao normal. O tamanho fica guardado."
+ },
+ {
   "versao": "2.6.4",
   "contado": "23/12/2026",
   "resolvido": "23/12/2026",

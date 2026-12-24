@@ -162,6 +162,8 @@ partial class Janela
         };
         pChat.Botao = t => { if (t == "Abrir pelo Edge") N.Sinaliza("Local\\JarvisChatEdge"); else PedeChat(true); };
     }
+    /// Com o cursor no menu do lado, o Ctrl + e o Ctrl - ainda são do chat que está na tela.
+    protected override bool ProcessCmdKey(ref Message m, Keys t) { return m.Msg == 0x100 && pChat != null && pChat.Visible && pChat.Tecla(t) || base.ProcessCmdKey(ref m, t); }
     string EstadoDoChat() { int v = Vivo(); return v == 2 ? "acordado" : v == 1 ? "acordando" : "dormindo"; }
 
     void AbreChat()
