@@ -2,7 +2,7 @@
 A IA só pede; quem faz é o código daqui. O que aparece como "mudou" e "rodou" sai dos arquivos e dos comandos, nunca do que ela diz que fez."""
 import base64, difflib, codecs, hashlib, json, os, pathlib, re, shutil, threading, time, unicodedata
 from glob import escape as glob_escape
-import caixa, capricho_code, cerebro, estilo_code, experimenta, fontes, npm_code, olha_code, pasta_code as pasta, previa_viva, separa_code, shad_code, validacao
+import caixa, capricho_code, casca_code, cerebro, estilo_code, experimenta, fontes, npm_code, olha_code, pasta_code as pasta, previa_viva, separa_code, shad_code, validacao
 
 # Cada escolha da tela, com o que a pessoa ganha e o que ela perde
 FORCAS = [
@@ -155,6 +155,8 @@ _PEDE_FAZER = re.compile(r"\b(?:cri[ae]r?|faz(?:er)?|faca|mud[ae]r?|troc(?:a|ar|
 _QUER = re.compile(r"\b(?:quero|queria|quer(?:emos|iamos)|gostaria|preciso|precis(?:a|amos|ava)|necessito|pod(?:e|eria|ia) (?:me )?\w+[aei]r|(?:tem|tinha|teria) (?:que|de)|dev(?:e|em|eria|ia)|bora|vamos|vamo|partiu|seja|sejam|fique|fiquem|vire|virar|us[ae]r?|utiliz\w+|transform\w+|aplic\w+|aplique|integr\w+|conect\w+|organiz\w+|separ[ae]r?|junt[ae]r?|substitu\w+|migr\w+|desenvolv\w+|constru\w+|constro\w+|ger(?:a|ar|e)|inclu[aei]r?|inser\w+|insir\w+|alinh\w+|centraliz\w+|ajust\w+|resolv\w+|finaliz\w+|complet[ae]r?|limp[ae]r?|simplific\w+|otimiz\w+|padroniz\w+|personaliz\w+|estiliz\w+|redesenh\w+|modific\w+|alter[ae]r?|edit[ae]r?|acrescent\w+|ampli\w+|reduz\w*|subi?r?|sob[ae]|desc[ae]r?|ativ[ae]r?|desativ\w+|lig[ae]r?|deslig\w+|mand[ae]r?|falt(?:a|ou|am|aram)|sem|mais|menos)\b")
 _SO_SABER = re.compile(r"\b(?:quero|queria|gostaria de|preciso|pode|poderia|da pra|consegue)\b[^.!?\n]{0,24}\b(?:saber|entender|ver|conferir|uma explicacao|explica\w*|expliqu\w*|cont(?:a|ar|e)|diz(?:er)?|diga|fal(?:a|ar|e)|mostr(?:a|ar|e)|list(?:a|ar|e)|le(?:r|ia)|resum\w+|analis\w+|revis(?:a|ar|e)|avali\w+|opin\w+|compar\w+)\b")
 _DISSE_RODOU = re.compile(r"\b(?:testei|rodei|executei|foi testad[oa]|foram testad[oa]s|testes? (?:passa|passou|passaram|deram certo)|testad[oa]s? e (?:funciona|aprovad)|verifiquei que (?:funciona|roda)|ja (?:esta|ta) (?:rodando|no ar)|funcionou)\b")
+_FAZ_SITE = re.compile(r"\b(?:cri[ae]\w*|fa(?:z|ca|zer)|mont[ae]\w*|constr[ou]\w*|ger[ae]\w*|quero|preciso de)\s+(?:\w+\s+){0,3}?(?:sites?|paginas?|lojas?|landing|ecommerce|e-commerce|apps?|sistema|portfolio|blog|dashboard)\b")
+_DISSE_NO_AR = re.compile(r"\b(?:esta|estao|ta|tao|ficou|continua|segue|ja) (?:\w+ ){0,3}(?:rodando|no ar|abert[oa]|disponivel|acessivel|online|visivel|funcionando|sendo (?:executad|exibid|mostrad)[oa])\b[^.!?\n]{0,40}\b(?:navegador|localhost|127 0 0 1|servidor|previa|preview|porta \d+|ao lado|do lado)\b|\b(?:sites?|pagina|projeto|app|aplicativo|servidor|loja|sistema|previa|preview)\b[^.!?\n]{0,60}\b(?:esta|ta|ja esta|ja ta|continua|segue) (?:\w+ ){0,2}(?:rodando|no ar|online)\b|\b(?:voce )?(?:ja )?(?:pode|consegue) (?:ver|acessar|abrir|visualizar)\b[^.!?\n]{0,60}\b(?:localhost|navegador|previa|preview)\b")
 _DISSE_PRONTO = re.compile(r"\b(?:(?:esta|estao|ficou|ficaram|fica) (?:agora |tudo |totalmente |100% )*(?:pront|cert|corret|perfeit|resolvid|consertad|funcional|funcionando)\w*|corretamente|perfeitamente|com sucesso|sem (?:nenhum |mais )?(?:erros?|problemas?))\b")
 _DISSE_MUDOU = re.compile(r"\b(?:criei|mudei|editei|alterei|atualizei|adicionei|acrescentei|inclui|removi|apaguei|corrigi|consertei|troquei|escrevi|implementei|refatorei|foi (?:criad|alterad|adicionad|corrigid|atualizad|removid)[oa]|foram (?:criad|alterad|adicionad|corrigid|atualizad|removid)[oa]s)\b")
 
@@ -176,6 +178,7 @@ def e_sim(texto):
 PAROU = "(Este pedido parou no meio, antes de terminar.)"
 # parou o pedido e escreveu "não, usa npm", "sem CDN", "na verdade é azul": está corrigindo o que pediu, e não pedindo outra coisa
 _ENFEITE = r"\W*(?:(?:po|cara|mano|vei|velho|jarvis|ei|opa|ah|aff|ops|pera|perai|calma|entao|olha|ta|ok|blz|beleza|e|ue|uai|vc|voce|pf|por favor)\b\W*)*"
+_DA_PAGINA = re.compile(r"\b(?:rodando|no ar|navegador|previas?|preview|abri|abre|aberta?|paginas?|sites?|localhost|telas?|loja)\b")  # a resposta de antes falava de uma página
 _CORRIGE = re.compile(_ENFEITE + r"(?:n|nao|nn|naum|negativo|mas|so que|na (?:verdade|real)|alias|podes?(?! me\b)|sem|com|nada de|em vez|ao inves|no lugar|prefiro|melhor|era (?:pra|para|com|sem)|eh? (?:pra|para|com|sem|so)|quis dizer|eu (?:quis|quero dizer|disse|falei|pedi)|falei|pedi|esquec\w+ (?:d[eo]s?|das?)|faltou|tambem|inclu\w+ tambem|so (?:nao|usa|use|usar|com|sem|falta|faltou)|us(?:a|e|ar|ando)|utiliz\w+|rod(?:a|e|ar)|instal(?:a|e|ar)|liber(?:a|ado|ei|o)|deix(?:a|o|e|ei) (?:ele |vc |voce )?(?:us|rod|instal|baix)\w+|evit(?:a|e|ar)|continu\w+|segu(?:e|ir)|siga|troca por|dessa vez|desta vez)\b")
 _OUTRA_COISA = re.compile(r"\b(?:esquec(?:e|a|er) (?:isso|esse|tudo|o (?:pedido|que)|essa)|(?:deixa?|larga) (?:pra|para) la|deixa (?:quieto|assim|como (?:esta|ta))|larga (?:isso|mao)|cancela\w*|desist\w+|outr[oa] (?:coisa|pedido|projeto|site|tarefa)|mudando de assunto|nada disso|(?:nao|n) (?:quero|precisa|faz|faca|mexe|mexa|continua|continue|segue) (?:mais|nada)|esquec(?:e|a|er)\W*$|desfaz|desfaca|volta (?:tudo|como)|nov[oa] (?:pedido|projeto|tarefa)|agora (?:quero|faz|cria) (?:um|uma|outr\w))(?!\w)|^\W*(?:nao|n)?\W*(?:para|pare|chega|precisa(?: mais)?|quero(?: mais)?)?\W*$")
 def corrige(texto):
@@ -289,7 +292,7 @@ class Obra:
         with _TP:
             if s in _DE_QUEM: _DE_QUEM.remove(s); _TP.notify_all()
     def __init__(s, banco, c, base, cfg, pedido, emite, parou, r, id_msg, pode=True, lugar="cpu", base_sis="", hist=(), imagens=(), volta=None, npm=None, solto=False):
-        s.solto = bool(solto); s.npm, s.culpa, s.npm_foi, s.refaz, s.fraco, s.carr, s.sobra, s.desde = npm, False, set(), set(), [], [], [], 0; s.velho = volta or {}; s.cru = pedido; s.nome = c.get("nome") or "outra sessão"  # volta: onde este mesmo pedido parou da outra vez (luz, reinício, Parar)
+        s.solto = bool(solto); s.ver, s.no_ar, s.casquei, s.fora_do_ar, s.branca = "", "", set(), False, ""; s.npm, s.culpa, s.npm_foi, s.refaz, s.fraco, s.carr, s.sobra, s.desde = npm, False, set(), set(), [], [], [], 0; s.velho = volta or {}; s.cru = pedido; s.nome = c.get("nome") or "outra sessão"  # volta: onde este mesmo pedido parou da outra vez (luz, reinício, Parar)
         s.banco, s.conv, s.base, s.cfg, s.pedido, s.emite, s.parou, s.r, s.msg = banco, c["id"], base, cfg, pedido, emite, parou, r, id_msg
         ex = exatos(pedido); s.pedido += "\n(Textos exatos do pedido, que valem escritos assim, cada um sozinho, sem trocar por parecido: " + ", ".join(f"`{x}`" for x in ex) + ")" if ex else ""
         s.perm = cfg["perm"]; s.tr = r["tr"]; s.passos = r["extra"].setdefault("passos", []); s.rodou, s.mexido, s.previa, s.testou, s.quebrado, s.agora = [], [], None, "", [], {}; s.faz = False; s.acabou, s.presos = False, None; s.hist, s.imagens = list(hist), list(imagens)
@@ -819,7 +822,7 @@ class Obra:
         return list(dict.fromkeys(cit + quer))[:14]
 
     def _rodar(s, a, ctx):
-        cmd = a["comando"].strip(); fica = bool(a.get("ficar_no_ar")); porque = perigo(cmd, s.base); simples = not _JUNTA.search(cmd); calmo = simples and bool(_CALMO.fullmatch(cmd))
+        cmd = a["comando"].strip(); fica = bool(a.get("ficar_no_ar")) or bool(casca_code.SERVE.match(cmd)) and not _JUNTA.search(cmd); porque = perigo(cmd, s.base); simples = not _JUNTA.search(cmd); calmo = simples and bool(_CALMO.fullmatch(cmd))
         prog = re.match(r"(?i)((?:python|py|node) [\w./\\-]*\w\.(?:py|js|mjs))(?: |$)", cmd); chave = "" if porque or not simples else "code:rodar:" + (prog.group(1) if prog else cmd)  # "nesta tarefa" vale pra este programa, ou só pra este comando igualzinho
         if s.perm != "livre" and not calmo and _SO_OLHA.fullmatch(cmd) and _semac(cmd) not in _semac(s.cru): raise pasta.Erro("pra ler, listar ou procurar não precisa do terminal. Use ler, listar ou procurar: a pessoa não precisa confirmar nada")
         if x := npm_code.antes(cmd, s.base): raise pasta.Erro(x)
@@ -832,7 +835,9 @@ class Obra:
                 raise
         if calmo and re.match(r"(?i)git (?!-|version)", cmd): sai = pasta.git_olha(s.base, cmd); s.rodou.append({"cmd": cmd[:300], "ok": True, "codigo": 0, "saiu": bool(sai), "mexeu": []}); return "Terminou certo.\n" + (sai if len(sai) <= 4200 else sai[:1000] + "\n(... cortei o meio ...)\n" + sai[-3000:] or "(não escreveu nada)")
         if not calmo: s._minha()
-        antes = s._foto(); i = len(s.passos) - 1
+        i = len(s.passos) - 1
+        if fica and s.react: s._casca()  # servidor sem página pra mostrar responde 404
+        antes = s._foto()
         def conta(t):
             l = next((x.strip() for x in reversed(t.split("\n")) if x.strip()), "")
             if l: s.passos[i]["d"] = l[:300]; s.emite({"t": "passo", "i": i, "p": s.passos[i]})
@@ -844,16 +849,104 @@ class Obra:
         if mexeu: s.emite({"t": "mudou"})
         if direto and cod in (0, None): s.agora.update(livre=True, diz=("Rodou direto, porque você já liberou o npm. " + next((x.strip() for x in reversed(sai.split("\n")) if x.strip()), ""))[:300])
         if cod is None:
-            if url: url = pasta.local(url); s._abre(url, url)
-            return f"Está no ar{' em ' + url if url else ', mas ele não disse o endereço'}.\n{sai}"
+            if not url: return f"Ligou, mas não disse o endereço.\n{sai}"
+            abriu, diz = s._ve_no_ar(pasta.local(url)); s.agora["ruim"] = not abriu and s.react
+            return (f"Está no ar em {pasta.local(url)}, e abri do lado. " if abriu else "O servidor ligou, mas a página NÃO abriu. ") + diz + f"\n{sai}"
         dica = npm_code.depois(cmd, sai) if cod else ""
         return (f"Terminou certo.\n" if cod == 0 else f"Deu errado (código {cod}).\n") + (sai or "(não escreveu nada)") + (f"\nATENÇÃO: {dica}" if dica else "") + (f"\nArquivos que ele mexeu: {', '.join(mexeu[:12])}" if mexeu else "")
     def _abre(s, url, nome, cedo=False): s.previa = {"nome": nome[:200]}; s.r["extra"].setdefault("code", {})["previa"] = nome[:200]; s.emite({"t": "previa", "url": url, "nome": nome[:200], "cedo": cedo})  # cedo: ainda está escrevendo o resto, a tela só guarda qual é
     def _mostrar(s, a, ctx):
         q = a["o_que"].strip()
-        if re.match(r"(?i)https?://", q): q = pasta.local(q); s._abre(q, q); return "Abri do lado."
+        diz = ""
+        if re.fullmatch(r"(?i)(?:https?://)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d{1,5})?(?:[/?#]\S*)?", q):
+            url = pasta.local(q if "://" in q else "http://" + q); vivo = next((x["url"] for x in pasta.rodando(s.conv) if x["url"]), "")
+            if vivo and not re.search(r"localhost:\d", url): url = pasta.local(vivo)
+            abriu, diz = s._ve_no_ar(url)
+            if abriu: return "Abri do lado. " + diz
+            q = s._qual_pagina()
+            if not q: raise pasta.Erro(diz + " Não abri nada, e não diga que a página está no ar")
+            diz += f" Então abri a {q} do projeto direto, que não precisa de servidor.\n"
+        elif re.match(r"(?i)https?://", q): q = pasta.local(q)  # endereço de fora: ele mesmo recusa
         p = pasta.dentro(s.base, q, True); u = pasta.previa(s.base, q); s._abre(u, s._nome(p)); r = olha_code.olha(u, s.parou) if p.suffix.lower() in (".html", ".htm") else None; ruim = olha_code.problema(r); s.agora["ruim"] = bool(ruim)
-        return f"Abri {s._nome(p)} do lado." + (f"\nATENÇÃO: {ruim} Conserte." if ruim else f"\nEla abriu sem erro. O que aparece escrito nela: {r['texto'][:600]}" if r else "")
+        return diz + f"Abri {s._nome(p)} do lado." + (f"\nATENÇÃO: {ruim} Conserte." if ruim else f"\nEla abriu sem erro. O que aparece escrito nela: {r['texto'][:600]}" if r else "")
+
+    # ---------- a página existe, abre e está no ar? ----------
+    def _ve_no_ar(s, url):
+        """Endereço deste PC: só vai pro lado da tela o que responde e mostra alguma coisa. -> (abriu?, o que contar)"""
+        n = casca_code.no_ar(url); r = None
+        if n is None: return False, f"Ninguém responde em {url}: não tem servidor ligado lá."
+        if n < 400 and olha_code.edge():
+            for _ in range(3):  # o Vite monta a página na primeira visita, e ela pode aparecer só na segunda
+                r = olha_code.olha(url, s.parou)
+                if not r or not r["vazia"] or s.parou(): break
+                time.sleep(1)
+        ruim = f"{url} responde {n}{', página não encontrada' if n == 404 else ''}." if n >= 400 else olha_code.problema(r) if r and (r["vazia"] or r["erros"]) else ""
+        s.branca = ruim if n < 400 and s.react else ""; s.no_ar = "" if ruim and (s.react or n >= 500) else url  # servidor de API não tem página inicial, e mesmo assim está no ar
+        if ruim: return False, ruim + " Ache a causa: falta a página, um arquivo que ela pede, ou a configuração aponta pro lugar errado." * (s.react or n < 400)
+        s._abre(url, url); return True, "Abri num navegador de verdade e ela apareceu sem erro." if r else "Ela respondeu, mas não consegui conferir num navegador."
+    def _casca(s, fim=False):
+        """React sem página, sem o arquivo que liga o app nela, ou com o Vite olhando pra uma pasta que não existe mais: tem um jeito certo só, e quem faz é o código daqui. fim: a IA já trabalhou, e só mexe se foi ela que fez as telas."""
+        if s.perm == "plano" or not s.react and not s._e_react() or s.parou(): return False
+        meus = s._meus()
+        if fim and not (s.ver or s.novo or _FAZ_SITE.search(fontes.sa(s.cru)) or any(re.search(r"(?:^|/)(?:App|main|index)\.[jt]sx?$", n) and nasceu for n, nasceu in meus.items())): return False
+        novos, raiz, casa = casca_code.casca(s.base)
+        if not novos:
+            pag = s._qual_pagina(); raiz = pag.rpartition("/")[0] if pag.rsplit("/", 1)[-1] == "index.html" else ""; casa = s._casa_react()[0] or "src"
+        muda = casca_code.config_velha(s.base, raiz, casa); tudo = {n: x for n, x in {**novos, **muda}.items() if (n, x) not in s.casquei}
+        if not tudo: return False
+        s.casquei |= set(tudo.items()); agora = s.agora; feito = []
+        try:
+            s._pede_varios("Completar o projeto pra ele abrir?", tudo)
+            for n, x in tudo.items():
+                i = s._passo(("Criar " if n in novos else "Consertar ") + n); p = s.base / n
+                try: t, cod, crlf = pasta.le(p) if p.is_file() else (None, "utf-8", False); s._salva(p, t, x, cod, crlf); feito.append(n); s.passos[i].update(e="feito", d="Faltava, e sem ele a página não abre" if n in novos else "Apontava pra uma pasta que não existe")
+                except (caixa.Recusado, pasta.Erro) as e: s.passos[i].update(e="recusado" if isinstance(e, caixa.Recusado) else "erro", d=str(e)[:200])
+                s.emite({"t": "passo", "i": i, "p": s.passos[i]})
+        except caixa.Recusado: pass
+        finally: s.ja_disse = False; s.agora = agora
+        a, b = [n for n in feito if n in novos], [n for n in feito if n not in novos]
+        if a: s.separei.append(f"Criei {_e(f'`{x}`' for x in a)}, que {'faltava' if len(a) == 1 else 'faltavam'} pra página abrir.")
+        if b: s.separei.append(f"Acertei {_e(f'`{x}`' for x in b)}: {'apontava' if len(b) == 1 else 'apontavam'} pra uma pasta que não existe.")
+        return bool(feito)
+    def _sem_arquivo(s):
+        """{arquivo: [o que ele importa e ninguém criou]}: só do que nasceu ou mudou nesta conversa, e nunca o que a pessoa mandou apagar."""
+        meus = s._meus(); saiu = {l["caminho"] for l in s.banco.code_antes(s.conv) if not (s.base / l["caminho"]).is_file()}; d = {}
+        for n in dict.fromkeys([*s.mexido, *(n for n, nasceu in meus.items() if nasceu and (s.ver or s.novo))]):
+            t = s._le(n); ja = [] if meus.get(n) else casca_code.sem_arquivo(s.base, n, s._antes(n))
+            if f := [q for q in casca_code.sem_arquivo(s.base, n, t) if q not in ja and casca_code.onde_criar(n, q) not in saiu]: d[n] = f
+        return d
+    def _cria_o_que_falta(s, sis):
+        """A IA importou um arquivo que não escreveu, e a página não abriria. Cobra na hora, com o nome certo e o que ele tem que exportar."""
+        t = ""
+        for _ in range(2):
+            d = s._sem_arquivo()
+            if not d or s.resta <= 0 or s.acabou or s._disse_nao(): break
+            quer = {}
+            for n, qs in d.items():
+                for q in qs: quer.setdefault(casca_code.onde_criar(n, q), []).append((n, casca_code.o_que_usa(s._le(n), q)))
+            s.plano += [n for n in quer if n not in s.plano]; s._marca_plano()
+            t = s.volta([sis, s._eu(f"Pedido: {s.pedido}\n\nFalta arquivo, e sem ele a página não abre:\n" + "\n".join(f"- {alvo}: " + "; ".join(f"{n} importa ele" + (f" e espera {o}" if o else "") for n, o in us) for alvo, us in quer.items()) + f"\n\n{s._codigo(list(d))}\n\nCrie com escrever cada arquivo da lista, completo, funcionando do jeito que quem importa usa. Não mude os outros.")], max(6, min(s.resta, 4 * len(quer) + 4)), False) or t
+        return t
+    def _mostra_previa(s):
+        """"cadê o preview?", "tela branca", "tá não": olha se a página existe e abre de verdade. Abriu, mostra. Não abriu, vira conserto. -> a resposta, ou None pra seguir com a IA"""
+        s._casca(); pag = s._qual_pagina(); antes = next((m["content"].split("\n(arquivos que mudei")[0][:900] for m in reversed(s.hist) if m["role"] == "user" and pede_fazer(m["content"]) and not casca_code.quer_ver(m["content"]) and not casca_code.negou(m["content"])), "")
+        fora = [f"{u} responde {n}" if n else f"{u} não responde" for x in pasta.rodando(s.conv) if (u := x["url"]) and (not (n := casca_code.no_ar(pasta.local(u))) or n >= 400)]
+        if not pag:
+            for x in pasta.rodando(s.conv):
+                if x["url"]:
+                    abriu, diz = s._ve_no_ar(pasta.local(x["url"]))
+                    if abriu: return f"Abri aqui do lado: {pasta.local(x['url'])}. {diz}"
+            if antes and s.perm != "plano" and (casca_code.so_sobra(s.base) or s.react): s.cru = antes; s.pedido = antes + "\n(A pessoa procurou a página pronta e ela não existe. Faça agora, até ela abrir.)"; s.ver, s.vist, s.visual = "faz", "", False; return None
+            return "Ainda não tem nenhuma página pra mostrar nesta pasta. Me fala o que você quer nela que eu faço." if casca_code.so_sobra(s.base) else None
+        s.tr.lista(("olhar", "Abrir a página e olhar")); s.fase("olhar"); url = pasta.previa(s.base, pag); i = s._passo("Abrir " + pag); r = olha_code.olha(url, s.parou) if olha_code.edge() else None; ruim = olha_code.problema(r)
+        s.passos[i].update(e="erro" if ruim or not r else "feito", d=(ruim or ("Abriu sem erro" if r else "Não consegui abrir aqui"))[:300]); s.emite({"t": "passo", "i": i, "p": s.passos[i]}); s._abre(url, pag); s.carr = (r or {}).get("carregou") or []
+        if s.parou(): import chat; raise chat.Parou
+        if r and _grave(r, ruim) >= 2 and s.perm != "plano":  # ela tem razão: não abre. Conserta agora, sem perguntar
+            s.cru = "A página não abre. Conserta."; s.pedido = f"A página {pag} não abre. Conserte até ela abrir, sem refazer o que já está certo." + (f"\nO que a pessoa tinha pedido antes, pra você saber o que ela tem que ter: {antes}" if antes else ""); s.ver, s.culpa, s.vist, s.visual = "conserta", True, "", False; s.tr.lista(); return None
+        s.tr.feito("olhar", "Abriu sem erro" if r and not ruim else ruim[:200] or "Não consegui conferir aqui", "feito" if r and not ruim else "parou"); s.olhou, s.fraco = ruim or ("certo" if r else "?"), (r or {}).get("fraco") or []
+        t = f"Abri a `{pag}` aqui do lado." + ("" if r else " Não consegui conferir ela num navegador, então me fala se aparecer em branco.")
+        if s.ver == "branco" and r and not ruim: t += " Olhei de novo e agora ela aparece" + (f": começa com \"{r['texto'][:80].strip()}\"." if r["texto"].strip() else ".")
+        return t + (f" Usa esta, e não o outro endereço: {_e(fora)}." if fora else "")
 
     # ---------- a conversa com a IA ----------
     def _chama(s, ms, pensa=False, ferramentas=True, formato=None, sai=None, solto=False):
@@ -1017,6 +1110,7 @@ class Obra:
     def _eu(s, x): return {"role": "user", "content": x, **({"images": s.imagens} if s.imagens else {})}
     def roda(s):
         """-> o que a IA contou no fim"""
+        if s.ver and (t := s._mostra_previa()) is not None: return t
         pag = s._qual_pagina() if s.visual and olha_code.edge() else ""
         if s.vist in ("so", "olha") and pag: return s._so_valida(pag)
         faz = s.faz = s.perm != "plano" and pede_fazer(s.pedido); planeja = faz and (s.cfg["ultra"] or s.cfg["forca"] in ("alta", "maxima")); pensa = not s.cfg["agil"]; confere = s.perm != "plano" and s.cfg["forca"] != "baixa" or planeja
@@ -1037,6 +1131,7 @@ class Obra:
             s.fase("fazer"); s._marca_plano()
             if ve: ms[-1] = {**s._eu(s.pedido + s._o_plano() + s._onde_parei() + s.vi), **({"images": [*s.imagens, *s._mini()][:2]} if s.imagens or s._mini() else {})}
             elif faz and not s.novo and confere: ms[-1] = s._eu(s.pedido + s._o_plano() + s._onde_parei() + s._ja_quebrada())
+            if faz and (s.novo and s.perm != "pergunta" or s.ver or _QUEBRADA.search(fontes.sa(s.cru))): s._casca()  # a configuração velha apontava pra uma pasta que sumiu
             if faz and (ja := s._prepara()): ms[-1] = {**ms[-1], "content": ms[-1]["content"] + ja}; ms[0] = {"role": "system", "content": s.sis + s._pasta()}
             if faz and (diz := s._instala()[0]): ms[-1] = {**ms[-1], "content": ms[-1]["content"] + diz}
             if faz: s._passa_shad()
@@ -1053,7 +1148,7 @@ class Obra:
             falta = [n for n in s.plano if not (s.base / n).is_file()]
             if falta and s.mexido and s.resta > 0 and not s.acabou and not s._disse_nao():  # planejou e esqueceu: cobra uma vez
                 t = s.volta([sis, s._eu(f"Pedido: {s.pedido}\n\nVocê já criou: {', '.join(s.mexido)}. Do que você planejou, falta escrever: {', '.join(falta)}.\n\n{s._codigo()}\n\nEscreva agora os que faltam, combinando com os que já existem. Se algum não é mais preciso, não crie, e deixe os outros sem depender dele.")], s.resta, False) or t
-            if faz: s._completa_shad(sis)
+            if faz: s._casca(True); t = s._cria_o_que_falta(sis) or t; s._completa_shad(sis)
             t = s._sintaxe(ms, t); s.fala = t; s.plano = [n for n in s.plano if n in s.mexido]; s._marca_plano(); s.tr.feito("fazer", "", "parou" if s.acabou else "feito"); s.anda(); s.salva()
         else: t = s.fala
         if not confere: return t
@@ -1514,13 +1609,13 @@ class Obra:
             if _grave(r, ruim) < 3: s.bom = {n: _bytes(s.base / n) for n in s.mexido}
             if not ruim: return f"\n\nA página {pag} não abria. Já achei e consertei: " + " ".join(s.separei).replace("**", "") + " Abri de novo num navegador de verdade e agora ela abre sem erro. Não procure mais esse problema e não mexa nesses arquivos por causa dele: " + ("agora faça o pedido." if not _QUEBRADA.search(fontes.sa(s.cru)) else "faça só o que ainda faltar do pedido. Se não faltar nada, só diga que era isso, sem mudar nada.")
         return ("\n\nA página não abria. Já achei e consertei: " + " ".join(s.separei).replace("**", "") + " Agora ela abre, e falta só o que está no resultado abaixo." if s.bom is not None else "") + ("\n\nA página está quebrada por causa de um pedido anterior desta conversa, então o conserto também é seu: arrume primeiro, e depois faça o pedido." if s.culpa else "") + f"\n\nAbri a página {pag} agora, num navegador de verdade, e deu isto:\n<resultado>\n{ruim}\n</resultado>\n{s._onde_quebrou(r, ruim, pag)[0]}"
-    def _projeto_novo(s): return len([p for p in pasta.arquivos(s.base, 12) if p.suffix.lower() not in (".md", ".txt") and not p.name.startswith(".")]) == 0
+    def _projeto_novo(s): return casca_code.so_sobra(s.base)  # vazia, ou só com a configuração do projeto que a pessoa apagou
     def _planeja_arquivos(s):
         """Numa pasta vazia, a lista dos arquivos que vão nascer: é ela que aparece marcando na tela, e que faz a porcentagem andar de verdade."""
         for n in s._json(PLANO, f"PEDIDO: {s.pedido}", "arquivos")[:12]:
             try: p = pasta.dentro(s.base, n); n = s._nome(p)
             except (OSError, pasta.Erro): continue
-            if p.suffix and p != s.base and n not in s.plano and not pasta.SECRETO.match(p.name) and p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".lock", ".woff", ".woff2", ".mp3", ".mp4") and p.name != "package-lock.json": s.plano.append(n)
+            if p.suffix and p != s.base and n not in s.plano and not p.is_file() and not pasta.SECRETO.match(p.name) and p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".lock", ".woff", ".woff2", ".mp3", ".mp4") and p.name != "package-lock.json": s.plano.append(n)
     def _o_plano(s): return f"\n\nArquivos que você planejou, nesta ordem: {', '.join(s.plano)}. Escreva um por vez com escrever, cada um completo e combinando com os outros." if s.plano else ""
     def _ruins(s, quais=None):
         saida = []
@@ -1543,7 +1638,7 @@ class Obra:
     def honesto(s, t):
         """Tira da fala o que os arquivos e os comandos não confirmam. -> (texto, cortou alguma coisa?)"""
         s.sobra = s._sobra_shad() if s.faz and s._tudo_shad() else []
-        rodou = any(x["ok"] and x["saiu"] for x in s.rodou) and s.testou in ("", "feito") or s.olhou == "certo"; mudou = bool(s.mexido) or any(x["mexeu"] for x in s.rodou); cortou = False; saida = []; aqui = {_semac(n).rsplit("/", 1)[-1] for n in [*s.ficou, *s.negou] if (s.base / n).is_file()}
+        rodou = any(x["ok"] and x["saiu"] for x in s.rodou) and s.testou in ("", "feito") or s.olhou == "certo"; no_ar = None; mudou = bool(s.mexido) or any(x["mexeu"] for x in s.rodou); cortou = False; saida = []; aqui = {_semac(n).rsplit("/", 1)[-1] for n in [*s.ficou, *s.negou] if (s.base / n).is_file()}
         for bloco in re.split(r"(```.*?```|\n)", t, flags=re.S):
             if bloco.startswith("```") or bloco == "\n" or not bloco.strip(): saida.append(bloco); continue
             fica = []
@@ -1551,6 +1646,9 @@ class Obra:
                 x = fontes.sa(f)
                 if aqui and _TIRA_ARQ.search(y := _semac(f)) and not re.search(r"\b(?:nao|nem|sem|falta\w*)\s+(?:\w+\s+){0,2}(?:apag|remov|exclu|delet)", x) and any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", y) for n in aqui): cortou = True; continue  # diz que apagou, e o arquivo está lá
                 if s.sobra and _DISSE_TUDO.search(x) and not re.search(r"\b(?:ainda|falta\w*)\b", x): cortou = True; continue  # ainda tem coisa fora do shadcn, contada no arquivo
+                if _DISSE_NO_AR.search(x) and not re.search(r"\b(?:nao|quando|depois|se voce|para isso|basta|rode|execute|precisa)\b", x):
+                    if no_ar is None: no_ar = not s.branca and (s.olhou == "certo" or bool(s.no_ar)) or not s.branca and any((n := casca_code.no_ar(pasta.local(v["url"]))) and n < (400 if s.react else 500) for v in pasta.rodando(s.conv) if v["url"])
+                    if not no_ar: cortou = True; s.fora_do_ar = not s.branca; continue  # disse que está rodando, e ninguém responde lá
                 if _INTERNO.search(x): continue  # recado do Jarvis pra IA, que ela repetiu
                 if s.olhou == "certo" and _SEM_OLHAR.search(x): continue  # a IA não sabe que o Jarvis já abriu a página
                 if s.olhou not in ("", "?", "certo", "era") and _DISSE_PRONTO.search(x) and not re.search(r"\b(?:nao|ainda|falta\w*)\b", x): cortou = True; continue  # o navegador acabou de mostrar que falta alguma coisa
@@ -1670,10 +1768,11 @@ def responde(banco, c, texto, arquivos, emite, id_eu, r, pode=True, mais_sis="",
         if a and a["tipo"] == "IMG" and len(imagens) < 2: imagens += [x for x in [banco.imagem64(i)] if x]
         elif a and a["tipo"] != "IMG": anexos += f"\n\n<arquivo nome=\"{a['nome']}\">\n{a['texto'][:6000 if lugar == 'gpu' else 2000]}\n</arquivo>"
     npm = npm_code.deixou_em([*ditas, texto]); solto = npm is not False and npm_code.liberou(ditas, texto); npm = npm or solto or npm
-    if not volta: texto = pedido_inteiro(texto, hist, ditas)[0]
+    ver = "" if volta or arquivos else casca_code.quer_ver(texto) or ("branco" if casca_code.negou(texto) and hist and hist[-1]["role"] == "assistant" and "?" not in hist[-1]["content"][-200:] and _DA_PAGINA.search(_semac(hist[-1]["content"])) else "")  # "cadê a prévia?", e "tá não" depois de ele dizer que abriu
+    if not volta: texto = texto if ver else pedido_inteiro(texto, hist, ditas)[0]
     elif volta.get("pedido") and (p := pedido_inteiro(volta["pedido"], hist, ditas))[1] and not e_sim(volta["pedido"]): volta = {**volta, "pedido": p[0], "partes": [], "prontas": []}  # ficou guardado só com a correção: volta com o pedido inteiro
     if volta: conserta_guardado(banco, c["id"], base, id_eu, volta.get("quando", 0))
-    o = Obra(banco, c, base, cfg, volta["pedido"] if volta and volta.get("pedido") else texto + anexos, emite, chat.PARAR.is_set, r, id_eu, pode, lugar, extra + mais_sis, hist, imagens, volta, npm, solto)
+    o = Obra(banco, c, base, cfg, volta["pedido"] if volta and volta.get("pedido") else texto + anexos, emite, chat.PARAR.is_set, r, id_eu, pode, lugar, extra + mais_sis, hist, imagens, volta, npm, solto); o.ver = ver
     try: t = o.roda()
     finally:
         ex["mudou"] = [{k: m[k] for k in ("arq", "como", "mais", "menos")} for m in mudancas(banco, c["id"], base, id_eu)]; ex["rodou"] = o.rodou[-20:]
@@ -1703,6 +1802,9 @@ def responde(banco, c, texto, arquivos, emite, id_eu, r, pode=True, mais_sis="",
     elif o.olhou == "era": fim += "\n\nEssa página já tinha um problema antes, e eu não mexi nele porque você não pediu: " + o.era
     elif o.olhou not in ("", "?"): fim += "\n\n**A página abre, mas falta isto:** " + o.olhou
     if o.acabou: fim += "\n\nParei antes de terminar, porque usei todos os passos deste pedido. Clica em Continuar que eu sigo de onde parei, ou aumenta a capacidade."; r["extra"]["volta"] = True
+    if o.faz and any(m["arq"].endswith((".jsx", ".tsx")) and m["como"] != "apagado" for m in ex["mudou"]) and casca_code.sem_pagina(base): ex["quebrou"] = "Ainda não tem página pra abrir."; r["extra"]["volta"] = True; fim = "**Não terminei: ainda não tem página pra abrir.** Fiz as peças, mas falta o `App.jsx`, que junta elas. Clica em **Continuar consertando** que eu sigo daqui.\n\n" + _relato(o) + "".join("\n\n" + x for x in o.separei)
+    elif o.branca and o.olhou != "certo": ex["quebrou"] = o.branca[:300]; fim = f"**O servidor ligou, mas a página não abre.** {o.branca}\n\nManda \"conserta\" que eu arrumo."
+    elif o.fora_do_ar: fim += "\n\nNão tem nada no ar agora: nenhum servidor deste projeto está respondendo."
     if cortou: ex["cortei"] = True
     if cfg["perm"] == "plano": ex["plano"] = True
     chat._diz(r, emite, fim)

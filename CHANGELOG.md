@@ -1,5 +1,13 @@
 # Novidades do Jarvis
 
+## 2.7.0
+- Code: a prévia não fica mais branca porque faltou a página. Se ele fez as peças em React e esqueceu o `index.html` ou o `main.jsx`, o próprio Jarvis cria, na hora.
+- Code: apagou o projeto e começou outro na mesma pasta? A configuração velha do Vite, que apontava pra uma pasta que não existe mais, é acertada sozinha.
+- Code: arquivo que ele importou e não escreveu é cobrado antes de terminar.
+- Code: "cadê o preview?", "mostra o site", "tela branca", "não abre" e "tá não" são entendidos na hora. Ele abre a página, olha num navegador de verdade e mostra. Se não abriu, conserta.
+- Code: ele não diz mais que o site está rodando sem estar. Antes de falar, confere se o servidor responde e se a página aparece. Se não aparece, conta o motivo.
+- Code: `npm run dev` não prende mais a conversa: o servidor fica ligado do lado e ele segue.
+
 ## 2.6.9
 - Code: escreveu ou falou que pode usar o npm, ele não pergunta de novo a cada `npm install`: roda na hora, e a tela diz por que não perguntou. Vale naquela conversa. "Sem npm", "não instala mais nada" ou "me pergunta antes" traz a pergunta de volta, e "só dessa vez" vale só pra aquele pedido.
 - Code: o cartão continua aparecendo pra pacote pouco usado (menos de 5 mil downloads na semana), que não vem do npm, ou que ele não conseguiu conferir, e agora diz o motivo. `npx`, instalação fora do projeto e script desconhecido do `package.json` também perguntam.

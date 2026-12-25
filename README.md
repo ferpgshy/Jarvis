@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`5DBB20A87DBFE57C6DBBE3B83448723F39952C2A24996168EE61423B3E175BD0` (versão 2.6.9)<!--/sha-->
+<!--sha-->`64F48341FC86CD889ED342501935E49C3D7F2AACD3E4E79B62F5C441E8290270` (versão 2.7.0)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -46,6 +46,7 @@ Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. El
 - **Corrige sem se perder**: parou no meio e disse "não, usa azul", ele segue o pedido de antes já com a correção. E o que ele mesmo quebrou, ele conserta.
 - **Muda só o trecho**: arquivo que já existe não é escrito de novo inteiro, a não ser que você mande refazer.
 - **Ele abre o que fez**: a prévia monta projeto em React sem `npm install`. No fim ele abre a página num navegador escondido (o Edge do Windows, num perfil vazio), mede erro, página em branco, falta de estilo e texto ilegível, conserta o que achar e abre de novo. Em projeto novo também clica nos botões de adicionar e comprar. Página que não abre nunca sai como pronta: a resposta começa por "Não terminei", com o arquivo, a linha e o motivo em português, e o botão **Continuar consertando** segue dali.
+- **Prévia que não fica branca**: faltou o `index.html`, o `main.jsx` ou um arquivo importado, ou a configuração do Vite aponta pra uma pasta que sumiu? Ele completa sozinho. "Cadê o preview?" e "tela branca" abrem a página, conferem num navegador e consertam se precisar. E ele só diz que está no ar depois de ver a página.
 - **Validação visual**: pergunte "fez a validação visual? tirou print?" (ou reclame: "tá feio", "não mudou nada"). Ele abre a página no computador, no celular e com o carrinho aberto, tira os prints, mede o que está torto, conserta e tira print de novo. O antes e o depois ficam na conversa, e o resumo separa o que ele consertou do que ainda falta, pelo que a tela mostra e não pela palavra da IA. "Só olha, não mexe" também vale.
 - **"Tá feio" ele redesenha**: em projeto React com Tailwind, cabeçalho, chamada, cartões, formulário, carrinho e rodapé são arrumados por regra, em segundos, sem mudar preço nem o que os botões fazem. Só fica se o print de depois não sair pior que o de antes.
 - **Não se perde**: fechou a janela, o trabalho continua. Caiu a luz ou o Jarvis reiniciou, ele volta de onde parou. Parou no meio, tem o botão **Continuar de onde parei**.

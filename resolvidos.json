@@ -1,5 +1,12 @@
 [
  {
+  "versao": "2.7.0",
+  "contado": "24/12/2026",
+  "resolvido": "24/12/2026",
+  "era": "O Code disse que o site estava rodando, e a prévia estava toda branca",
+  "agora": "Ele só diz que está no ar depois de abrir a página e ver que ela aparece. E cria sozinho a página e a configuração que faltavam."
+ },
+ {
   "versao": "2.6.9",
   "contado": "24/12/2026",
   "resolvido": "24/12/2026",
