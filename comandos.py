@@ -336,7 +336,7 @@ def um(t):
     # perguntas rápidas
     if re.search(r"^(?:que|quantas) horas? (?:sao|e|eh)|^(?:me )?(?:fala|diz) as horas", t): return ("hora", {})
     if re.search(r"^que dia (?:e|eh) hoje|^qual (?:a|e a) data", t): return ("data", {})
-    if re.search(r"(?:temperatura|uso) d\w+ (?:gpu|placa|cpu|processador|ram|memoria|pc)|como (?:ta|esta) o pc|status do pc", t): return ("status_pc", {})
+    if re.search(r"^(?!.*\b(?:melhor|diminu|reduz|liber|otimiz)\w*\b).*(?:(?:temperatura|uso) d\w+ (?:gpu|placa|cpu|processador|ram|memoria|pc)|como (?:ta|esta) o pc|status do pc)", t) or quer_status(t): return ("status_pc", {})
     if re.search(r"quant[oa]s? .*(?:token|chamada|gast)", t): return ("gasto", {})
     if re.search(r"previs\w* do tempo|\bclima\b|guarda.?chuva|\bvent(?:o|ando|ar)\b|\bumidade\b|\bcasaco\b|(?:a )?(?:maxima|minima) (?:d[eo] |pra |para )?(?:hoje|amanha)|\b(?:vai|ta|esta|vai ter|pode) (?:chover|chovendo|chuva)|^chov\w*|\bchov(?:e|er|endo|eu)\b|\b(?:d[oe]|o|pro|pelo) tempo\b|(?:temperatura|quantos graus)(?! d\w* (?:gpu|placa|cpu|processador|pc))|"
                  r"\b(?:frio|calor|guarda.?chuva|umidade|garoa|tempestade|sol)\b.*\b(?:vai|ta|esta|faz|fazendo|hoje|amanha|la fora|precis\w*)\b|\b(?:vai|ta|esta) (?:fazer |fazendo )?(?:frio|calor|sol|so)\b(?=.*\b(?:hoje|amanha|agora|la fora)\b|$)|\b(?:ta|esta) (?:muito |um )?(?:frio|calor) (?:(?:aqui|la|ai) )?(?:em|n[oa] (?!quarto|sala|jogo|cozinha|escritorio|banheiro|pc\b|call))\b|vai (?:esquentar|esfriar|esf\w*ar)\b", t) \
@@ -574,6 +574,16 @@ def cidade_do_clima(t):
         if not c or _NAO_CIDADE.fullmatch(c) or _VERBO_NO_FIM.match(c) or len(c.split()) > 6: continue
         achou = c  # fala de duas: vale a última
     return achou
+
+# "como é que tá a memória do pc", "quanto de ram tá usando": é medir, e não perguntar pra IA, que inventava um número.
+# Vale quando a frase inteira é feita destas palavras: uma peça do PC e um jeito de perguntar como ela está. "quanto de memória o valorant usa" tem palavra de fora, e passa.
+_PECA = set("memoria ram cpu cepeu processador processadores gpu gepeu placa pc pece computador maquina notebook note".split())
+_COMO_ESTA = set("uso usando usada usado usadas usa consumo consumindo gastando gasta ocupada ocupado ocupando livre sobrando sobra sobrou cheia cheio lotada lotado status estado situacao pesado pesada carregado carregada sobrecarregado sobrecarregada carga porcentagem cento porcento saude folga folgado folgada".split())
+_SOLTAS = set("jarvis mano cara vei velho por favor porfavor ai aqui agora hoje me fala fale diz diga mostra mostre ve ver veja olha olhe confere checa da de do das dos o a os as no na em e eh que meu minha esse essa este esta nesse nessa desse dessa deste desta pra para mim nos eu como qual quais quanto quanta quantos quantas ta tao estao esta anda andando vai indo sendo ser ficando hein viu to estou tem tenho ainda ja muito um uma pouco bem tudo so rapidinho sobre video grafica por com tipo assim ne entao sera que nele nela disso isso quero saber queria pode poderia consegue dizer falar atual momento neste".split())
+def quer_status(t):
+    ps = re.findall(r"[a-z0-9%]+", t); s = set(ps)
+    if not ps or len(ps) > 16 or not s & _PECA or s - _PECA - _COMO_ESTA - _SOLTAS - {"%"}: return False
+    return bool(s & (_COMO_ESTA | {"%"})) or bool(re.search(r"\bcomo (?:e que |eh que |que )?(?:ta|tao|esta|estao|anda|andam|vai|ficou)\b", t))
 
 def interpretar(texto, correcoes=None):
     if manda_calar(texto): return [("parar", {})]

@@ -207,9 +207,9 @@ def _pelo_edge(ir=""):
 # ---------- o que a janela pede ----------
 def _msg(m): return {"id": m["id"], "papel": m["papel"], "texto": m["texto"], "extra": json.loads(m["extra"] or "{}"), "quando": m["quando"]}
 def _onde():
-    try: import cerebro; lugar = chat.onde(); cerebro_ok = chat.CFG.get("cerebro") == "local"
-    except Exception: lugar, cerebro_ok = "cpu", False
-    return {"lugar": lugar, "jogo": bool(chat.GANCHO["jogo"]()), "ia": cerebro_ok, "modelo": chat.CFG.get("modelo_local", ""), "busca": web.configurou()}
+    try: import cerebro; lugar = chat.onde(); cerebro_ok = chat.CFG.get("cerebro") == "local"; nome = cerebro.ficha(chat.CFG)["nome"]
+    except Exception: lugar, cerebro_ok, nome = "cpu", False, ""
+    return {"lugar": lugar, "jogo": bool(chat.GANCHO["jogo"]()), "ia": cerebro_ok, "modelo": nome, "busca": web.configurou()}
 def _id(v): return chat.acha(v)
 def _proj(v): return int(v) if v not in (None, "", 0) else None
 

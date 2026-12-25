@@ -43,8 +43,9 @@ const acha = (l, id) => l.find((x) => x.id === id) || l[0];
 function barraCode() {
   const b = (id, i, t, f, dica) => h('button.cinza.cb', { type: 'button', id, title: dica, 'aria-expanded': 'false', onclick: f }, ic(i, 17), h('span', null, t)), c = C.cfg, m = C.d.modelos.find((x) => x.atual) || C.d.modelos[0], g = C.info && C.info.git;
   return [g && g.git ? b('cbranch', 'ramo', g.atual, abreBranch, 'Branch do Git') : null, b('cperm', 'escudo', acha(C.d.permissoes, c.perm).nome, () => abreOpcao('cperm', C.d.permissoes, 'perm'), 'O que ele pode fazer sem perguntar'),
-    b('cforca', 'forca', c.ultra ? 'Ultracode' : acha(C.d.forcas, c.forca).nome + (c.agil ? ', ágil' : ''), abreForca, 'Capacidade'), b('cmodelo', 'chip', m.nome, abreModelo, 'A IA que faz o trabalho'), h('span.vao')];
+    b('cforca', 'forca', c.ultra ? 'Ultracode' : acha(C.d.forcas, c.forca).nome + (c.agil ? ', ágil' : ''), abreForca, 'Capacidade'), botaoModelo(m.nome), h('span.vao')];
 }
+const botaoModelo = (nome) => h('button.cinza.cb', { type: 'button', id: 'cmodelo', title: 'A IA que responde', 'aria-expanded': 'false', onclick: tenta(abreModelo) }, ic('chip', 17), h('span', null, nome || 'IA local'));
 function pintaBarra() { const d = $('#cbarra'); if (d && C.d) d.replaceChildren(...barraCode().filter(Boolean)); }
 function painelCode(qual) { const d = $('#modos'), ja = !d.hidden && d.dataset.qual === qual; d.dataset.qual = qual; d.hidden = ja; document.querySelectorAll('.cb').forEach((x) => x.setAttribute('aria-expanded', String(!ja && x.id === qual))); return ja ? null : d; }
 const fechaPainel = () => { const d = $('#modos'); if (d) d.hidden = true; document.querySelectorAll('.cb').forEach((x) => x.setAttribute('aria-expanded', 'false')); };
@@ -56,9 +57,9 @@ function abreForca() {
   const liga = (k, nome, o) => h('button.chave', { type: 'button', role: 'switch', 'aria-checked': String(c[k]), onclick: async () => { await mudaCfg({ [k]: !C.cfg[k] }); d.hidden = true; abreForca(); } }, h('span', null, h('strong', null, nome), ganhaPerde(o)), h('i.pino'));
   d.replaceChildren(...C.d.forcas.map((o) => h('button', { type: 'button', disabled: c.ultra, 'aria-pressed': String(!c.ultra && c.forca === o.id), onclick: async () => { await mudaCfg({ forca: o.id }); fechaPainel(); } }, h('b', null, o.nome), ganhaPerde(o))), liga('agil', 'Modo ágil', C.d.agil), liga('ultra', 'Ultracode', C.d.ultra));
 }
-function abreModelo() {
-  const d = painelCode('cmodelo'); if (!d) return;
-  d.replaceChildren(...C.d.modelos.map((m) => h('button', { type: 'button', 'aria-pressed': String(m.atual), onclick: () => { if (m.atual) { fechaPainel(); return; } pedeModelo(m); } }, h('b', null, m.nome, h('em.tem', null, m.atual ? 'em uso' : m.tem ? 'já está no PC' : 'baixa ' + String(m.gb).replace('.', ',') + ' GB')), ganhaPerde(m))));
+async function abreModelo() {
+  await codeDados(); const d = painelCode('cmodelo'); if (!d) return; ['modo', 'agente'].forEach((x) => $('#' + x)?.setAttribute('aria-expanded', 'false'));
+  d.replaceChildren(...C.d.modelos.map((m) => h('button', { type: 'button', 'aria-pressed': String(m.atual), onclick: () => { if (m.atual) { fechaPainel(); return; } pedeModelo(m); } }, h('b', null, m.nome, h('em.tem', null, m.atual ? 'em uso' : m.tem ? 'já está no PC' : 'baixa ' + String(m.gb).replace('.', ',') + ' GB')), h('small.nota', null, m.feita, h('br'), m.notas.replace(/ (?=\d|de \d)/g, '\u00a0')), ganhaPerde(m))));
 }
 function pedeModelo(m) {
   fechaPainel(); const gb = String(m.gb).replace('.', ',') + ' GB', barra = h('i'), txt = h('span', null, 'Começando'), prog = h('.baixando', { hidden: true }, h('.trilho', null, barra), txt), vai = h('button.forte', { type: 'button' }, m.tem ? 'Trocar' : 'Baixar ' + gb), nao = h('button.cinza', { type: 'button', onclick: () => { if (C.baixa) manda('code/modelo/para').catch(() => 0); else fecha(); } }, 'Cancelar');
@@ -68,7 +69,7 @@ function pedeModelo(m) {
       for (;;) { const { done, value } = await l.read(); if (done) break; b += dec.decode(value, { stream: true }); let k; while ((k = b.indexOf('\n')) >= 0) { const x = JSON.parse(b.slice(0, k)); b = b.slice(k + 1); if (x.t === 'baixa') { barra.style.width = x.pct + '%'; txt.textContent = x.pct + '%  ·  ' + String(x.feito).replace('.', ',') + ' de ' + String(x.total).replace('.', ',') + ' GB'; } else if (x.t === 'fim') ok = true; else if (x.t === 'erro') erro = x.x; else if (x.erro) erro = x.erro; } }
       if (!ok && !erro) erro = 'Parou no meio. Tenta de novo que continua de onde estava.';
     } catch { erro = 'O Jarvis não respondeu. Ele está aberto?'; }
-    C.baixa = null; await codeDados().catch(() => 0); pintaBarra(); if (erro) { vai.disabled = false; prog.hidden = true; avisa(erro); return; } fecha(); avisa('Pronto. Agora o Jarvis usa a ' + m.nome + '.');
+    C.baixa = null; await codeDados().catch(() => 0); pintaBarra(); if (!erro) { S.d.onde.modelo = m.nome; pintaOnde(); } if (erro) { vai.disabled = false; prog.hidden = true; avisa(erro); return; } fecha(); avisa('Pronto. Agora o Jarvis usa a ' + m.nome + '.');
   });
   janelinha(h('h2', null, (m.tem ? 'Usar a ' : 'Baixar a ') + m.nome + '?'), h('p', null, ganhaPerde(m)), h('p', null, 'Vale pro Jarvis inteiro: voz, chat e Code, e muda nas Configurações também.' + (m.tem ? '' : ' São ' + gb + ' de download.') + ' A que você usa hoje é apagada depois, pra não ocupar espaço à toa.'), prog, h('.fim', null, nao, vai));
 }

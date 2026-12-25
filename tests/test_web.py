@@ -158,6 +158,22 @@ class Pedidos(unittest.TestCase):
     def test_com_print(self):
         for t in ("como pego essa syandana?", "quanto custa isso?", "onde compra esse tênis?", "que jogo é esse e como baixo?", "isso é bom?"): self.assertEqual(chat.tipo_do_pedido(t, tem_imagem=True), "fato", t)
         for t in ("", "o que tem nessa imagem?", "descreve essa foto", "lê o texto desse print"): self.assertEqual(chat.tipo_do_pedido(t, tem_imagem=True), "imagem", t)
+    def test_pergunta_que_a_propria_imagem_responde(self):
+        """"qual o total dessa nota?" ia pra internet, e o chat dizia que não achou uma fonte."""
+        for t in (
+              "qual o total dessa nota?|quanto deu a conta?|quanto deu essa nota|qual o valor total do recibo|quanto foi o café nessa nota?|qual mês vendeu mais nesse gráfico e quanto?"
+              "|qual o maior valor da tabela?|qual o menor valor desse gráfico|quantos itens tem nessa lista?|quando vence esse boleto?|qual a data de vencimento da fatura?"
+              "|qual o número da nota fiscal?|soma os valores dessa nota|soma tudo que tá aqui|que horas é a consulta nesse papel?|qual o horário de sexta nessa escala?"
+              "|quem falou por último nessa conversa?|quem tá na linha 3 dessa tabela?|qual a diferença entre jan e fev nesse gráfico?|qual a média dos valores da planilha?"
+              "|quanto custa o hambúrguer nesse cardápio?|tem glúten nesse rótulo?|quantas pessoas tem na foto?|quantos carros aparecem nessa imagem?"
+              "|qual o valor do desconto nesse cupom?|quanto de troco nessa notinha?|qual o dia da prova nesse calendário?|qual a data do meu exame aqui?|quanto gastei nessa fatura?"
+              "|mano quanto deu o total aqui?|qual o total?? nessa nota aí|me diz o valor do boleto|qual a dosagem nessa receita?|quantos dias tem nessa agenda"
+              "|qual produto vendeu menos na tabela?").split("|"): self.assertEqual(chat.tipo_do_pedido(t, tem_imagem=True), "imagem", t)
+        for t in (
+              "que erro é esse que aparece aqui?|como pego isso?|que jogo é esse no print?|qual o nome desse personagem na imagem?|onde fica esse lugar da foto?|quanto custa isso hoje?"
+              "|como resolvo esse erro do print?|o que significa esse aviso na tela?|vale a pena comprar isso aqui?|qual a marca desse carro na foto?|que planta é essa na imagem?"
+              "|como consigo esse item do print?|quem criou esse jogo da imagem?|que filme é esse na foto?|qual a raça desse cachorro na foto?|quanto vale esse item no jogo?"
+              "|por que aparece isso na tela?|qual a história desse monumento na foto?|esse preço da nota tá normal?|qual é esse animal na foto?|como drop essa arma do print?").split("|"): self.assertEqual(chat.tipo_do_pedido(t, tem_imagem=True), "fato", t)
     def test_nenhum_assunto_e_barrado(self):
         """Não existe recusa por assunto antes de pesquisar: a IA roda no PC da pessoa."""
         for t in ("qual o telefone da prefeitura?", "o que é lsd e o que ele causa?", "quais os melhores filmes de terror violentos?", "como funciona o aborto legal no brasil?", "qual o político mais odiado do país?"): self.assertEqual(chat.tipo_do_pedido(t), "fato", t)

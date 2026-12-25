@@ -361,7 +361,7 @@ partial class Janela
 
     Label avAgora, avPonto, avPerde; Chave avRam;
     const string IARAM_GANHA = "Por 15 min, a próxima pergunta não espera carregar";
-    static string IaRamPerde() { return "Segura uns " + (N.ModeloGrande(N.ModeloAtual()) ? "6,5" : "3,5") + " GB. Só com 8 GB livres, e sai se faltar"; }
+    static string IaRamPerde() { return "Segura uns " + IAs.Numero(IAs.Ficha(N.ModeloAtual()).Mem) + " GB. Só com 8 GB livres, e sai se faltar"; }
     /// Avisos sobre a IA: o que esperar dela, com o estado deste PC agora. Devolve a altura do cartão.
     int MontaAvisos(int y, int W)
     {

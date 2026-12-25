@@ -1,7 +1,7 @@
 """Monta as páginas do site: cada uma é um pedaço em ferramentas/site/, e a barra, o rodapé e o cabeçalho do HTML saem daqui, iguais em todas.
 Mudou um pedaço, o CHANGELOG.md, a versão ou o resolvidos.json? Rode: python ferramentas/paginas_site.py (o publicar.py já roda; tests/test_site_paginas.py confere).
 /entrar e /privacidade são da conta e ficam prontas em site/."""
-import datetime, html, json, pathlib, re
+import ast, datetime, html, json, pathlib, re
 RAIZ = pathlib.Path(__file__).resolve().parent.parent; SITE = RAIZ / "site"; PEDACOS = RAIZ / "ferramentas" / "site"
 URL = "https://ei-jarvis.vercel.app"; BAIXAR = "https://github.com/ferpgshy/Jarvis/releases/latest/download/Jarvis-Launcher.exe"
 # pedaço, endereço, nome na barra, item aceso no menu, cor, scripts além dos comuns, título, descrição
@@ -41,6 +41,11 @@ def resolvidos(l):
         n = (dia(d["resolvido"]) - dia(d["contado"])).days; quando = "no mesmo dia" if n == 0 else "no dia seguinte" if n == 1 else f"em {n} dias"
         li.append(f'<li><p class="era">{html.escape(d["era"], quote=False)}</p><p class="agora">{html.escape(d["agora"], quote=False)}</p><small>Resolvido {quando}, na {d["versao"]}</small></li>')
     return '<ol class="resolvidos">' + "".join(li) + "</ol>"
+def ias(fonte):
+    """As IAs que a pessoa pode escolher, com as notas da prova: sai do modelos_ia.py, a mesma lista do chat e do launcher."""
+    l = next(ast.literal_eval(n.value) for n in ast.parse(fonte).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "MODELOS"); e = lambda x: html.escape(x, quote=False)
+    quatro = {0: 0, 1: 4, 2: 8}[len(l) % 3]  # 7 IAs são 3 e 4 por linha, 8 são 4 e 4: nenhuma linha termina com espaço vazio
+    return f'<dl class="dia-a-dia ias q{quatro}">' + "".join(f'<div><dt>{e(m["nome"])}</dt><dd>{e(m["feita"])}, baixa {str(m["gb"]).replace(".", ",")} GB.<br><b>Ganha:</b> {e(m["ganha"])}<br><b>Perde:</b> {e(m["perde"])}<br><small>{e(m["notas"])}</small></dd></div>' for m in l) + "</dl>"
 def versoes(log, quantas=10):
     t = lambda x: re.sub(r"`([^`]+)`", r"<code>\1</code>", re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(x, quote=False)))
     blocos = re.findall(r"^## ([\d.]+)[^\n]*\n(.*?)(?=^## |\Z)", log.replace("\r\n", "\n"), re.M | re.S)[:quantas]
@@ -100,7 +105,7 @@ def pagina(p, dados):
 """
 def tudo():
     le = lambda n: (RAIZ / n).read_text("utf-8"); versao = re.search(r'VERSAO\s*=\s*"([\d.]+)"', le("versao.py")).group(1)
-    dados = {"acerto": ACERTO, "baixar": BAIXAR, "versao": versao, "resolvidos": resolvidos(json.loads(le("resolvidos.json"))), "versoes": versoes(le("CHANGELOG.md")), "novidade": versoes(le("CHANGELOG.md"), 3)}
+    dados = {"acerto": ACERTO, "baixar": BAIXAR, "versao": versao, "resolvidos": resolvidos(json.loads(le("resolvidos.json"))), "versoes": versoes(le("CHANGELOG.md")), "novidade": versoes(le("CHANGELOG.md"), 3), "ias": ias(le("modelos_ia.py"))}
     r = {("404.html" if p[1] == "404" else f"{p[1]}/index.html".lstrip("/")): pagina(p, dados) for p in PAGINAS}
     # em arquivo e não dentro da página: o site só roda script que é arquivo dele (site/vercel.json)
     r["antigos.js"] = "/* Montado por ferramentas/paginas_site.py: leva os endereços de quando o site era uma página só. */\nwindow.mudou=()=>{const l=" + json.dumps(ANTIGOS, separators=(",", ":")) + ",h=location.hash.slice(1),u=l.hasOwnProperty(h)&&l[h];if(u)location.replace(u);return!!u};mudou();\n"

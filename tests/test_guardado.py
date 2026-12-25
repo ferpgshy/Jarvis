@@ -1,6 +1,6 @@
 """Configurações que acompanham a conta: dois PCs de mentira, com o código de verdade do launcher e do servidor, trocando pela conta."""
 import json, os, pathlib, re, shutil, socket, subprocess, tempfile, time, unittest, urllib.error, urllib.request
-R = pathlib.Path(__file__).resolve().parent.parent; CSC = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"); FONTES = [R / "launcher" / f for f in ("Versao.cs", "Nucleo.cs", "Jogos.cs", "Clipes.cs", "Desempenho.cs", "Conta.cs", "Guardado.cs", "Rapido.cs", "JanelaChat.cs", "Moldura.cs", "Fluido.cs", "Janela.cs")]
+R = pathlib.Path(__file__).resolve().parent.parent; CSC = pathlib.Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"); FONTES = [R / "launcher" / f for f in ("Versao.cs", "Nucleo.cs", "ListaIAs.cs", "Modelos.cs", "Jogos.cs", "Clipes.cs", "Desempenho.cs", "Conta.cs", "Guardado.cs", "Rapido.cs", "JanelaChat.cs", "Moldura.cs", "Fluido.cs", "Janela.cs")]
 class SemIr(urllib.request.HTTPRedirectHandler):
     def redirect_request(*a): return None
 
@@ -39,7 +39,9 @@ class Guardado(unittest.TestCase):
         for c in h.get_all("Set-Cookie") or []: k, v = c.split(";")[0].split("=", 1); s.pote[k] = v
         return h.get("Location") or t
     def setUp(s):
-        s.pote = {}; f = s.pede("GET", "/api/conta/ir?com=discord"); s.pede("GET", re.search(r'id=sim href="([^"]+)"', s.pede("GET", f))[1])
+        s.pote = {}
+        if "launcher" in s._testMethodName: return  # não usa a conta, e o servidor limita quantos códigos se pede por vez
+        f = s.pede("GET", "/api/conta/ir?com=discord"); s.pede("GET", re.search(r'id=sim href="([^"]+)"', s.pede("GET", f))[1])
         n = s.id().split(".")[-1]; s.a, s.b = PC(s, f"{n}-A"), PC(s, f"{n}-B")
         for p in (s.a, s.b): s.pede("POST", "/api/conta/pc-ligar", {"codigo": p.faz("novo")})
     def tearDown(s): s.pede("POST", "/api/conta/apagar", {"certeza": "apagar"})
@@ -87,6 +89,10 @@ class Guardado(unittest.TestCase):
         s.a.cfg(modelo_local="qwen3.5:4b", modelos_baixados=["huihui_ai/qwen3.5-abliterated:9b"]); r = limpa(**aqui); s.assertEqual(r.returncode, 0, r.stderr)
         s.assertEqual(tem(), ["manifests-v2/ollama.com/library/da-pessoa/latest", "manifests-v2/ollama.com/library/qwen3.5/4b", "manifests/registry.ollama.ai/library/da-pessoa/latest", "manifests/registry.ollama.ai/library/qwen3.5/4b"])
         s.assertTrue(130000 < float(r.stdout) < 133000, r.stdout); s.assertEqual(s.a.cfg()["modelos_baixados"], []); s.assertEqual(float(limpa(**aqui).stdout), 0)
+    def test_launcher_so_aceita_a_ia_que_foi_testada(s):
+        import modelos_ia; diz = lambda m, *partes: json.loads(subprocess.run([str(s.exe), "testada", m, " ".join("sha256:" + x for x in partes)], capture_output=True, text=True, encoding="utf-8", timeout=40).stdout)
+        for m, certas in modelos_ia.TESTADAS.items(): certas = sorted(certas); s.assertTrue(diz(m, *certas), m); s.assertTrue(diz(m, *certas, *modelos_ia.LISTAS)); s.assertFalse(diz(m, *certas[1:]), "faltou uma parte"); s.assertFalse(diz(m, *certas, "a" * 64), "veio uma parte a mais"); s.assertFalse(diz(m, "b" * 64, *certas[1:]), "trocaram uma parte")
+        s.assertTrue(diz("qwen3.5:4b", "c" * 64))  # da coleção oficial do Ollama: vale a atualização de quem fez
     def test_ctrl_mais_e_ctrl_menos_mudam_o_zoom_do_chat(s):
         """A janela desliga os atalhos do navegador (F5, imprimir, buscar), e o zoom ia junto. 0: a tecla não é de zoom."""
         casos = (("1|Control, Oemplus", 1.1), ("1|Control, Shift, Oemplus", 1.1), ("1|Control, Add", 1.1), ("1.1|Control, OemMinus", 1), ("1|Control, Subtract", 0.9), ("2|Control, D0", 1), ("0.5|Control, NumPad0", 1), ("3|Control, Add", 3), ("0.5|Control, OemMinus", 0.5),

@@ -1,5 +1,5 @@
 """Testes do cerebro.py com IA falsa: não chama o Claude nem o Ollama e não gasta token."""
-import pathlib, sys, unittest
+import json, pathlib, sys, unittest
 from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import cerebro
@@ -42,6 +42,31 @@ class SemPromessaVazia(unittest.TestCase):
     def test_promessa_sem_acao_vira_aviso(self):
         self.assertEqual(self.falas({"fala": "Estou verificando o clima para você agora.", "acoes": [], "continuar": False, "nivel": 1}), ["Isso eu ainda não sei fazer."])
         self.assertEqual(self.falas({"fala": "Vou buscar suas músicas curtidas.", "acoes": [], "continuar": False, "nivel": 1}), ["Isso eu ainda não sei fazer."])
+    def test_no_segundo_passo_ele_conta_o_que_fez(self):
+        vez, dito = [], []; r = [{"fala": "", "acoes": [("abrir", {"nome": "discord"})], "continuar": True, "nivel": 1}, {"fala": "Abri o Discord.", "acoes": [], "continuar": False, "nivel": 1}]
+        with mock.patch.object(cerebro, "claude", lambda c, n, cfg: vez.append(1) or r[len(vez) - 1]): cerebro.pensar("abre o discord", 1, CFG, lambda a, g, quieto=False: "ok", dito.append)
+        self.assertEqual(dito, ["Abri o Discord."])
+
+    def test_falou_antes_de_fazer(self):
+        """IA que escreve a fala primeiro: "Abri o Discord" espera a ação chegar, e só vira "não sei fazer" se ela não vier."""
+        class R:
+            def __init__(s, t): s.t = t
+            def __enter__(s): return s
+            def __exit__(s, *a): pass
+            def raise_for_status(s): pass
+            def iter_lines(s): return [json.dumps({"message": {"content": c}, "done": i == len(s.t) - 1}).encode() for i, c in enumerate(s.t)]
+        for texto, fez, disse in (('{"fala": "Abri o Discord.", "acoes": [{"acao": "abrir", "args": {"nome": "discord"}}]}', [("abrir", {"nome": "discord"})], ["Abri o Discord."]), ('{"fala": "Abri o Discord.", "acoes": []}', [], ["Isso eu ainda não sei fazer."])):
+            feitas, ditos = [], []; cfg = {"cerebro": "local", "modelo_local": "qwen3.5:4b"}
+            with mock.patch.object(cerebro, "_subir_ollama", lambda c=None: True), mock.patch.object(cerebro, "_rebaixar", lambda *a: None), mock.patch.object(cerebro, "prepara", lambda *a: None), mock.patch.object(cerebro, "_permitida", lambda *a: True), mock.patch.object(cerebro.requests, "post", lambda *a, **k: R(texto)):
+                cerebro._pensar("abre o discord", 1, cfg, lambda a, g, quieto=False: feitas.append((a, g)) or "feito", ditos.append, lambda: True)
+            self.assertEqual((feitas, ditos), (fez, disse))
+    def test_disse_que_fez_sem_fazer(self):
+        """Aconteceu na prova das IAs: "Bloquei o computador agora", sem ação nenhuma. O PC seguia aberto."""
+        for f in ("Bloquei o computador agora.", "Bloqueei o computador.", "Pronto, computador bloqueado.", "Lembrete marcado pra daqui a vinte minutos.", "Pulei essa.", "Música pausada.", "Já fechei o Discord.", "Tirei um print da tela.",
+                  "Modo aleatório ligado. Quer que eu escolha um jogo?", "Pronto! Abri o bloco de notas.", "Beleza. Marquei um lembrete.", "O ar-condicionado desligado.", "Volume ajustado.", "Pode deixar. Vou te avisar daqui a uma hora."):
+            self.assertEqual(self.falas({"fala": f, "acoes": [], "continuar": False, "nivel": 1}), ["Isso eu ainda não sei fazer."], f)
+        for f in ("O modo escuro deixa a tela mais confortável.", "O computador bloqueado pede a senha de novo.", "Foi Leonardo da Vinci.", "Tá ligado no que eu falei?", "Não sei qual foi o placar, então não vou inventar.", "A porta fica aberta à noite."):
+            self.assertEqual(self.falas({"fala": f, "acoes": [], "continuar": False, "nivel": 1}), [f])
 
     def test_resposta_normal_passa(self):
         self.assertEqual(self.falas({"fala": "A capital da França é Paris.", "acoes": [], "continuar": False, "nivel": 1}), ["A capital da França é Paris."])

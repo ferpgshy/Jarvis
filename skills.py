@@ -114,13 +114,14 @@ def pedida(texto):
     if not m: return None, texto
     s = acha(apelido(m.group(1))); return (s, m.group(2).strip()) if s and s["ligada"] else (None, texto)
 
-def combina(texto):
-    """A skill que tem a ver com o pedido, pela descrição dela. Só devolve quando bate de verdade: na dúvida, nenhuma."""
+def combina(texto, so_gatilho=False):
+    """A skill que tem a ver com o pedido, pela descrição dela. Só devolve quando bate de verdade: na dúvida, nenhuma.
+    so_gatilho: só se a pessoa disse a frase dela. "que erro é esse?" com um print não é revisar código."""
     r = fontes.raizes(texto); melhor, nota = None, 0; ss = [s for s in lista() if s["ligada"] and s["sozinha"]]
     for s in ss:
         gatilhos = [g for g in (sa(g).strip() for g in re.findall(r"[\"“']([^\"”']{4,60})[\"”']", s["descricao"])) if len(g) >= 8 or " " in g]  # gatilho curtinho entraria em qualquer conversa
         if any(re.search(r"(?<!\w)" + re.escape(g) + r"(?!\w)", sa(texto)) for g in gatilhos): return s
-    if len(r) < 2: return None
+    if so_gatilho or len(r) < 2: return None
     for s in ss:
         d = fontes.raizes(s["descricao"] + " " + s["nome"]) - _GERAIS; n = len(r & d) / max(len(r), 1)
         if len(r & d) >= 2 and n > nota: melhor, nota = s, n

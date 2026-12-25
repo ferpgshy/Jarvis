@@ -1,5 +1,20 @@
 # Novidades do Jarvis
 
+## 2.7.1
+- Você escolhe a IA, entre sete: Qwen 3.5 de 4b e de 9b, Gemma 4 do Google, Ornith 1.5, Bonsai 2 e duas sem trava. São abertas, de graça e rodam no seu PC. Todas fizeram a mesma prova: 30 perguntas no chat, 8 pedidos no Code e 32 por voz. Cada cartão diz o que ganha, o que perde, a nota e se cabe na sua placa.
+- Página nova na janela do Jarvis: **IA local**. No chat e no Code, o botão com o nome da IA, embaixo da mensagem, faz a mesma troca.
+- Trocar não deixa mais você sem IA: a de hoje continua funcionando enquanto a nova baixa, e só sai do PC quando a nova está pronta. Dá pra parar no meio, e o download continua de onde parou.
+- Se a IA nova precisa de um Ollama mais recente, o Jarvis atualiza sozinho. Se o download falha, ele mostra o motivo de verdade.
+- Chat: fonte marcada como `[1, 3]` é entendida. Antes a frase era cortada, e resposta certa virava "não achei".
+- Chat: pensamento em inglês que escapava no meio da resposta é cortado. Se a IA já respondeu e fica pensando em voz alta, o Jarvis para ali, em vez de esperar uns 20 segundos à toa.
+- Voz: ele não diz mais que fez uma coisa sem ter feito. "Bloqueei o computador", sem ação nenhuma por trás, vira "Isso eu ainda não sei fazer".
+- Voz: "como é que tá a memória do pc", "quanto de RAM tá usando", "o pc tá pesado?" e mais de 50 jeitos de perguntar viraram regra, e o número é medido na hora. Antes ia pra IA, e ela podia inventar.
+- Code: IA que trava repetindo a mesma coisa é percebida em um segundo, e o Jarvis pede de novo. Antes ficava mais de um minuto parado e vinha vazio.
+- Code: em "Só planejar", ele sempre termina com o plano, e não com "Não mudei nenhum arquivo". Se a IA gasta os passos procurando, ou termina sem escrever nada, o Jarvis manda parar e escrever com o que já leu. Com pergunta é igual, e pergunta não cria mais arquivo de teste no projeto.
+- Chat: "qual o total dessa nota?", "qual mês vendeu mais nesse gráfico?" e outras perguntas que a própria imagem responde não vão mais pra internet. E se a pesquisa não acha, ele olha a imagem antes de dizer que não achou.
+- Code: comando que fecha todos os programas com um nome ("todo python aberto no PC") agora diz isso no cartão. Ele sempre pediu a sua permissão, só não deixava claro.
+- Chat com agente: a mesma IA que trava repetindo é percebida, e ele pede de novo.
+
 ## 2.7.0
 - Code: a prévia não fica mais branca porque faltou a página. Se ele fez as peças em React e esqueceu o `index.html` ou o `main.jsx`, o próprio Jarvis cria, na hora.
 - Code: apagou o projeto e começou outro na mesma pasta? A configuração velha do Vite, que apontava pra uma pasta que não existe mais, é acertada sozinha.

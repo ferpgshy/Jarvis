@@ -137,6 +137,14 @@ CODIGO_PEDE = re.compile(r"\b(?:codigo|script|funcao|regex|query|comando sql|cla
 SO_ARQUIVO = re.compile(r"\b(?:arquivo|pdf|documento|planilha|apostila|texto|slides?|apresentacao|tabela|contrato|artigo|capitulo|pagina|linha|codigo|anexo|nele|nela|aqui|disso|desse|dessa|deste|desta|esse|essa|este|esta|isso|isto)\b")
 # do que dá pra ver na imagem, sem pesquisar: descrever, ler, traduzir, corrigir. Todo o resto com imagem é pergunta sobre o que aparece nela
 SO_OLHAR = re.compile(r"^(?:(?:pode|por favor|jarvis|mano|cara|me|e|ai|entao)\s+)*(?:(?:o )?que (?:tem|ha|aparece|esta escrito|ta escrito|diz|esta dizendo|ta dizendo|voce (?:ve|ta vendo|esta vendo)|vc (?:ve|ta vendo))|descrev\w*|l[ee]r?(?:ia)?\b|leia|transcrev\w*|traduz\w*|copi\w*|extra\w*|digit\w*|resum\w*|corrig\w*|corrij\w*|quant[oa]s .* (?:tem|ha|aparecem) (?:aqui|n[ea]ss?[ea]|na (?:imagem|foto)|no print)|qual (?:a )?cor|que cor|quem (?:e|eh|sao|ta|esta)\b|ta (?:bom|bonito|legal|feio)|ficou (?:bom|bonito|legal|feio)|o que (?:voce|vc) ach\w+)|\b(?:escrit[oa]|texto) (?:n[ea]|d[ea])\b")
+# "qual o total dessa nota?", "qual mês vendeu mais nesse gráfico?": a resposta está escrita na imagem, e a internet não sabe. "que erro é esse?", "que jogo é esse no print?", "como pego isso?" continuam pesquisando
+_PAPEL = r"(?:not(?:a|as|inha)(?: fiscal)?|cupo(?:m|ns)|recibos?|graficos?|tabelas?|planilhas?|boletos?|contas?|faturas?|extratos?|comprovantes?|cardapios?|menu|listas?|agendas?|calendarios?|conversas?|image(?:m|ns)|prints?|fotos?|capturas?(?: de tela)?|tela|formularios?|documentos?|papel|folhas?|etiquetas?|rotulos?|cartaz|paginas?|orcamentos?|pedidos?|horarios?|escalas?|quadros?|relatorios?|paine(?:l|is)|receitas?|bulas?|contratos?|boleti(?:m|ns)|fichas?|exames?|convites?|ingressos?|passage(?:m|ns)|holerites?|contracheques?)"
+_NA_IMAGEM = re.compile(rf"\b(?:[dn]?ess[ae]s?|[dn]?est[ae]s?|[dn]?aquel[ae]s?|[dn][ao]s?|pel[ao]s?|[ao])\s+(?:\w+\s+)?{_PAPEL}\b|\baqui\b|\b(?:n[ei]sso|n[ei]sto|n[ea]l[ea])\b")
+_LE_NELA = re.compile(r"\b(?:total|subtotal|som[ae]\w*|troco|desconto|valor(?:es)?|quant[oa]s?|qual|quais|quando|que (?:dia|horas?|mes|ano|data|linha|coluna|item)|quem|tem|maior|menor|mais|menos|media|diferenca|venc\w+|data|numero|cont[ae]r?)\b")
+_DE_FORA = re.compile(r"\b(?:como|por ?que|porque|signific\w*|quer dizer|erros?|resolv\w*|consert\w*|hoje|atual\w*|pesquis\w*|procur\w*|internet|compr[ao]\w*|vale a pena|normal|melhor\w*|caro demais|existe\w*|de onde|historia|criou|inventou|fez|lanc\w+|jogos?|personage\w*|filmes?|series?|lugar\w*|cidade|pais|monumento|animal|bicho|planta|flor|marca|modelo|conseg\w*|peg[ao]\w*|drop\w*|farm\w*|serve|item|arma|musica|artista|raca|dolar|euro)\b")
+def so_na_imagem(texto):
+    p = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", sa(texto))).strip(); q = re.sub(r"\bque item\b", "que linha", p)
+    return bool(_LE_NELA.search(q) and _NA_IMAGEM.search(q) and not _DE_FORA.search(q))
 PEDE_PESQUISA = re.compile(r"\b(?:pesquis\w*|procur\w*|busc[aoqu]\w*|internet|atualizad\w*|fontes?)\b")
 VIVO = re.compile(r"\b(?:precos?|custa\w*|quanto (?:ta|esta|custa|sai)|promocao|onde comprar|estoque|cotacao|placar|ao vivo|noticias?|manchetes?|resultado d[aeo] (?:jogo|partida|loteria|mega)|mega.?sena|transito|bilheteria de hoje|horario de funcionamento|aberto agora)\b")
 AFIRMA = re.compile(r"^(?:eu|meu|minha|nosso|nossa|a gente|nao|sou|gosto|prefiro|tenho|moro|trabalho|estudo|hoje eu|ontem eu|amanha eu|to|estou|tava|acho)\b")
@@ -159,7 +167,7 @@ FALA_DO_ARQUIVO = re.compile(r"\b(?:arquivos?|pdfs?|documentos?|planilhas?|apost
 def tipo_do_pedido(texto, tem_historico=False, tem_arquivo=False, tem_imagem=False):
     """tem_arquivo: True = nesta conversa; "projeto" = só no projeto (aí a pessoa precisa falar do arquivo). O caminho de cada mensagem. O padrão é "fato" (pesquisa e fonte): só sai dele quem claramente não pergunta um fato."""
     t = re.sub(r"\s+", " ", sa(texto)).strip(); p = re.sub(r"[^\w\s]", " ", t); n = len(t.split())
-    if tem_imagem and (not p.split() or SO_OLHAR.search(p)): return "imagem"
+    if tem_imagem and (not p.split() or SO_OLHAR.search(p) or so_na_imagem(texto)): return "imagem"
     if tem_imagem: return "fato"  # "como pego isso?" com um print: lê o nome na imagem e pesquisa
     if SOCIAL.fullmatch(t): return "papo"
     if SOBRE_MIM.search(t) and n <= 14: return "sobre_mim"
@@ -323,11 +331,23 @@ def _escreve(mensagens, modo, pensa=lambda *a: None, n=None, solto=False):
 
 _FIM = re.compile(r"\n|[.!?…][\"”)*_]*(?: ?\[\d+\])*(?=[ \t]+[^\s\[])|(?:\[\d+\])+(?=[ \t]+[A-ZÀ-Ý])")
 _NAO_FIM = re.compile(r"(?:^\s*\d{1,3}|\b(?:dr|dra|sr|sra|prof|profa|sec|séc|av|art|ex|no|núm|num|vol|cap|pág|pag|fig|obs|st|jr|aprox|op|cia|máx|mín|tel|ref|cf|[a-z]\.c|[A-ZÀ-Ý]))\.$", re.I)  # "1.", "Dr.", "a.C.", "J. K. Rowling": o ponto não acaba a frase
-def frases(pedacos):
-    """Junta o que o Qwen escreve em frases inteiras (com a citação que vem depois do ponto) ou linhas."""
+_ING = re.compile(r"\b(?:the|of|to|and|in|on|for|by|as|at|an|or|its?|i|me|my|we|user|person)\b", re.I)
+_ING2 = re.compile(r"\b(?:is|was|were|are|has|have|had|won|let|let's|got|need|should|must|does|will|can|says?|this|that|which|including|other|with|from|be|already|facts?|sources?|careful)\b", re.I)
+_PT = re.compile(r"\b(?:o|os|as|de|que|em|do|da|dos|das|é|um|uma|no|na|para|pra|com|foi|por|não|se|ao|à)\b", re.I)
+def em_ingles(f):
+    """Umas IAs pensam em inglês no meio da resposta ("Let me gather facts from sources"). Nome de jogo e de filme em inglês não conta."""
+    f = re.sub(r"\*[^*\n]+\*|[\"“][^\"”\n]+[\"”]|\[[\d, ]+\]", " ", f); b = len(_ING2.findall(f)); return b >= 1 and b + len(_ING.findall(f)) >= 3 and len(_PT.findall(f)) <= 1
+_RASCUNHO = re.compile(r"\b(?:let me|let's|i(?:'ll| can| need| should| will| could| must)|new info|the (?:person|user|already)|they(?:'ve| have)|already (?:answered|told|covered|been))\b", re.I)
+def rascunho(f):
+    """"What I can add:", "Let me write:": a IA anunciou, em inglês, que ainda está rascunhando."""
+    f = f.replace("’", "'"); return bool(_RASCUNHO.search(f)) and len(_PT.findall(f)) <= 1
+_JUNTAS = re.compile(r"\[ ?\d{1,2}(?: ?(?:,|;|e) ?\d{1,2})+ ?\]")
+def frases(pedacos, citando=False):
+    """Junta o que a IA escreve em frases inteiras (com a citação que vem depois do ponto) ou linhas. citando: umas IAs marcam as fontes juntas, "[1, 3]", e aqui vira "[1][3]"."""
     b = ""
     for p in pedacos:
         b += p
+        if citando and "]" in p: b = _JUNTAS.sub(lambda m: "".join(f"[{n}]" for n in re.findall(r"\d+", m.group())), b)
         while True:  # só corta quando já viu a letra seguinte: a [1] ainda pode vir
             m = next((m for m in _FIM.finditer(b) if m.group() == "\n" or not _NAO_FIM.search(b[:m.start() + 1])), None)
             if not m: break
@@ -378,7 +398,7 @@ def completa(cru, juntos, livre, emite, r, lugar, busca=None):
         emite({"t": "etapa", "x": "Vendo o que faltou"}); (r.get("tr") or trabalho.Trabalho()).vai("faltou", "Responder o que ficou de fora", d=p); r2 = {"texto": "", "extra": {}}; alvo = fontes.raizes(p); js = sorted(juntos, key=lambda j: -len(fontes.raizes(j["titulo"] + " " + j["trecho"]) & alvo) - len(fontes.raizes(j["titulo"]) & alvo))
         def tenta(js):
             ms = [{"role": "system", "content": SIS_FATO + "\n\n" + fontes.para_ia(js)}, {"role": "user", "content": f"A pergunta inteira era: {cru[:300]}\nResponda agora só esta parte, em uma frase: {p}?"}]
-            return _com_fonte(p, ms, js, livre + " " + cru, "fato", "rapido", lambda d: None, lambda *a: None, r2, lugar, True, False)
+            return _com_fonte(p, ms, js, livre + " " + cru, "fato", "rapido", lambda d: None, lambda *a: None, r2, lugar, True, False, escondida=True)
         ok = bool(js) and tenta(js[:2])
         if not ok and busca and not PARAR.is_set():
             novos = [{**j, "n": len(juntos) + k} for k, j in enumerate(busca(p), 1)]; juntos += novos; r2.update(texto="", extra={}); ok = bool(novos) and tenta(novos)
@@ -395,7 +415,7 @@ def desenvolve(cru, juntos, livre, emite, r, lugar):
     if not r["extra"].get("conferida") or len(dito.split()) >= (110 if lugar == GPU else 60) or PARAR.is_set(): return
     emite({"t": "etapa", "x": "Completando a resposta"}); r2 = {"texto": "", "extra": {}}
     ms = [{"role": "system", "content": SIS_FATO + MAIS + "\n\n" + fontes.para_ia(juntos)}, {"role": "user", "content": f"Pergunta: {cru[:300]}\n\nO que já foi respondido:\n{dito[:1500]}\n\nEscreva de 4 a 8 frases novas que completam essa resposta: o porquê, como funciona, datas, números, exemplos. Não repita o que já foi respondido. Se as fontes não têm mais nada sobre a pergunta, escreva só NAO ACHEI."}]
-    if not _com_fonte(cru, ms, juntos, livre, "arquivo", "rapido", lambda d: None, lambda *a: None, r2, lugar, True, False): return
+    if not _com_fonte(cru, ms, juntos, livre, "arquivo", "rapido", lambda d: None, lambda *a: None, r2, lugar, True, False, escondida=True): return
     tem = fontes.raizes(dito); novas = []; fora = [fontes.raizes(x) for x in r.get("fora", [])]
     for f in re.split(r"(?<=\])\s+", r2["texto"].strip()):
         n = fontes.raizes(re.sub(r"\[\d+\]", "", f))
@@ -413,7 +433,7 @@ def explica(cru, juntos, livre, emite, r, lugar, busca, mundo=""):
         emite({"t": "etapa", "x": p[:70]}); tr.nota("A resposta cita um nome sem explicar. " + p + "?"); tr.det("explica", p + "?"); r2 = {"texto": "", "extra": {}}
         novos = [{**j, "n": len(juntos) + k} for k, j in enumerate(busca(p, en), 1)]; alvo = fontes.raizes(p); perto = sorted((j for j in juntos if len(fontes.raizes(j["trecho"]) & alvo) > 1), key=lambda j: -len(fontes.raizes(j["trecho"]) & alvo))[:2]; juntos += novos
         ms = [{"role": "system", "content": SIS_FATO + " Responda em uma ou duas frases, citando o nome: diga o lugar exato (o prédio, a área, o planeta ou a cidade) ou o jeito exato de conseguir.\n\n" + fontes.para_ia(novos + perto)}, {"role": "user", "content": p + "?"}]
-        if (novos or perto) and _com_fonte(p, ms, novos + perto, livre + " " + cru, "fato", "rapido", lambda d: None, lambda *a: None, r2, lugar, False, False) and fontes.raizes(re.sub(r"\[\d+\]", "", r2["texto"])) - fontes.raizes(r["texto"]) - alvo: _diz(r, emite, ("\n" if comecou else "\n\n") + "- " + " ".join(r2["texto"].split())); comecou = True
+        if (novos or perto) and _com_fonte(p, ms, novos + perto, livre + " " + cru, "fato", "rapido", lambda d: None, lambda *a: None, r2, lugar, False, False, escondida=True) and fontes.raizes(re.sub(r"\[\d+\]", "", r2["texto"])) - fontes.raizes(r["texto"]) - alvo: _diz(r, emite, ("\n" if comecou else "\n\n") + "- " + " ".join(r2["texto"].split())); comecou = True
         else: sem.append(p)
     if sem: _diz(r, emite, "\n\nNão achei fonte que diga: " + "; ".join(p[:1].lower() + p[1:] for p in sem) + ".")
 
@@ -495,7 +515,7 @@ def termos_de_busca(texto, hist):
 NAO_ACHEI = re.compile(r"\bNAO ACHEI\b|\bNÃO ACHEI\b|(?i:^\W*n[aã]o (?:achei|encontrei|h[aá])\b(?=[\W\d]*$|.{0,60}\b(?:informa|respostas?|fontes?|arquivos?)))|(?i:^\W*nenhuma? (?:das |dos )?(?:fontes?|textos?|arquivos?)\b)|(?i:^\W*(?:as? fontes?|o texto|os textos)\b.*\bmas n[aã]o\b)|(?i:\bmas (?:as? fontes?|os? textos?)\b[^.]{0,30}\bn[aã]o\b)|(?i:^\W*(?:as? fontes?(?: n=\W*\d+\W*| \[?\d+\]?)?|o texto|os arquivos?|as informa\w+)[^.]{0,60}\bn[aã]o\b (?:\w+ )?(?:respond|menciona|afirma|indica|confirma|apresenta|t[eê]m|informa|dizem|diz|trazem|cont|fala|especific|cita))")
 SEM_FONTE = "Não achei uma fonte que responda isso, então não vou chutar."
 SEM_NET = "Tô sem conseguir consultar as fontes agora (internet fora ou o site não respondeu). Sem conferir, eu não respondo de cabeça."
-EU_SOU = ("Sou o Jarvis, e aqui no chat quem pensa é o **Qwen**, uma IA que roda dentro do seu PC.\n\n- **Pergunta de fato:** eu pesquiso na internet inteira, sem lista de sites, respondo só com o que achei e mostro a fonte. Não achou, eu falo que não achei.\n"
+EU_SOU = ("Sou o Jarvis, e aqui no chat quem pensa é a **{ia}**, uma IA que roda dentro do seu PC.\n\n- **Pergunta de fato:** eu pesquiso na internet inteira, sem lista de sites, respondo só com o que achei e mostro a fonte. Não achou, eu falo que não achei.\n"
           "- **Arquivos:** leio PDF, Word, Excel, PowerPoint, texto e código, e digo de qual parte tirei.\n- **Imagem:** leio o que está escrito, pesquiso pelo nome do que aparece e respondo com a fonte.\n- **Texto:** escrevo, corrijo, resumo e traduzo.\n- **No PC:** lembrete, timer, abrir programa, música, volume, clima. O que é perigoso pede confirmação.\n\n"
           "Do PC só sai o assunto da pesquisa. Conversa, arquivo e memória ficam aqui.")
 
@@ -525,7 +545,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
         except Parou: r["extra"]["parou"] = True
         except (BrokenPipeError, ConnectionError, OSError) as e:
             if calado[0]: pass
-            elif isinstance(e, requests.RequestException): print("[chat]", type(e).__name__); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "A IA local não respondeu. Vê no launcher, em Conexões, se a IA está instalada."
+            elif isinstance(e, requests.RequestException): print("[chat]", type(e).__name__); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "A IA local não respondeu. Vê no launcher, em IA local, se ela está instalada."
             else: r["extra"]["parou"] = True  # a janela fechou no meio: guarda o que já tinha
         except Exception as e:
             if not calado[0]: print("[chat] erro:", repr(e)); GANCHO["erro"](sem_conteudo(e) if c.get("pasta") else e, "code" if c.get("pasta") else "chat"); r["extra"]["erro"] = True; r["texto"] = r["texto"] or "Deu ruim aqui dentro e eu não terminei. Tenta de novo."
@@ -624,9 +644,9 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
     # 3) a IA
     if CFG.get("cerebro") != "local" or not cerebro._subir_ollama(CFG):
         if lembrete: _faz_acao(r, emite, lembrete)
-        _diz(r, emite, "A IA local não está instalada ou está desligada. No launcher, vai em **Conexões**, instala a **IA local** e volta aqui. Comando de lembrete, música e programa funciona sem ela."); return
+        _diz(r, emite, "A IA local não está instalada ou está desligada. No launcher, vai em **IA local**, instala e volta aqui. Comando de lembrete, música e programa funciona sem ela."); return
     parar = threading.Event(); threading.Thread(target=cerebro._rebaixar, args=(parar,), daemon=True).start()
-    if skill is None and not ag and not marcado and not lembrete: skill = skills.combina(texto)
+    if skill is None and not ag and not marcado and not lembrete: skill = skills.combina(texto, any((banco.arquivo(i) or {}).get("tipo") == "IMG" for i in arquivos))
     if skill: r["extra"]["skill"] = {"id": skill["id"], "nome": skill["nome"]}
     try:
         if ag: _agente(banco, c, ag, texto_ia, emite, id_eu, r, usa_mem and not temporaria, skill, modo, pode)
@@ -645,7 +665,7 @@ def _voz(): import conversa_voz; return conversa_voz.VOZ
 def _code(banco, c, texto, arquivos, emite, id_eu, r, pode, skill):
     """A conversa está ligada numa pasta: quem responde é o Code."""
     import codigo
-    if CFG.get("cerebro") != "local" or not cerebro._subir_ollama(CFG): _diz(r, emite, "O Code usa a IA local, e ela não está instalada ou está desligada. No launcher, vai em **Conexões**, instala a **IA local** e volta aqui."); return
+    if CFG.get("cerebro") != "local" or not cerebro._subir_ollama(CFG): _diz(r, emite, "O Code usa a IA local, e ela não está instalada ou está desligada. No launcher, vai em **IA local**, instala e volta aqui."); return
     if skill: r["extra"]["skill"] = {"id": skill["id"], "nome": skill["nome"]}
     parar = threading.Event(); threading.Thread(target=cerebro._rebaixar, args=(parar,), daemon=True).start()
     try: codigo.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, (skills.instrucao(skill) if skill else "") + (_voz() if r.get("falado") else ""), r.get("volta"))
@@ -697,7 +717,7 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
         if PARAR.is_set(): raise Parou
         if nome_lido: emite({"t": "etapa", "x": "Li: " + nome_lido[:60]}); tr.feito("ler", nome_lido); tr.nota(f"Na imagem está escrito: {nome_lido}"); cru = f"{cru.strip()} (na imagem: {nome_lido})"
         else: tipo = "imagem"  # não tem nome nem letra pra pesquisar: responde pelo que dá pra ver
-    if tipo == "sobre_mim": _diz(r, emite, EU_SOU); return
+    if tipo == "sobre_mim": _diz(r, emite, EU_SOU.format(ia=cerebro.nome_modelo(CFG))); return
     vivo = tipo == "fato" and bool(VIVO.search(sa(cru)))
     if tipo in ("fato", "escrever") and cerebro.PARECE_CONTA.search(sa(cru)) and re.search(r"\d", cru) and _conta(cru, r, emite): return
     ms = memorias_pro_pedido(banco, c["projeto"], texto) if usa_mem else []
@@ -742,7 +762,15 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
         return [{**j, "n": k} for k, j in enumerate([*de_antes, *fontes.trechos(fontes.pesquisa_mais(cru, en, ja, viu=tr.site, **({"abertas": abertas} if abertas else {}), **({"guarda": False} if banco is TEMP[0] else {})), cru, en, crua=cru, letras=min(9500 if lugar == GPU else 4200, cabe))], 1)]
     segunda = tipo == "fato" and consultou and deu and not docs
     if segunda and not juntos: juntos = de_outro_jeito(); segunda = False
+    def pela_imagem():
+        """A internet não respondeu, mas a pergunta veio com imagem: antes de dizer que não achou, olha se a resposta está nela."""
+        if not lido or PARAR.is_set(): return False
+        emite({"t": "limpa"}); emite({"t": "etapa", "x": "Olhando a imagem"}); tr.nota("As fontes não responderam. Vou ver se a resposta está na própria imagem.")
+        f = "".join(_escreve([{"role": "system", "content": SIS["imagem"] + " Se a resposta não está escrita nem aparece na imagem, responda só: NAO ACHEI.\n" + base}, {"role": "user", "content": texto, "images": fotos}], "rapido")).strip()
+        if not f or NAO_ACHEI.search(f) or em_ingles(f): return False
+        r["texto"] = ""; _diz(r, emite, f); r["extra"]["nota"] = "Não achei isso na internet: tirei só de olhar a imagem. Letra pequena eu posso ler errado."; return True
     if tipo in ("fato", "arquivo") and not juntos:
+        if pela_imagem(): return
         _diz(r, emite, SEM_FONTE if deu else SEM_NET)
         if tipo == "fato": _google(r, emite, cru)
         return
@@ -766,11 +794,13 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
         tr.pensa(pedaco)
         if not pensou[1]: pensou[1] = True; emite({"t": "etapa", "x": "Pensando"})
     if tipo in ("fato", "arquivo"):
-        if not _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, ultima=not segunda, inteira=inteira):
-            novos = de_outro_jeito()
+        if not _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, ultima=not segunda and not lido, inteira=inteira):
+            novos = de_outro_jeito() if segunda else []; achou = False
             if PARAR.is_set(): raise Parou
-            if novos: juntos = novos; emite({"t": "etapa", "x": "Escrevendo"}); tr.vai("escreve"); _com_fonte(cru, [{"role": "system", "content": antes + "\n\n" + fontes.para_ia(juntos)}, *mensagens[1:]], juntos, livre, tipo, "rapido", emite, pensa, r, lugar, inteira=inteira)
-            else: _diz(r, emite, SEM_FONTE); _google(r, emite, cru)
+            if novos: juntos = novos; emite({"t": "etapa", "x": "Escrevendo"}); tr.vai("escreve"); achou = _com_fonte(cru, [{"role": "system", "content": antes + "\n\n" + fontes.para_ia(juntos)}, *mensagens[1:]], juntos, livre, tipo, "rapido", emite, pensa, r, lugar, ultima=not lido, inteira=inteira)
+            if not achou:
+                if pela_imagem(): return
+                emite({"t": "limpa"}); _diz(r, emite, SEM_FONTE); _google(r, emite, cru)
         if tipo == "fato":
             def busca(p): return fontes.trechos(fontes.pesquisa(p + " " + assunto, "", "", False, pergunta=p, **({"guarda": False} if banco is TEMP[0] else {}))[0], p + " " + assunto, crua=p, letras=2500 if lugar == GPU else 1800) if consultou else []
             if not enxuta and not vivo and not CONSEGUE.search(sa(cru)): desenvolve(cru, juntos, livre, emite, r, lugar)
@@ -813,15 +843,26 @@ def _conta(cru, r, emite):
 def _placar(sim, nao): return ", ".join(x for x in (f"{sim} confirmada{'s' * (sim != 1)}" if sim else "", f"{nao} descartada{'s' * (nao != 1)}" if nao else "") if x)
 _DE_QUEM = re.compile(r"\W*(?:el[ae]s?|[ao]?s? ?(?:seu|sua)s?)\b")
 DEPENDE = re.compile(r"\W*(?:no entanto|entretanto|contudo|todavia|porem|mas|ja|por outro lado|alem (?:disso|dele|dela)|tambem|por isso|portanto|assim|ele|ela|eles|elas|isso|esse|essa|esses|essas|este|esta|outr[ao]s?|em seguida|depois|embora|(?:\w+ ){1,3}tambem)\b")
-def _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, de_novo=False, ultima=True, inteira=""):
+def _com_fonte(cru, mensagens, juntos, livre, tipo, modo, emite, pensa, r, lugar, de_novo=False, ultima=True, inteira="", escondida=False):
     """O coração da regra: cada frase passa por duas conferências antes de aparecer. O que não tem apoio na fonte fica de fora.
-    -> False só quando não achou nada e ainda dá pra procurar em outro lugar (ultima=False); aí não escreve nada."""
-    tr = r.get("tr") or trabalho.Trabalho(); passou = 0; sobre = inteira or cru; por_n = {j["n"]: j for j in juntos}; cortadas, reprovadas, tentou, travou, sem_comeco, respondeu, socorro = [], [], 0, False, False, tipo != "fato", 0
-    for f in frases(_escreve(mensagens, modo, pensa)):
+    -> False só quando não achou nada e ainda dá pra procurar em outro lugar (ultima=False); aí não escreve nada.
+    escondida: a pessoa não está vendo escrever. Se a IA rascunha em inglês antes de escrever, só vale o que vem depois do rascunho."""
+    tr = r.get("tr") or trabalho.Trabalho(); passou = 0; sobre = inteira or cru; por_n = {j["n"]: j for j in juntos}; cortadas, reprovadas, tentou, travou, sem_comeco, respondeu, socorro, divaga = [], [], 0, False, False, tipo != "fato", 0, 0; rascunhou = False
+    for f in frases(_escreve(mensagens, modo, pensa), citando=True):
         if NAO_ACHEI.search(f): break
         limpa = re.sub(r"\s*\[\d+\]", "", f).strip()
         if not re.search(r"\w", limpa):
             if r["texto"] and "\n" in f and not r["texto"].endswith("\n\n"): _diz(r, emite, "\n")
+            continue
+        if escondida and rascunho(limpa) and not em_ingles(cru):
+            if passou >= 3: break  # já escreveu o que tinha pra escrever, e está recomeçando
+            r["texto"], passou, rascunhou = "", 0, True; continue
+        if rascunhou:
+            if not _PT.search(re.sub(r"\[[\d, ]+\]", "", limpa)): continue  # "- Botafogo won": item do rascunho
+            f = re.sub(r"^\s*(?:\d{1,2}[.)]|[-*•])\s+", "", f); limpa = re.sub(r"^\s*(?:\d{1,2}[.)]|[-*•])\s+", "", limpa)  # o número era da lista do rascunho
+        if em_ingles(limpa) and not em_ingles(cru):
+            cortadas.append("estava em inglês"); print("[chat] cortei uma frase: estava em inglês"); divaga += 1
+            if passou and divaga > 1: break  # já respondeu e ficou pensando em voz alta: escutar até o fim custava uns 20 s e não trazia nada
             continue
         if limpa.endswith(":") and len(limpa.split()) <= 9 and not fontes.numeros(limpa) and not fontes.nomes(limpa): _diz(r, emite, f if f.endswith("\n") else f + " "); travou = True; continue  # "Diferenças:" é só o cabeçalho
         tentou += 1

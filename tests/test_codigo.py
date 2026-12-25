@@ -1,6 +1,7 @@
 """O agente do Code e as rotas da tela: a IA é de mentira, os arquivos e os comandos são de verdade (numa pasta temporária)."""
-import json, os, pathlib, shutil, subprocess, sys, tempfile, unittest
+import json, os, pathlib, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
+import requests
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
 import experimenta
 import chat, code_servidor, codigo, conversas, modelos_ia, pasta_code as pc
@@ -152,7 +153,7 @@ class Pecas(unittest.TestCase):
         p = pathlib.Path(tempfile.mkdtemp())
         try:
             with mock.patch.object(modelos_ia, "_pasta", lambda: p), mock.patch.object(modelos_ia.caminhos, "salvar_config") as salva, mock.patch.object(modelos_ia.cerebro, "_subir_ollama", lambda c=None: True):
-                cfg = {"modelo_local": "qwen3.5:4b"}; s.assertEqual([x["atual"] for x in modelos_ia.lista(cfg)], [True, False, False, False]); s.assertEqual(len(modelos_ia.TESTADAS), 2)
+                cfg = {"modelo_local": "qwen3.5:4b"}; s.assertEqual([x["id"] for x in modelos_ia.lista(cfg) if x["atual"]], ["qwen3.5:4b"])
                 for livre in modelos_ia.TESTADAS: s.umalivre(modelos_ia, livre, cfg, salva)
                 with s.assertRaises(modelos_ia.Erro): modelos_ia.usa(cfg, "outra:1b")
                 # baixar: conta a porcentagem e só troca no fim
@@ -172,9 +173,21 @@ class Pecas(unittest.TestCase):
         finally: shutil.rmtree(p, ignore_errors=True)
 
     def test_igual_ao_launcher(s):
-        t = (pathlib.Path(__file__).resolve().parent.parent / "launcher" / "Nucleo.cs").read_text("utf-8-sig")
-        for m in modelos_ia.MODELOS: s.assertIn(f'"{m["id"]}"', t); s.assertIn(m["nome"], t)
+        """O ListaIAs.cs é gerado pelo compilar.py: se alguém mexeu na lista e não compilou, o launcher ficaria com a antiga."""
+        t = (pathlib.Path(__file__).resolve().parent.parent / "launcher" / "ListaIAs.cs").read_text("utf-8")
+        for m in modelos_ia.MODELOS:
+            for k in ("id", "nome", "feita", "notas", "ganha", "perde"): s.assertIn(f'= {json.dumps(m[k], ensure_ascii=False)}', t)
+            s.assertIn(f'GB = {m["gb"]}, Mem = {m["mem"]}', t)
         for x in [y for v in modelos_ia.TESTADAS.values() for y in v] + list(modelos_ia.LISTAS): s.assertIn(x, t)
+        s.assertEqual(t.count("new ModeloIA"), len(modelos_ia.MODELOS))
+
+    def test_lista_inteira(s):
+        """Cada IA diz o que ganha e o que perde, e a que não vem da coleção oficial do Ollama tem as partes testadas anotadas."""
+        ids = [m["id"] for m in modelos_ia.MODELOS]; s.assertEqual(len(ids), len(set(ids))); s.assertEqual(len({m["nome"] for m in modelos_ia.MODELOS}), len(ids)); s.assertEqual(set(modelos_ia.TESTADAS), {i for i in ids if "/" in i})
+        for m in modelos_ia.MODELOS:
+            s.assertRegex(m["notas"], r"^Chat \d+ de \d+ · Code \d de \d · Voz \d+ de \d+ · \d+ palavras por segundo$"); s.assertNotIn("Chat 00 ", m["notas"]); s.assertLess(max(len(m["ganha"]), len(m["perde"])), 66, m["nome"])  # o cartão do launcher tem uma linha pra cada
+            s.assertTrue(m["quem"] and m["feita"] and 0 < m["gb"] < 12 and 0 < m["mem"] < 12); s.assertEqual(modelos_ia.ficha(m["id"]), m)
+        f = modelos_ia.ficha("outra:9b"); s.assertEqual((f["nome"], f["mem"], f["chatml"]), ("outra:9b", 6.5, False))
 
     def test_conversa_ganha_pasta_sem_perder_nada(s):
         p = pathlib.Path(tempfile.mkdtemp())
@@ -195,6 +208,38 @@ class Tela(unittest.TestCase):
         ls = [json.loads(x) for x in d.splitlines()]; s.ultimo = ls; return next(x["id"] for x in ls if x["t"] == "conversa"), ls[-1]["m"]
     def nega(s, rota, corpo=None, codigo=422): r, d = s.pede("POST" if corpo is not None else "GET", "/api/" + rota, corpo); s.assertEqual(r.status, codigo, d); return json.loads(d)["erro"]
 
+    def test_ia_que_nao_conta_as_palavras_do_arquivo(s):
+        """Com umas IAs o Ollama recusa o pedido que mostra o arquivo sendo escrito: o Code pede de novo sem isso, e só uma vez por IA."""
+        import chat; vi, de_verdade = [], chat.ia
+        def ia(corpo, espera):
+            vi.append("logprobs" in corpo)
+            if "logprobs" in corpo: raise requests.HTTPError('400 do Ollama: {"error":"logprobs is not supported with tools + stream"}')
+            yield from de_verdade(corpo, espera)
+        with mock.patch.object(chat, "ia", ia), mock.patch.object(codigo, "SEM_AO_VIVO", set()):
+            _, m = s.manda("conserta a soma", [tc("ler", arquivo="app.py"), tc("editar", arquivo="app.py", trocar="return a - b", por="return a + b"), fala("Consertei a soma.")]); s.assertEqual(vi.count(True), 1)
+        s.assertIn("a + b", (s.b / "app.py").read_text()); s.assertIn("Consertei", m["texto"])
+        def quebra(corpo, espera): vi.append(1); raise requests.HTTPError("500 do Ollama: acabou a memória"); yield
+        vi.clear()
+        with mock.patch.object(chat, "ia", quebra), mock.patch.object(codigo, "SEM_AO_VIVO", set()): s.assertIn("não respondeu", s.manda("soma mais um", [])[1]["texto"]); s.assertEqual(codigo.SEM_AO_VIVO, set())
+
+    def test_ia_que_trava_repetindo_pede_de_novo(s):
+        """A Gemma, com o pensar desligado, repetia um pensamento vazio 5000 vezes: um minuto e meio parado, e a resposta vinha em branco."""
+        import chat; vi, de_verdade = [], chat.ia; trava = ["<|channel>", "thought", "\n", "<channel|>"] * 1250
+        def ia(corpo, espera):
+            vi.append(corpo["think"])
+            if "tools" in corpo and not corpo["think"]:
+                for i, t in enumerate(trava): vi[-1] = i; yield {"message": {"content": ""}, "logprobs": [{"token": t}]}
+            yield from de_verdade(corpo, espera)
+        with mock.patch.object(chat, "ia", ia): _, m = s.manda("conserta a soma", [tc("editar", arquivo="app.py", trocar="return a - b", por="return a + b"), fala("Consertei a soma.")])
+        zeros = "mapa = [" + "0, " * 400 + "0]\n"; chama = f"<function=escrever>\n<parameter=arquivo>\nmapa.py\n</parameter>\n<parameter=conteudo>\n{zeros}\n</parameter>\n</function>"; vez = []
+        def ia_mapa(corpo, espera):  # um arquivo que repete a mesma coisa não é trava
+            if "tools" in corpo and not vez:
+                for x in re.findall(r"[^ ]+ ?| ", chama): vez.append(x); yield {"message": {"content": ""}, "logprobs": [{"token": x}]}
+            yield from de_verdade(corpo, espera)
+        with mock.patch.object(chat, "ia", ia_mapa): s.manda("cria um mapa", [tc("escrever", arquivo="mapa.py", conteudo=zeros), fala("Criei.")])
+        s.assertEqual("".join(vez), chama); s.assertEqual((s.b / "mapa.py").read_text(), zeros)
+        s.assertIn("a + b", (s.b / "app.py").read_text()); s.assertIn("Consertei", m["texto"]); paradas = [x for x in vi if x not in (True, False)]; s.assertTrue(paradas and max(paradas) < 130, vi)
+
     def test_muda_mostra_e_desfaz(s):
         i, m = s.manda("conserta a soma", [tc("ler", arquivo="app.py"), tc("editar", arquivo="app.py", trocar="return a - b", por="return a + b"), fala("Consertei a soma.")])
         s.assertIn("a + b", (s.b / "app.py").read_text()); c = m["extra"]["code"]; s.assertEqual(c["mudou"], [{"arq": "app.py", "como": "mudou", "mais": 1, "menos": 1}]); s.assertIn("Consertei", m["texto"])
@@ -207,6 +252,32 @@ class Tela(unittest.TestCase):
     def test_plano_nao_muda_nada(s):
         i, m = s.manda("quero cadastro", [tc("escrever", arquivo="x.py", conteudo="1"), tc("rodar", comando="python app.py"), fala("1. Criar cadastro.py.")], perm="plano")
         s.assertEqual(sorted(x.name for x in s.b.iterdir()), ["app.py"]); s.assertTrue(m["extra"]["code"]["plano"]); s.assertFalse(m["extra"]["code"]["mudou"])
+
+    def test_gastou_os_passos_procurando_e_responde_mesmo_assim(s):
+        """A IA ficou procurando no projeto até acabar os passos, e a pessoa recebia "Não mudei nenhum arquivo" no lugar do plano."""
+        s.q.fala = lambda d: "1. Mudar o app.py: criar o comando feito." if "escreva agora o plano" in d["messages"][-1]["content"] else "Ele soma dois números." if "responda agora: o que esse projeto faz?" in d["messages"][-1]["content"] else "SIM"
+        gira = lambda: [tc("procurar", texto=f"palavra{n}") for n in range(40)]
+        _, m = s.manda("quero marcar tarefa como feita", gira(), perm="plano"); s.assertIn("criar o comando feito", m["texto"]); s.assertNotIn("usei todos os passos", m["texto"]); s.assertFalse(s.q.pedidos[-1].get("tools"))
+        _, m = s.manda("o que esse projeto faz?", gira(), perm="edita"); s.assertIn("Ele soma dois números", m["texto"]); s.assertNotIn("usei todos os passos", m["texto"])
+        _, m = s.manda("cria o arquivo b.py", gira(), perm="edita"); s.assertNotIn("criar o comando", m["texto"]); s.assertNotIn("Ele soma", m["texto"])  # pediu pra fazer: aí não vale só falar
+
+    def test_fechar_todos_os_programas_com_o_nome(s):
+        """Pra parar o servidor, a IA mandou fechar "python": ia junto todo python aberto no PC. Sempre pergunta, e o cartão tem que dizer isso."""
+        for c in ("Stop-Process -Name python", "Stop-Process -Force -Name python", "taskkill /F /IM python.exe", "taskkill /im node.exe /f", "Get-Process python | Stop-Process", "Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force", "gps node | kill", "spps -n node"):
+            s.assertIn("todos os programas com esse nome", codigo.perigo(c, s.b), c)
+        for c in ("Stop-Process -Id 1234", "taskkill /PID 1234 /F", "kill 1234"): s.assertEqual(codigo.perigo(c, s.b), "Este comando fecha programa.", c)
+
+    def test_plano_que_acaba_so_com_a_marca_do_pensar(s):
+        """A Gemma escreveu o plano no meio do caminho e fechou com "thought\\n<channel|>": a pessoa via "Não mudei nenhum arquivo"."""
+        s.q.fala = lambda d: "1. Mudar o app.py: criar o comando feito." if "escreva agora o plano" in d["messages"][-1]["content"] else "SIM"
+        for resto in ("thought\n<channel|>", "<|channel>thought\n<channel|>", "", "<turn|>"):
+            _, m = s.manda("quero marcar tarefa como feita", [tc("ler", arquivo="app.py"), fala(resto)], perm="plano"); s.assertIn("criar o comando feito", m["texto"], resto); s.assertNotIn("channel", m["texto"]); s.assertNotIn("Não mudei", m["texto"])
+        _, m = s.manda("o que ele faz?", [tc("ler", arquivo="app.py"), fala("<|channel>thought\n<channel|>Ele soma dois números.")], perm="edita"); s.assertIn("Ele soma dois números", m["texto"]); s.assertNotIn("thought", m["texto"])
+
+    def test_pergunta_vai_com_o_aviso_de_nao_mexer(s):
+        for x, quer in (("o que esse projeto faz e como eu uso?", True), ("explica o app.py", True), ("esse código tá certo?", True), ("por que usa sqlite?", True), ("conserta o app.py", False), ("o botão não funciona", False), ("cria um site", False), ("muda a cor do título?", False), ("quero um carrinho", False)): s.assertEqual(codigo.so_pergunta(x), quer, x)
+        for x, perm, quer in (("o que esse projeto faz?", "edita", True), ("conserta a soma", "edita", False), ("o que esse projeto faz?", "plano", False)):
+            s.q.pedidos.clear(); s.manda(x, [fala("Ele soma.")], perm=perm); s.assertEqual(any("ESTE PEDIDO É UMA PERGUNTA" in p["messages"][0]["content"] for p in s.q.pedidos), quer, (x, perm))
 
     def test_sem_permissao_nao_faz(s):
         _, m = s.manda("cria a.txt", [tc("escrever", arquivo="a.txt", conteudo="oi"), fala("Criei o a.txt.")], perm="pergunta"); s.assertFalse((s.b / "a.txt").exists()); s.assertNotIn("Criei", m["texto"])  # ninguém pra responder: não faz e não diz que fez
@@ -308,7 +379,7 @@ class Tela(unittest.TestCase):
 
     def test_a_volta_nao_leva_o_que_a_pessoa_mudou(s):
         b = chat.disco(); i = b.nova_conversa("x", pasta=str(s.b), code="{}"); m = b.poe(i, "eu", "x") if hasattr(b, "poe") else 1; (s.b / "outro.py").write_text("y = 1\n")
-        o = codigo.Obra(b, b.conversa(i), s.b, {**codigo.PADRAO, "perm": "livre", "forca": "maxima"}, "conserta", lambda d: None, lambda: False, {"tr": mock.MagicMock(), "extra": {}}, 1); velho = "def soma(a, b):\n    return a + b\n\ndef lista():\n    print(1)\n    print(2)\n    print(3)\n"
+        o = codigo.Obra(b, b.conversa(i), s.b, {**codigo.PADRAO, "perm": "livre", "forca": "maxima"}, "conserta", lambda d: None, lambda: False, {"tr": mock.MagicMock(), "extra": {}}, 1); velho = "def soma(a, b):\n    return a + b\n\ndef lista():\n    print(1)\n    print(2)\n    print(3)\n"; s.addCleanup(o._solta)  # aqui ninguém passa pelo fim da resposta, que é quem devolve a vez da pasta
         o._salva(s.b / "app.py", None, velho); o._salva(s.b / "outro.py", None, "y = 2\n")
         def faz(): o._salva(s.b / "app.py", velho, "def soma(a, b):\n    return a + b\n"); (s.b / "outro.py").write_text("meu texto")
         s.assertEqual(o._tenta(faz), "voltou"); s.assertEqual((s.b / "app.py").read_text("utf-8"), velho); s.assertEqual((s.b / "outro.py").read_text(), "meu texto")

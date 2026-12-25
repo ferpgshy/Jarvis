@@ -93,7 +93,7 @@ class Rapido : Form
         Na(() =>
         {
             marcado = Convert.ToString(d["marcado"]); projetos = (object[])d["projetos"]; var o = (Mapa)d["onde"];
-            lEstado.Text = !(bool)o["ia"] ? "A IA local está desligada: liga no launcher, em Conexões" : marcado != "" ? "vendo o texto que você marcou" : "pergunta de fato eu pesquiso e mostro a fonte";
+            lEstado.Text = !(bool)o["ia"] ? "A IA local está desligada: liga no launcher, em IA local" : marcado != "" ? "vendo o texto que você marcou" : "pergunta de fato eu pesquiso e mostro a fonte";
             SendMessage(caixa.Handle, 0x1501, (IntPtr)1, marcado != "" ? "Isso aqui tá certo? Resume? Traduz?" : "Pergunta qualquer coisa"); Arruma();
         });
     }

@@ -4,7 +4,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import cerebro, vigia
 
-CFG = {"cerebro": "local", "modelo_local": "m"}
+CFG = {"cerebro": "local", "modelo_local": "qwen3.5:4b"}
 class Resp:
     def __init__(s, d=None): s.d = d
     def __enter__(s): return s
@@ -25,6 +25,10 @@ class JaLeu(unittest.TestCase):
             return Resp()
         with mock.patch("requests.post", post), mock.patch.object(cerebro, "usa_gpu", return_value=gpu), mock.patch.object(cerebro, "wiki", return_value=wiki): cerebro._conversa(pedido, CFG, ditos.append, lambda: True)
         return ped, ditos
+    def test_ia_de_outro_formato_nao_le_antes(s):
+        """O ponto guardado é no formato do Qwen: numa IA que monta as instruções de outro jeito, ler antes seria tempo jogado fora."""
+        with mock.patch.dict(CFG, modelo_local="outra:12b"): p, _ = s.roda()
+        s.assertEqual([x for x, _ in p], ["chat"])
     def test_le_antes_de_perguntar(s):
         p, d = s.roda(); s.assertEqual([x for x, _ in p], ["generate", "chat"]); g, c = p[0][1], p[1][1]
         s.assertTrue(g["raw"]); s.assertEqual(g["prompt"], "<|im_start|>system\n" + cerebro.CONVERSA_SIS.strip()); s.assertTrue(c["messages"][0]["content"].startswith(cerebro.CONVERSA_SIS.strip()))  # o começo tem que ser idêntico, senão não aproveita
@@ -37,7 +41,7 @@ class JaLeu(unittest.TestCase):
         ps = lambda *n: mock.patch("requests.get", return_value=Resp({"models": [{"name": x} for x in n]})); av = []
         with mock.patch.object(cerebro, "AVISA", [av.append]):
             with ps(): s.roda()
-            with ps("m:latest"): s.roda("o que é ouro?")
+            with ps("qwen3.5:4b"): s.roda("o que é ouro?")
             with ps("outro"): s.roda(gpu=True)
         s.assertEqual(av, [False, True])  # não estava, já estava, e na placa não precisa avisar
     def test_aviso_quebrado_nao_atrapalha(s):

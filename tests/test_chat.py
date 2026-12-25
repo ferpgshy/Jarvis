@@ -104,6 +104,14 @@ class Conferir(unittest.TestCase):
     def test_corta(self):
         for f in ("A Austrália tem 35 milhões de habitantes [1].", "O Monte Everest tem 8.900 metros de altitude [2].", "A capital da Austrália foi escolhida por João Silva [1].", "A federação nasceu em 1 de março de 1901 [1].", "Receita de bolo leva farinha e fermento [1].", "A capital da Austrália é Melbourne [7].", "A Austrália tem 6 capitais, e a maior cidade é Perth [1]."):
             with self.subTest(f): self.assertFalse(fontes.confere(f, F)[0])
+    def test_fontes_marcadas_juntas(self):
+        """A Gemma escreve "[1, 3]", e os números iam pra conferência como se fossem da resposta."""
+        q = lambda *p, **k: [x.strip() for x in chat.frases(p, **k) if x.strip()]
+        for jeito in ("[1, 3]", "[1,3]", "[1; 3]", "[1 e 3]", "[ 1, 3 ]"): self.assertEqual(q(f"O Brasil tem 26 estados {jeito}. Fim.", citando=True), ["O Brasil tem 26 estados [1][3].", "Fim."], jeito)
+        self.assertEqual(q("São 26. [2,", " 4", ", 5] Mais o DF.", citando=True), ["São 26. [2][4][5]", "Mais o DF."]); self.assertEqual(q("A lista é [1, 2, 3]."), ["A lista é [1, 2, 3]."]); self.assertEqual(q("Foi em [1998, 2002].", citando=True), ["Foi em [1998, 2002]."])
+    def test_pensamento_em_ingles_nao_vira_resposta(self):
+        for f in ("The person already got the answer that Astro Bot won Game of the Year.", "Let me gather facts from sources:", "Let me be careful with the rules:", "- Astro Bot won 4 awards including Game of the Year [4, 5] Astro Bot is a PlayStation 5 exclusive", "I need to answer in Portuguese.", "This is the official name."): self.assertTrue(chat.em_ingles(f), f)
+        for f in ("The Legend of Zelda: Tears of the Kingdom", "O Astro Bot ganhou o jogo do ano no The Game Awards 2024.", 'Os indicados foram "The Brutalist", "A Complete Unknown" e "I\'m Still Here".', "- *Death Stranding 2: On the Beach*", "Out of the Park Baseball 26", "Black Myth: Wukong", "São 8 GB de GDDR6.", "Red Hot Chili Peppers", "- The Last of Us Part II"): self.assertFalse(chat.em_ingles(f), f)
     def test_quebra_em_frases(self):
         q = lambda *p: [x.strip() for x in chat.frases(p) if x.strip()]
         self.assertEqual(q("O Dr. Silva morreu em 10 a.C. em ", "Roma. [1", "] Outra [2]. E mais"), ["O Dr. Silva morreu em 10 a.C. em Roma. [1]", "Outra [2].", "E mais"]); self.assertEqual(q("1. Um item [1]\n2. Dois. [2]\n"), ["1. Um item [1]", "2. Dois. [2]"]); self.assertEqual(q("São 8.848,86 m [1]. J. K. Rowling escreveu."), ["São 8.848,86 m [1].", "J. K. Rowling escreveu."])
@@ -240,6 +248,33 @@ class Responder(unittest.TestCase):
             self.q.fala = "A Varzia fica no Bazar da Maroo em Marte."; self.diz("onde fica a varzia no warframe?"); r = self.manda("e em qual planeta?"); self.assertIn("Marte", r["texto"]); self.assertEqual([f["titulo"] for f in r["extra"]["fontes"]], ["Varzia"])
     def test_a_segunda_conferencia_corta(self):
         self.q.fala = "A capital da Austrália é Sydney [1]."; self.q.juiz = "NAO"; r = self.diz("qual a capital da austrália?"); self.assertIn("não vou chutar", r["texto"]); self.assertNotIn("Sydney", r["texto"]); self.assertEqual(r["extra"]["cartoes"][0]["tipo"], "google")
+    def test_respondeu_e_ficou_pensando_em_ingles_para_ali(self):
+        """Umas IAs respondem e seguem pensando em voz alta, em inglês, até acabar o espaço: 20 segundos pra nada."""
+        foi = []; fechou = []
+        def escreve(antes):
+            def g(*a, **k):
+                try:
+                    for p in [*antes, "\n", *["Let me check the facts from the sources again.\n"] * 60, "A maior cidade é Sydney [1].\n"]: foi.append(p); yield p
+                finally: fechou.append(1)
+            return g
+        with mock.patch.object(chat, "_escreve", escreve(["A capital da Austrália é Camberra [1]."])), mock.patch.object(chat, "desenvolve", lambda *a: None): r = self.diz("qual a capital da austrália?")
+        self.assertEqual(r["texto"].strip(), "A capital da Austrália é Camberra.[1]"); self.assertLess(len(foi), 12); self.assertTrue(fechou)
+        foi.clear()
+        with mock.patch.object(chat, "_escreve", escreve([])): r = self.diz("qual a maior cidade da austrália?")  # pensou antes de responder: espera a resposta
+        self.assertIn("Sydney", r["texto"]); self.assertGreater(len(foi), 60)
+    def test_rascunho_em_ingles_fica_de_fora_do_complemento(self):
+        """A Ornith rascunha em inglês antes de completar a resposta ("They've already been told: - Botafogo won"), e o rascunho aparecia no meio do texto."""
+        f = [dict(F[0])]; r = {"texto": "", "extra": {}}
+        def vai(*ls):
+            r.update(texto="", extra={})
+            with mock.patch.object(chat, "_escreve", lambda *a, **k: iter([x + "\n" for x in ls])), mock.patch.object(chat, "julga", lambda *a: True): chat._com_fonte("fala da Austrália", [], f, "", "arquivo", "rapido", lambda d: None, lambda *a: None, r, chat.GPU, True, False, escondida=True)
+            return " ".join(r["texto"].split())
+        self.assertEqual(vai("They've already been told:", "- Australia capital Camberra [1]", "New info I can add:", "- Sydney biggest city [1]", "Let me write:", "", "1. A maior cidade é Sydney [1].", "4. A federação nasceu em 1 de janeiro de 1901 [1]."), "A maior cidade é Sydney.[1] A federação nasceu em 1 de janeiro de 1901.[1]")
+        self.assertEqual(vai("A maior cidade é Sydney [1].", "Let me write:", "A capital da Austrália é Camberra [1]."), "A capital da Austrália é Camberra.[1]")  # o de antes era rascunho
+        self.assertEqual(vai("A maior cidade é Sydney [1].", "A capital da Austrália é Camberra [1].", "A federação nasceu em 1 de janeiro de 1901 [1].", "Actually let me count:", "A Austrália tem 27.204.809 habitantes [1]."), "A maior cidade é Sydney.[1] A capital da Austrália é Camberra.[1] A federação nasceu em 1 de janeiro de 1901.[1]")
+        self.assertEqual(vai("1. A maior cidade é Sydney [1]."), "1. A maior cidade é Sydney.[1]")  # sem rascunho, nada muda
+        for x in ("Let me pick:", "What I can add (new info not repeated):", "The already answered part mentioned:", "New things I can add:", "They’ve already been told:"): self.assertTrue(chat.rascunho(x), x)
+        for x in ("A música Let Me Love You é do Mario.", "O jogo saiu em 2024.", "O filme The Person of Interest não existe, é uma série da CBS."): self.assertFalse(chat.rascunho(x), x)
     def test_juiz_mudo_reprova(self): self.q.fala = "A capital da Austrália é Camberra [1]."; self.q.juiz = ""; self.assertIn("não vou chutar", self.diz("qual a capital da austrália?")["texto"])
     def test_sem_fonte_nao_responde(self):
         self.fontes = []; self.q.fala = "É Camberra."; r = self.diz("qual a capital da austrália?"); self.assertEqual(r["texto"], chat.SEM_FONTE); self.net = False; self.assertEqual(self.diz("qual a capital da austrália?")["texto"], chat.SEM_NET)
@@ -262,6 +297,15 @@ class Responder(unittest.TestCase):
     def test_jeitos_de_dizer_que_nao_achou(self):
         for t in ("Nenhuma das fontes menciona qual time", "As fontes não afirmam qual é o rio", "A fonte menciona a missão, mas não especifica a data", "Não achei informação sobre isso nas fontes.", "Não achei uma resposta única sobre quem foi o inventor", "O primeiro foi Neil Armstrong, mas a fonte não especifica a data", "NAO ACHEI", "Não achei [1]."): self.assertTrue(chat.NAO_ACHEI.search(t), t)
         for t in ("Não há vida confirmada em Marte.", "A capital é Ottawa.", "O texto original foi escrito em 1890.", "Nenhum homem pisou em Marte.", "O rio Amazonas é o mais longo."): self.assertFalse(chat.NAO_ACHEI.search(t), t)
+    def test_a_internet_nao_sabe_mas_a_imagem_sim(self):
+        """Pergunta com imagem que a pesquisa não respondeu: olha a imagem antes de dizer "não achei". Não está nem nela? Aí sim."""
+        c = self.b.nova_conversa(); a = self.b.novo_arquivo("erro.png", "IMG", "imagem", imagem=b"x", conversa=c); dela = ["O erro é 0x80070070, de disco cheio, no Backup da Ana."]
+        self.q.fala = lambda d: json.dumps({"texto": "Backup da Ana, erro 0x80070070 (disco cheio)", "nome": "Backup da Ana", "o_que": "erro"}) if d["messages"][0]["content"] == chat.LE_IMAGEM else dela[0] if d["messages"][-1].get("images") else "NAO ACHEI"
+        for fs in ([], self.fontes):
+            self.fontes = fs; r = self.diz("que erro é esse que aparece aqui?", c, arquivos=[a]); self.assertEqual(r["texto"], dela[0]); self.assertIn("só de olhar a imagem", r["extra"]["nota"]); self.assertNotIn("cartoes", r["extra"])
+        dela[0] = "NAO ACHEI"
+        for fs in ([], self.fontes):
+            self.fontes = fs; r = self.diz("que erro é esse que aparece aqui?", c, arquivos=[a]); self.assertEqual((r["texto"], len(r["extra"]["cartoes"])), (chat.SEM_FONTE, 1))
     def test_segunda_busca_antes_de_desistir(self):
         """Primeira busca sem resposta: lê outras páginas uma vez. Achou, responde com a fonte nova; não achou, diz que não achou, e só uma vez."""
         self.fontes = [{"titulo": "Osso", "site": "Wikipédia", "url": "u1", "texto": "Osso é um tecido duro.", "lingua": "pt"}]; novas = [{"titulo": "Fêmur", "site": "Wikipédia", "url": "u2", "texto": "O fêmur é o maior osso do corpo humano.", "lingua": "pt"}]; pedidos = []
@@ -337,7 +381,7 @@ class Responder(unittest.TestCase):
             if d["t"] == "p": chat.PARAR.set()
         c = self.b.nova_conversa(); t = time.time(); r = chat.responde(self.b, c, "escreve um texto sobre mim", emite=emite); self.assertTrue(r["extra"]["parou"]); self.assertLess(time.time() - t, 1.9); self.assertLess(len(r["texto"]), 400)
     def test_ia_desligada_ainda_faz_comando(self):
-        chat.CFG["cerebro"] = "nenhum"; self.assertIn("Conexões", self.diz("qual a capital da austrália?")["texto"]); self.diz("me lembra amanhã às 9 de pagar a luz"); self.assertEqual(self.feito, [("relogio", False)])
+        chat.CFG["cerebro"] = "nenhum"; self.assertIn("IA local", self.diz("qual a capital da austrália?")["texto"]); self.diz("me lembra amanhã às 9 de pagar a luz"); self.assertEqual(self.feito, [("relogio", False)])
     def test_projeto_com_arquivo(self):
         p = self.b.novo_projeto("Viagem"); self.b.novo_arquivo("a.pdf", "PDF", "", "TCP confirma.", projeto=p); self.b.muda_projeto(p, regra="Fala como pirata."); self.q.fala = "Sábado de sol."; r = self.diz("monta um sábado pra gente", projeto=p); self.assertEqual(r["texto"], "Sábado de sol."); self.assertIn("pirata", self.q.pedidos[-1]["messages"][0]["content"])
     def test_voz_entra_so_depois_de_abrir_o_chat(self):

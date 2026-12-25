@@ -888,7 +888,7 @@ static class N
         }
         catch { return false; }
     }
-    static bool ModeloInstalado(string modelo) { return File.Exists(Manifesto(modelo)); }
+    public static bool ModeloInstalado(string modelo) { return File.Exists(Manifesto(modelo)); }
     // modo placa de vídeo: IA maior na placa e a voz completa (melhor pronúncia)
     public static string Processamento()
     {
@@ -899,25 +899,10 @@ static class N
     public static bool PlacaLigada() { return Processamento() != "cpu"; }
     /// A placa só é usada de verdade se for NVIDIA com 4 GB ou mais; sem ela, o Misto fica na CPU e nada da placa é baixado.
     public static bool PlacaUsavel() { return PlacaLigada() && PlacaNvidia() && PlacaDeVideoGB() >= 3.5; }
-    /// Um modelo de IA só (config "modelo_local"): o 4b é o padrão; o 9b, se a pessoa escolher. O outro é apagado.
-    public const string MODELO_IA_GRANDE = "qwen3.5:9b";
+    /// Uma IA só (config "modelo_local"): a 4b é o padrão; as outras estão em Modelos.cs, se a pessoa escolher. A que ela deixou de usar é apagada.
     public static string ModeloAtual() { var m = Convert.ToString(ConfigEfetiva("modelo_local") ?? ""); return m == "" ? MODELO_IA : m; }
-    /// As sem as recusas de fábrica, feitas por terceiros em cima do mesmo Qwen (a 9b pelo huihui-ai, a 4b pelo coder3101). Só entram se forem exatamente as que foram testadas: os números são o SHA-256 de cada parte.
-    public const string MODELO_IA_LIVRE_4B = "hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF:Q4_K_M";
-    public const string MODELO_IA_LIVRE = "huihui_ai/qwen3.5-abliterated:9b";
-    static readonly string[] LIVRE_4B_TESTADA = { "43ebd830d45f9071496bdeaa3007c133c30f9fb4744a03ef741e90992831d811", "c053dcec1473e31e361dd93e8cddcdc052b521d7d9f6086e4e6f38b657047b38", "e628b1824ca7c466087eede9a311109d3ac73cf3e66eec56210862714d32d3ee" };
-    static readonly string[] LIVRE_TESTADA = { "62387fdc497bb2f700b9fc2cd81125d89d163c5dc12c14c7e15668fe1f40731f", "afb54ad43a39f947407f5cabc59856348d70e072baa5c62d436332157c151bcd", "b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315", "7339fa418c9ad3e8e12e74ad0fd26a9cc4be8703f9c110728a992b193be85cb2", "f6417cb1e26962991f8e875a93f3cb0f92bc9b4955e004881251ccbf934a19d2" };
-    static readonly string[] LIVRE_LISTAS = { "92a443adb124f5e805bbdee23fdb38fcd22a7bf00a1016b53f764e741369c600", "0fd32bc7087d5d054aace68b89f93818d9446e54750db6c7b67480f7c212de86" };  // a própria lista de partes de cada uma, que o Ollama novo anota junto
-    public static bool ModeloLivre(string m) { return m == MODELO_IA_LIVRE || m == MODELO_IA_LIVRE_4B; }
-    public static bool ModeloGrande(string m) { return m == MODELO_IA_GRANDE || m == MODELO_IA_LIVRE; }
-    public static string TamanhoModelo(string m) { return ModeloGrande(m) ? "6,6 GB" : m == MODELO_IA_LIVRE_4B ? "3,1 GB" : "3,3 GB"; }
-    public static string NomeModelo(string m) { return m == MODELO_IA ? "Rápida (4b)" : m == MODELO_IA_GRANDE ? "Inteligente (9b)" : m == MODELO_IA_LIVRE ? "Sem trava (9b)" : m == MODELO_IA_LIVRE_4B ? "Sem trava (4b)" : m; }
-    /// O que foi baixado é o mesmo que foi testado? O Ollama confere cada parte com o número dela; aqui se confere se os números são os de sempre.
-    public static bool EhATestada(string modelo, string manifesto)
-    {
-        var achou = Regex.Matches(manifesto, "sha256:([0-9a-f]{64})").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
-        var testada = modelo == MODELO_IA_LIVRE_4B ? LIVRE_4B_TESTADA : LIVRE_TESTADA; return testada.All(achou.Contains) && achou.All(x => LIVRE_LISTAS.Contains(x) || testada.Contains(x));
-    }
+    public static string NomeModelo(string m) { return IAs.Ficha(m).Nome; }
+    static readonly string[] SEMPRE_DO_JARVIS = { MODELO_IA, "qwen3.5:9b", "hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF:Q4_K_M", "huihui_ai/qwen3.5-abliterated:9b" };  // as de antes da 2.7.1, que podem não estar anotadas em "modelos_baixados"
     static string VozCompleta { get { return Path.Combine(Modelos, "kokoro", "kokoro-v1.0.onnx"); } }  // obsoleta (a voz completa do Kokoro): só pra apagar
     /// Voz perfeita na placa (a voz que a pessoa criou, com PyTorch): processo Python à parte, bibliotecas e modelo numa pasta só dela.
     static string VozPlaca { get { return Path.Combine(Modelos, "voz_placa"); } }
@@ -1001,7 +986,7 @@ static class N
         if (v != null && !(v is string)) foreach (var o in v) r.Add(Convert.ToString(o));
         return r;
     }
-    /// Limpeza: só fica no disco o que está em uso. Apaga a IA que não é a escolhida (4b ou 9b) e, sem placa que aguente, a voz da placa.
+    /// Limpeza: só fica no disco o que está em uso. Apaga a IA que não é a escolhida e, sem placa que aguente, a voz da placa.
     /// Só mexe no que é do Jarvis; os arquivos grandes do modelo o Ollama limpa sozinho quando abre. Devolve os GB liberados.
     public static double LimparSobras()
     {
@@ -1019,7 +1004,7 @@ static class N
         if (ModeloInstalado(atual) && (OLLAMA_TESTE != null || Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_RAIZ") == null))
         {
             var baixados = BaixadosPeloJarvis();
-            var doJarvis = new HashSet<string>(baixados) { MODELO_IA, MODELO_IA_GRANDE, MODELO_IA_LIVRE, MODELO_IA_LIVRE_4B };
+            var doJarvis = new HashSet<string>(baixados.Concat(SEMPRE_DO_JARVIS));
             var velhoGpu = Convert.ToString(ConfigEfetiva("modelo_local_gpu") ?? ""); if (velhoGpu != "") doJarvis.Add(velhoGpu);  // config da 1.0.91 a 1.0.98
             foreach (var m in doJarvis)
             {
@@ -1067,64 +1052,68 @@ static class N
         return maior;
     }
 
-    public static void InstalarIA(Action<string> msg, Action<double> prog)
+    static volatile bool pararIA; static Process baixando;
+    /// Botão Parar da página da IA: o que já veio fica guardado no Ollama, e a próxima continua daí.
+    public static void ParaDeBaixar() { pararIA = true; var p = baixando; try { if (p != null) p.Kill(); } catch { } }
+    static void MataOllama() { foreach (var p in Process.GetProcessesByName("ollama app").Concat(Process.GetProcessesByName("ollama"))) try { p.Kill(); } catch { } }
+    static void InstalaOllama(Action<string> msg, Action<double> prog, string baixa, string instala)
     {
-        if (!OllamaInstalado())
-        {
-            msg("Baixando o motor de IA (Ollama)");
-            var setup = Path.Combine(Path.GetTempPath(), "OllamaSetup.exe");
-            Baixar(OLLAMA_SETUP, setup, (f, t) => prog(Faixa(0, 0.25, f, t)));
-            msg("Instalando o motor de IA");
-            Rodar(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-", Path.GetTempPath(), null);
-            try { File.Delete(setup); } catch { }
-            // o Jarvis abre o próprio servidor (só CPU, prioridade baixa): o Ollama não precisa ficar aberto com o Windows
-            try { File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Ollama.lnk")); } catch { }
-            foreach (var p in Process.GetProcessesByName("ollama app").Concat(Process.GetProcessesByName("ollama"))) try { p.Kill(); } catch { }
-        }
+        msg(baixa); var setup = Path.Combine(Path.GetTempPath(), "OllamaSetup.exe");
+        Baixar(OLLAMA_SETUP, setup, (f, t) => prog(Faixa(0, 0.25, f, t)));
+        if (pararIA) throw new OperationCanceledException();
+        msg(instala); MataOllama(); Rodar(setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-", Path.GetTempPath(), null);
+        try { File.Delete(setup); } catch { }
+        // o Jarvis abre o próprio servidor (só CPU, prioridade baixa): o Ollama não precisa ficar aberto com o Windows
+        try { File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Ollama.lnk")); } catch { }
+        MataOllama();
+    }
+    /// O "ollama pull" conversa com o servidor do Ollama: sem ele no ar, dá "conexão recusada". Devolve o que abriu (null: já tinha um).
+    static Process LigaOllama(Action<string> msg)
+    {
+        if (OllamaNoAr()) return null; msg("Ligando o motor de IA");
+        var psi = new ProcessStartInfo(OllamaExe, "serve") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Raiz };
+        Ambiente(psi); Log("rodando: " + OllamaExe + " serve"); var servidor = Process.Start(psi);
+        for (int i = 0; i < 60 && !OllamaNoAr(); i++) System.Threading.Thread.Sleep(500);  // até 30 s pra ele responder
+        if (!OllamaNoAr()) Log("o servidor do Ollama não respondeu em 30 s");
+        return servidor;
+    }
+
+    /// Deixa a IA pronta: o motor, o modelo e a voz da placa. escolhida: a IA pra que a pessoa está trocando; a de hoje só sai da config quando a nova está no PC e conferida.
+    public static void InstalarIA(Action<string> msg, Action<double> prog, string escolhida = null)
+    {
+        pararIA = false; var alvo = escolhida ?? ModeloAtual(); var m = IAs.Ficha(alvo);
+        if (!OllamaInstalado()) InstalaOllama(msg, prog, "Baixando o motor de IA (Ollama)", "Instalando o motor de IA");
         prog(0.3);
         bool vozPlaca = VozPlacaServe() && !VozPlacaInstalada(); double fimIA = vozPlaca ? 0.6 : 1.0;  // com a voz da placa, a barra se divide entre as duas
-        if (!ModeloInstalado(ModeloAtual()))
+        if (!ModeloInstalado(alvo))
         {
-            // o "ollama pull" conversa com o servidor do Ollama: sem ele no ar, dá "conexão recusada" (o instalador acabou de fechar tudo)
-            Process servidor = null;
-            if (!OllamaNoAr())
-            {
-                msg("Ligando o motor de IA");
-                var psi = new ProcessStartInfo(OllamaExe, "serve") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Raiz };
-                Ambiente(psi); Log("rodando: " + OllamaExe + " serve");
-                servidor = Process.Start(psi);
-                for (int i = 0; i < 60 && !OllamaNoAr(); i++) System.Threading.Thread.Sleep(500);  // até 30 s pra ele responder
-                if (!OllamaNoAr()) Log("o servidor do Ollama não respondeu em 30 s");
-            }
+            Process servidor = null; string erro = "";
             try
             {
-                var faltam = new List<string>();
-                if (!ModeloInstalado(ModeloAtual())) faltam.Add(ModeloAtual());
-                foreach (var mod in faltam)
+                { var b = BaixadosPeloJarvis(); if (!b.Contains(alvo)) { b.Add(alvo); SalvarConfig("modelos_baixados", b); } }  // do Jarvis: pode apagar se a pessoa trocar
+                var nome = "Baixando a IA " + m.Nome + " (" + IAs.Baixa(m) + ")";
+                for (int vez = 0; vez < 2; vez++)
                 {
-                    { var b = BaixadosPeloJarvis(); if (!b.Contains(mod)) { b.Add(mod); SalvarConfig("modelos_baixados", b); } }  // do Jarvis: pode apagar se a pessoa trocar
-                    var nome = "Baixando a IA (" + TamanhoModelo(mod) + ")";
-                    msg(nome);
-                    Rodar(OllamaExe, "pull " + mod, Raiz, l =>
+                    servidor = LigaOllama(msg) ?? servidor; erro = ""; msg(nome);
+                    using (var p = Iniciar(OllamaExe, "pull " + alvo, Raiz, l =>
                     {
-                        var m = Regex.Match(l, "(\\d+)%");
-                        if (m.Success) { prog(0.3 + (fimIA - 0.3) * int.Parse(m.Groups[1].Value) / 100.0); msg(nome + " · " + m.Groups[1].Value + "%"); }
-                    });
+                        var x = Regex.Match(l, "(\\d+)%"); if (l.StartsWith("Error")) erro = l.Substring(5).Trim(' ', ':');
+                        if (x.Success) { prog(0.3 + (fimIA - 0.3) * int.Parse(x.Groups[1].Value) / 100.0); msg(nome + " · " + x.Groups[1].Value + "%"); }
+                    })) { baixando = p; if (pararIA) ParaDeBaixar(); p.WaitForExit(); baixando = null; }
+                    if (pararIA) throw new OperationCanceledException();
+                    if (vez > 0 || !erro.Contains("newer version")) break;
+                    InstalaOllama(msg, prog, "Atualizando o motor de IA (Ollama)", "Instalando o motor novo"); servidor = null;  // IA mais nova que o motor deste PC
                 }
             }
-            finally
-            {
-                if (servidor != null) try { servidor.Kill(); } catch { }
-                foreach (var p in Process.GetProcessesByName("ollama")) try { p.Kill(); } catch { }
-            }
+            finally { if (servidor != null) try { servidor.Kill(); } catch { } }
+            if (!ModeloInstalado(alvo)) throw new Exception("Não consegui baixar a IA." + (erro.Length > 0 ? " O motor disse: " + erro : ""));
         }
-        var semTrava = ModeloAtual();
-        if (ModeloLivre(semTrava) && ModeloInstalado(semTrava) && !EhATestada(semTrava, File.ReadAllText(Manifesto(semTrava))))
+        if (!IAs.EhATestada(alvo, File.ReadAllText(Manifesto(alvo))))
         {
-            ApagaModelo(semTrava); var volta = ModeloInstalado(MODELO_IA_GRANDE) ? MODELO_IA_GRANDE : MODELO_IA; SalvarConfig("modelo_local", volta); Log("a IA sem trava do site não é a que foi testada: apaguei e voltei pra " + volta);
-            throw new Exception("A IA sem trava mudou no site desde o nosso teste, então não usei. Voltei pra " + NomeModelo(volta) + ".");
+            var hoje = ModeloAtual(); ApagaModelo(alvo); if (hoje == alvo) SalvarConfig("modelo_local", hoje = ModeloInstalado("qwen3.5:9b") ? "qwen3.5:9b" : MODELO_IA); Log("a IA " + alvo + " do site não é a que foi testada: apaguei e fiquei com " + hoje);
+            throw new Exception("A IA " + m.Nome + " mudou no site desde o nosso teste, então não usei. Continuo com a " + NomeModelo(hoje) + ".");
         }
-        if (!ModeloInstalado(ModeloAtual())) throw new Exception("Não consegui baixar o modelo de IA.");
+        if (alvo != ModeloAtual()) SalvarConfig("modelo_local", alvo);
         if (vozPlaca) InstalarVozPlaca(msg, prog, fimIA, 1.0);  // depois da IA: a voz perfeita na placa (só NVIDIA com 8 GB ou mais)
         if (!ModeloIAInstalado()) throw new Exception("Não consegui baixar a voz da placa de vídeo.");
         SalvarConfig("cerebro", "local"); prog(1.0);

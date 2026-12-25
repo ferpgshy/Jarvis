@@ -1094,71 +1094,7 @@ partial class Janela : Form
     }
     void AbreDiscord() { tDcId.Text = Convert.ToString(N.ConfigEfetiva("discord_client_id") ?? ""); lDc.ForeColor = Cor.Sub; lDc.Text = DiscordConectado() ? "Já conectado." : ""; Mostra(pDiscord); }
 
-    // ---------- IA local ----------
-    Label lIA, lAgente; Botao bIAacao, bLogin; Barra barraIA; readonly Dictionary<string, Botao> bAgente = new Dictionary<string, Botao>();
-    readonly Label[] lEtapa = new Label[4]; int etapaIA = -1; bool erroIA;
-    static readonly string[] ETAPAS = { "Baixar e instalar o motor de IA (Ollama)", "Ligar o motor", "Baixar o modelo de IA", "Pronta pra usar" };
-    void MontaIA()
-    {
-        pIA = Pagina(); var W = pIA.Width;
-        Rotulo(pIA, "IA local", 20, true, Cor.Texto, 0, 0, W, S(40));
-        Rotulo(pIA, "Parte do Jarvis: responde perguntas e pedidos fora do comum. Usa a placa de vídeo quando ela está livre, e senão o processador. Uns 4 GB, uma vez só. A primeira pergunta demora mais: veja os avisos em Desempenho.", 10, false, Cor.Sub, S(2), S(44), W, S(42));
-        var card = new Cartao { Location = new Point(0, S(98)), Size = new Size(W, S(206)) }; pIA.Controls.Add(card);
-        for (int i = 0; i < 4; i++) lEtapa[i] = Rotulo(card, "", 10.5f, false, Cor.Sub, S(22), S(18) + i * S(46), W - S(44), S(24));
-        barraIA = new Barra { Location = new Point(S(56), S(18) + 2 * S(46) + S(27)), Size = new Size(W - S(78), S(6)), Visible = false }; card.Controls.Add(barraIA);
-        lIA = Rotulo(pIA, "", 10, false, Cor.Texto, S(2), S(318), W, S(46));
-        bIAacao = NovoBotao(pIA, "", Botao.Estilo.Principal, 0, S(376), W, S(52), 12.5f);
-        bIAacao.Click += (s, e) =>
-        {
-            var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var c = Convert.ToString(N.ConfigEfetiva("cerebro")); var ligada = c == "local" || (c == "auto" && pronta);
-            if (pronta) { if (!ligada) N.SalvarConfig("cerebro", "local"); AtualizaIA(); return; }
-            ocupado = true; erroIA = false; bIAacao.Enabled = false; bIAacao.Text = "Instalando…"; Extras(N.Instalado());
-            Action<string> msg = m => BeginInvoke((Action)(() => { lIA.ForeColor = Cor.Sub; lIA.Text = m; MarcaEtapa(m); }));
-            Action<double> prog = p => BeginInvoke((Action)(() => barraIA.Valor = p));
-            Task.Factory.StartNew(() =>
-            {
-                try { N.InstalarIA(msg, prog); BeginInvoke((Action)(() => { ocupado = false; bIAacao.Enabled = true; Extras(N.Instalado()); AtualizaIA(); })); }
-                catch (Exception ex)
-                {
-                    N.Log("ERRO IA: " + ex);
-                    BeginInvoke((Action)(() => { ocupado = false; erroIA = true; bIAacao.Enabled = true; bIAacao.Text = "Tentar de novo"; Extras(N.Instalado()); DesenhaEtapas(); lIA.ForeColor = Cor.Vermelho; lIA.Text = "Deu erro: " + ex.Message + "  Detalhes em " + N.LogPath; }));
-                }
-            }, TaskCreationOptions.LongRunning);
-        };
-    }
-
-    void MarcaEtapa(string m)
-    {
-        var t = m.ToLower();
-        etapaIA = t.Contains("pronta") ? 4 : t.Contains("modelo") ? 2 : t.Contains("ligando") ? 1 : t.Contains("motor") ? 0 : etapaIA;
-        DesenhaEtapas();
-    }
-
-    void DesenhaEtapas()
-    {
-        bool pronta = N.OllamaInstalado() && N.ModeloIAInstalado();
-        for (int i = 0; i < 4; i++)
-        {
-            int e = pronta || i < etapaIA ? 2 : i == etapaIA ? (erroIA ? 3 : 1) : 0;  // 0 falta, 1 agora, 2 feito, 3 erro
-            lEtapa[i].Text = (e == 2 ? "✓    " : e == 1 ? "●    " : e == 3 ? "!     " : "○    ") + ETAPAS[i];
-            lEtapa[i].ForeColor = e == 2 ? Cor.Verde : e == 1 ? Cor.Ciano : e == 3 ? Cor.Vermelho : Cor.Sub;
-        }
-        barraIA.Visible = ocupado && etapaIA >= 0 && etapaIA < 4;
-    }
-
-    void AtualizaIA()
-    {
-        var pronta = N.OllamaInstalado() && N.ModeloIAInstalado(); var cc = Convert.ToString(N.ConfigEfetiva("cerebro")); var ligada = cc == "local" || (cc == "auto" && pronta);  // "auto": ligada se instalada
-        if (!ocupado) { etapaIA = pronta ? 4 : -1; if (pronta) erroIA = false; }
-        DesenhaEtapas();
-        if (erroIA) return;
-        lIA.ForeColor = pronta && ligada ? Cor.Verde : Cor.Sub;
-        lIA.Text = pronta ? (ligada ? "Instalada e ligada. Pode perguntar o que quiser." : "Instalada, mas desligada.") : "Ainda não instalada. Pode continuar usando o PC enquanto baixa.";
-        bIAacao.Text = pronta ? (ligada ? "A IA está pronta" : "Ligar a IA local") : "Instalar a IA local (≈ 4 GB)"; bIAacao.Enabled = !(pronta && ligada) && !ocupado;
-    }
-
-    void AbreIA() { AtualizaIA(); Mostra(pIA); }
-
+    Label lAgente; Botao bLogin; readonly Dictionary<string, Botao> bAgente = new Dictionary<string, Botao>();
     // ---------- conexões: Spotify, ar LG e as IAs que executam tarefas ----------
     Panel pConexoes; Label lSpotStatus, lArStatus, lDcStatus; Botao bSpotCfg, bArCfg, bDcCfg;
     void MontaConexoes()
@@ -1374,13 +1310,13 @@ partial class Janela : Form
         int x2 = col + S(16);
         grupo("Privacidade e IA", x2, y1, col, alto1);
         chave("Ajudar a melhorar o Jarvis", "Problema no seu PC vira conserto sem você contar", "Envia o erro e dados técnicos do PC. Nunca a sua voz", () => liga("telemetria"), v => N.SalvarConfig("telemetria", v));
-        {   // a IA: modelo (4b leve, padrão; 9b mais esperta; 4b e 9b sem trava) e onde roda (Só CPU, Misto, Só placa). Trocar o modelo apaga o outro.
-            var bMod = escolha("IA", S(130), () => N.ModeloAtual() == N.MODELO_IA_LIVRE ? new[] { "Não recusa pedido nem dá sermão", "É de terceiros, e bem mais lenta sem a placa" } : N.ModeloAtual() == N.MODELO_IA_LIVRE_4B ? new[] { "Não recusa pedido, e responde rápido", "É de terceiros, e entende menos que a 9b" } : N.ModeloAtual() == N.MODELO_IA_GRANDE ? new[] { "Entende melhor os pedidos complicados", "Bem mais lenta sem a placa, e baixa 6,6 GB" } : new[] { "Responde mais rápido e usa menos memória", "Entende menos os pedidos complicados" });
+        {   // a IA: qual (a lista e a troca ficam na página IA local) e onde roda (Só CPU, Misto, Só placa)
+            var bMod = escolha("IA", S(150), () => { var m = IAs.Ficha(N.ModeloAtual()); return new[] { m.Ganha, m.Perde }; });
             string[] modos = { "cpu", "misto", "gpu" }; string[] nomes = { "Só CPU", "Misto", "Só placa" };
             Func<int> atual = () => { int k = Array.IndexOf(modos, N.Processamento()); return k < 0 ? 1 : k; };
             var gP = new[] { new[] { "A placa de vídeo fica livre o tempo todo", "IA e voz mais lentas, e pesam no processador" }, new[] { "Rápido com a placa livre, e no jogo a placa é do jogo", "Com jogo aberto, a IA responde mais devagar" }, new[] { "IA e voz rápidas até no meio do jogo", "Ocupa a memória da placa e pode baixar o FPS" } };
             var bProc = escolha("Processamento", S(130), () => gP[atual()]);
-            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.NomeModelo(N.ModeloAtual()) + "  ▾"; bMod.Invalidate(); };
+            Action mostraProc = () => { bProc.Text = nomes[atual()]; bProc.Invalidate(); bMod.Text = N.NomeModelo(N.ModeloAtual()); bMod.Invalidate(); };
             Action prepara = () =>  // baixa o que falta (se falta) e apaga o que deixou de ser usado
             {
                 if (ocupado || !N.Instalado()) return;
@@ -1398,28 +1334,7 @@ partial class Janela : Form
                     MessageBox.Show(this, "Não achei uma placa NVIDIA com 4 GB ou mais. Nesse modo, a IA continua na CPU.", "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 N.SalvarConfig("processamento", prox); mostraProc(); prepara();
             };
-            bMod.Click += (s2, e2) =>
-            {
-                var menu = new ContextMenuStrip { Renderer = new MenuEscuro(), ShowImageMargin = true, Font = Desenho.Fonte(9.5f, false) };
-                foreach (var o in new[] { N.MODELO_IA, N.MODELO_IA_GRANDE, N.MODELO_IA_LIVRE_4B, N.MODELO_IA_LIVRE })
-                {
-                    var novo = o; var it = new ToolStripMenuItem(N.NomeModelo(novo) + (novo == N.MODELO_IA ? " · responde mais rápido" : novo == N.MODELO_IA_GRANDE ? " · entende melhor" : novo == N.MODELO_IA_LIVRE_4B ? " · leve, não recusa" : " · não recusa pedido")) { Checked = novo == N.ModeloAtual(), AutoSize = false, Size = new Size(S(280), S(32)) };
-                    it.Click += (s3, e3) =>
-                    {
-                        if (novo == N.ModeloAtual()) return;
-                        var texto = "Trocar pra IA " + N.NomeModelo(novo) + "?\n\n" + (novo == N.MODELO_IA ? "Ganha: responde mais rápido e usa menos memória.\nPerde: entende menos os pedidos complicados."
-                            : novo == N.MODELO_IA_GRANDE ? "Ganha: entende melhor os pedidos complicados.\nPerde: na CPU, responde bem mais devagar."
-                            : novo == N.MODELO_IA_LIVRE_4B ? "Ganha: não recusa pedido por causa do assunto, responde rápido e usa menos memória.\nPerde: é uma versão do Qwen feita por terceiros (coder3101) e entende menos os pedidos complicados."
-                            : "Ganha: não recusa pedido por causa do assunto e não dá sermão.\nPerde: é uma versão do Qwen feita por terceiros (huihui-ai), cai mais em pergunta com pegadinha e, na CPU, responde bem mais devagar.")
-                            + "\n\nBaixa " + N.TamanhoModelo(novo) + " se precisar. A que você usa hoje é apagada depois que a nova estiver pronta.";
-                        if (MessageBox.Show(this, texto, "Jarvis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        N.SalvarConfig("modelo_local", novo); mostraProc(); prepara();
-                    };
-                    menu.Items.Add(it);
-                }
-                menu.Closed += (s3, e3) => BeginInvoke((Action)(() => menu.Dispose()));
-                menu.Show(bMod, new Point(0, bMod.Height + S(2)));
-            };
+            bMod.Click += (s2, e2) => { pConfig.Focus(); AbreIA(); };
             atualizaConfig.Add(mostraProc);
         }
         chave("IA pronta quando sobra RAM", IARAM_GANHA, IaRamPerde(), () => IaComRam(), v => N.SalvarConfig("ia_com_ram_sobrando", v));

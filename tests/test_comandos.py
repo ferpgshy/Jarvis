@@ -183,6 +183,35 @@ class Nivel(unittest.TestCase):
         longo = "analisa e compara " + "palavra " * 30
         self.assertEqual(nivel(longo), 3)
 
+
+
+class ComoTaOPc(unittest.TestCase):
+    """Sem regra, "como é que tá a memória do pc" ia pra IA, e ela inventava "40% usada"."""
+    SIM = (
+        "como é que tá a memória do pc|como tá a memória|como está a memória do computador|como anda a memória do meu pc|como que tá a memória ram|jarvis, como é que tá a ram"
+        "|quanto de ram tá usando|quanto de memória tá sendo usada|quanta memória tá usando agora|quanta memória livre eu tenho|tem memória sobrando?|tem memória livre no pc?"
+        "|a memória tá cheia?|minha memória tá cheia?|a ram tá lotada?|quantos por cento de ram tá usando|quantos por cento da memória tá ocupada|qual o uso da memória"
+        "|qual é o uso da cpu agora|uso da cpu|me fala o uso do processador|me diz como tá o processador|como tá o processador|como tá a cpu|como anda o processador"
+        "|quanto da cpu tá sendo usado|quanto o processador tá usando|qual a porcentagem da cpu|como tá a placa de vídeo|como é que tá a placa|quanto a placa de vídeo tá usando"
+        "|quanto da gpu tá em uso|qual o uso da gpu|o pc tá pesado?|o computador tá muito pesado?|a máquina tá sobrecarregada?|como tá o pc|como está o meu pc|como tá o computador"
+        "|como tá a máquina|como que anda o pc hoje|status do pc|status da máquina|status do computador|me mostra o status do pc|qual a situação do pc|mano, como tá a memória aí"
+        "|cara, quanto de memória tem livre|vê aí quanto de ram tá usando|dá pra ver? como tá a memória|confere o uso da memória pra mim|olha como tá a ram por favor"
+        "|quero saber como tá a memória do pc|pode me dizer quanto de memória tá usando|tá sobrando memória?").split("|")
+    NAO = (
+        "o que é memória ram|quanta memória tem a rtx 4060|quanto de memória o valorant usa|limpa a memória|quanta memória ram eu preciso pra jogar|qual a melhor placa de vídeo"
+        "|como tá o preço da placa de vídeo|quanto custa uma cpu|como funciona a memória ram|como tá a memória do meu avô|como tá a máquina de lavar|desliga o computador"
+        "|bloqueia o pc|abre o gerenciador de tarefas|como tá o tempo|como você tá|guarda na memória que eu gosto de pizza|o que você tem na memória|apaga a memória do chat"
+        "|qual processador o steam deck usa|como tá a placa mãe do meu amigo|qual a diferença entre cpu e gpu|como tá o dólar|quanto tá o euro|a memória do celular tá cheia"
+        "|reinicia o pc|como tá a bateria do mouse|coloca o pc pra dormir|como melhorar o uso da memória|por que a memória fica cheia").split("|")
+    def test_mede_em_vez_de_perguntar_pra_ia(self):
+        self.assertGreater(len(self.SIM), 50)
+        for f in self.SIM:
+            with self.subTest(f): self.assertEqual((interpretar(f) or [("nada",)])[0][0], "status_pc")
+    def test_parecidas_nao_caem_nela(self):
+        for f in self.NAO:
+            with self.subTest(f): self.assertNotEqual((interpretar(f) or [("nada",)])[0][0], "status_pc")
+
+
 if __name__ == "__main__": unittest.main()
 
 class Acentos(unittest.TestCase):

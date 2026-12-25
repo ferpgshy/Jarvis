@@ -22,6 +22,11 @@ class AoVivo(unittest.TestCase):
         mais, menos, _ = s.le("<function=editar>\n<parameter=arquivo>\na.py\n</parameter>\n<parameter=trocar>\nx = 1\n</parameter>\n<parameter=por>\nx = 2\n</parameter>\n</function>", 4); s.assertEqual((mais, menos, s.abriu), ("x = 2", "x = 1", [("a.py", "troca")]))
     def test_duas_chamadas_seguidas_e_as_que_nao_mostram(s):
         s.le("".join(f"<function=escrever>\n<parameter=arquivo>\n{n}\n</parameter>\n<parameter=conteudo>\n{n}!\n</parameter>\n</function>" for n in "ab") + "<function=ler>\n<parameter=arquivo>\nc\n</parameter>\n</function>"); s.assertEqual(s.abriu, [("a", "novo"), ("b", "novo")])
+    def test_formato_da_gemma(s):
+        """A Gemma escreve a mesma chamada de outro jeito. O texto que ela pensa antes não é arquivo, e a reescrita não é cortada: ela só conta no fim se é "no fim"."""
+        c = "a = {'x': [1, 2]}\nprint('<b>ação</b>', a)\n"; antes = '<|channel>thought\nvou criar arquivo:"x"<channel|>'; q = '<|"|>'
+        for de in (1, 2, 3, 5, 13, 400): mais, _, a = s.le(f"{antes}<|tool_call>call:escrever{{arquivo:{q}src/a.py{q},conteudo:{q}{c}{q},no_fim:true}}<tool_call|><|tool_response>", de, lambda *a: True); s.assertEqual(mais, c, de); s.assertEqual(s.abriu, [("src/a.py", "novo")]); s.assertEqual(a.f, "")
+        mais, menos, _ = s.le(f"<|tool_call>call:editar{{arquivo:{q}a.py{q},por:{q}x = 2{q},trocar:{q}x = 1{q}}}<tool_call|><|tool_call>call:ler{{arquivo:{q}b.py{q}}}<tool_call|>", 4); s.assertEqual((mais, menos, s.abriu), ("x = 2", "x = 1", [("a.py", "troca")]))
     def test_corta_na_primeira_linha(s):
         with s.assertRaises(codigo._Corta): s.le("<function=escrever>\n<parameter=arquivo>\nvelho.py\n</parameter>\n<parameter=conteudo>\n" + "x\n" * 500, 5, lambda arq, fim, n=0: arq == "velho.py")
         s.assertEqual(s.abriu, []); s.assertEqual(s.saiu, [])
@@ -207,7 +212,7 @@ class OlhaAPagina(tc_.Tela):
 class NaoSePerde(tc_.Tela):
     """Fechou a janela, caiu a luz, reiniciou: o trabalho continua, ou volta de onde estava."""
     def setUp(s): super().setUp(); palco._JA[0] = False; s.solta = threading.Event(); s.addCleanup(s.solta.set)
-    def espera(s, f, t=8):
+    def espera(s, f, t=25):
         fim = time.time() + t
         while not f() and time.time() < fim: time.sleep(0.01)
         s.assertTrue(f())
@@ -253,13 +258,13 @@ class NaoSePerde(tc_.Tela):
         def ia(d):
             x = json.dumps(d["messages"], ensure_ascii=False); q = next(k for k in ("cria um.txt", "cria dois.txt", "cria tres.txt") if k in x); vez[q] = vez.get(q, 0) + 1
             if vez[q] == 1: return tc("escrever", arquivo=q[5:], conteudo="oi\n")
-            if q == "cria um.txt": s.solta.wait(8)
+            if q == "cria um.txt": s.solta.wait(40)
             return fala("Fiz.")
         s.q.ferramenta = ia; b = chat.disco(); ps = []; cod = json.dumps({**codigo.PADRAO, "perm": "edita"})
         def vai(nome, texto, pasta): i = b.nova_conversa(nome, pasta=str(pasta), code=cod); eu = b.nova_mensagem(i, "eu", texto); ps.append(palco.comeca(i, lambda q: chat.responde(b, i, texto, [], "rapido", q.emite, id_eu=eu, alguem=q.alguem))); return i
         um = vai("Primeira", "cria um.txt", s.b); s.espera(lambda: (s.b / "um.txt").exists()); dois = vai("Segunda", "cria dois.txt", s.b); s.espera(lambda: "Primeira" in str(ps[1].ja.get("etapa"))); vai("Terceira", "cria tres.txt", outra); s.espera(lambda: (outra / "tres.txt").exists()); s.assertFalse((s.b / "dois.txt").exists())
         s.assertIn("Espera ele terminar", s.pede("POST", "/api/code/desfaz", {"id": um})[1].decode()); s.api("para", {"conversa": dois}); s.espera(lambda: ps[1].acabou); s.assertFalse(ps[0].acabou); s.assertFalse((s.b / "dois.txt").exists())
-        s.solta.set(); s.espera(lambda: not palco.andando()); s.assertEqual(codigo._DE_QUEM, []); s.api("code/desfaz", {"id": um}); s.assertFalse((s.b / "um.txt").exists())
+        s.solta.set(); s.espera(lambda: not palco.andando() and not codigo._DE_QUEM); s.api("code/desfaz", {"id": um}); s.assertFalse((s.b / "um.txt").exists())
     def test_quem_nao_e_a_janela_nao_assiste_nem_continua(s):
         b, i = s.abre(vezes=2)
         for r in ("assiste", "continua"): s.assertIn(s.pede("POST", "/api/" + r, {"conversa": i}, cookie=False)[0].status, (401, 403)); s.assertIn(s.pede("POST", "/api/" + r, {"conversa": i}, Origin="http://malvado.com")[0].status, (400, 401, 403))

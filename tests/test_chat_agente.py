@@ -44,6 +44,15 @@ class Espera(unittest.TestCase):
         self.assertGreater(self.roda(60, 1)[0], 59)
     def test_parar_para(self): self.assertLess(self.roda(1500, 9, parou=lambda: True)[0], 1)
 
+class Travou(Base):
+    def test_ia_que_trava_repetindo_pensa_na_segunda(self):
+        """Com o pensar desligado, a Gemma repete um pensamento vazio até acabar o espaço, e a resposta vem em branco."""
+        vi = []; r = {False: {"message": {"content": ""}, "done_reason": "length"}, True: {"message": {"content": "Terminei."}, "done_reason": "stop"}}
+        def ia(corpo, *a): vi.append((corpo["think"], corpo["options"]["num_predict"])); yield r[corpo["think"]]
+        with mock.patch.object(chat, "ia", ia): self.assertEqual(agente._chama([{"role": "user", "content": "oi"}], {})[0], "Terminei."); self.assertEqual(vi, [(False, 700), (True, 2200)])
+        r[True] = r[False]; vi.clear()
+        with mock.patch.object(chat, "ia", ia): self.assertEqual(agente._chama([{"role": "user", "content": "oi"}], {})[:2], ("", [])); self.assertEqual(len(vi), 2)
+
 class Partes(Base):
     def test_separa(self):
         for t, n in (("Quem fundou Brasília, quando foi inaugurada e quem projetou a catedral?", 3), ("Quem escreveu Dom Casmurro e em que ano saiu?", 2), ("Qual a capital da França e quantas pessoas moram lá?", 2), ("Onde fica o Everest? Qual a altura dele?", 2), ("quem inventou o avião e onde foi o primeiro voo", 2), ("como funciona o motor e por que esquenta", 2),
@@ -168,6 +177,7 @@ class Skills(Base):
         for t, i in (("escreve um e-mail pro meu chefe pedindo folga", "email-direto"), ("faz a ata dessas anotações", "ata-de-reuniao"), ("melhora esse prompt aqui pra mim", "prompt-caprichado"), ("acha o bug desse código", "revisor-de-codigo"), ("me faz um roteiro pro tiktok sobre café", "roteiro-de-video"), ("faz um resumo da matéria de redes", "resumo-de-estudo")):
             with self.subTest(t): self.assertEqual((skills.combina(t) or {}).get("id"), i)
         for t in ("oi tudo bem", "qual a capital da austrália?", "me lembra amanhã às 9 de ligar", "quem escreveu dom casmurro?", "o que é fotossíntese", "me conta uma piada", "traduz isso pro inglês"): self.assertIsNone(skills.combina(t), t)
+        self.assertIsNone(skills.combina("que erro é esse que aparece aqui?", True)); self.assertEqual(skills.combina("revisa esse código", True)["id"], "revisor-de-codigo")  # com um print junto, só a frase dela chama a skill
     def test_chamada_pelo_nome_e_regra_vale_mais(self):
         self.q.fala = "Assunto: folga"; r, _ = self.faz("/email-direto pede folga na sexta"); self.assertEqual(r["extra"]["skill"]["id"], "email-direto"); sis = self.q.pedidos[-1]["messages"][0]["content"]; self.assertIn("REGRA DE FÁBRICA vale mais", sis); self.assertIn("nunca invente", sis)
         self.assertIsNone(skills.pedida("/naoexiste oi")[0]); skills.muda("email-direto", ligada=False); self.assertIsNone(skills.pedida("/email-direto oi")[0]); self.assertIsNone(skills.combina("escreve um e-mail pro meu chefe"))
