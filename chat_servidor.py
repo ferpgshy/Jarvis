@@ -2,13 +2,13 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, arquivos, ponte, caixa, caminhos, catalogo, chat, chefe, conhecer, conversas, leitura, memoria, meu_pc, mcp_cliente as mcp, navegador, nome_usuario, palco, previa_longe, qr, recomenda, skills, voz_longe, web
+import agentes_chat, arquivos, ponte, caixa, caminhos, catalogo, chat, chefe, conhecer, conversas, estudio, leitura, memoria, meu_pc, mcp_cliente as mcp, navegador, nome_usuario, palco, previa_longe, qr, recomenda, skills, voz_longe, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
 _E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "vivo": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
-CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src http://localhost:* http://*.localhost:*; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src http://localhost:* http://*.localhost:*; media-src blob:; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 AJUSTES = {"chat_recomenda_skill": bool, "chat_memoria": bool, "chat_memoria_sozinho": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
 POSTS, GETS = {}, {}; CRUS = tuple("/api/" + x for x in ponte.CRUS)  # estes recebem o arquivo puro, não JSON
 LONGE = chat.LONGE
@@ -18,6 +18,9 @@ def de_longe(): return getattr(LONGE, "id", "")
 class Erro(Exception):
     def __init__(self, m, codigo=400): super().__init__(m); self.codigo = codigo
 
+def _tipo_do(b):
+    """O que é o arquivo, pelo começo dele: (tipo pro navegador, fim do nome)"""
+    return ("image/png", ".png") if b[:4] == b"\x89PNG" else ("video/mp4", ".mp4") if b[4:8] == b"ftyp" else ("video/webm", ".webm") if b[:4] == b"\x1aE\xdf\xa3" else ("image/jpeg", ".jpg")
 def rota(onde, nome):
     def f(fn): onde[nome] = fn; return fn
     return f
@@ -62,7 +65,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
                 f = GETS.get(u.path[5:])
                 if not f: raise Erro("não tem", 404)
                 r = f(q)
-                if isinstance(r, bytes): self._cabeca(200, "image/png" if r[:4] == b"\x89PNG" else "image/jpeg", len(r)); self.wfile.write(r)
+                if isinstance(r, bytes): self._cabeca(200, _tipo_do(r)[0], len(r)); self.wfile.write(r)
                 else: self._json(r)
                 return
             nome = "index.html" if u.path == "/" else u.path[1:]
@@ -98,7 +101,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             if u.path in ("/api/manda", "/api/refaz", "/api/assiste", "/api/continua", "/api/viva", "/api/code/modelo"): self._ao_vivo(f, d); return
             self._json(f(d) or {"ok": True})
         except Erro as e: self._erro(e)
-        except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu, catalogo.NaoDeu, previa_longe.NaoDeu) as e: self._erro(Erro(str(e), 422))
+        except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu, catalogo.NaoDeu, previa_longe.NaoDeu, estudio.NaoDeu) as e: self._erro(Erro(str(e), 422))
         except (BrokenPipeError, ConnectionError): pass
         except (KeyError, TypeError, ValueError) as e: print("[chat] pedido torto:", u.path, type(e).__name__); self._erro(Erro("pedido incompleto"))
         except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](chat.sem_conteudo(e) if u.path.startswith("/api/code/") else e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
@@ -280,13 +283,23 @@ def _i_salva(d):
     nome = re.sub(r"[\x00-\x1f\\/:*?\"<>|]", "_", pathlib.PurePath(b.arquivo(i)["nome"]).stem).strip(" .")[:80].rstrip(" ."); casa = arquivos.downloads()
     if not nome or re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", nome.split(".")[0].strip()): nome = "imagem"
     for n in range(1, 1000):
-        p = casa / (nome + (f" ({n})" if n > 1 else "") + (".png" if x[:4] == b"\x89PNG" else ".jpg"))
+        p = casa / (nome + (f" ({n})" if n > 1 else "") + _tipo_do(x)[1])
         try:
             with open(p, "xb") as f: f.write(x)
             return {"nome": p.name}
         except FileExistsError: continue
         except OSError: break
     raise Erro("Não consegui salvar na pasta Downloads.", 422)
+
+# ---------- criar imagem e vídeo ----------
+@rota(GETS, "estudio")
+def _estudio(q): return {**estudio.situacao(), "cpu": chat.placa.modo(chat.CFG) == "cpu"}
+@rota(POSTS, "estudio/baixa")
+def _e_baixa(d): estudio.baixa(str(d.get("qual"))); return estudio.situacao()
+@rota(POSTS, "estudio/para")
+def _e_para(d): estudio.para_de_baixar()
+@rota(POSTS, "estudio/tira")
+def _e_tira(d): estudio.tira("video" if d.get("qual") == "video" else "imagem"); return estudio.situacao()
 
 @rota(POSTS, "manda")
 def _manda(d, emite): _pedido(d)[1].assiste(emite)
@@ -340,6 +353,15 @@ def _refaz(d, emite):
         if m["id"] > eu["id"]: b.apaga_mensagem(m["id"])
     ex = json.loads(eu["extra"]); b.andando_tira(c); longe = de_longe()
     _no_palco(d["conversa"], lambda p: (setattr(LONGE, "id", longe), chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True, alguem=p.alguem)), emite)
+def _faz_quem_esperava():
+    """O gerador terminou de baixar: faz o pedido de cada conversa que ficou esperando por ele, com a janela aberta ou não. Com jogo aberto não faz: o cartão fica lá, com o botão."""
+    if chat.GANCHO["jogo"](): return
+    for b, t in ((chat.disco(), ""), (chat.temp(), "t")):
+        for c in b.esperam_o_gerador():
+            if not estudio.tem(c["pacote"]): continue
+            try: _refaz({"conversa": f"{t}{c['id']}", "janela": True}, None)
+            except Exception as e: print("[estudio] pedido que esperava:", repr(e))
+estudio.PRONTO[0] = _faz_quem_esperava
 @rota(POSTS, "chefe/abre")
 def _chefe_abre(d):
     """O chat pai do projeto: abre o que tem, ou cria. Um só por projeto."""

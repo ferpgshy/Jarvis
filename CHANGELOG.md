@@ -1,5 +1,14 @@
 # Novidades do Jarvis
 
+## 2.7.8
+- Chat: **ele cria imagem e vídeo**, na sua placa de vídeo, sem site, sem conta e sem limite por dia. Pede do seu jeito: "cria uma imagem de um gato astronauta", "desenha um tatu de skate", "faz uma logo pra padaria Pão Quente", "faz um vídeo de um guaxinim nos girassóis". Ela aparece se formando, com a porcentagem.
+- Depois é só conversar: "agora de noite", "tira o chapéu", "faz outra", "gera mais 3", "anima essa". Dá pra ver grande, copiar e salvar em Downloads. O vídeo tem 5 segundos, sai em MP4 e não tem som.
+- O gerador é um download à parte, e só baixa se você clicar: 7,5 GB pra imagem (6,6 GB em placa que não é NVIDIA) e mais 9,8 GB pro vídeo. O cartão mostra o que você ganha e o que perde, e quando termina ele faz o seu pedido sozinho, mesmo com a janela fechada. Dá pra parar, continuar de onde estava e tirar do PC em Skills e agentes, Imagem e vídeo.
+- Imagem pede placa de vídeo com 6 GB ou mais. Vídeo pede NVIDIA com 8 GB ou mais. Os dois pedem 16 GB de RAM. Se o seu PC não aguenta, ele diz na hora. Com jogo aberto ele não cria, e se você abrir um no meio, ele para.
+- Por voz também: "Ei Jarvis, cria uma imagem de um leão de coroa" abre o chat já com ela se formando. E funciona no Acesso remoto, do celular.
+- Chat: **entende melhor pergunta comprida**. Contou uma história e perguntou no fim, pediu correção só com uma palavra no final do texto ou mandou um boato perguntando se procede: ela escolhia o caminho errado em alguns casos, e agora confere antes de responder.
+- Chat: a conversa acompanha a resposta até o fim enquanto você está embaixo. Antes, um cartão grande que chegava de uma vez fazia ela parar de rolar. Rolou pra cima, ela fica onde você deixou.
+
 ## 2.7.7
 - **Acesso remoto**: o chat e o Code do seu PC no celular e em qualquer navegador, em ei-jarvis.vercel.app/app. É o mesmo chat: conversas, projetos, agentes, memória e Code aparecem iguais nos dois, na hora, em qualquer tamanho de tela. O que você começa num lugar continua no outro.
 - Quem responde é o seu PC, então ele precisa estar ligado, com internet e com o Jarvis aberto. A tela mostra tudo isso: a IA que está rodando, se é na placa ou no processador, memória, bateria, a velocidade da internet de lá e o tempo de resposta. E avisa quando algo de lá está deixando lento.

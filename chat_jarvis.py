@@ -57,7 +57,12 @@ def regra(t):
     if FECHAR.fullmatch(t): return ("chat", {"cmd": "fechar"})
     m = GUARDA.fullmatch(t)
     if m: return ("chat", {"cmd": "guardar", "texto": m.group(1).strip()})
+    if _DE_CRIAR.search(t):  # "cria uma imagem de um gato astronauta": ele faz no chat, que é onde dá pra ver
+        import pintor
+        q = pintor.quer(t)
+        if q and q["o"] in ("imagem", "video", "sabe", "vazio"): return ("chat", {"cmd": "criar", "texto": t, **({"onde": "sabe"} if q["o"] == "sabe" else {})})
     return None
+_DE_CRIAR = re.compile(r"\b(?:cri[ae]\w*|ger[ae]\w*|fa[zcç]\w*|desenh\w*|pint[ae]\w*|ilustr\w*|mont[ae]\w*|quer\w*|precis\w*|consegue|pode|sabe|tem como|da pra|imagin\w*)\b|^(?:uma? )?(?:imagem|foto|desenho|video|animacao) de um")
 
 
 # ---------- o que a fala faz ----------
@@ -72,11 +77,24 @@ def comando(cmd="abrir", texto="", onde=""):
         f = chat.como_fato(texto)
         import memoria; chat.disco().nova_memoria(f, None, "Você pediu por voz", memoria.quem_e_o_assunto(f), 5); return "Guardei na memória. " + f
     if cmd == "fechar": return "" if fechar_janela() else "O chat não tá aberto."
+    if cmd == "criar": return criar(texto, onde == "sabe")
     if _E["em_jogo"](): return JOGO
     if cmd == "rapido": return rapido()
     if cmd == "vivo": return ao_vivo(onde)
     import chat_servidor
     return chat_servidor.abrir(cmd if cmd in ("memoria", "remoto") else "")
+
+def criar(texto, pergunta=False):
+    """"Ei Jarvis, cria uma imagem de...": vira uma conversa no chat, que abre já com ela se formando."""
+    import estudio, pintor
+    q = pintor.quer(texto) or {}; qual = "video" if q.get("o") == "video" or q.get("video") else "imagem"; a = estudio.aguenta(); coisa = "vídeo" if qual == "video" else "imagem"
+    if not a[qual]: return f"Aqui no seu PC eu não consigo criar {coisa}. " + a["porque"]
+    if pergunta: return "Crio sim, " + ("imagem e vídeo." if a["video"] else "imagem.") + " Fala assim: cria uma imagem de um gato na lua."
+    if q.get("o") == "vazio": return "De quê? Fala assim: cria uma imagem de um gato na lua."
+    if _E["em_jogo"](): return "Tem jogo aberto, e criar isso usa a placa de vídeo inteira. Sai dele e me pede de novo."
+    import chat_servidor
+    c, _ = chat_servidor._pedido({"texto": texto}); chat_servidor.abrir(c)
+    return ("Criando. Vai aparecer no chat." if estudio.tem(qual) else f"Falta baixar o gerador de {coisa}. Abri o chat, é só clicar em baixar.")
 
 def ao_vivo(onde="", abre=True):
     """"Vamos conversar": a janela abre (ou vem pra frente) e a página liga a conversa ao vivo sozinha, na conversa que estiver nela. O microfone só abre depois que ele acaba de falar."""

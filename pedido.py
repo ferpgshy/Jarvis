@@ -31,6 +31,12 @@ def mexe_nele(t):
     ls = [limpa(l) for l in ordem(t).split("\n")]; ms = [m for l in ls if len(l.split()) <= 14 and (m := _TROCA.match(l))]
     return any(_NELE.search(m["resto"]) and not re.search(r"\b(?:codigos?|scripts?|func(?:ao|oes)|query|consultas?|formulas?|programas?)\b", m["resto"]) for m in ms)
 
+_NA_PONTA = re.compile(r"^(?P<texto>.*\S)[\s,.:;-]+(?:revis[ae]|corrig\w*|corrija|traduz\w*|ortografia|gramatica|revisao|pontuacao)(?: (?:pra mim|por favor|pfv?|ai))*\W*$", re.S)
+_MANDA = re.compile(r"^(?:(?:oi|ola|jarvis|mano|cara|me|por favor) )*(?:quero|queria|preciso|faz|faca|cria|crie|escrev\w*|gera|monta|pesquis\w*|procur\w*|acha|manda|da|ensina|explica|tem|existe|o que|como|qual|quais|quem|onde|quando|por ?que|pq|regras?|aula|exercicios?|prova|curso|livro|erros?|melhor(?:es)?)\b")
+def mexe_na_ponta(t):
+    """"a gente fomos no mercado, revisa": o texto dela e, no fim, uma palavra dizendo o que fazer com ele."""
+    m = _NA_PONTA.match(sa(t).strip()); return bool(m) and len(m["texto"].split()) >= 5 and not _MANDA.match(limpa(m["texto"])) and "?" not in t
+
 _MELHORA = re.compile(r"\b(?:refin|melhor|aprimor|aperfeico|otimiz|lapid|organiz|turbin|caprich|reescrev|reformul|arrum|ajeit)")
 def melhora_instrucoes(t):
     """O texto colado é um prompt, umas regras ou umas instruções, e ela quer ele melhor?"""
@@ -41,10 +47,11 @@ PRA_SEGUIR = ("\nO texto dela é um conjunto de instruções pra uma IA ou uma p
 
 _PERGUNTA = re.compile(r"^(?:(?:jarvis|mano|cara|e|ei|oi|ola|mas|entao|ai|me diz|me fala|sabe|voce sabe|vc sabe|sabe me dizer|pode me dizer|queria saber|quero saber|gostaria de saber|preciso saber|tenho uma duvida) )*(?:quem|qual|quais|quando|onde|aonde|por ?que|pq|quant[oa]s?|o que|oq|de quem|em que|como|me explica|explica|explique|existe|pesquis\w+|procur\w+|busca|capital|precos?|receita|diferenca|significado|sinonimo|populacao|horario|cotacao|sintomas)\b")
 _EM_MIM = re.compile(r"\b(?:meu|minha|meus|minhas|nosso|nossa|eu|comigo|to|tou|estou|sou|tenho|fui|hoje|ontem|voce|vc|te|sua?|seus?|iss?o|ess[ea]|est[ea]|aquel[ea]s?|aqui)\b")
-_TECNICO = re.compile(r"\b(?:codigos?|scripts?|bat|python|java|javascript|js|typescript|php|c|html|css|sql|query|git|github|excel|sheets|planilha|formula|regex|powershell|terminal|api|json|funcao|loop|array|react|node|docker|linux|bot|programa)\b")
+_TECNICO = re.compile(r"\b(?:codigos?|scripts?|bat|python|java|javascript|js|typescript|php|c|html|css|sql|query|git|github|excel|sheets|planilha|formula|regex|powershell|terminal|api|json|funcao|loop|array|react|node|docker|linux|bot|programa|programinha|procv|procx|proch|vlookup|div|macro|vba)\b")
 _COISA = re.compile(r"\b(?:e ?mail|mensagem|carta|lista|treino|plano|cronograma|cardapio|checklist|convite|bilhete|comunicado|curriculo|contrato|recado|aviso|rotina|planejamento|piada|poema|slogan|cantada|trocadilho)\b")
 _SO_MEMORIA = re.compile(r"^(?:(?:jarvis|mano|cara|e|voce|vc|sabe|lembra) )*(?:(?:qual|quais|quem|quando|onde|quanto|que dia)\b(?: (?:e|eh|era|sao|foi|fica))?(?: [oa]s?)? (?:meu|minha|meus|minhas|nosso|nossa)\b|onde eu (?:moro|trabalho|estudo|nasci)|.*\bque eu (?:te )?(?:falei|disse|contei|pedi)|o que eu (?:gosto|falei|disse|contei|prefiro)|do que eu (?:gosto|falei))\b")
 _CONTOU = re.compile(r"^(?:(?:agora|hoje|e|jarvis|mano|cara|olha|entao) )*(?:eu )?(?:me mudei|mudei|moro|trabalho|estudo|sou|gosto|detesto|odeio|adoro|amo|prefiro|tenho|torco|nasci|faco aniversario)\b(?!.*\b(?:me|quero|queria|preciso|qual|como|pode|da pra)\b)")
+_COMIGO = re.compile(r"\b(?:voce|voces|vc|vcs|ce|tu|contigo|cntg|(?:o|no|do|ao|pelo) jarvis|(?:ai|aqui)? ?por (?:baixo|dentro|tras)|(?:ai|aqui) dentro)\b")  # "funciona sem internet?" dito pra ele não é pergunta do mundo
 def claro(texto, tipo, hist=False):
     """A regra pode decidir sozinha? Só mensagem curta, e só quando a forma dela diz o que é."""
     if tipo in ("imagem", "arquivo"): return not tem_material(texto)
@@ -52,30 +59,54 @@ def claro(texto, tipo, hist=False):
     p = limpa(texto); n = len(p.split())
     if tipo == "sobre_mim": return True
     if n > 18: return False
-    if tipo == "fato": return bool(_PERGUNTA.match(p)) and not _EM_MIM.search(p) and not _TECNICO.search(p) and not (hist and n <= 4)
+    if tipo == "fato": return bool(_PERGUNTA.match(p)) and not _EM_MIM.search(p) and not _TECNICO.search(p) and not _COMIGO.search(p) and not (hist and n <= 4)
     if tipo == "pessoal": return n <= 9 and bool(_SO_MEMORIA.match(p))
     if tipo == "mexer": return mexe_nele(texto) or hist and not re.match(r"(?:(?:me|da|manda|conta|faz|quero|agora|mais) )*(?:outr[oa]s?|mais um)", p)  # "outra, mais engraçada" é uma nova
     if tipo == "papo": return not hist and n <= 8 and "?" not in texto and bool(_CONTOU.match(p))  # "eu moro em Curitiba": só contou, não pediu
     return not hist and tipo in ("criar", "codigo", "escrever") and n <= 12 and bool((_TECNICO if tipo == "codigo" else _COISA).search(p)) and not re.search(r"\b(?:iss?o|ess[ea]|est[ea]|aqui)\b", p)  # "papo" que não é cumprimento nem desabafo claro, a IA confere
 
 SIS = ("Você recebe a MENSAGEM que uma pessoa mandou pra um assistente e diz que tipo de pedido é. Não responda a mensagem: só classifique. Olhe o que a PESSOA quer, não o que está dentro de um texto que ela colou. Tipos:\n"
-       "mexer = ela tem um texto pronto (colado, ou a resposta anterior) e quer ele mudado: melhorar, refinar, corrigir, revisar, resumir, traduzir, encurtar, formatar. Também quando pergunta se está bom e pede pra arrumar.\n"
-       "comentar = ela colou um texto ou dados e pergunta sobre eles: opinião, se está bom, o que falta, o que quer dizer, qual compensa.\n"
+       "mexer = ela tem um texto pronto (colado, ou a resposta anterior) e quer ele mudado: melhorar, refinar, corrigir, revisar, resumir, traduzir, encurtar, formatar, trocar o tom ou a pessoa do verbo. O pedido pode ser só uma ou duas palavras antes ou depois do texto, como 'em inglês: ...' ou '... ortografia'. Vale pra uma frase entre aspas que ela quer dita de outro jeito, e quando pergunta se está bom e pede pra arrumar.\n"
+       "comentar = ela colou um texto, uma conversa ou dados e pergunta sobre eles: opinião, se está bom, o que falta, o que quer dizer, o que a outra pessoa quis dizer, qual compensa. Se a resposta sai do que está colado (o que ficou combinado, se a promoção vale hoje), é comentar, nunca pesquisar.\n"
        "escrever = quer um texto, lista, plano, mensagem ou instrução novos, pra usar.\n"
-       "criar = piada, história, poema, nomes, slogan, legenda.\n"
+       "criar = piada, história, poema, nomes, slogan, legenda. Também 'outra', 'mais uma', depois de uma dessas.\n"
        "codigo = escrever, consertar ou explicar código, fórmula, consulta.\n"
        "pesquisar = pergunta ou assunto do mundo real, que se procura na internet: fato, preço, como fazer, tutorial, definição, comparação de produtos, resumo de um livro ou de um acontecimento.\n"
        "papo = conversa, desabafo, conselho de vida, conta algo dela sem pedir nada.\n"
-       "pessoal = pergunta algo da vida dela que só a memória sabe.\n"
-       "sobre_mim = pergunta sobre o próprio assistente, ou o que ele consegue fazer.\n"
+       "pessoal = pergunta algo da vida dela que só a memória sabe, como o aniversário da mãe ou o nome do cachorro dela.\n"
+       "sobre_mim = pergunta sobre o próprio assistente: o que ele consegue fazer, qual IA ele usa, se funciona sem internet, quem fez.\n"
        'Responda só em JSON: {"tipo": "..."}')
 _DE = {"comentar": "comenta", "pesquisar": "fato"}; TIPOS = ["mexer", "comentar", "escrever", "criar", "codigo", "pesquisar", "papo", "pessoal", "sobre_mim"]
 FORMATO = {"type": "object", "properties": {"tipo": {"type": "string", "enum": TIPOS}}, "required": ["tipo"]}
+_COLADO = re.compile(r"[\"“”«][^\"“”»]{18,}[\"“”»]|```|\[\d\d?[:/]|:\s*\S.{45,}|\b[A-ZÀ-Ú]\w{1,14}: .{3,}\b[A-ZÀ-Ú]\w{1,14}: ", re.S)
+_APONTA = re.compile(r"\b(?:ess[ea]s?|est[ea]s?|dess[ea]|dest[ea]|ness[ea]|o|a|meu|minha) (?:textos?|mensag\w+|msgs?|e ?mails?|respostas?|conversas?|frases?|listas?|bio|legendas?|avisos?|anuncios?|tabelas?|prints?|prompts?|planos?|paragrafos?|titulos?|curriculos?|cartas?|roteiros?|posts?|redac\w+)\b|\b(?:acima|abaixo|a seguir)\b|\b(?:ficou|ta|esta) (?:bom|boa|legal|claro|clara)\b")
+_DUVIDA = re.compile(r"\b(?:quem|com que|que idade|qual|quais|quando|onde|por ?que|pq|quant[oa]s?|como|o que|oq|sera que|e verdade|e normal|e perigoso|faz mal|tenho direito|queria saber|alguem sabe|me diz|me explica)\b")
+_DO_MUNDO = re.compile(r"\b(?:quant[oa]s?|qual|quais|costuma\w*|normal\w*|verdade|perigos\w*|faz mal|gasta|direito|lei|permitid[oa]|proibid[oa]|obrigad[oa] a|(?:pode|posso) (?:ainda )?(?:comer|tomar|beber|usar|dar|passar|atrasar|causar|cobrar|cancelar|viajar|dirigir)|cancel\w+|estrag\w+|remedio|prazo|imposto|multa|por ?que|pq|causa\w*|sinal de|serve|muda na|precisa de|como (?:eu )?(?:faco|faz|tir\w+|limp\w+|desentop\w+|cur\w+|descubr\w+|resolv\w+))\b")
+_CONTEI = re.compile(r"\beu (?:ja )?(?:te |lhe )?(?:falei|disse|contei|passei|mandei)\b|\bte (?:falei|disse|contei)\b|\b(?:tem|ta|deixou|ficou) (?:ai )?anotad[oa]|\blembra\b")
+_MEU = re.compile(r"\b(?:meu|minha|meus|minhas|nosso|nossa|eu|mim)\b"); _CAUSA = re.compile(r"\b(?:por ?que|pq|normal|perigos\w*|faz mal|direito|causa\w*|sinal de|sintoma\w*|o que (?:eu )?(?:faco|faz)|como (?:eu )?(?:faco|tir\w+|limp\w+|resolv\w+))\b")
+_CRIA = re.compile(r"\b(?:piadas?|poemas?|versos?|versinhos?|historias?|historinhas?|contos?|nomes?|apelidos?|slogans?|legendas?|trocadilhos?|cantadas?|rimas?|musicas?|parodias?|charadas?|adivinhas?|invent\w*|cria|crie|criar|imagin\w*|batiz\w*|fanfics?|trava ?linguas?)\b")
+_DO_TEXTO = re.compile(r"\b(?:tom|coerente|coerencia|soa|soou|ficou|parece|exagerad[oa]|agressiv[oa]|formal|informal|convinc\w*|clar[oa]|opcao|opcoes|versao|versoes|(?:primeir|segund|terceir|ultim)[oa]|item|ponto|parte|faltou|falta|acha|combina\w*|convence\w*|colei|colou|mandei|mandou|listou|listei|pareceu|escreveu|escrevi|d(?:ess|est)[ea]s|naquel[ea]s?|das duas|dos dois)\b")
+_PEDE_CODIGO = re.compile(r"\b(?:scripts?|programinhas?|macros?|regex|query|queries)\b|\b(?:em|no|na) (?:python|javascript|java|php|c|sql|html|css|vba|powershell|bash)\b|\bformulas?\b.*\b(?:planilha|excel|sheets|celula|coluna)\b|\b(?:planilha|excel|sheets|celula|coluna)\b.*\bformulas?\b")
+_FALADO = re.compile(r"\bscripts? (?:de|do|da|pra|para) (?:vendas?|atendimento|ligac\w+|video\w*|cobranca|telemarketing|podcast|live|apresentac\w+|reels?|stories|youtube|tiktok)\b|\bprompts?\b")
+_E_CODIGO = re.compile(r"</\w+>|\b(?:def|function|class) \w+\s*[({:]|\b(?:SELECT|UPDATE|INSERT)\b.+\b(?:FROM|SET|INTO)\b|^\s*(?:import|from|const|let|var|#include) \w+|=[A-Z]{2,}\(|console\.log\(|print\(", re.M | re.S)
+_BOATO = re.compile(r"\b(?:procede|e verdade|eh? vdd|(?:isso|isto) (?:e|eh) (?:verdade|real|fato|mito|fake)|(?:e|eh) (?:real|verdade|fake) isso|(?:da|posso) (?:pra )?confiar|fato ou mito|mito ou verdade|fundo de verdade|fake ?news|tem fundamento|golpe ou (?:e )?real|(?:da|de) uma procurada|existe mesmo|existe no mercado|e confiavel)\b")
+def confere(tipo, texto, hist=False):
+    """A IA leve se engana sempre do mesmo jeito: história comprida com uma pergunta no fim ela chama de texto pra comentar, e aí ninguém pesquisa. Comentar e mexer pedem um texto em algum lugar; sem ele, é a pergunta que vale."""
+    p = limpa(texto); n = len(p.split()); colou = bool(_COLADO.search(texto)) or texto.strip().count("\n") >= 2; duvida = "?" in texto or bool(_DUVIDA.search(p)); fim = limpa(re.split(r"(?<=[.!?])\s+", texto.strip())[-1])
+    if tipo in ("escrever", "criar", "comenta", "mexer") and _PEDE_CODIGO.search(p) and not _FALADO.search(p) and (hist or not colou) or tipo in ("comenta", "mexer", "escrever") and _E_CODIGO.search(texto): return "codigo"
+    if tipo == "criar" and re.search(r"\bprompts?\b", p): return "escrever"
+    if tipo == "criar" and not hist and not colou and _DO_MUNDO.search(p) and not _CRIA.search(p): return "fato"
+    if tipo in ("comenta", "mexer") and not hist and not colou and not _APONTA.search(p) and (tipo == "comenta" or n > 8 and duvida) and not mexe_na_ponta(texto): return "codigo" if _TECNICO.search(p) else "fato"
+    if tipo == "comenta" and hist and not colou and "?" in texto and not _APONTA.search(p) and not _DO_TEXTO.search(p): return "fato"  # "e gestante, pode?": continua o assunto, não fala do texto
+    if tipo == "comenta" and _BOATO.search(limpa(ordem(texto)) + " " + p[-160:]): return "fato"  # "minha tia mandou isso no grupo, procede?": a resposta está no mundo, não no texto
+    if tipo == "pessoal" and not _CONTEI.search(p) and (n > 16 or not _MEU.search(p) or _CAUSA.search(p)): return "codigo" if _TECNICO.search(p) else "papo" if re.match(r"(?:voce|vc|tu)\b", p) and not _CAUSA.search(p) else "fato" if duvida or n <= 16 else tipo
+    if tipo == "papo" and n > 6 and "?" in texto and _DO_MUNDO.search(fim): return "fato"
+    return tipo
 def desempata(texto, hist, pergunta):
     """A IA diz o tipo. pergunta(sistema, texto, quantas palavras, formato) é a do chat. "" se ela não respondeu: aí vale o que a regra achou."""
     t = texto if len(texto) <= 900 else texto[:450] + "\n[...]\n" + texto[-450:]
     r = pergunta(SIS, ("(Já existe uma conversa antes desta mensagem.)\n" if hist else "(É a primeira mensagem da conversa.)\n") + "MENSAGEM:\n<<<\n" + t + "\n>>>", 20, FORMATO)
-    m = re.search(r'"tipo"\s*:\s*"(\w+)"', r or ""); x = m.group(1) if m else ""; return _DE.get(x, x) if x in TIPOS else ""
+    m = re.search(r'"tipo"\s*:\s*"(\w+)"', r or ""); x = m.group(1) if m else ""; return confere(_DE.get(x, x), texto, hist) if x in TIPOS else ""
 def sem_ia(texto, tipo, hist=False):
     """Sem a IA pra desempatar: com texto colado, pesquisar as palavras dele é sempre o pior palpite."""
     if mexe_nele(texto) and (hist or tem_material(texto)): return "mexer"

@@ -16,7 +16,7 @@ class QualquerVerbo(unittest.TestCase):
         todas = [i[0] for g in frases.GRUPOS.values() for i in g]
         for q in pathlib.Path(__file__).parent.glob("test_*.py"):
             if q.name != "test_verbos.py": todas += [m for m in re.findall(r'"([a-zà-ú][^"\\{}]{5,70})"', q.read_text(encoding="utf-8")) if " " in m]
-        n, ruim = 0, []
+        n, ruim = 0, []; acao = lambda r: [(a, {**g, "texto": bool(g["texto"])} if g.get("cmd") == "criar" and "texto" in g else g) for a, g in r or []]  # criar imagem leva a fala dela inteira pro chat, com o verbo que ela usou
         for f in dict.fromkeys(todas):
             t = norm(f); ps = t.split(" ", 1)
             try: o = I(t)
@@ -24,7 +24,7 @@ class QualquerVerbo(unittest.TestCase):
             for v in verbos.flexiona(ps[0]) if o else ():
                 for pre in ("", "pode ", "quero que voce "):
                     n += 1; x = pre + " ".join([v] + ps[1:]); r = I(x)
-                    if r != o: ruim.append((x, r, o))
+                    if acao(r) != acao(o): ruim.append((x, r, o))
         s.assertGreater(n, 2500); s.assertLess(len(ruim), 8, ruim[:12])  # as que sobram pedem a mesma coisa por outro caminho
     def test_conversa_nao_vira_pedido(s):
         for f in ("quero entrar na faculdade", "entrar em contato", "quero trocar de carro", "quero descansar", "eu quero comer", "preciso acordar cedo", "vou abrir mão disso", "quero que você se dane", "mudar de vida", "pode ser", "pode crer", "quero jogar bola", "vamos sair hoje", "quero subir de elo", "quero parar de fumar", "quero fazer uma tatuagem"):

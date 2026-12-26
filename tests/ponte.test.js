@@ -155,6 +155,7 @@ test("chave fora da curva e texto torto são recusados no navegador", async () =
 // ---------- a página ----------
 test("a página do chat no site só roda o que é dela, e não pode ser posta dentro de outra", () => {
   const cab = JSON.parse(fs.readFileSync(path.join(__dirname, "../site/vercel.json"), "utf8")).headers.find((x) => x.source === "/app/(.*)").headers, tem = Object.fromEntries(cab.map((x) => [x.key.toLowerCase(), x.value])), csp = Object.fromEntries(tem["content-security-policy"].split(";").map((x) => x.trim().split(/\s+/)).map(([k, ...r]) => [k, r.join(" ")]));
+  A.deepEqual(JSON.parse(fs.readFileSync(path.join(__dirname, "../site/vercel.json"), "utf8")).headers.find((x) => x.source === "/app")?.headers, cab, "quem digita /app sem a barra tem que receber o mesmo cadeado");
   A.equal(csp["default-src"], "'none'"); A.equal(csp["script-src"], "'self'"); A.equal(csp["frame-ancestors"], "'none'"); A.equal(csp["base-uri"], "'none'"); A.equal(csp["form-action"], "'none'"); A.ok(!/unsafe|\*|data:.*script/.test(csp["script-src"] + csp["style-src"]));
   A.match(csp["connect-src"], /^'self' https:\/\/[\w-]+\.upstash\.io$/, "o endereço do banco tem que ser o de verdade");
   const pag = fs.readFileSync(path.join(__dirname, "../site/app/index.html"), "utf8"); A.ok(!/<script(?![^>]*\ssrc="\/app\/)/.test(pag)); A.ok(!/\son\w+=|style=/.test(pag)); A.match(pag, /noindex/); A.match(pag, /http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'; trusted-types jarvis"/);

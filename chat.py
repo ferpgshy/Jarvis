@@ -40,39 +40,43 @@ def para_esta():
 
 class _Fila:
     """Quem fala com a IA agora. Cabem uma ou duas respostas juntas, conforme a placa (cerebro.vagas); as outras esperam a vaga, e o chat passa na frente do Code, que faz centenas de pedidos seguidos."""
-    def __init__(s): s.c, s.dentro, s.espera = threading.Condition(), [], []
+    def __init__(s): s.c, s.dentro, s.espera, s.sozinha = threading.Condition(), [], [], set()  # sozinha: quem usa a placa inteira (criar imagem e vídeo) entra só com a fila vazia, e ninguém entra junto
     def _cabe(s, v):
+        if s.dentro and (v in s.sozinha or any(o in s.sozinha for o in s.dentro)): return False
         i = s.espera.index(v); return len(s.dentro) < cerebro.JUNTAS[0] and not any(bool(o.pasta) < bool(v.pasta) or bool(o.pasta) == bool(v.pasta) and k < i for k, o in enumerate(s.espera) if o is not v)
     def _frente(s, v):
         """Quem está antes dela: quem a IA atende agora e quem já esperava. Esperar um pedaço dela mesma não é fila."""
         if v in s.dentro: return []
         i = s.espera.index(v); return list(dict.fromkeys(s.dentro + [o for k, o in enumerate(s.espera) if o is not v and (bool(o.pasta) < bool(v.pasta) or bool(o.pasta) == bool(v.pasta) and k < i)]))
     @contextlib.contextmanager
-    def vaga(s, v, ev=None):
+    def vaga(s, v, ev=None, so=False):
         if v is None: yield; return
         ev = ev or v.ev
         t0, disse, contei = time.monotonic(), "", None
-        with s.c: s.espera.append(v)
+        with s.c: s.espera.append(v); s.sozinha.add(v) if so else None
+        entrou = False
         try:
             while True:
                 with s.c:
-                    if s._cabe(v): s.dentro.append(v); break
+                    if s._cabe(v): s.dentro.append(v); entrou = True; break
                     frente, agora = s._frente(v), list(s.dentro); s.c.wait(0.1)
                 if ev.is_set(): raise Parou
                 if not frente: t0 = time.monotonic() if not disse else t0; continue
                 if frente != contei and time.monotonic() - t0 > 0.6:
                     disse, contei = disse or v.etapa or "Pensando", frente; quem = " e ".join(dict.fromkeys(f"“{o.nome[:40]}”" for o in frente if o in agora and o.nome)); v.fala("Na fila: a IA está respondendo " + (quem or "outra conversa"))
-                    v.fila({"quem": [{"id": o.id, "nome": o.nome[:80], "pasta": pathlib.Path(o.pasta).name if o.pasta else "", "agora": o in agora} for o in frente], "porque": porque_fila()})
+                    v.fila({"quem": [{"id": o.id, "nome": o.nome[:80], "pasta": pathlib.Path(o.pasta).name if o.pasta else "", "agora": o in agora} for o in frente], "porque": porque_fila(so, any(o in s.sozinha for o in agora))})
         finally:
-            with s.c: s.espera.remove(v); s.c.notify_all()
+            with s.c: s.espera.remove(v); s.sozinha.discard(v) if so and not entrou else None; s.c.notify_all()
         try:
             if disse: v.fila(None); v.fala(disse)
             yield
         finally:
-            with s.c: s.dentro.remove(v); s.c.notify_all()
+            with s.c: s.dentro.remove(v); s.sozinha.discard(v) if so else None; s.c.notify_all()
 FILA = _Fila()
-def porque_fila():
+def porque_fila(so=False, criando=False):
     """Por que ela está esperando, com os números deste PC."""
+    if criando: return "Outra conversa está criando uma imagem ou um vídeo agora, e isso usa a sua placa de vídeo inteira. Assim que sair, a sua resposta começa."
+    if so: return "Criar imagem e vídeo usa a sua placa de vídeo inteira, então espero a resposta que está saindo terminar."
     f, g, uma = cerebro.ficha(CFG), placa.tamanho(), cerebro.JUNTAS[0] == 1; quantas = "uma resposta" if uma else "duas respostas"
     if cerebro.usa_gpu(CFG) and g: return f"A IA roda aqui no seu PC, não num servidor da internet. A {f['nome']} ocupa uns {f['mem']:.0f} GB dos {g * 1e9 / 2**30:.0f} GB da sua placa de vídeo, então ela escreve {quantas} por vez. Forçar mais uma jogaria parte dela pro processador, e todas ficariam lentas."
     return f"A IA roda aqui no seu PC, não num servidor da internet, e agora ela está no processador. Ele dá conta de {quantas} por vez: com mais, todas ficariam lentas."
@@ -166,7 +170,7 @@ def acha(id):
 # ---------- que tipo de pedido é ----------
 SOCIAL = re.compile(r"(?:(?:oi+|ola|eai|e ai|eae|opa|fala(?: ai)?|salve|bom dia|boa tarde|boa noite|tudo bem|tudo certo|beleza|blz|valeu|vlw|obrigad[oa]|brigad[oa]|tchau|falou|flw|show|top|massa|legal|boa|perfeito|ok|okay|entendi|certo|isso|kk+|haha+|rs+|"
                     r"como (?:voce|vc) (?:ta|esta)|tmj|e nois|demais|muito|bastante|mesmo|bom|otimo|excelente|ajudou|salvou|era (?:so )?isso|so isso|pela (?:ajuda|forca|dica|atencao)|funcionou|deu certo|arrasou|mandou bem|de novo|de verdade|por tudo|ate (?:mais|logo|amanha)|gostei|amei|nossa|caramba|jarvis|mano|cara|parceiro)[\s,.!?]*)+")
-SOBRE_MIM = re.compile(r"\b(?:(?:o )?(?:que|q) (?:voce|vc) (?:faz|sabe fazer|consegue)|quem (?:e|eh) (?:voce|vc)|como (?:voce|vc) funciona|(?:voce|vc) (?:e|eh) (?:(?:uma?|o|a) )?(?:ia|robo|humano|gente|chatgpt|claude|gemini)|qual (?:o )?seu nome|(?:que|qual) modelo (?:voce|vc)|quem (?:te (?:criou|fez|inventou|programou)|(?:criou|fez|inventou|programou) (?:voce|vc|o jarvis)))\b")
+SOBRE_MIM = re.compile(r"\b(?:(?:o )?(?:que|q) (?:voce|vc) (?:faz|sabe fazer|consegue)|quem (?:e|eh) (?:voce|vc)|como (?:voce|vc) funciona|(?:voce|vc|tu|ce) (?:funciona (?!como)|roda (?:n[oa]|em|local|offline|sem)|guarda|grava|salva|armazena|precisa (?:de|da) internet|fica (?:me )?(?:ouvindo|escutando|gravando))|(?:voce|vc) (?:e|eh) (?:(?:uma?|o|a) )?(?:ia|robo|humano|gente|chatgpt|claude|gemini)|qual (?:o )?seu nome|(?:que|qual) modelo (?:voce|vc)|quem (?:te (?:criou|fez|inventou|programou)|(?:criou|fez|inventou|programou) (?:voce|vc|o jarvis)))\b")
 FICCAO = re.compile(r"\b(?:piada|historia (?:de|sobre|com|pra)|conto|poema|poesia|verso\w*|rima\w*|rap|letra de musica|parodia|roteiro|dialogo|personage\w*|fanfic|trocadilho|cantada|apelido\w*|nomes? (?:pra|para|de|do)|slogan|titulos?|legenda\w*|bio)\b")
 _ESCREVE = r"(?:escrev\w*|cri[ae]\w*|faz\w*|faca|mont[ae]\w*|gera\w*|elabor\w*|redig\w*|prepar\w*|me (?:da|de|ajuda|ajude)|ajuda|ajude|sugir\w*|suger\w*|inventa\w*|pensa\w*|bola\w*)"
 ESCREVER = re.compile(rf"^(?:(?:pode|por favor|jarvis|mano|cara|agora|entao|consegue|quero que voce|voce pode|vc pode)[\s,]+)*(?:me )?{_ESCREVE}\b")
@@ -494,7 +498,7 @@ def _historico(banco, conversa, ate, letras):
     """As últimas mensagens que cabem, da mais nova pra mais velha."""
     ms, saida, soma = [m for m in banco.mensagens(conversa) if m["id"] < ate and m["texto"].strip()], [], 0
     for m in reversed(ms):
-        t = re.sub(r"\s*\[\d+\]", "", m["texto"]); t = t if len(t) <= 2600 else t[:1700] + "\n[...]\n" + t[-800:]
+        t = re.sub(r"\s*\[\d+\]", "", m["texto"]); t = "(o gerador criou a imagem ou o vídeo aqui)" if m["papel"] == "jarvis" and '"midia"' in (m["extra"] or "") else t; t = t if len(t) <= 2600 else t[:1700] + "\n[...]\n" + t[-800:]
         if soma + len(t) > letras: break
         saida.append({"role": "user" if m["papel"] == "eu" else "assistant", "content": t}); soma += len(t)
     while saida and saida[-1]["role"] == "assistant": saida.pop()  # começa sempre pela pessoa
@@ -704,6 +708,9 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
         if SEGREDO.search(frase): _diz(r, emite, "Isso parece senha, documento ou cartão. Não guardo esse tipo de coisa: use um gerenciador de senhas."); return
         cerebro._subir_ollama(CFG); f = como_fato(frase); tp = memoria.quem_e_o_assunto(f); i = banco.nova_memoria(f, projeto, f"Da conversa {c['nome']}, porque você pediu", tp, 5)
         _cartao(r, emite, tipo="memoria", estado="guardada", texto=f, memoria=i, projeto=projeto, assunto=tp, nota=5, nivel=memoria.NIVEIS[5]); return
+    if not c.get("pasta") and not marcado:  # "cria uma imagem de...", "agora de noite", "anima essa"
+        import pintor
+        if pintor.responde(banco, c, texto, arquivos, emite, id_eu, r): return
     if c.get("chefe") and not temporaria:  # o chat pai: divide, acompanha e confere. Pergunta e conversa seguem o caminho de sempre
         import chefe
         if chefe.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, modo):
@@ -737,7 +744,11 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
     if skill: r["extra"]["skill"] = {"id": skill["id"], "nome": skill["nome"]}
     try:
         if ag: _agente(banco, c, ag, texto_ia, emite, id_eu, r, usa_mem and not temporaria, skill, modo, pode)
-        else: _pensa(banco, c, texto_ia, texto, arquivos, modo, emite, id_eu, marcado, r, usa_mem and not temporaria, skill)
+        else:
+            _pensa(banco, c, texto_ia, texto, arquivos, modo, emite, id_eu, marcado, r, usa_mem and not temporaria, skill)
+            if r.get("tipo") in ("papo", "criar", "escrever", "pessoal") and not arquivos:
+                import pintor
+                if pintor.contou_vantagem(r["texto"]): r["texto"] = ""; r["extra"].pop("nota", None); r["tipo"] = "papo"; emite({"t": "limpa"}); _diz(r, emite, pintor.NAO_CRIEI)
     finally: parar.set()
     if any(c.get("tipo") == "google" for c in r["extra"].get("cartoes", [])) and web.no_limite(): r["extra"]["nota"] = "Os buscadores abertos chegaram no limite de uso agora, então só olhei a Wikipédia e parecidos. Pergunta de novo daqui a uns minutos, ou vai em Skills e agentes, Buscadores: dá pra ligar o seu navegador ou colocar uma chave grátis sua."
     if lembrete: _faz_acao(r, emite, lembrete)
@@ -790,11 +801,11 @@ def _fontes_dos_arquivos(banco, ids, pergunta, quantos):
 def que_tipo(cru, hist, tem_arquivo, tem_imagem, emite=lambda d: None):
     """A regra primeiro; o que ela não tem certeza, a IA desempata. Texto colado junto com arquivo ou imagem: o texto é que manda, a não ser que ela fale do arquivo."""
     tipo = tipo_do_pedido(cru, hist, tem_arquivo, tem_imagem); material = pedido.tem_material(cru)
-    if pedido.mexe_nele(cru) and (material or hist and not tem_arquivo and not tem_imagem): return "mexer"
+    if pedido.mexe_nele(cru) and (material or hist and not tem_arquivo and not tem_imagem) or not tem_imagem and pedido.mexe_na_ponta(cru): return "mexer"
     if tem_imagem and not material: return tipo
     if tipo == "papo" and not material and (SOCIAL.fullmatch(re.sub(r"\s+", " ", sa(cru)).strip()) or pede_conselho(cru)) or pedido.claro(cru, tipo, hist): return tipo
     if tipo == "arquivo" and FALA_DO_ARQUIVO.search(sa(pedido.ordem(cru))): return tipo
-    if PEDE_PESQUISA.search(sa(cru)) and not material and tipo == "fato": return tipo
+    if PEDE_PESQUISA.search(sa(cru)) and not material and tipo == "fato" and not pedido._COMIGO.search(pedido.limpa(cru)): return tipo  # "você funciona sem internet?" fala dele, não manda pesquisar
     emite({"t": "etapa", "x": "Entendendo o pedido"}); novo = pedido.desempata(cru, hist, _curta) or pedido.sem_ia(cru, tipo, hist)
     if material and novo in ("mexer", "comenta", "escrever", "criar", "codigo"): return novo
     return tipo if tipo in ("arquivo", "imagem") or tem_imagem else novo
@@ -890,6 +901,7 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     enxuta = bool(r.get("falado")) or quer_curto(cru, projeto["regra"] if projeto else "", *(m["texto"] for m in ms))
     if tipo in ("fato", "arquivo"): sistema += ENXUTA if enxuta else INTEIRA
     if r.get("falado") and tipo != "escrever": sistema += _voz()
+    if tipo not in ("fato", "mexer", "codigo"): import pintor; sistema += pintor.lembrete([m for m in banco.mensagens(c["id"]) if m["id"] < id_eu])
     antes = sistema + "\n" + base; sistema = antes + ("\n\n" + fontes.para_ia(juntos) if juntos else "")
     msg = {"role": "user", "content": (texto or "O que tem aqui?") + (" (Comece dizendo o que a sigla ou a palavra quer dizer por extenso, do jeito que está na fonte.)" if tipo == "fato" and SIGNIFICA.search(sa(cru)) else "")}
     if tipo == "papo" and SOCIAL.fullmatch(re.sub(r"\s+", " ", sa(cru)).strip()): msg["content"] += "\n(Responda em uma frase curta.)"

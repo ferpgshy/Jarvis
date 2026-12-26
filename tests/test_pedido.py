@@ -39,7 +39,16 @@ class Regra(unittest.TestCase):
         self.assertIn("Quanto tempo de luz", p); self.assertIn("aquário de 60 litros", p); self.assertLess(len(p), 430)
     def test_a_resposta_da_ia_que_nao_serve_e_ignorada(self):
         for r, e in (('{"tipo": "mexer"}', "mexer"), ('{"tipo":"pesquisar"}', "fato"), ('{"tipo": "comentar"}', "comenta"), ("", ""), (None, ""), ("não sei", ""), ('{"tipo": "invadir"}', "")):
-            with self.subTest(r): self.assertEqual(pedido.desempata("oi", False, lambda *a: r), e)
+            with self.subTest(r): self.assertEqual(pedido.desempata("olha isso:\n\n" + REGRAS, False, lambda *a: r), e)
+    def test_a_ia_se_enganou_e_a_regra_conserta(self):
+        for t, disse, certo, hist in (("fui no médico e ele falou que minha pressão tava 14 por 9 e fiquei com medo, isso é perigoso?", "comenta", "fato", 0), ("o patrão atrasou o salário de novo e já faz dez dias, ele pode fazer isso?", "comenta", "fato", 0), ("a gente fomos no mercado e comprou umas fruta, revisa", "mexer", "mexer", 0),
+                                      ("faz um script em python que renomeia arquivos", "escrever", "codigo", 0), ("faz um script de vendas por telefone", "escrever", "escrever", 0), ("na planilha, qual fórmula soma só os pagos?", "escrever", "codigo", 0), ("cria um prompt pra eu estudar inglês", "criar", "escrever", 0), ("cria uma piada sobre café", "criar", "criar", 0),
+                                      ("e gestante, pode?", "comenta", "fato", 1), ("ficou muito formal?", "comenta", "comenta", 1), ('minha tia mandou isso no grupo: "beber água gelada depois do almoço causa câncer", procede?', "comenta", "fato", 0), ('resume isso: "o gato subiu no telhado e ficou lá até a noite chegar"', "mexer", "mexer", 0),
+                                      ("qual o nome do meu cachorro?", "pessoal", "pessoal", 0), ("por que meu cachorro treme quando chove?", "pessoal", "fato", 0), ("tô cansado hoje, dormir pouco faz mal pra memória?", "papo", "fato", 0), ("oi, tudo bem?", "papo", "papo", 0)):
+            with self.subTest(t): self.assertEqual(pedido.confere(disse, t, bool(hist)), certo)
+    def test_texto_com_o_pedido_na_ponta(self):
+        for t in ("a gente fomos no mercado e comprou umas fruta, revisa", "eu vai na feira amanhã cedo comprar peixe, corrige", "nós vai viajar no feriado com as criança, ortografia"): self.assertTrue(pedido.mexe_na_ponta(t), t)
+        for t in ("quero um curso de inglês com gramática", "me manda exercícios de ortografia", "qual a melhor aula de gramática?", "revisa"): self.assertFalse(pedido.mexe_na_ponta(t), t)
 
 class NoChat(test_chat.Responder):
     """O caminho inteiro, com a IA de mentira."""

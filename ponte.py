@@ -10,11 +10,11 @@ CFG = {}; GANCHO = {"pede": lambda p: None, "jogo": lambda: False}; AGORA = [Non
 VALE_PAR, VALE_QR, VALE_NAV, SESSOES, NAVEGADORES = 150, 300, 90 * 86400, 6, 12  # s, s, s, quantas ligações ao mesmo tempo, quantos aparelhos
 PEDACO, GUARDA, MANDOU, JUNTOS = 220_000, 6_000_000, 12_000_000, 20  # bytes por pedaço, quanto guarda pra repetir, maior arquivo que chega, pedidos ao mesmo tempo
 GET_LONGE = {"pc", "tudo", "conversa", "projeto", "memorias", "busca", "imagem", "ferramentas", "loja/agentes", "loja/agente", "loja/skills", "loja/skill", "chrome", "conhecer",
-             "code/tudo", "code/pasta", "code/pastas", "code/mudancas", "code/arquivos", "code/arquivo"}
+             "code/tudo", "code/pasta", "code/pastas", "code/mudancas", "code/arquivos", "code/arquivo", "estudio"}
 POST_LONGE = {"guarda", "manda", "assiste", "continua", "refaz", "chefe/abre", "recado", "para", "decide", "agente/grava", "agente/apaga", "loja/agente/poe", "loja/skill/explica", "loja/skill/poe", "skill/grava", "skill/importa", "skill/muda", "skill/apaga",
               "buscador/poe", "buscador/tira", "buscador/esquece", "mcp/le", "mcp/poe", "mcp/liga", "mcp/muda", "mcp/tira", "cartao", "conversa/muda", "conversa/ramifica", "conversa/duplica", "conversa/apaga", "temp/some", "projeto/novo", "projeto/muda", "projeto/apaga",
               "recomenda", "recomenda/nao", "skill/vincula", "skill/usa", "memoria/nova", "memoria/muda", "memoria/apaga", "conhecer/responde", "conhecer/depois", "arquivo/novo", "arquivo/apaga", "ajuste", "ouve/som", "viva", "viva/som", "viva/faz",
-              "code/projeto", "code/projeto/pasta", "code/esquece", "code/muda", "code/branch", "code/desfaz", "code/previa", "code/previa/ve", "code/previa/toca", "code/para", "code/modelo", "code/modelo/para"}
+              "code/projeto", "code/projeto/pasta", "code/esquece", "code/muda", "code/branch", "code/desfaz", "code/previa", "code/previa/ve", "code/previa/toca", "code/para", "code/modelo", "code/modelo/para", "estudio/baixa", "estudio/para", "estudio/tira"}
 # estas mexem no PC de um jeito que só faz sentido pra quem está na frente dele (abrir janela, ligar o microfone daqui, ler o Ctrl+C) ou decidem quem entra. O site faz a parte dele no navegador
 SO_AQUI = {"pulso", "pulso/longe", "rapido", "abre", "imagem/salva", "ouve", "cola", "link", "chrome/prepara", "chrome/pasta", "chrome/esquece", "code/escolhe", "code/abre", "ponte/estado", "ponte/decide", "ponte/tira", "ponte/convite", "ponte/conta", "ponte/liga"}
 CRUS = {"arquivo/novo", "skill/importa", "ouve/som", "viva/som"}

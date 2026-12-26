@@ -47,6 +47,8 @@ def parte_em_pedacos(texto):
 
 
 def _mesma(a, b): return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+def _criou(ex): return [a for x in ex.get("midia") or [] for a in ([x["id"], x["capa"]] if x.get("capa") and x.get("propria") else [x["id"]])]
+def _levava(ex): return [*(ex.get("arquivos") or []), *_criou(ex)]
 def _proj(p):
     for k in ("agentes", "skills"):
         try: v = json.loads(p.get(k) or "[]")
@@ -173,13 +175,14 @@ class Banco:
             c = self.conversa(id)
             if not c: return None
             novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"]), c["pasta"], c["code"]); self._faz("update conversas set agente=?, skill=?, batizada=1 where id=?", c["agente"], c["skill"], novo); troca = {} if troca is None else troca
-            depois = {a for m in self.mensagens(id) if ate and m["id"] > ate for a in json.loads(m["extra"] or "{}").get("arquivos", [])}
+            depois = {a for m in self.mensagens(id) if ate and m["id"] > ate for a in _levava(json.loads(m["extra"] or "{}"))}
             for a in self._le("select id, nome, tipo, detalhe, texto, imagem from arquivos where conversa=? and projeto is null", id):
                 if a["id"] not in depois: troca[a["id"]] = self.novo_arquivo(a["nome"], a["tipo"], a["detalhe"], a["texto"], a["imagem"], conversa=novo)
             for m in self.mensagens(id):
                 if ate and m["id"] >= ate: break
                 ex = json.loads(m["extra"] or "{}")
                 if ex.get("arquivos"): ex["arquivos"] = [troca.get(a, a) for a in ex["arquivos"]]
+                if ex.get("midia"): ex["midia"] = [{**x, "id": troca.get(x["id"], x["id"]), **({"capa": troca.get(x["capa"], x["capa"])} if x.get("capa") else {})} for x in ex["midia"]]
                 if ex.get("cartoes"): ex["cartoes"] = [{k: v for k, v in x.items() if k != "desfaz"} for x in ex["cartoes"] if x.get("tipo") == "feito" or (x.get("tipo") == "confirma" and x.get("estado") != "aberto")]
                 self.nova_mensagem(novo, m["papel"], m["texto"], json.dumps(ex, ensure_ascii=False))
             return novo
@@ -249,6 +252,10 @@ class Banco:
 
     # ---------- mensagens ----------
     def mensagens(self, conversa): return self._le("select * from mensagens where conversa=? order by id", conversa)
+    def esperam_o_gerador(self, limite=5):
+        """As conversas em que o último recado é o cartão de baixar o gerador, com um pedido esperando por ele. -> [{"id", "pacote"}]"""
+        r = [(m["conversa"], k) for m in self._le("select conversa, extra from mensagens where papel<>'eu' and extra like '%\"estudio\"%' and id in (select max(id) from mensagens group by conversa) order by id desc limit ?", limite) for k in json.loads(m["extra"]).get("cartoes", []) if k.get("tipo") == "estudio" and k.get("faz")]
+        return [{"id": c, "pacote": k.get("pacote")} for c, k in reversed(r)]
     def mensagem(self, id): r = self._le("select * from mensagens where id=?", id); return r[0] if r else None
     def nova_mensagem(self, conversa, papel, texto, extra="{}"):
         with self.trava:
@@ -257,6 +264,7 @@ class Banco:
             self._faz("update conversas set mexida=?, arquivada=0 where id=?", t, conversa); return m  # falou numa arquivada: ela volta pra lista
     def muda_mensagem(self, id, extra): self._faz("update mensagens set extra=? where id=?", extra, id)
     def apaga_mensagem(self, id):
+        for a in _criou(json.loads((self.mensagem(id) or {}).get("extra") or "{}")): self.apaga_arquivo(a)  # a imagem que ele criou nela vai junto
         self._faz("delete from busca where mensagem=?", id); self._faz("delete from mensagens where id=?", id); self._faz("delete from tarefas where lote=?", id)  # o pedido saiu: as tarefas dele também
 
     def procura(self, q, limite=40):
@@ -304,7 +312,7 @@ class Banco:
     # ---------- arquivos ----------
     COLUNAS = "id, projeto, conversa, nome, tipo, detalhe, length(texto) letras, quando"
     def arquivos(self, projeto=None, conversa=None):  # o print que o Code tirou é da resposta dele, não é um arquivo que a pessoa mandou
-        return self._le(f"select {self.COLUNAS} from arquivos where tipo<>'PRINT' and ((projeto is not null and projeto is ?) or (conversa is not null and conversa is ?)) order by quando", projeto, conversa)
+        return self._le(f"select {self.COLUNAS} from arquivos where tipo not in ('PRINT','VID') and ((projeto is not null and projeto is ?) or (conversa is not null and conversa is ?)) order by quando", projeto, conversa)
     def prints(self, conversa, fica=36):
         """Só os últimos prints da conversa ficam guardados: os velhos só ocupariam espaço."""
         for a in self._le("select id from arquivos where conversa=? and tipo='PRINT' order by id desc limit -1 offset ?", conversa, fica): self._faz("delete from arquivos where id=?", a["id"])

@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`B0520C1D4155CC41A005DD219B25778F7CF2058E04D833C718150207C17748EC` (versão 2.7.7)<!--/sha-->
+<!--sha-->`AEA5E961FDE1B46EC034438BF1A535FD1C6E57EC2D630CAAB66274610A832641` (versão 2.7.8)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -42,6 +42,7 @@ Conversa por escrito com a IA que você escolher ([as opções e as notas de cad
 
 Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. Ela vira um projeto, com as sessões embaixo e com instruções, agentes, skills e memória só dela. Ele lê o projeto, muda os arquivos, roda e mostra o resultado, com a IA do seu computador ([ver no site](https://ei-jarvis.vercel.app/code/)).
 
+- **Cria imagem e vídeo**: peça do seu jeito ("cria uma imagem de...", "desenha...", "faz um vídeo de...") e depois converse ("agora de noite", "faz outra", "anima essa"). Sai da sua placa de vídeo, com a prévia se formando. O gerador só baixa se você clicar: 7,5 GB pra imagem e mais 9,8 GB pro vídeo, com cada arquivo conferido por SHA-256. Imagem pede placa de 6 GB; vídeo, NVIDIA de 8 GB; os dois, 16 GB de RAM. Ele não altera foto que você manda, só cria do zero. O vídeo tem 5 segundos, sem som.
 - **Chat pai**: cada projeto tem um chat que administra os outros. Você pede tudo de uma vez, ele divide em tarefas, abre um chat pra cada uma com o agente certo, acompanha e confere no fim. Enquanto eles trabalham, dá pra perguntar como está, tirar uma tarefa ou mandar um recado pra uma delas. Vale também nos projetos do Chat.
 - **Ao vivo**: o arquivo aparece sendo escrito, linha por linha, com a porcentagem e as tarefas na ordem em que acontecem, cada passo dentro da sua.
 - **A página se monta na sua frente**: a prévia vai mostrando a página enquanto ele escreve, com o pedaço novo aceso em azul e o código embaixo. Vale pra HTML, CSS e React, e nada muda na sua pasta por causa dela.
@@ -148,5 +149,7 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 ## Créditos
 
 Criado por [ferpgshy](https://github.com/ferpgshy). Projeto independente, sem ligação com Microsoft, Spotify, Discord, WhatsApp, Riot Games, LG, Marvel ou os outros programas citados aqui. As marcas são dos seus donos.
+
+O gerador de imagem e vídeo usa o [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT), o [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) (Apache 2.0) e o [FastWan 2.2](https://huggingface.co/FastVideo/FastWan2.2-TI2V-5B-FullAttn-Diffusers) (Apache 2.0). Nada disso vem no instalador.
 
 Os agentes da loja vêm do [LobeHub](https://github.com/lobehub/lobe-chat-agents) (MIT), e as skills, do [skills.sh](https://www.skills.sh). Cada um mostra quem fez.
