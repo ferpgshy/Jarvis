@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`5A731AE54874A49C8F42FAD8FF6FC4AF81EB91710547F5838974E0F6153D2E68` (versão 2.7.2)<!--/sha-->
+<!--sha-->`1D87A8DCA1237DEAEF7FD789E22A87319A9B514F5E3C09A05EF159EDA519FD84` (versão 2.7.3)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -33,12 +33,13 @@ Conversa por escrito com a IA que você escolher ([as opções e as notas de cad
 - **Memória que funciona sozinha**: contou algo de você no chat ou no Code, ele dá uma nota de importância de 1 a 5. De 3 pra cima guarda sozinho, com Desfazer; de 2 pra baixo, pergunta ou deixa passar. A nota sobe quando você repete ou quando ela ajuda, e dá pra mudar na mão. Assunto delicado ele sempre pergunta, e senha e documento ele nunca guarda. Na resposta entra só a memória que tem a ver com o que você pediu.
 - **Perguntas pra ele te conhecer**: 15 perguntas rápidas que já criam a base da memória. Dá pra pular qualquer uma, parar e mudar depois.
 - **Agentes**: Pesquisador, Professor, Ajudante do dia, **Navegador** (o seu Chrome ou Edge, por uma extensão que vem junto, [passo a passo](https://ei-jarvis.vercel.app/ajuda/#chrome)) e **Copiloto** (clica e escreve nos programas do Windows; o Esc para tudo). Eles mostram cada passo e pedem antes de mexer. Senha, cartão, documento, banco, terminal e segurança do Windows eles não tocam. E tem uma **loja com mais de 500 agentes** do [LobeHub](https://github.com/lobehub/lobe-chat-agents) (licença MIT), em português.
+- **A skill certa pra tarefa**: enquanto você escreve, ele mostra a skill que ajuda naquilo, entre 41 atividades. Usa, lê antes ou dispensa. O texto não sai do PC.
 - **Skills** no formato `SKILL.md`, com uma loja ligada ao [skills.sh](https://www.skills.sh): você lê o que ela manda, quem fez e o resultado das auditorias antes de ligar, e programa que vem dentro nunca roda. E **servidores MCP** (no PC ou por endereço), com permissão por ferramenta.
 - **Fica no seu PC**: conversa, arquivo e memória não vão pra conta nem pros relatos de problema. Pra internet sai o assunto da pesquisa, a palavra que você procurar na loja de skills, e o que você liberar num site ou servidor MCP.
 
 ## Code: um programador no seu PC
 
-Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. Ele lê o projeto, muda os arquivos, roda e mostra o resultado, com a IA do seu computador ([ver no site](https://ei-jarvis.vercel.app/code/)).
+Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. Ela vira um projeto, com as sessões embaixo e com instruções, agentes, skills e memória só dela. Ele lê o projeto, muda os arquivos, roda e mostra o resultado, com a IA do seu computador ([ver no site](https://ei-jarvis.vercel.app/code/)).
 
 - **Ao vivo**: o arquivo aparece sendo escrito, linha por linha, com a porcentagem e as tarefas na ordem em que acontecem, cada passo dentro da sua.
 - **A página se monta na sua frente**: a prévia vai mostrando a página enquanto ele escreve, com o pedaço novo aceso em azul e o código embaixo. Vale pra HTML, CSS e React, e nada muda na sua pasta por causa dela.

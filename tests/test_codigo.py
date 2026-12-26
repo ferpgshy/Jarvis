@@ -172,6 +172,37 @@ class Pecas(unittest.TestCase):
                 s.assertEqual(cfg["modelo_local"], livre)
         finally: shutil.rmtree(p, ignore_errors=True)
 
+    def test_a_antiga_sai_na_hora(s):
+        """Trocou no chat: quem deixou de ser usada sai do PC ali mesmo, e só ela. O Ollama é de mentira."""
+        import http.server, threading
+        p = pathlib.Path(tempfile.mkdtemp()); G = {"tem": {}, "na_memoria": set(), "presa": set(), "pediu": []}
+        def poe(*ms):
+            for m in ms: a = modelos_ia._lista_de_partes(m); a.parent.mkdir(parents=True, exist_ok=True); a.write_text("{}"); G["tem"][m] = 3_300_000_000
+        class O(http.server.BaseHTTPRequestHandler):
+            def log_message(o, *a): pass
+            def diz(o, d, st=200): b = json.dumps(d).encode(); o.send_response(st); o.send_header("Content-Length", str(len(b))); o.end_headers(); o.wfile.write(b)
+            def do_GET(o): o.diz({"models": [{"name": m, "size": t} for m, t in G["tem"].items() if o.path == "/api/tags" or m in G["na_memoria"]]})
+            def corpo(o): return json.loads(o.rfile.read(int(o.headers["Content-Length"])))
+            def do_POST(o): d = o.corpo(); G["pediu"].append(("solta", d["model"], d["keep_alive"])); G["na_memoria"] -= {d["model"]} - G["presa"]; o.diz({})
+            def do_DELETE(o):
+                m = o.corpo()["model"]; G["pediu"].append(("apaga", m))
+                if m in G["na_memoria"] or m not in G["tem"]: return o.diz({"error": "em uso"}, 500)
+                del G["tem"][m]; modelos_ia._lista_de_partes(m).unlink(); o.diz({})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), O); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with mock.patch.object(modelos_ia, "_pasta", lambda: p), mock.patch.object(modelos_ia.caminhos, "salvar_config") as salva, mock.patch.object(modelos_ia.cerebro, "_subir_ollama", lambda c=None: True), mock.patch.object(modelos_ia.cerebro, "OLLAMA", f"http://127.0.0.1:{srv.server_port}"):
+                poe("qwen3.5:4b", "gemma4:12b", "da-pessoa:7b"); G["na_memoria"] = {"qwen3.5:4b"}; cfg = {"modelo_local": "gemma4:12b", "modelos_baixados": ["gemma4:12b"]}
+                s.assertEqual(modelos_ia.limpa(cfg), (["Rápida (4b)"], 3.3)); s.assertEqual(set(G["tem"]), {"gemma4:12b", "da-pessoa:7b"}); s.assertEqual(G["pediu"], [("solta", "qwen3.5:4b", 0), ("apaga", "qwen3.5:4b")]); salva.assert_not_called()  # a 4b não estava anotada
+                G["pediu"].clear(); s.assertEqual(modelos_ia.limpa(cfg), ([], 0.0)); s.assertEqual(G["pediu"], [])  # nada sobrando: nem fala com o Ollama
+                poe("ornith-1.5:9b", "bonsai-2:27b"); cfg.update(modelo_local="ornith-1.5:9b", modelos_baixados=["gemma4:12b", "bonsai-2:27b", "ornith-1.5:9b"])  # duas sobrando saem juntas
+                s.assertEqual(modelos_ia.limpa(cfg), (["Gemma 4 (12b)", "Bonsai 2 (27b)"], 6.6)); s.assertEqual(cfg["modelos_baixados"], ["ornith-1.5:9b"]); salva.assert_called_once_with(modelos_baixados=["ornith-1.5:9b"])
+                poe("gemma4:12b"); cfg.update(modelos_baixados=["ornith-1.5:9b", "gemma4:12b"]); G["na_memoria"] = G["presa"] = {"gemma4:12b"}; G["pediu"].clear()  # respondendo por voz: não corta, e continua anotada pro launcher apagar depois
+                s.assertEqual(modelos_ia.limpa(cfg, espera=1), ([], 0.0)); s.assertNotIn(("apaga", "gemma4:12b"), G["pediu"]); s.assertIn("gemma4:12b", cfg["modelos_baixados"])
+                G.update(na_memoria=set(), presa=set()); modelos_ia._lista_de_partes("ornith-1.5:9b").unlink(); G["pediu"].clear(); s.assertEqual(modelos_ia.limpa(cfg), ([], 0.0)); s.assertEqual(G["pediu"], [])  # a escolhida não está no PC: não deixa a pessoa sem nenhuma
+                poe("ornith-1.5:9b"); srv.shutdown(); srv.server_close(); s.assertEqual(modelos_ia.limpa(cfg), ([], 0.0)); s.assertTrue(modelos_ia.tem("gemma4:12b"))  # o Ollama caiu: a troca continua valendo
+        finally: srv.server_close(); shutil.rmtree(p, ignore_errors=True)
+        s.assertIn("static readonly string[] SEMPRE_DO_JARVIS = { MODELO_IA, " + ", ".join(json.dumps(m) for m in modelos_ia.SEMPRE_DO_JARVIS[1:]) + " };", (pathlib.Path(modelos_ia.__file__).parent / "launcher" / "Nucleo.cs").read_text("utf-8-sig"))
+
     def test_igual_ao_launcher(s):
         """O ListaIAs.cs é gerado pelo compilar.py: se alguém mexeu na lista e não compilou, o launcher ficaria com a antiga."""
         t = (pathlib.Path(__file__).resolve().parent.parent / "launcher" / "ListaIAs.cs").read_text("utf-8")
@@ -435,7 +466,8 @@ class Tela(unittest.TestCase):
 
     def test_escolhas_e_pastas(s):
         t = s.api("code/tudo"); s.assertEqual(t["padrao"], codigo.PADRAO); s.assertEqual(t["recentes"], []); s.nega("code/pasta?pasta=C%3A%5C"); s.nega("manda", {"texto": "oi", "pasta": "C:\\Windows", "code": {}})
-        i, _ = s.manda("oi", [fala("Oi.")]); s.assertEqual([x["nome"] for x in s.api("code/tudo")["recentes"]], ["loja"]); s.assertEqual(json.loads(s.api(f"conversa?id={i}")["code"])["perm"], "edita")
+        i, _ = s.manda("oi", [fala("Oi.")]); t = s.api("code/tudo"); s.assertEqual((t["recentes"], [(p["nome"], p["n"]) for p in t["projetos"]]), ([], [("loja", 1)]));  # a pasta usada vira projeto, então não repete nas recentes
+        s.assertEqual(json.loads(s.api(f"conversa?id={i}")["code"])["perm"], "edita")
         s.api("code/muda", {"id": i, "code": {"perm": "livre", "forca": "alta"}}); s.assertEqual(json.loads(s.api(f"conversa?id={i}")["code"])["perm"], "livre"); p = s.api("code/tudo")["padrao"]; s.assertEqual((p["perm"], p["forca"]), ("pergunta", "alta"))  # "sem perguntar" não vale pra próxima
         s.api("code/esquece", {"pasta": str(s.b)}); s.assertEqual(s.api("code/tudo")["recentes"], []); s.assertEqual(s.api("tudo")["conversas"][0]["pasta"], str(s.b))
 
@@ -444,10 +476,10 @@ class Tela(unittest.TestCase):
         r = s.api("code/branch", {"pasta": str(s.b), "nome": "nova-tela", "nova": True}); s.assertEqual(r["git"]["atual"], "nova-tela"); s.assertEqual(s.api("code/branch", {"pasta": str(s.b), "nome": "main"})["git"]["atual"], "main"); s.nega("code/branch", {"pasta": str(s.b), "nome": "--force"}); s.nega("code/branch", {"pasta": str(s.b), "nome": "nao-tem"})
 
     def test_trocar_de_modelo(s):
-        with mock.patch.object(modelos_ia, "usa", lambda cfg, m, e, p: (e({"t": "baixa", "pct": 50, "feito": 1, "total": 2}), modelos_ia.MODELOS[0])[1]):
-            r, d = s.pede("POST", "/api/code/modelo", {"modelo": "qwen3.5:4b"}); s.assertEqual([json.loads(x)["t"] for x in d.splitlines()], ["baixa", "fim"])
+        with mock.patch.object(modelos_ia, "usa", lambda cfg, m, e, p: (e({"t": "baixa", "pct": 50, "feito": 1, "total": 2}), modelos_ia.MODELOS[0])[1]), mock.patch.object(modelos_ia, "limpa", lambda cfg: (["Inteligente (9b)"], 6.6)):  # sem isto, o teste apagaria IA de verdade do PC
+            r, d = s.pede("POST", "/api/code/modelo", {"modelo": "qwen3.5:4b"}); l = [json.loads(x) for x in d.splitlines()]; s.assertEqual([x["t"] for x in l], ["baixa", "limpa", "fim"]); s.assertEqual((l[-1]["sairam"], l[-1]["gb"]), (["Inteligente (9b)"], 6.6))
         def quebra(*a): raise modelos_ia.Erro("A internet caiu.")
-        with mock.patch.object(modelos_ia, "usa", quebra): r, d = s.pede("POST", "/api/code/modelo", {"modelo": "qwen3.5:4b"}); s.assertEqual(json.loads(d.splitlines()[-1]), {"t": "erro", "x": "A internet caiu."})
+        with mock.patch.object(modelos_ia, "usa", quebra), mock.patch.object(modelos_ia, "limpa", lambda cfg: s.fail("não trocou, então não apaga")): r, d = s.pede("POST", "/api/code/modelo", {"modelo": "qwen3.5:4b"}); s.assertEqual(json.loads(d.splitlines()[-1]), {"t": "erro", "x": "A internet caiu."})
 
 
 if __name__ == "__main__": unittest.main()

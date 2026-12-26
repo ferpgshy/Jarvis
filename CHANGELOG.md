@@ -1,5 +1,14 @@
 # Novidades do Jarvis
 
+## 2.7.3
+- Code: **cada pasta agora é um projeto**. Na lateral fica o nome da pasta e, embaixo, as sessões dela. A página do projeto tem instruções, agentes, skills, arquivos e memória só dali, igual aos projetos do chat. As sessões que você já tinha entraram sozinhas no projeto da pasta delas.
+- Code: "Sessão nova" começa vazia. Antes ela já abria com a última pasta escolhida e com um texto escrito.
+- Chat e Code: **ele recomenda a skill certa pra tarefa**. Enquanto você escreve, aparece em cima do campo a skill que ajuda naquilo: checkout, animação, teste, currículo, planilha, viagem e mais 35 atividades. Você usa, lê antes ou dispensa. O que você escreve não sai do PC. Dá pra desligar em Skills e agentes.
+- Chat: projeto do chat também ganhou agentes e skills só dele.
+- Chat: em Skills e agentes, a loja com mais de 500 agentes prontos aparece de cara, com o total no título.
+- Chat e Code: trocou de IA, a antiga sai do PC na hora, e a tela diz qual saiu e quantos GB liberou. Antes ela só saía quando a janela do Jarvis abria de novo ou se atualizava. Se ele estiver falando com a antiga naquele momento, ela sai depois.
+- Jarvis na janela: ao limpar a IA antiga, os arquivos grandes saem junto. Antes eles podiam ficar no disco até o motor de IA reiniciar.
+
 ## 2.7.2
 - Chat: **a memória funciona sozinha**. Contou algo de você numa conversa ou no Code, ele dá uma nota de importância de 1 a 5 e guarda o que vale, com o botão Desfazer. A nota aparece em cada memória, sobe quando você repete ou quando ela ajuda numa resposta, e dá pra mudar na mão. Saúde, religião, política, dinheiro e intimidade ele sempre pergunta antes. Senha e documento ele nunca guarda.
 - Chat: **perguntas pra ele te conhecer**. São 15, levam uns 3 minutos, e cada resposta vira memória na hora. Um aviso aparece na conversa nova até você responder ou dispensar. Dá pra pular, parar no meio, continuar e mudar depois, em Memória.

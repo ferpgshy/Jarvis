@@ -976,7 +976,7 @@ def _aplica_ilha(attr, valor):
 AO_VIVO = {
     "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None, "telemetria_frases": None,
     "outra_ia": None, "ia_com_ram_sobrando": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None, "cidade": None, "cidade_ponto": None,
-    "chat_memoria": None, "chat_memoria_sozinho": None, "chat_voz": None, "chat_modo": None, "chat_atalho": chat_jarvis.atalho_mudou,
+    "chat_memoria": None, "chat_memoria_sozinho": None, "chat_voz": None, "chat_recomenda_skill": None, "chat_modo": None, "chat_atalho": chat_jarvis.atalho_mudou,
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
     "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),

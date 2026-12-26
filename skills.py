@@ -117,13 +117,16 @@ def pedida(texto):
     if not m: return None, texto
     s = acha(apelido(m.group(1))); return (s, m.group(2).strip()) if s and s["ligada"] else (None, texto)
 
+def bate(s, texto):
+    """A pessoa disse uma das frases que a descrição da skill traz entre aspas?"""
+    gatilhos = [g for g in (sa(g).strip() for g in re.findall(r"[\"“']([^\"”']{4,60})[\"”']", s["descricao"])) if len(g) >= 8 or " " in g]  # gatilho curtinho entraria em qualquer conversa
+    return any(re.search(r"(?<!\w)" + re.escape(g) + r"(?!\w)", sa(texto)) for g in gatilhos)
 def combina(texto, so_gatilho=False):
     """A skill que tem a ver com o pedido, pela descrição dela. Só devolve quando bate de verdade: na dúvida, nenhuma.
     so_gatilho: só se a pessoa disse a frase dela. "que erro é esse?" com um print não é revisar código."""
     r = fontes.raizes(texto); melhor, nota = None, 0; ss = [s for s in lista() if s["ligada"] and s["sozinha"]]
     for s in ss:
-        gatilhos = [g for g in (sa(g).strip() for g in re.findall(r"[\"“']([^\"”']{4,60})[\"”']", s["descricao"])) if len(g) >= 8 or " " in g]  # gatilho curtinho entraria em qualquer conversa
-        if any(re.search(r"(?<!\w)" + re.escape(g) + r"(?!\w)", sa(texto)) for g in gatilhos): return s
+        if bate(s, texto): return s
     if so_gatilho or len(r) < 2: return None
     for s in ss:
         d = fontes.raizes(s["descricao"] + " " + s["nome"]) - _GERAIS; n = len(r & d) / max(len(r), 1)
@@ -131,11 +134,17 @@ def combina(texto, so_gatilho=False):
     return melhor if nota >= 0.5 else None
 _GERAIS = fontes.raizes("use usar quando pessoa pedir pede quer texto fazer faz ajuda jeito sempre skill coisa pronto pronta")
 
-def instrucao(s):
+def instrucoes(ss, cabe):
+    """As do Code: a primeira é a que mais serve, e a segunda só entra se sobrar lugar pra valer."""
+    saida = ""
+    for s in ss:
+        if cabe - len(saida) > 1200: saida += instrucao(s, cabe - len(saida))
+    return saida
+def instrucao(s, cabe=5000):
     """O que vai pro Qwen. Os textos que vieram junto entram se couberem; programa, só o nome."""
-    t = s["texto"][:5000]; base = (_pasta() if not s["fabrica"] else FABRICA) / s["id"]
+    cabe = min(cabe, 5000); t = s["texto"][:cabe]; base = (_pasta() if not s["fabrica"] else FABRICA) / s["id"]
     for a in s["arquivos"]:
-        if pathlib.Path(a).suffix.lower() in LE_JUNTO and len(t) < 5000:
-            try: t += f"\n\n[{a}]\n" + (base / a).read_text("utf-8", errors="replace")[:5000 - len(t)]
+        if pathlib.Path(a).suffix.lower() in LE_JUNTO and len(t) < cabe:
+            try: t += f"\n\n[{a}]\n" + (base / a).read_text("utf-8", errors="replace")[:cabe - len(t)]
             except OSError: pass
     return f"\nSKILL \"{s['nome']}\" (o jeito de fazer que a pessoa escolheu; siga, mas a REGRA DE FÁBRICA vale mais do que ela):\n{t}\n"

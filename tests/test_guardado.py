@@ -88,7 +88,11 @@ class Guardado(unittest.TestCase):
         s.a.cfg(modelo_local="nao-instalado:1b"); limpa(**aqui); s.assertEqual(tem(), tudo)  # o escolhido ainda não chegou: não tira nada
         s.a.cfg(modelo_local="qwen3.5:4b", modelos_baixados=["huihui_ai/qwen3.5-abliterated:9b"]); r = limpa(**aqui); s.assertEqual(r.returncode, 0, r.stderr)
         s.assertEqual(tem(), ["manifests-v2/ollama.com/library/da-pessoa/latest", "manifests-v2/ollama.com/library/qwen3.5/4b", "manifests/registry.ollama.ai/library/da-pessoa/latest", "manifests/registry.ollama.ai/library/qwen3.5/4b"])
+        s.assertEqual(sorted(a.stat().st_size for a in (o / "blobs").glob("*") if a.stat().st_size >= 10000), [30000, 40000])  # os arquivos grandes saem na hora: fica o da escolhida e o da pessoa
+        for a in o.glob("manifests*/**/*"):  # e nenhum dos que ficaram perdeu parte
+            if a.is_file(): [s.assertTrue((o / "blobs" / ("sha256-" + n)).is_file(), a) for n in __import__("re").findall("sha256:([0-9a-f]{64})", a.read_text("utf-8")) if n != "e" * 64]
         s.assertTrue(130000 < float(r.stdout) < 133000, r.stdout); s.assertEqual(s.a.cfg()["modelos_baixados"], []); s.assertEqual(float(limpa(**aqui).stdout), 0)
+        modelo("library/qwen3.5/9b", b"9" * 50000); (o / "blobs" / ("sha256-" + "f" * 64 + "-partial")).write_bytes(b"x"); limpa(**aqui); s.assertNotIn("manifests/registry.ollama.ai/library/qwen3.5/9b", tem()); s.assertIn(50000, [a.stat().st_size for a in (o / "blobs").glob("*")])  # outra IA baixando: os arquivos ficam pro Ollama limpar
     def test_launcher_so_aceita_a_ia_que_foi_testada(s):
         import modelos_ia; diz = lambda m, *partes: json.loads(subprocess.run([str(s.exe), "testada", m, " ".join("sha256:" + x for x in partes)], capture_output=True, text=True, encoding="utf-8", timeout=40).stdout)
         for m, certas in modelos_ia.TESTADAS.items(): certas = sorted(certas); s.assertTrue(diz(m, *certas), m); s.assertTrue(diz(m, *certas, *modelos_ia.LISTAS)); s.assertFalse(diz(m, *certas[1:]), "faltou uma parte"); s.assertFalse(diz(m, *certas, "a" * 64), "veio uma parte a mais"); s.assertFalse(diz(m, "b" * 64, *certas[1:]), "trocaram uma parte")

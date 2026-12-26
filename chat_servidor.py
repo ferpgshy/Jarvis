@@ -2,14 +2,14 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, arquivos, caixa, caminhos, catalogo, chat, conhecer, conversas, leitura, memoria, mcp_cliente as mcp, navegador, nome_usuario, palco, skills, web
+import agentes_chat, arquivos, caixa, caminhos, catalogo, chat, conhecer, conversas, leitura, memoria, mcp_cliente as mcp, navegador, nome_usuario, palco, recomenda, skills, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
 _E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "vivo": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src http://localhost:* http://*.localhost:*; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
-AJUSTES = {"chat_memoria": bool, "chat_memoria_sozinho": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
+AJUSTES = {"chat_recomenda_skill": bool, "chat_memoria": bool, "chat_memoria_sozinho": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
 POSTS, GETS = {}, {}; CRUS = ("/api/arquivo/novo", "/api/skill/importa")  # estes recebem o arquivo puro, não JSON
 
 
@@ -232,7 +232,9 @@ def _conversa(q):
 def _projeto(q):
     b = chat.disco(); p = b.projeto(int(q["id"]))
     if not p: raise Erro("Esse projeto não existe mais.", 404)
-    return {**p, "conversas": b.conversas(p["id"]), "arquivos": b.arquivos(p["id"]), "memorias": [memoria.pra_tela(m) for m in b.memorias(p["id"]) if m["projeto"] == p["id"]]}
+    minhas = {s["id"]: s for s in skills.lista()}
+    return {**p, "conversas": b.conversas(p["id"]), "arquivos": b.arquivos(p["id"]), "memorias": [memoria.pra_tela(m) for m in b.memorias(p["id"]) if m["projeto"] == p["id"]],
+            "skills": [{k: minhas[i][k] for k in ("id", "nome", "descricao", "ligada")} for i in p["skills"] if i in minhas], **(code_servidor.do_projeto(p) if p["pasta"] else {})}
 @rota(GETS, "rapido")
 def _rapido(q):
     """O texto que a pessoa marcou antes de chamar o chat rápido. Entrega uma vez só."""
@@ -241,8 +243,14 @@ def _rapido(q):
 def _guarda(d):
     """Botão "Guardar no projeto" do chat rápido: a conversa vai pra dentro dele."""
     b, i, _ = _id(d["conversa"]); p = _proj(d.get("projeto"))
-    if not p or not b.projeto(p): raise Erro("Esse projeto não existe mais.", 404)
-    b.muda_conversa(i, projeto=p)
+    if not p: raise Erro("Esse projeto não existe mais.", 404)
+    _pode_mover(b, i, p); b.muda_conversa(i, projeto=p)
+def _pode_mover(b, i, p):
+    """Conversa do chat vai pra projeto do chat. A sessão do Code é da pasta dela, e o projeto da pasta só tem sessão do Code."""
+    x = b.projeto(p) if p else None
+    if p and not x: raise Erro("Esse projeto não existe mais.", 404)
+    if (b.conversa(i) or {}).get("pasta"): raise Erro("Essa sessão do Code fica no projeto da pasta dela.", 422)
+    if x and x["pasta"]: raise Erro("Esse projeto é de uma pasta do Code. Começa uma sessão nova nele.", 422)
 @rota(POSTS, "abre")
 def _abre(d): abrir(f"c{int(d['conversa'])}" if d.get("conversa") else "")
 @rota(GETS, "memorias")
@@ -278,8 +286,10 @@ def _pedido(d, falado=False):
     if not texto and not arqs: raise Erro("Escreve alguma coisa.")
     if d.get("conversa"): b, c, t = _id(d["conversa"])
     else:
-        t = bool(d.get("temp")); b = chat.temp() if t else chat.disco(); p = None if t else _proj(d.get("projeto")); pc, cc = code_servidor.prepara(d) if d.get("pasta") else ("", "")
-        c = b.nova_conversa(projeto=p if p and b.projeto(p) else None, pasta=pc, code=cc)
+        t = bool(d.get("temp")); b = chat.temp() if t else chat.disco(); p = None if t else b.projeto(_proj(d.get("projeto")) or 0)
+        if p and p["pasta"]: d = {**d, "pasta": p["pasta"]}
+        pc, cc = code_servidor.prepara(d) if d.get("pasta") else ("", ""); c = b.nova_conversa(projeto=b.projeto_da_pasta(pc) if pc and not t else p["id"] if p and not pc else None, pasta=pc, code=cc)
+        if d.get("skill") and not pc: b.muda_conversa(c, skill=str(d["skill"]))
     if not b.conversa(c): raise Erro("Essa conversa não existe mais.", 404)
     ids = [_id(a)[1] for a in arqs if _id(a)[2] == t][:10]
     if d.get("desde"):  # "Voltar pra cá": a mensagem escolhida e as de depois saem, e esta entra no lugar
@@ -439,7 +449,9 @@ def _cartao(d):
 
 @rota(POSTS, "conversa/muda")
 def _c_muda(d):
-    b, i, _ = _id(d["id"]); b.muda_conversa(i, nome=d.get("nome"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual", **{k: d[k] for k in ("fixada", "arquivada", "nao_lida") if isinstance(d.get(k), bool)})
+    b, i, _ = _id(d["id"])
+    if "projeto" in d and _proj(d["projeto"]) != (b.conversa(i) or {}).get("projeto"): _pode_mover(b, i, _proj(d["projeto"]))
+    b.muda_conversa(i, nome=d.get("nome"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual", skill=str(d["skill"] or "") if "skill" in d else None, **{k: d[k] for k in ("fixada", "arquivada", "nao_lida") if isinstance(d.get(k), bool)})
 @rota(POSTS, "conversa/ramifica")
 def _c_ramifica(d):
     """"Seguir daqui em outra conversa": uma cópia com tudo que veio ANTES desta mensagem. A janela põe o texto dela no campo."""
@@ -464,9 +476,63 @@ def _t_some(d): chat.para("t"); chat.esvazia_temp()
 @rota(POSTS, "projeto/novo")
 def _p_novo(d): return {"id": chat.disco().novo_projeto(str(d.get("nome") or ""), str(d.get("cor") or ""))}
 @rota(POSTS, "projeto/muda")
-def _p_muda(d): chat.disco().muda_projeto(int(d["id"]), nome=d.get("nome"), cor=d.get("cor"), regra=d.get("regra"))
+def _p_muda(d):
+    mais = {k: d[k] for k in ("agentes", "skills") if isinstance(d.get(k), list)}
+    if "agente" in d: mais["agente"] = _proj(d["agente"])
+    chat.disco().muda_projeto(int(d["id"]), nome=d.get("nome"), cor=d.get("cor"), regra=d.get("regra"), **mais)
 @rota(POSTS, "projeto/apaga")
-def _p_apaga(d): chat.disco().apaga_projeto(int(d["id"]), bool(d.get("com_conversas")))
+def _p_apaga(d):
+    b, i = chat.disco(), int(d["id"]); p = b.projeto(i)
+    if d.get("com_conversas") or p and p["pasta"]:
+        for c in b.conversas(i): chat.para(str(c["id"]))
+    b.apaga_projeto(i, bool(d.get("com_conversas")))
+
+# ---------- a skill certa pra tarefa ----------
+def _lugar_de(d):
+    """Onde ela está escrevendo -> (banco, conversa ou None, projeto ou None, o que a pasta usa ou None no chat, as skills que já valem ali)"""
+    b, c = chat.disco(), None
+    if d.get("conversa"): b, i, _ = _id(d["conversa"]); c = b.conversa(i)
+    p = b.projeto((c["projeto"] if c else _proj(d.get("projeto"))) or 0); pasta = (c or {}).get("pasta") or (p or {}).get("pasta") or d.get("pasta") or ""
+    if pasta and not p: p = chat.disco().acha_pasta(pasta)
+    usa = set((p or {}).get("skills") or [])
+    if c and c["skill"]: usa.add(c["skill"])
+    if d.get("skill"): usa.add(str(d["skill"]))
+    if not pasta: usa |= {s["id"] for s in skills.lista() if s["ligada"] and s["sozinha"]}
+    return b, c, p, recomenda.pilha(pathlib.Path(pasta)) if pasta else None, usa
+@rota(POSTS, "recomenda")
+def _rec(d):
+    """Enquanto ela escreve: a skill que ajuda nisso e que ainda não vale ali. Só regra, nada sai do PC. ia: ela já mandou e a regra não conhecia, então a IA local tenta."""
+    if not chat.CFG.get("chat_recomenda_skill", True): return {"r": None}
+    x = str(d.get("texto") or "")[:2000]; _, c, p, pilha, usa = _lugar_de(d)
+    if x.lstrip().startswith("/"): return {"r": None}
+    r = recomenda.pra(x, pilha, usa); conhece = bool(r or recomenda.atividades(x, pilha))
+    if not conhece and d.get("ia") is True and chat.onde() == chat.GPU and not chat.GANCHO["jogo"]():
+        a = recomenda.pela_ia(x, _pergunta, pilha is not None); r = recomenda.pra(x, pilha, usa, a) if a else None
+    return {"r": r, "onde": "projeto" if p or pilha is not None else "conversa", "nome": (p or {}).get("nome", ""), "conhece": conhece}
+@rota(POSTS, "recomenda/nao")
+def _rec_nao(d): recomenda.dispensa(str(d.get("id") or ""))
+@rota(POSTS, "skill/vincula")
+def _sk_vincula(d):
+    """Põe (ou tira) uma skill num projeto. Vem da loja se ela ainda não tem: aí só entra sozinha neste projeto."""
+    b = chat.disco(); p = b.projeto(int(d["projeto"]))
+    if not p: raise Erro("Esse projeto não existe mais.", 404)
+    s = _minha(d)
+    if d.get("tira"): b.muda_projeto(p["id"], skills=[x for x in p["skills"] if x != s["id"]])
+    else: b.muda_projeto(p["id"], skills=[*p["skills"], s["id"]])
+    return {"id": s["id"], "nome": s["nome"]}
+def _minha(d):
+    if d.get("loja"): nova = str(d["loja"]) not in catalogo._de_onde(); i = catalogo.poe_skill(str(d["loja"]), True); nova and d.get("projeto") and skills.muda(i, sozinha=False)
+    else: i = str(d.get("id") or "")
+    s = skills.acha(i)
+    if not s: raise Erro("Essa skill não existe mais.", 404)
+    if not s["ligada"] and not d.get("tira"): skills.muda(i, ligada=True)
+    return s
+@rota(POSTS, "skill/usa")
+def _sk_usa(d):
+    """Vale nesta conversa solta. Conversa que ainda não começou: a janela guarda e manda junto da primeira mensagem."""
+    s = _minha(d)
+    if d.get("conversa"): b, i, _ = _id(d["conversa"]); b.muda_conversa(i, skill=s["id"])
+    return {"id": s["id"], "nome": s["nome"]}
 @rota(POSTS, "memoria/nova")
 def _m_nova(d):
     x = str(d.get("texto") or "")

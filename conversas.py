@@ -1,6 +1,6 @@
 """Onde o chat guarda tudo: conversas, projetos, arquivos lidos e memória. Um arquivo só (dados/chat/chat.db), só neste PC: nada disto vai
 pra conta, pro site nem pra telemetria. A conversa temporária usa o mesmo código num banco que só existe na memória e some."""
-import base64, json, pathlib, re, sqlite3, threading, time
+import base64, json, os, pathlib, re, sqlite3, threading, time
 
 CORES = ("#22d3ee", "#8b9cff", "#ff9f5a", "#5ee07f", "#ff7ab8", "#ffc24a", "#c792ff", "#4fd1b5")
 PEDACO = 900  # letras de cada pedaço de arquivo (a IA lê só os pedaços que têm a ver com a pergunta quando o arquivo é grande)
@@ -45,6 +45,14 @@ def parte_em_pedacos(texto):
     return saida
 
 
+def _mesma(a, b): return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+def _proj(p):
+    for k in ("agentes", "skills"):
+        try: v = json.loads(p.get(k) or "[]")
+        except ValueError: v = []
+        p[k] = v if isinstance(v, list) else []
+    return p
+
 class Banco:
     def __init__(self, arquivo=None):
         self.trava = threading.RLock(); self.mudou = 0; self.onde = pathlib.Path(arquivo) if arquivo else None
@@ -62,7 +70,7 @@ class Banco:
         if self.onde: self.c.execute("pragma journal_mode=wal")
         self.c.executescript(TABELAS)
         tem = {x[1] for x in self.c.execute("pragma table_info(conversas)")}  # banco de uma versão mais velha: ganha as colunas que faltam
-        for col, tipo in (("agente", "integer"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0"), ("pasta", "text not null default ''"), ("code", "text not null default ''")):
+        for col, tipo in (("agente", "integer"), ("skill", "text not null default ''"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0"), ("pasta", "text not null default ''"), ("code", "text not null default ''")):
             if col not in tem: self.c.execute(f"alter table conversas add column {col} {tipo}")
         tem = {x[1] for x in self.c.execute("pragma table_info(memorias)")}
         for col, tipo in (("tipo", "text not null default ''"), ("peso", "integer not null default 3"), ("vezes", "integer not null default 1"), ("usos", "integer not null default 0"), ("fixo", "integer not null default 0")):
@@ -70,6 +78,10 @@ class Banco:
         tem = {x[1] for x in self.c.execute("pragma table_info(agentes)")}
         for col in ("avatar", "origem"):
             if col not in tem: self.c.execute(f"alter table agentes add column {col} text not null default ''")
+        tem = {x[1] for x in self.c.execute("pragma table_info(projetos)")}  # pasta: projeto do Code. agentes e skills: os que valem dentro dele. agente: quem começa respondendo
+        for col, tipo in (("pasta", "text not null default ''"), ("agentes", "text not null default '[]'"), ("agente", "integer"), ("skills", "text not null default '[]'")):
+            if col not in tem: self.c.execute(f"alter table projetos add column {col} {tipo}")
+        for x in self.c.execute("select distinct pasta from conversas where pasta<>'' and projeto is null").fetchall(): self.projeto_da_pasta(x[0])  # sessão de antes de a pasta virar projeto
         for t in ("busca", "pedacos"):
             try: self.c.execute(f"insert into {t}({t}, rank) values('secure-delete', 1)")
             except sqlite3.Error: pass  # SQLite antigo
@@ -94,17 +106,35 @@ class Banco:
                 except sqlite3.Error: pass
 
     # ---------- projetos ----------
-    def projetos(self): return self._le("select p.*, (select count(*) from conversas c where c.projeto=p.id and not c.arquivada) n from projetos p order by p.criado")
-    def projeto(self, id): r = self._le("select * from projetos where id=?", id); return r[0] if r else None
-    def novo_projeto(self, nome, cor=""):
-        cor = cor if cor in CORES else CORES[len(self.projetos()) % len(CORES)]
-        return self._faz("insert into projetos(nome,cor,criado) values(?,?,?)", (nome or "").strip()[:80] or "Projeto sem nome", cor, time.time()).lastrowid
-    def muda_projeto(self, id, nome=None, cor=None, regra=None):
+    def projetos(self): return [_proj(p) for p in self._le("select p.*, (select count(*) from conversas c where c.projeto=p.id and not c.arquivada) n from projetos p order by p.criado")]
+    def projeto(self, id): r = self._le("select * from projetos where id=?", id); return _proj(r[0]) if r else None
+    def novo_projeto(self, nome, cor="", pasta=""):
+        cor = cor if cor in CORES else CORES[self._le("select count(*) n from projetos")[0]["n"] % len(CORES)]
+        return self._faz("insert into projetos(nome,cor,criado,pasta) values(?,?,?,?)", (nome or "").strip()[:80] or "Projeto sem nome", cor, time.time(), pasta).lastrowid
+    def acha_pasta(self, pasta): return next((p for p in self.projetos() if p["pasta"] and _mesma(p["pasta"], pasta)), None)
+    def projeto_da_pasta(self, pasta, nome=""):
+        """Cada pasta do Code é um projeto, e só um: acha o dela, ou cria. As sessões soltas dessa pasta entram junto."""
+        with self.trava:
+            p = self.acha_pasta(pasta); id = p["id"] if p else self.novo_projeto(nome or pathlib.PureWindowsPath(pasta).name or pasta, pasta=pasta)
+            for c in self._le("select id, pasta from conversas where pasta<>'' and projeto is null"):
+                if _mesma(c["pasta"], pasta): self._faz("update conversas set projeto=? where id=?", id, c["id"])
+            return id
+    def muda_projeto(self, id, nome=None, cor=None, regra=None, agentes=None, agente="igual", skills=None, pasta=None):
+        with self.trava:
+            p = self.projeto(id)
+            if not p: return
+            if agentes is not None:
+                agentes = [a for a in dict.fromkeys(agentes) if self.agente(a)][:20]; self._faz("update projetos set agentes=? where id=?", json.dumps(agentes), id)
+                if agente == "igual" and p["agente"] not in agentes: agente = agentes[0] if agentes and not p["agentes"] else None  # o primeiro vinculado já começa respondendo; tirou o que respondia: volta a ser o Jarvis
+            if agente != "igual": self._faz("update projetos set agente=? where id=?", agente if agente in (agentes if agentes is not None else p["agentes"]) else None, id)
+            if skills is not None: self._faz("update projetos set skills=? where id=?", json.dumps(list(dict.fromkeys(str(s)[:48] for s in skills))[:20]), id)
+            if pasta: self._faz("update projetos set pasta=? where id=?", pasta, id); self._faz("update conversas set pasta=? where projeto=? and pasta<>''", pasta, id)
         if nome is not None and nome.strip(): self._faz("update projetos set nome=? where id=?", nome.strip()[:80], id)
         if cor in CORES: self._faz("update projetos set cor=? where id=?", cor, id)
         if regra is not None: self._faz("update projetos set regra=? where id=?", regra.strip()[:2000], id)
     def apaga_projeto(self, id, com_conversas=False):
         with self.trava:
+            com_conversas = com_conversas or bool((self.projeto(id) or {}).get("pasta"))  # sessão do Code não existe sem o projeto dela
             for c in self._le("select id from conversas where projeto=?", id):
                 if com_conversas: self.apaga_conversa(c["id"])
                 else: self._faz("update conversas set projeto=null where id=?", c["id"])
@@ -119,7 +149,8 @@ class Banco:
     def conversa(self, id): r = self._le("select * from conversas where id=?", id); return r[0] if r else None
     def nova_conversa(self, nome="Conversa nova", projeto=None, voz=False, pasta="", code=""):
         t = time.time(); return self._faz("insert into conversas(nome,projeto,voz,criada,mexida,pasta,code) values(?,?,?,?,?,?,?)", nome[:90], projeto, int(voz), t, t, pasta, code).lastrowid
-    def muda_conversa(self, id, nome=None, projeto="igual", batizada=None, fixada=None, arquivada=None, nao_lida=None, code=None):
+    def muda_conversa(self, id, nome=None, projeto="igual", batizada=None, fixada=None, arquivada=None, nao_lida=None, code=None, skill=None):
+        if skill is not None: self._faz("update conversas set skill=? where id=?", str(skill)[:48], id)
         if code is not None: self._faz("update conversas set code=? where id=?", code, id)
         if nome is not None and nome.strip(): self._faz("update conversas set nome=? where id=?", nome.strip()[:90], id)
         if projeto != "igual": self._faz("update conversas set projeto=? where id=?", projeto if projeto and self.projeto(projeto) else None, id)
@@ -139,7 +170,7 @@ class Banco:
         with self.trava:
             c = self.conversa(id)
             if not c: return None
-            novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"]), c["pasta"], c["code"]); self._faz("update conversas set agente=?, batizada=1 where id=?", c["agente"], novo); troca = {} if troca is None else troca
+            novo = self.nova_conversa(c["nome"][:80] + " (cópia)", c["projeto"], bool(c["voz"]), c["pasta"], c["code"]); self._faz("update conversas set agente=?, skill=?, batizada=1 where id=?", c["agente"], c["skill"], novo); troca = {} if troca is None else troca
             depois = {a for m in self.mensagens(id) if ate and m["id"] > ate for a in json.loads(m["extra"] or "{}").get("arquivos", [])}
             for a in self._le("select id, nome, tipo, detalhe, texto, imagem from arquivos where conversa=? and projeto is null", id):
                 if a["id"] not in depois: troca[a["id"]] = self.novo_arquivo(a["nome"], a["tipo"], a["detalhe"], a["texto"], a["imagem"], conversa=novo)
@@ -187,7 +218,12 @@ class Banco:
         if velho and not velho["chave"]: self._faz("update agentes set nome=?, descricao=?, instrucoes=?, metodo=?, ferramentas=?, cor=?, avatar=? where id=?", *v, id); return id
         return self._faz("insert into agentes(nome,descricao,instrucoes,metodo,ferramentas,cor,avatar,origem,criado) values(?,?,?,?,?,?,?,?,?)", *v, origem[:300], time.time()).lastrowid
     def apaga_agente(self, id):
-        if self._faz("delete from agentes where id=? and chave is null", id).rowcount: self._faz("update conversas set agente=null where agente=?", id); return True
+        with self.trava:
+            if not self._faz("delete from agentes where id=? and chave is null", id).rowcount: return False
+            self._faz("update conversas set agente=null where agente=?", id)
+            for p in self.projetos():
+                if id in p["agentes"]: self.muda_projeto(p["id"], agentes=[a for a in p["agentes"] if a != id])
+            return True
         return False
     def agente_da_conversa(self, conversa, agente): self._faz("update conversas set agente=? where id=?", agente, conversa)
 

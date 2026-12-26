@@ -1,7 +1,7 @@
 'use strict';
 // O Code: a mesma janela do chat, ligada numa pasta do PC. À esquerda as sessões, no meio a conversa, à direita a página pronta, o que mudou e os arquivos.
 Object.assign(I, { pc: 'M4 5h16v11H4zM9 20h6M12 16v4', cel: 'M8 3h8v18H8zM11.500 18h1', atualiza: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', fora: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', lado: 'M4 5h16v14H4zM14 5v14', escudo: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', forca: 'M4 19v-5M10 19V10M16 19V5', chip: 'M8 8h8v8H8zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3', codigo: 'M9 7l-5 5 5 5M15 7l5 5-5 5', bandeira: 'M6 21V4h11l-2 4 2 4H6' });
-const C = { d: null, cfg: null, pasta: null, info: null, lado: null, aba: 'previa', url: '', nome: '', tam: 'pc', mud: null, arqs: null, vendo: null, arv: null, abre: {}, segue: false, vivo: null, erro: null, larg: 0, baixa: null, aberta: false, jaTinha: [], viva: null, falta: false, livre: 0, calma: 700, esp: 0, partes: [], rola: { y: 0, segue: true } };
+const C = { d: null, cfg: null, proj: null, pasta: null, info: null, lado: null, aba: 'previa', url: '', nome: '', tam: 'pc', mud: null, arqs: null, vendo: null, arv: null, abre: {}, segue: false, vivo: null, erro: null, larg: 0, baixa: null, aberta: false, jaTinha: [], viva: null, falta: false, livre: 0, calma: 700, esp: 0, partes: [], rola: { y: 0, segue: true } };
 const emCode = () => S.v === 'conversa' && !!S.conv && S.conv.pasta != null && S.conv.pasta !== '';
 const naAba = () => S.v === 'code' || emCode();  // a parte esquerda mostra as sessões do Code
 const nomeDaPasta = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
@@ -9,53 +9,25 @@ async function codeDados() { C.d = await pede('code/tudo'); C.cfg = C.cfg || { .
 
 // ---------- o lado esquerdo ----------
 function trocaAba() { const b = (n, t, on, f) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: f }, ic(n, 17), t); return h('.abas', { role: 'group', 'aria-label': 'Chat ou Code' }, b('balao', 'Chat', !naAba(), () => { if (naAba()) nova(); }), b('codigo', 'Code', naAba(), () => { if (!naAba()) abre('code'); })); }
-function listaCode(d) {
-  const todas = d.conversas.filter((c) => c.pasta), vivas = todas.filter((c) => !c.arquivada), fix = vivas.filter((c) => c.fixada), velhas = todas.filter((c) => c.arquivada), grupos = new Map();
-  for (const c of vivas) if (!c.fixada) { const k = c.pasta.toLowerCase(); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(c); }
-  return [...(fix.length ? [h('.grupo', null, 'Fixadas'), ...fix.map(linhaConversa)] : []),
-    ...[...grupos.values()].flatMap((l) => [h('.grupo', { title: l[0].pasta }, dobra('s:' + l[0].pasta.toLowerCase(), nomeDaPasta(l[0].pasta), l.length), h('button', { type: 'button', 'aria-label': 'Sessão nova em ' + nomeDaPasta(l[0].pasta), title: 'Sessão nova nesta pasta', onclick: () => novaCode(l[0].pasta) }, '+')), ...(L.fechados.has('s:' + l[0].pasta.toLowerCase()) ? l.filter((c) => S.id === c.id) : l).map(linhaConversa)]),
-    vivas.length ? '' : h('p.grupo', null, 'Suas sessões aparecem aqui, separadas por pasta.'),
-    velhas.length ? h('button.item.velhas', { type: 'button', 'aria-expanded': String(!!S.verVelhas), onclick: () => { S.verVelhas = !S.verVelhas; desenhaLado(); } }, ic('caixa', 17), h('span', null, 'Arquivadas'), h('small', null, velhas.length)) : '', ...(S.verVelhas ? velhas.map(linhaConversa) : [])];
-}
-
-// ---------- sessão nova ----------
-const novaCode = tenta(async (pasta) => {
-  guardaRascunho(); if (S.temp && S.id) manda('temp/some').catch(() => 0); await codeDados(); C.cfg = { ...C.d.padrao }; S.v = 'code'; S.id = null; S.temp = false; S.novaNo = null; S.agente = null; S.anexos = []; S.volta = null; limpaLado();
-  S.conv = { nome: 'Sessão nova', projeto: null, mensagens: [], arquivos: [], pasta: null }; history.replaceState(null, '', '#code'); C.pasta = null; C.info = null; lado.classList.remove('aberta'); const p = pasta || (C.d.recentes.find((x) => x.existe) || {}).pasta;
-  if (p) { try { C.info = await pede('code/pasta', { pasta: p }); C.pasta = S.conv.pasta = C.info.pasta; } catch { /* a pasta sumiu: escolhe outra */ } } if (S.v === 'code') await desenha();
-});
-async function usaPasta(p) { try { const i = await pede('code/pasta', { pasta: p }); C.pasta = i.pasta; C.info = i; S.conv.pasta = i.pasta; } catch (e) { C.pasta = null; C.info = null; S.conv.pasta = null; avisa(e.message); } if (S.v === 'code') telaNovaCode(); vivaComPasta(); }
-const escolhePasta = tenta(async () => { avisa('Abri a janela do Windows pra você escolher.'); const r = await manda('code/escolhe'); if (!r.pasta) return; await codeDados(); if (emCode() && S.id) { await novaCode(r.pasta); return; } await usaPasta(r.pasta); });
-function telaNovaCode() {
-  const era = S.v === 'code' && $('.codeini') ? $('#msg')?.value : null, usa = (t) => () => { const x = $('#msg'); x.value = t; cresce(x); x.focus(); }, rec = C.d.recentes.filter((x) => x.pasta !== C.pasta).slice(0, 6), vazia = C.info && C.info.vazia;
-  const ideias = vazia ? ['Cria um site de uma página, com html, css e js', 'Faz um programa em Python que organiza fotos por data', 'Monta um joguinho da cobrinha que roda no navegador'] : ['Explica o que esse projeto faz e como roda', 'Acha um erro aqui e conserta', 'Escreve os testes que faltam', 'Deixa a tela inicial mais bonita'];
-  meio.replaceChildren(h('header.topo', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver sessões', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), h('div', null, h('b', null, 'Code'), h('span', null, 'A IA do seu PC trabalhando numa pasta sua'))),
-    h('.papo', { id: 'papo' }, h('.codeini', null, h('h1', null, C.pasta ? 'O que vamos fazer em ' + C.info.nome + '?' : 'Em qual pasta eu vou trabalhar?'),
-      C.pasta ? h('.pastaatual', null, pasta('#22d3ee', 26), h('div', null, h('b', null, C.info.nome), h('small', null, C.info.onde + (C.info.git.git ? '  ·  branch ' + C.info.git.atual : '  ·  ' + (C.info.git.aviso || 'sem Git')) + (vazia ? '  ·  pasta vazia' : ''))), h('button.cinza', { type: 'button', onclick: escolhePasta }, 'Trocar de pasta'))
-        : h('.pastaatual', null, h('div', null, h('b', null, 'Escolhe a pasta do projeto'), h('small', null, 'Eu só leio e mudo o que está dentro dela.')), h('button.forte', { type: 'button', onclick: escolhePasta }, 'Escolher pasta')),
-      rec.length ? h('.recentes', null, h('h4', null, C.pasta ? 'Outras pastas' : 'Usadas antes'), h('div', null, rec.map((x) => h('button', { type: 'button', disabled: !x.existe, title: x.pasta, onclick: () => usaPasta(x.pasta) }, pasta(x.existe ? '#8b9cff' : '#55555f', 20), h('span', null, h('b', null, x.nome), h('small', null, x.existe ? x.onde : 'não achei mais')))))) : null,
-      C.pasta ? h('.ideias', null, ideias.map((t) => h('button', { type: 'button', onclick: usa(t) }, t))) : null)), h('div', { id: 'msgs', hidden: true }), compositor());
-  const t = $('#msg'); if (era) t.value = era; cresce(t); if (C.pasta) t.focus();
-}
-
 // ---------- a barra de baixo ----------
 const acha = (l, id) => l.find((x) => x.id === id) || l[0];
 function barraCode() {
   const b = (id, i, t, f, dica) => h('button.cinza.cb', { type: 'button', id, title: dica, 'aria-expanded': 'false', onclick: f }, ic(i, 17), h('span', null, t)), c = C.cfg, m = C.d.modelos.find((x) => x.atual) || C.d.modelos[0], g = C.info && C.info.git;
-  return [g && g.git ? b('cbranch', 'ramo', g.atual, abreBranch, 'Branch do Git') : null, b('cperm', 'escudo', acha(C.d.permissoes, c.perm).nome, abrePerm, 'O que ele pode fazer sem perguntar'),
+  const pj = C.proj && S.v === 'code' ? C.proj : projDe(S.conv && S.conv.projeto);
+  return [S.agente || pj && pj.agentes.length ? h('button.cinza.cb', { type: 'button', id: 'agente', title: 'Quem trabalha aqui', 'aria-expanded': 'false', onclick: abreAgentes }) : null, g && g.git ? b('cbranch', 'ramo', g.atual, abreBranch, 'Branch do Git') : null, b('cperm', 'escudo', acha(C.d.permissoes, c.perm).nome, abrePerm, 'O que ele pode fazer sem perguntar'),
     b('cforca', 'forca', c.ultra ? 'Ultracode' : acha(C.d.forcas, c.forca).nome + (c.agil ? ', ágil' : ''), abreForca, 'Capacidade'), botaoModelo(m.nome), h('span.vao')];
 }
-function pintaBarra() { const d = $('#cbarra'); if (d && C.d) d.replaceChildren(...barraCode().filter(Boolean)); }
+function pintaBarra() { const d = $('#cbarra'); if (d && C.d) { d.replaceChildren(...barraCode().filter(Boolean)); pintaAgente(); } }
 const mudaCfg = tenta(async (d) => { const r = await manda('code/muda', { id: S.id || null, code: { ...C.cfg, ...d } }); C.cfg = r.code; C.d.padrao = { ...r.code, perm: r.code.perm === 'livre' ? C.d.padrao.perm : r.code.perm }; pintaBarra(); });
 function pedeModelo(m) {
   fechaPainel(); const gb = String(m.gb).replace('.', ',') + ' GB', barra = h('i'), txt = h('span', null, 'Começando'), prog = h('.baixando', { hidden: true }, h('.trilho', null, barra), txt), vai = h('button.forte', { type: 'button' }, m.tem ? 'Trocar' : 'Baixar ' + gb), nao = h('button.cinza', { type: 'button', onclick: () => { if (C.baixa) manda('code/modelo/para').catch(() => 0); else fecha(); } }, 'Cancelar');
   vai.addEventListener('click', async () => {
-    vai.disabled = true; prog.hidden = false; C.baixa = m.id; let erro = '';
+    vai.disabled = true; prog.hidden = false; C.baixa = m.id; let erro = '', saiu = '';
     try { const r = await fetch('/api/code/modelo', { method: 'POST', headers: { 'X-Jarvis': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: m.id }) }); const l = r.body.getReader(), dec = new TextDecoder(); let b = '', ok = false;
-      for (;;) { const { done, value } = await l.read(); if (done) break; b += dec.decode(value, { stream: true }); let k; while ((k = b.indexOf('\n')) >= 0) { const x = JSON.parse(b.slice(0, k)); b = b.slice(k + 1); if (x.t === 'baixa') { barra.style.width = x.pct + '%'; txt.textContent = x.pct + '%  ·  ' + String(x.feito).replace('.', ',') + ' de ' + String(x.total).replace('.', ',') + ' GB'; } else if (x.t === 'fim') ok = true; else if (x.t === 'erro') erro = x.x; else if (x.erro) erro = x.erro; } }
+      for (;;) { const { done, value } = await l.read(); if (done) break; b += dec.decode(value, { stream: true }); let k; while ((k = b.indexOf('\n')) >= 0) { const x = JSON.parse(b.slice(0, k)); b = b.slice(k + 1); if (x.t === 'baixa') { barra.style.width = x.pct + '%'; txt.textContent = x.pct + '%  ·  ' + String(x.feito).replace('.', ',') + ' de ' + String(x.total).replace('.', ',') + ' GB'; } else if (x.t === 'limpa') { barra.style.width = '100%'; txt.textContent = 'Tirando a antiga do PC'; } else if (x.t === 'fim') { ok = true; if (x.sairam && x.sairam.length) saiu = ' Apaguei a ' + x.sairam.join(' e a ') + (x.gb ? ' e liberei ' + String(x.gb).replace('.', ',') + ' GB.' : '.'); } else if (x.t === 'erro') erro = x.x; else if (x.erro) erro = x.erro; } }
       if (!ok && !erro) erro = 'Parou no meio. Tenta de novo que continua de onde estava.';
     } catch { erro = 'O Jarvis não respondeu. Ele está aberto?'; }
-    C.baixa = null; await codeDados().catch(() => 0); pintaBarra(); if (!erro) { S.d.onde.modelo = m.nome; pintaOnde(); } if (erro) { vai.disabled = false; prog.hidden = true; avisa(erro); return; } fecha(); avisa('Pronto. Agora o Jarvis usa a ' + m.nome + '.');
+    C.baixa = null; await codeDados().catch(() => 0); pintaBarra(); if (!erro) { S.d.onde.modelo = m.nome; pintaOnde(); } if (erro) { vai.disabled = false; prog.hidden = true; avisa(erro); return; } fecha(); avisa('Pronto. Agora o Jarvis usa a ' + m.nome + '.' + saiu);
   });
   janelinha(h('h2', null, (m.tem ? 'Usar a ' : 'Baixar a ') + m.nome + '?'), h('p', null, 'Vale pro Jarvis inteiro: voz, chat e Code, e muda nas Configurações também.' + (m.tem ? '' : ' São ' + gb + ' de download.') + ' A que você usa hoje é apagada depois, pra não ocupar espaço à toa.'), prog, h('.fim', null, nao, vai));
 }
@@ -250,6 +222,6 @@ let _mu = 0; function avisoCode(d) {
   if (d.t === 'previa') { C.nome = d.nome; if (!d.cedo && (C.segue || C.aba === 'previa') && (innerWidth > 1180 || C.lado)) { C.vendo = null; const ja = C.lado === S.id && C.aba === 'previa'; mostraPrevia(d.nome); if (ja) atualizaLado(); } } else if (d.t === 'mudou' && C.lado) { clearTimeout(_mu); _mu = setTimeout(atualizaLado, 500); }
 }
 function topoCode(c) {
-  const g = C.info && C.info.git; return h('header.topo', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver sessões', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), h('div', null, h('b', null, c.nome), h('span', { title: c.pasta }, nomeDaPasta(c.pasta) + (g && g.git ? '  ·  ' + g.atual : ''))),
+  const g = C.info && C.info.git; return h('header.topo', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver sessões', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), h('div', null, h('b', null, c.nome), h('span', { title: c.pasta }, c.projeto && projDe(c.projeto) ? h('button.irp', { type: 'button', title: 'Abrir o projeto: instruções, agentes, skills e memória', onclick: () => abre('p' + c.projeto) }, projDe(c.projeto).nome) : nomeDaPasta(c.pasta), g && g.git ? '  ·  ' + g.atual : '')),
     S.id ? h('button.cinza', { type: 'button', onclick: () => opcoes({ ...c, id: S.id }) }, 'Organizar') : null, S.id ? h('button.cinza.cl', { type: 'button', 'aria-pressed': String(!!C.lado), onclick: () => { if (C.lado) limpaLado(); else abreLado(C.nome ? 'previa' : 'mudancas'); $('.topo')?.replaceWith(topo()); } }, ic('lado', 17), 'Painel') : null);
 }

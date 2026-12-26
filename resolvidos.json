@@ -1,5 +1,33 @@
 [
  {
+  "versao": "2.7.3",
+  "contado": "25/12/2026",
+  "resolvido": "25/12/2026",
+  "era": "Cadê os agentes? Só aparecem cinco",
+  "agora": "A loja com mais de 500 agentes prontos agora aparece de cara na página, com o total no título. Antes ela ficava escondida lá embaixo."
+ },
+ {
+  "versao": "2.7.3",
+  "contado": "25/12/2026",
+  "resolvido": "25/12/2026",
+  "era": "Clico em Sessão nova no Code e já vem uma pasta e um texto prontos",
+  "agora": "Ela começa vazia e pergunta em qual projeto você vai trabalhar."
+ },
+ {
+  "versao": "2.7.3",
+  "contado": "25/12/2026",
+  "resolvido": "25/12/2026",
+  "era": "A pasta do Code devia ser um projeto, com instruções, agentes e skills",
+  "agora": "Agora é: o nome da pasta na lateral, as sessões embaixo, e uma página com instruções, agentes, skills, arquivos e memória só dela."
+ },
+ {
+  "versao": "2.7.3",
+  "contado": "25/12/2026",
+  "resolvido": "25/12/2026",
+  "era": "Troquei a IA no chat e a antiga continuou no PC",
+  "agora": "A antiga sai na hora, e a tela diz qual saiu e quantos GB liberou. Antes ela só saía quando a janela do Jarvis abria de novo."
+ },
+ {
   "versao": "2.7.2",
   "contado": "25/12/2026",
   "resolvido": "25/12/2026",

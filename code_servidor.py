@@ -1,6 +1,6 @@
 """As rotas do Code na janela do chat: pasta, branch, escolhas, modelo, o que mudou, os arquivos e a página do lado. Quem trabalha é o codigo.py; a pasta é o pasta_code.py."""
 import json, os, pathlib, subprocess
-import chat, codigo, modelos_ia, pasta_code as pasta, placa, previa_viva
+import chat, codigo, modelos_ia, pasta_code as pasta, placa, previa_viva, recomenda
 from chat_servidor import GETS, POSTS, Erro, rota
 
 def _erro(f):
@@ -27,6 +27,12 @@ def padrao(): return codigo.arruma({**codigo.PADRAO, **(_guardado().get("padrao"
 def _ficha(p):
     q = pathlib.Path(p); ok = q.is_dir(); return {"pasta": str(q), "nome": q.name or str(q), "onde": str(q.parent), "existe": ok}
 
+def do_projeto(p):
+    """O que a página do projeto mostra da pasta: onde fica, o Git, e as skills que combinam com o que ela usa."""
+    f = _ficha(p["pasta"]); q = pathlib.Path(p["pasta"])
+    if not f["existe"]: return {"code": {**f, "git": {"git": False}, "vazia": False}, "combinam": []}
+    return {"code": {**f, "git": pasta.branches(q), "vazia": not any(True for _ in pasta.arquivos(q, 1))}, "combinam": recomenda.pro_projeto(recomenda.pilha(q), f["nome"], p["skills"]) if chat.CFG.get("chat_recomenda_skill", True) else []}
+
 def prepara(d):
     """Uma sessão nova: a pasta e as escolhas que vieram da tela. -> (pasta, escolhas em JSON)"""
     p = _erro(pasta.valida)(d.get("pasta")); lembra(p); return str(p), json.dumps(codigo.arruma(d.get("code")))
@@ -37,7 +43,27 @@ def _vram():
     except Exception: return 0
 
 @rota(GETS, "code/tudo")
-def _tudo(q): return {"forcas": codigo.FORCAS, "permissoes": codigo.PERMISSOES, "agil": codigo.AGIL, "ultra": codigo.ULTRA, "padrao": padrao(), "recentes": [_ficha(x) for x in _guardado().get("recentes", [])[:12]], "modelos": modelos_ia.pra_tela(chat.CFG, _vram())}
+def _tudo(q): return {"forcas": codigo.FORCAS, "permissoes": codigo.PERMISSOES, "agil": codigo.AGIL, "ultra": codigo.ULTRA, "padrao": padrao(), "projetos": _projetos(), "recentes": [_ficha(x) for x in _guardado().get("recentes", [])[:12] if not chat.disco().acha_pasta(x)], "modelos": modelos_ia.pra_tela(chat.CFG, _vram())}
+def _projetos():
+    """Os projetos do Code, com o usado por último na frente."""
+    b = chat.disco(); u = {}
+    for c in b.conversas(): u[c["projeto"]] = max(u.get(c["projeto"], 0), c["mexida"])
+    return sorted(({**_ficha(p["pasta"]), **{k: p[k] for k in ("id", "nome", "cor", "n")}, "usado": u.get(p["id"], p["criado"])} for p in b.projetos() if p["pasta"]), key=lambda x: -x["usado"])
+@rota(POSTS, "code/projeto")
+@_erro
+def _projeto(d):
+    """Escolheu a pasta: ela vira um projeto, ou abre o que já é dela."""
+    p = pasta.valida(d.get("pasta")); lembra(p); return {"id": chat.disco().projeto_da_pasta(str(p))}
+@rota(POSTS, "code/projeto/pasta")
+@_erro
+def _projeto_pasta(d):
+    """A pasta mudou de lugar: o projeto continua o mesmo, com as sessões, as instruções e a memória."""
+    b = chat.disco(); p = b.projeto(int(d["id"]))
+    if not p or not p["pasta"]: raise Erro("Esse projeto não existe mais.", 404)
+    q = pasta.valida(d.get("pasta")); dono = b.acha_pasta(str(q))
+    if dono and dono["id"] != p["id"]: raise Erro(f"Essa pasta já é do projeto {dono['nome']}.", 422)
+    if chat.ocupado(p["pasta"]): raise Erro("Espera ele terminar o que está fazendo nesta pasta.", 422)
+    b.muda_projeto(p["id"], pasta=str(q)); lembra(q); return _ficha(q)
 @rota(GETS, "code/pasta")
 @_erro
 def _pasta(q): p = pasta.valida(q.get("pasta")); return {**_ficha(p), "git": pasta.branches(p), "vazia": not any(True for _ in pasta.arquivos(p, 1))}
@@ -113,7 +139,7 @@ def _abre(d):
 def _modelo(d, emite):
     if chat.ocupado(): raise Erro("Espera terminar a resposta que está saindo antes de trocar a IA.")
     parar = _BAIXA; parar[0] = False
-    try: m = modelos_ia.usa(chat.CFG, str(d["modelo"]), emite, lambda: parar[0]); emite({"t": "fim", "modelo": m["id"], "nome": m["nome"]})
+    try: m = modelos_ia.usa(chat.CFG, str(d["modelo"]), emite, lambda: parar[0]); emite({"t": "limpa"}); sairam, gb = modelos_ia.limpa(chat.CFG); emite({"t": "fim", "modelo": m["id"], "nome": m["nome"], "sairam": sairam, "gb": gb})
     except modelos_ia.Erro as e: emite({"t": "erro", "x": str(e)})
     except (BrokenPipeError, ConnectionError): pass
 _BAIXA = [False]

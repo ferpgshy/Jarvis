@@ -987,7 +987,7 @@ static class N
         return r;
     }
     /// Limpeza: só fica no disco o que está em uso. Apaga a IA que não é a escolhida e, sem placa que aguente, a voz da placa.
-    /// Só mexe no que é do Jarvis; os arquivos grandes do modelo o Ollama limpa sozinho quando abre. Devolve os GB liberados.
+    /// Só mexe no que é do Jarvis. Os arquivos grandes que só ela usava saem junto; se o Ollama estiver com um aberto, ele mesmo limpa quando abrir de novo. Devolve os GB liberados.
     public static double LimparSobras()
     {
         double gb = 0;
@@ -1012,7 +1012,13 @@ static class N
                 try
                 {
                     var antes = PartesEmUso(); baixados.Remove(m); if (!ApagaModelo(m)) continue;
-                    antes.ExceptWith(PartesEmUso()); foreach (var x in antes) { var f = new FileInfo(Path.Combine(PastaOllama, "blobs", "sha256-" + x)); if (f.Exists) gb += f.Length / 1e9; }  // só o que nenhum outro modelo usa
+                    antes.ExceptWith(PartesEmUso()); var blobs = Path.Combine(PastaOllama, "blobs");
+                    bool baixandoOutra = Directory.Exists(blobs) && Directory.GetFiles(blobs, "*-partial*").Length > 0;  // uma IA no meio do download ainda não anotou de que partes precisa
+                    foreach (var x in antes)  // só o que nenhum outro modelo usa
+                    {
+                        var f = new FileInfo(Path.Combine(blobs, "sha256-" + x)); if (!f.Exists) continue; gb += f.Length / 1e9;
+                        if (!baixandoOutra) try { f.Delete(); } catch (Exception e) { Log("limpar arquivo da IA: " + e.Message); }
+                    }
                     Log("limpei o modelo " + m + " (não é o escolhido)");
                 }
                 catch (Exception e) { Log("limpar " + m + ": " + e.Message); }

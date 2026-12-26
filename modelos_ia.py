@@ -1,5 +1,5 @@
-"""As IAs locais que o Jarvis usa: quais existem, qual está neste PC, e baixar com a porcentagem na tela. O launcher usa esta mesma lista: quem apaga a antiga, depois que a nova fica pronta, é ele."""
-import json, os, pathlib, re
+"""As IAs locais que o Jarvis usa: quais existem, qual está neste PC, e baixar com a porcentagem na tela. O launcher usa esta mesma lista. A que a pessoa deixou de usar sai do PC depois que a nova está pronta: aqui, se a troca foi no chat, e no launcher (LimparSobras) se foi nele."""
+import json, os, pathlib, re, time
 import requests
 import caminhos, cerebro
 
@@ -47,6 +47,28 @@ def e_a_testada(m):
     except OSError: return False
     return TESTADAS[m] <= achou <= TESTADAS[m] | LISTAS
 
+SEMPRE_DO_JARVIS = [MODELOS[0]["id"], "qwen3.5:9b", "hf.co/mradermacher/Qwen3.5-4B-heretic-GGUF:Q4_K_M", "huihui_ai/qwen3.5-abliterated:9b"]  # as de antes da 2.7.1, que podem não estar anotadas em "modelos_baixados" (a mesma lista do launcher)
+def limpa(cfg, espera=20):
+    """Tira do PC as IAs do Jarvis que não são a escolhida. Quem apaga é o próprio Ollama, que já solta os arquivos grandes. Modelo que a pessoa baixou por conta própria fica.
+    Devolve (nomes que saíram, GB liberados). O que não der pra apagar agora, o launcher apaga quando abrir."""
+    atual = cfg.get("modelo_local") or MODELOS[0]["id"]; baixados = list(cfg.get("modelos_baixados") or [])
+    velhas = [m for m in dict.fromkeys([*baixados, *SEMPRE_DO_JARVIS]) if m != atual and tem(m)]
+    if not velhas or not tem(atual) or not cerebro._subir_ollama(cfg): return [], 0.0
+    fala = lambda como, rota, **k: requests.request(como, cerebro.OLLAMA + rota, **{"timeout": 10, **k})
+    try: pesos = {x["name"]: x.get("size") or 0 for x in fala("GET", "/api/tags").json().get("models", [])}
+    except (requests.RequestException, ValueError): return [], 0.0
+    nomes, gb = [], 0.0
+    for m in velhas:
+        try:
+            carregada = lambda: any(x.get("name") == m for x in fala("GET", "/api/ps").json().get("models", [])); fim = time.time() + espera
+            while carregada() and time.time() < fim: fala("POST", "/api/generate", json={"model": m, "keep_alive": 0}); time.sleep(0.5)  # na memória, o Windows não deixa apagar o arquivo
+            if carregada(): continue  # ainda está respondendo por voz: não corta
+            if fala("DELETE", "/api/delete", json={"model": m}, timeout=30).status_code < 300: nomes.append(ficha(m)["nome"]); gb += pesos.get(m, 0) / 1e9
+        except (requests.RequestException, ValueError) as e: print("[ia] limpar:", type(e).__name__)
+    if (ficam := [m for m in baixados if m == atual or tem(m)]) != baixados: cfg["modelos_baixados"] = ficam; caminhos.salvar_config(modelos_baixados=ficam)
+    if nomes: print(f"[ia] saiu do PC: {', '.join(nomes)} ({gb:.1f} GB)")
+    return nomes, round(gb, 1)
+
 def usa(cfg, m, emite=lambda d: None, parou=lambda: False):
     """Troca a IA do Jarvis inteiro (voz, chat e Code). Se ainda não está no PC, baixa antes, contando {"t": "baixa", "pct", "feito", "total"}."""
     if m not in {x["id"] for x in MODELOS}: raise Erro("Não conheço essa IA.")
@@ -67,6 +89,6 @@ def usa(cfg, m, emite=lambda d: None, parou=lambda: False):
                         if p != ult: ult = p; emite({"t": "baixa", "pct": p, "feito": round(feito / 1e9, 2), "total": round(total / 1e9, 2)})
         except requests.RequestException: raise Erro("A internet caiu no meio. O que já veio fica guardado: tenta de novo que continua daí.")
         if not tem(m): raise Erro("Baixou, mas a IA não apareceu. Tenta de novo.")
-        if m not in (b := list(cfg.get("modelos_baixados") or [])): cfg["modelos_baixados"] = [*b, m]; caminhos.salvar_config(modelos_baixados=[*b, m])  # do Jarvis: o launcher pode apagar quando a pessoa trocar
+        if m not in (b := list(cfg.get("modelos_baixados") or [])): cfg["modelos_baixados"] = [*b, m]; caminhos.salvar_config(modelos_baixados=[*b, m])  # do Jarvis: pode apagar quando a pessoa trocar
     if not e_a_testada(m): raise Erro("Essa IA mudou no site desde que foi testada, então não vou usar. Continuo com a de antes.")
     cfg["modelo_local"] = m; caminhos.salvar_config(modelo_local=m); return next(x for x in MODELOS if x["id"] == m)

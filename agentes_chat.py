@@ -52,9 +52,9 @@ def _corta(ms, letras):
         if len(m["content"]) > 260: total -= len(m["content"]) - 240; m["content"] = m["content"][:230] + " (cortado)"
     return ms
 
-def persona(t, lugar):
+def persona(t, lugar, n=0):
     """Agente da loja pode ter instrução comprida. No processador vai o começo (o que ele é), senão a primeira palavra demora minutos."""
-    n = 4000 if lugar == "cpu" else 12000; return t if len(t) <= n else t[:n].rsplit("\n", 1)[0]
+    n = n or (4000 if lugar == "cpu" else 12000); return t if len(t) <= n else t[:n].rsplit("\n", 1)[0]
 
 class Tarefa:
     def __init__(s, ag, pedido, ctx, base="", hist=(), lugar="cpu"):
