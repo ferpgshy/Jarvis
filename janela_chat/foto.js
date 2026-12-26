@@ -9,7 +9,7 @@ function abreFoto(f) { const l = f.usa ? fotosDaConversa() : [f], i = l.findInde
 
 // ---------- o que dá pra fazer com ela ----------
 let _dizf; function dizFoto(t) { const d = dlg.open && $('.dizf', dlg); if (!d) { avisa(t); return; } d.textContent = t; clearTimeout(_dizf); _dizf = setTimeout(() => { d.textContent = ''; }, 3600); }
-async function emPng(url) { const i = new Image(); i.src = url; await i.decode(); const c = h('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return new Promise((ok, nao) => c.toBlob((b) => (b ? ok(b) : nao(new Error('vazia'))), 'image/png')); }
+async function emPng(url) { const i = new Image(); i.src = window.PONTE ? await PONTE.urlDe(url) : url; await i.decode(); const c = h('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return new Promise((ok, nao) => c.toBlob((b) => (b ? ok(b) : nao(new Error('vazia'))), 'image/png')); }
 async function copiaFoto(f) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': emPng(f.url) })]); dizFoto('Imagem copiada.'); } catch { dizFoto('Não consegui copiar a imagem.'); } }
 async function salvaFoto(f) { try { const r = await manda('imagem/salva', { id: f.id }); dizFoto('Salvei em Downloads: ' + r.nome); } catch (e) { dizFoto(e instanceof TypeError ? 'O Jarvis não respondeu. Ele está aberto?' : e.message); } }
 function usaFoto(f) { if (dlg.open) fecha(); if (!S.anexos.some((a) => a.id != null && idFoto(a.id) === f.id)) { S.anexos.push({ id: f.id, nome: f.nome, tipo: 'IMG', url: f.url, velho: true }); pintaAnexos(); } $('#msg')?.focus(); }

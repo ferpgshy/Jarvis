@@ -83,6 +83,7 @@ class Banco:
         for col, tipo in (("pasta", "text not null default ''"), ("agentes", "text not null default '[]'"), ("agente", "integer"), ("skills", "text not null default '[]'")):
             if col not in tem: self.c.execute(f"alter table projetos add column {col} {tipo}")
         for x in self.c.execute("select distinct pasta from conversas where pasta<>'' and projeto is null").fetchall(): self.projeto_da_pasta(x[0])  # sessão de antes de a pasta virar projeto
+        if "longe" not in {x[1] for x in self.c.execute("pragma table_info(tarefas)")}: self.c.execute("alter table tarefas add column longe text not null default ''")  # o navegador de onde a tarefa foi pedida
         for t in ("busca", "pedacos"):
             try: self.c.execute(f"insert into {t}({t}, rank) values('secure-delete', 1)")
             except sqlite3.Error: pass  # SQLite antigo
@@ -216,8 +217,8 @@ class Banco:
             id = self.nova_conversa("Chat pai", projeto, pasta=p["pasta"], code=code); self._faz("update conversas set chefe=1, batizada=1 where id=?", id); return id
     def filhos(self, chefe): return self._le("select * from conversas where pai=? order by id desc limit 60", chefe)
     def poe_filho(self, id, chefe): self._faz("update conversas set pai=? where id=? and chefe=0", chefe, id)
-    def nova_tarefa(self, chefe, lote, n, titulo, pedido, agente=None, depende=(), tipo="faz", filho=None):
-        t = time.time(); return self._faz("insert into tarefas(chefe,lote,n,titulo,pedido,agente,depende,tipo,filho,criado,mexida) values(?,?,?,?,?,?,?,?,?,?,?)", chefe, lote, n, titulo[:90], pedido[:20_000], agente, json.dumps(list(depende)), tipo, filho, t, t).lastrowid
+    def nova_tarefa(self, chefe, lote, n, titulo, pedido, agente=None, depende=(), tipo="faz", filho=None, longe=""):
+        t = time.time(); return self._faz("insert into tarefas(chefe,lote,n,titulo,pedido,agente,depende,tipo,filho,longe,criado,mexida) values(?,?,?,?,?,?,?,?,?,?,?,?)", chefe, lote, n, titulo[:90], pedido[:20_000], agente, json.dumps(list(depende)), tipo, filho, longe, t, t).lastrowid
     def tarefas(self, chefe): return self._le("select * from tarefas where chefe=? order by lote, n", chefe)
     def tarefa(self, id): r = self._le("select * from tarefas where id=?", id); return r[0] if r else None
     def muda_tarefa(self, id, **k): self._faz(f"update tarefas set {', '.join(x + '=?' for x in k)}, mexida=? where id=?", *k.values(), time.time(), id)

@@ -376,7 +376,7 @@ def itens_do_icone():
     import chat_servidor
     ia = "IA desligada" if CFG.get("cerebro") == "nenhum" else "IA: Claude" if CFG.get("cerebro") == "claude" else f"IA: {cerebro.nome_modelo(CFG)}, " + ("na placa de vídeo" if cerebro.usa_gpu(CFG) else "no processador")
     at = _atalho_bonito(CFG.get("chat_atalho", "ctrl+alt+j"))
-    return [("Abrir o Jarvis", _abre_launcher), ("Abrir o chat", lambda: chat_jarvis._seguro(chat_servidor.abrir)), ("Pergunta rápida" + (f"\t{at}" if at else ""), lambda: chat_jarvis._seguro(chat_jarvis.rapido)), None,
+    return [("Abrir o Jarvis", _abre_launcher), ("Abrir o chat", lambda: chat_jarvis._seguro(chat_servidor.abrir)), ("Acesso remoto (celular)", lambda: chat_jarvis._seguro(lambda: chat_servidor.abrir("remoto"))), ("Pergunta rápida" + (f"\t{at}" if at else ""), lambda: chat_jarvis._seguro(chat_jarvis.rapido)), None,
             ("Não estou ouvindo" if SURDO.is_set() else 'Ouvindo, fale "Ei Jarvis"', None), (ia, None), *([("Jogo aberto: a placa é dele", None)] if acoes.em_jogo() else []), None,
             ("Voltar a ouvir", lambda: _surdo(False)) if SURDO.is_set() else ("Parar de ouvir", lambda: _surdo(True)), ("Configurações", lambda: _abre_launcher("/config")), ("Contar um problema", lambda: _abre_launcher("/contar")), None,
             ("Reiniciar o Jarvis", _reinicia_pelo_menu), ("Fechar o Jarvis", _fecha_pelo_menu)]
@@ -976,7 +976,7 @@ def _aplica_ilha(attr, valor):
 AO_VIVO = {
     "jogos": None, "modelos_baixados": None, "confirmar_desligar": None, "atualizar_sozinho": None, "telemetria": None, "telemetria_frases": None,
     "outra_ia": None, "ia_com_ram_sobrando": None, "leituras_temp": None, "nome_usuario": None, "clipe_app": None, "clipe_teclas": None, "clipe_so_o_favorito": None, "clipe_desligados": None, "atalhos_voz": None, "cidade": None, "cidade_ponto": None,
-    "chat_memoria": None, "chat_memoria_sozinho": None, "chat_voz": None, "chat_recomenda_skill": None, "chat_modo": None, "chat_atalho": chat_jarvis.atalho_mudou,
+    "chat_memoria": None, "chat_memoria_sozinho": None, "chat_voz": None, "chat_recomenda_skill": None, "chat_modo": None, "chat_atalho": chat_jarvis.atalho_mudou, "acesso_remoto": lambda v: chat_jarvis.ponte_mudou(),
     "volume_voz": lambda v: os.environ.__setitem__("JARVIS_VOZ_VOLUME", str(v)),
     "tema_ilha": lambda v: _aplica_ilha("tema", v),
     "ilha_em_jogo": lambda v: _aplica_ilha("mostrar_em_jogo", bool(v)),
@@ -1084,8 +1084,8 @@ def main():
         from nucleo import Nucleo
         nucleo = Nucleo(tamanho={"pequena": 0.8, "grande": 1.25, "enorme": 1.5}.get(CFG.get("tamanho_ilha"), 1.0))
         Nucleo.ARQ[0] = DADOS / "nucleo_estado.txt"; nucleo._anota()  # o launcher mostra o núcleo com o estado de verdade
-        chat_jarvis.ligar(CFG, DADOS, acoes.em_jogo, None if TEXTO else ouve_do_chat, nucleo, lambda t: (ilha.resposta(t), ilha.ocioso(4)) if ilha else None, None if TEXTO else VIVA)
-        if not TEXTO: ouve_pedido_do_nucleo(); chat_jarvis.ouve_o_launcher(_ouve_evento); chat_jarvis.atalho(acoes.vks)
+        chat_jarvis.ligar(CFG, DADOS, acoes.em_jogo, None if TEXTO else ouve_do_chat, nucleo, lambda t: (ilha.resposta(t), ilha.ocioso(4)) if ilha else None, None if TEXTO else VIVA, lambda b: voz.transcrever(b) if voz else "", lambda t: voz.audio(t) if voz else None, _abre_launcher)
+        if not TEXTO: ouve_pedido_do_nucleo(); chat_jarvis.ouve_o_launcher(_ouve_evento); chat_jarvis.atalho(acoes.vks); chat_jarvis._seguro(lambda: chat_jarvis.liga_a_ponte(CFG, DADOS, acoes.em_jogo, lambda t: (ilha.resposta(t), ilha.ocioso(6)) if ilha else print(t)))
     if CFG.get("ilha", True) and not CALIBRAR:
         from ilha import Ilha
         # a ilha só aparece quando você fala com ele; música fixa no topo é opcional (ilha_musica) e vem desligada

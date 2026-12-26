@@ -1,0 +1,42 @@
+{
+ "pc": "4042051dc364",
+ "sb": "04c21b234f2fc7a19db2cd7e798985466ee3d4b6e5842d80fd0fdf25f19eb0f630fc790bb0a293529c15538012e17b357766598d70c45474b20d350366fa9d83a3",
+ "sp": "0431e8cfc91c0166bb5a7e9bc9d2e976826c8dbabb9b9e132621bf33987c42eeea5dc1da839517f853b3da51abd6825be360d5354869f88e9b03e334835409f1ab",
+ "nb": "42963f484f5dac3dc4a34d51f857d895",
+ "np": "bba282a2cbca9765ebfd2f49b486462f",
+ "ikm": "7dc7c05df0cb130eea855dacbe1093cd40e1720fc73efb9813fdb601212fc6f6eacad5ff1eda963593dea8a69d763594bfefd6967432ad17f55c09bdfcd01f0ac612091725369ecbe406a9ddc59a21103bd6e47762107ed2334248aadc6d2345",
+ "sal": "36720ada0b571ed6285f2129458d028d53df5a454b1c357bbc4b3647e03581cc",
+ "resumo": "52a1990087fb3a8cdeaa2b0b4ba5391f435c12e0596247d8aaa80d9369d63b74",
+ "numero": "598067",
+ "trato": "1c64e76e237ebb1994480ec559515d9dcb1bd5a93263cb4f802ed96a5459640e",
+ "chaves": "88ad8d97ec87520c6f410a2a102f6501ed0d5a49602bf4d70cfac282a656074bfc29b4fb116c6cfe409d7b4c5e157721e7ef77ab88191d165c85afe94abdcc1452e7848e82b5eab8f0e3a42e3de960612be2df61086e617e4e72d5206807dcec",
+ "carimbo": "d448301d5dec7a3be691ace5f7d975aa851fba9972a9c7e5e010962e3daf51ce",
+ "id": "oq5cojCE2s3llcAj",
+ "aperto": {
+  "id": "4042051dc364",
+  "pub": "0419e9103e81b2fbd80faa230df0aec81d75207f99c5aace2a579efd1e3fe61ac85d8ac821588d987bb4fb649a759766620a695d46affc51cb03baf4c0ffe5bfab",
+  "pc": "044ecd5519b6ef54709cb049e6a478b323cff51fa96f1b629625bb1b54ae0c609d60206eda770694f0ace628a1d3333374d86a6372ee3f4c9bb8650a20e51caa37",
+  "eb": "04381c8c8109993b0342dad3b19623a2e03de02cd891f1c30734a7a80d967c7b1ddbe6ffd4397c76e89c3e7107242355f5030573aacb1a2e3793f280233b2f4fd5",
+  "rb": "9dd178bd011ee1c02945c6c056c0206e",
+  "seg": "Eyk01fZmQOhuPgwDnjBigWMvL14KbZ6zQpVmGN_niq8",
+  "eseg": "KLUm3zRMLOTemcINn-0JIr-on4CKmaL35ytRWxNGokQ",
+  "volta": {
+   "s": "IM2Gzf-J7xLrnsg2",
+   "e": "BH3GPRphvuj-zlqvNRJ5RSAPRS3XwOJxUJ76sjtwqrx4pT5z1qyXZufbfMrM0EKmhaxFiiz6YeYmWhu2zjn7zjw",
+   "r": "NLu-962MnMb6sEL0QNSFQQ"
+  },
+  "fechado": "2572bcbe1e54d40320deed21e4f263dba495e619ced17aa70c33d79949c7d893813c3d976f36d5809a561165ee255e17f31dcda07686b65fb57fdfb4531c35bf1b12c46e8036b216393aa1ee73e5e4969d",
+  "aberto": [
+   {
+    "ola": {
+     "versao": "2.7.5",
+     "pc": "PC-DA-ANA",
+     "nome": "Navegador"
+    }
+   }
+  ],
+  "claro": "005b7b2269223a312c226d223a22474554222c2275223a227475646f227d5d",
+  "nosso": "92c13b79f0b0d8075d27f09cf69bb519e419a3f3475baa915e7ff016800d0cbf31e7e855bf08d239a6905557e01fb5",
+  "rep": "0Ofdk7FT8iwnT_zlV8JOo8blDQhljFEgsrkXXihF2es"
+ }
+}

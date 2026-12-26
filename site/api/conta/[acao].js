@@ -6,12 +6,12 @@
 //   CONTA_EMAIL_CHAVE e CONTA_EMAIL_DE: Resend, com domínio próprio verificado
 // Cada pedaço é testado em tests/conta.test.js.
 const { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } = require("node:crypto");
-const { upstash, passou, deQuem } = require("../_banco.js");
+const { upstash, passou, deQuem } = require("../_banco.js"), quem = require("../_quem.js"), { C_SESSAO, sha, leCookie } = quem;
 
 const SITE = "https://ei-jarvis.vercel.app";
 const DIAS = 30, SESSAO = DIAS * 86400, IDA = 600, CODIGO = 600, TENTATIVAS = 5;
 const PC_ESPERA = 600, PC_VALE = 365 * 86400, PCS = 10, LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";  // sem I, L, O, 0 e 1: não confunde ao copiar da tela
-const C_SESSAO = "__Host-jv", C_IDA = "__Host-jv-ida";
+const C_IDA = "__Host-jv-ida";
 const MEIOS = {
   discord: {
     ir: "https://discord.com/oauth2/authorize", troca: "https://discord.com/api/oauth2/token", quem: "https://discord.com/api/users/@me", escopo: "identify email",
@@ -23,7 +23,6 @@ const MEIOS = {
   },
 };
 
-const sha = (t) => createHash("sha256").update(String(t)).digest("hex");
 const solto = (n = 32) => randomBytes(n).toString("base64url");
 const igual = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return timingSafeEqual(x, y); };
 const limpaNome = (t) => String(t == null ? "" : t).normalize("NFC").replace(/[\p{C}<>]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -55,7 +54,6 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
   const selo = (email, cod) => createHmac("sha256", v("KV_REST_API_TOKEN") || "local").update(`${email}\n${cod}`).digest("hex");
 
   const cookie = (nome, valor, seg) => `${nome}=${valor}; Path=/; Max-Age=${seg}; HttpOnly; Secure; SameSite=Lax`;
-  const leCookie = (req, nome) => { for (const p of String(req.headers.cookie || "").split(";")) { const i = p.indexOf("="); if (i > 0 && p.slice(0, i).trim() === nome) return p.slice(i + 1).trim(); } return ""; };
   const ip = (req) => deQuem(req, v("KV_REST_API_TOKEN"));
 
   async function limite(chave, max, seg) {
@@ -63,7 +61,7 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
   }
 
   // ---- quem é
-  const leConta = async (id) => { const t = id && await db("GET", `c:u:${id}`); return t ? JSON.parse(t) : null; };
+  const leConta = (id) => quem.conta(db, id);
   const guarda = (u) => db("SET", `c:u:${u.id}`, JSON.stringify(u));
 
   async function achaOuCria(meio, { sub, email, certo, nome }) {
@@ -93,10 +91,8 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
     return cookie(C_SESSAO, t, SESSAO);
   }
   async function dentro(req) {
-    const t = leCookie(req, C_SESSAO);
-    const u = db && /^[\w-]{43}$/.test(t) ? await leConta(await db("GET", `c:s:${sha(t)}`)) : null;
-    if (!u) throw new Recusa(401, "entre");
-    return { u, s: sha(t) };
+    const x = await quem.sessao(db, req); if (!x) throw new Recusa(401, "entre");
+    return x;
   }
   const publico = (u) => ({ nome: u.nome, email: u.email, criada: u.criada, meios: u.meios.map((m) => m.meio) });
   async function fechaTudo(id) {
@@ -107,7 +103,7 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
   // ---- PC ligado: o launcher mostra um código curto, a pessoa digita na conta dela e confirma. O launcher guarda só um segredo que não abre a conta:
   // com ele dá pra ver o nome e o e-mail, ler e gravar as configurações guardadas e desligar o próprio PC, mais nada. No banco fica embaralhado.
   const leCodigo = (t) => { const c = String(t == null ? "" : t).toUpperCase().replace(/[^A-Z0-9]/g, ""); return c.length === 6 && [...c].every((x) => LETRAS.includes(x)) ? c : ""; };
-  const lePC = async (s) => { const t = s && await db("GET", `c:pc:${s}`); return t ? JSON.parse(t) : null; };
+  const lePC = (s) => quem.pc(db, s);
   async function pcsDe(id) {
     const l = [];
     for (const s of (await db("SMEMBERS", `c:up:${id}`)) || []) { const p = await lePC(s); if (p && p.u === id) l.push({ ...p, s }); else await db("SREM", `c:up:${id}`, s); }
@@ -123,14 +119,14 @@ function monta({ env = process.env, fetcher = fetch, banco, site = SITE, meios =
     if (!p || p.u) throw new Recusa(400, "codigo-pc");
     return { k, s, p };
   }
-  function segredoPC(req) { const m = /^Bearer ([\w-]{43})$/.exec(String(req.headers.authorization || "")); if (!m) throw new Recusa(401, "entre"); return sha(m[1]); }
+  function segredoPC(req) { const s = quem.segredoPC(req); if (!s) throw new Recusa(401, "entre"); return s; }
 
   // ---- configurações guardadas. O site só vê e apaga; quem grava é o launcher de um PC ligado
   const leGrupo = async (id, g) => { const t = await db("GET", `c:g:${id}:${g}`); return t ? JSON.parse(t) : null; };
   async function guardado(id) { const r = {}; for (const g of Object.keys(GRUPOS)) { const x = await leGrupo(id, g); if (x) r[g] = x; } return r; }
   const resumo = (r) => Object.entries(r).map(([grupo, x]) => ({ grupo, pc: x.pc, quando: x.quando, itens: quantos[grupo](x.dados) }));
   async function doPC(req) {
-    const p = await lePC(segredoPC(req)), u = p && p.u ? await leConta(p.u) : null; if (!u) throw new Recusa(401, "entre");
+    const x = await quem.doPC(db, req); if (!x) throw new Recusa(401, "entre"); const { p, u } = x;
     await limite(`g:${u.id}`, 600, 3600); return { p, u };
   }
 

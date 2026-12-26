@@ -150,7 +150,8 @@ partial class Janela
     }
 
     // ---------- o chat, dentro da janela ----------
-    string irChat = ""; bool pedindo, quieto; int esperou;
+    string irChat = ""; bool pedindo, quieto, noRemoto; int esperou;
+    void AcendeChat() { if (navChat == null) return; navChat.Selecionado = pChat.Visible && !noRemoto; navRemoto.Selecionado = pChat.Visible && noRemoto; navChat.Invalidate(); navRemoto.Invalidate(); }
     void MontaChat()
     {
         pChat = new PainelChat(Path.Combine(N.Dados, "chat"), k); Controls.Add(pChat);
@@ -159,6 +160,7 @@ partial class Janela
         {
             if (t == "acorda") Task.Factory.StartNew(() => { try { if (!N.JarvisRodando() && !N.JarvisIniciando()) N.AbrirJarvis(null); } catch (Exception e) { N.Log("acordar pelo chat: " + e.Message); } });
             else if (t == "perdido" && !pedindo) { irChat = pChat.Onde(); SetProp(Handle, "JarvisJanela", (IntPtr)1); PedeChat(false, true); }  // o Jarvis voltou em outra porta: pega um convite novo
+            else if (t.StartsWith("em:", StringComparison.Ordinal)) { noRemoto = t == "em:remoto"; AcendeChat(); }  // em que página do chat a pessoa está: o menu acompanha
         };
         pChat.Botao = t => { if (t == "Abrir pelo Edge") N.Sinaliza("Local\\JarvisChatEdge"); else PedeChat(true); };
     }
@@ -171,7 +173,7 @@ partial class Janela
     {
         if (ocupado || !N.Instalado()) return;
         if (!WV.Tem()) { if (!N.Sinaliza("Local\\JarvisChatEdge")) lStatus.Text = "Acorda o Jarvis primeiro, e aí o chat abre."; return; }  // PC sem WebView2: o Jarvis abre numa janela do Edge
-        Mostra(pChat); if (pChat.Pronto) { pChat.Foco(); if (ir.Length > 0) pChat.Diz("ir:" + ir); } else { if (ir.Length > 0) irChat = ir; PedeChat(true); }
+        if (ir.Length > 0) noRemoto = ir == "remoto"; Mostra(pChat); if (pChat.Pronto) { pChat.Foco(); if (ir.Length > 0) pChat.Diz("ir:" + ir); } else { if (ir.Length > 0) irChat = ir; PedeChat(true); }
     }
     /// Pede ao Jarvis um convite pro chat. Dormindo, ele acorda primeiro. A resposta chega em RecebeChat. baixinho: a pessoa não pediu agora, então a janela não pula na frente.
     void PedeChat(bool acorda, bool baixinho = false)
@@ -207,10 +209,10 @@ partial class Janela
     /// Entrega o convite pra janela do Jarvis que já está aberta (só existe uma). Devolve o que ela respondeu.
     public static int EntregaChat(IntPtr janela, string url) { return Entrega(janela, url, CHAT); }
     /// O menu do ícone pediu uma página e a janela já está aberta: ela troca de página em vez de só vir pra frente.
-    public static void EntregaPagina(IntPtr janela, string[] args) { var p = args.FirstOrDefault(x => x == "/config" || x == "/contar"); if (p != null) Entrega(janela, p, PAGINA); }
+    public static void EntregaPagina(IntPtr janela, string[] args) { var p = args.FirstOrDefault(x => x == "/config" || x == "/contar" || x == "/conta"); if (p != null) Entrega(janela, p, PAGINA); }
     int RecebePagina(string p)
     {
-        if (ocupado || calObrigatoria || !N.Instalado()) return 1; if (p == "/config") BeginInvoke((Action)(() => AbreConfig())); else if (p == "/contar") BeginInvoke((Action)(() => AbreRelato())); return 1;
+        if (ocupado || calObrigatoria || !N.Instalado()) return 1; if (p == "/config") BeginInvoke((Action)(() => AbreConfig())); else if (p == "/contar") BeginInvoke((Action)(() => AbreRelato())); else if (p == "/conta") BeginInvoke((Action)(() => { AbreConta(); Frente(); })); return 1;
     }
     static int Entrega(IntPtr janela, string url, IntPtr tipo)
     {

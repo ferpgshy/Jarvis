@@ -15,7 +15,7 @@ class Bandeja(unittest.TestCase):
         with mock.patch.dict(jarvis.CFG, {"cerebro": "local", "modelo_local": "qwen3.5:9b", "chat_atalho": "ctrl+alt+j", **(cfg or {})}), mock.patch.object(jarvis.acoes, "em_jogo", lambda: jogo), mock.patch.object(jarvis.cerebro, "usa_gpu", lambda c: not jogo): return jarvis.itens_do_icone()
     def test_menu_do_icone(s):
         m = s.menu(); nomes = [x and x[0] for x in m]
-        for n in ("Abrir o Jarvis", "Abrir o chat", "Pergunta rápida\tCtrl+Alt+J", "Parar de ouvir", "Configurações", "Contar um problema", "Reiniciar o Jarvis", "Fechar o Jarvis"): s.assertTrue(callable(dict(x for x in m if x)[n]), n)
+        for n in ("Abrir o Jarvis", "Abrir o chat", "Acesso remoto (celular)", "Pergunta rápida\tCtrl+Alt+J", "Parar de ouvir", "Configurações", "Contar um problema", "Reiniciar o Jarvis", "Fechar o Jarvis"): s.assertTrue(callable(dict(x for x in m if x)[n]), n)
         s.assertIn("IA: Qwen 3.5 de 9B, na placa de vídeo", nomes); s.assertFalse([n for n in nomes if n and __import__("re").search(r"\d+\.\d+\.\d+", n)], "a versão não aparece no menu")
         for jogo in (False, True): m = s.menu(jogo=jogo); s.assertFalse(any(a is None and b is None for a, b in zip(m, m[1:])), "duas linhas de separar juntas"); s.assertEqual(any(x and "Jogo aberto" in x[0] for x in m), jogo)
         s.assertIn("IA desligada", [x and x[0] for x in s.menu({"cerebro": "nenhum"})])

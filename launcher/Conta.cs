@@ -198,7 +198,7 @@ partial class Janela
                 if (ligado)
                 {
                     v.Remove("estado"); v["segredo"] = segredo; try { if (!ContaPC.Muda(segredo, a => { object g; bool tem = a.TryGetValue("grupos", out g); a.Clear(); foreach (var x in v) a[x.Key] = x.Value; if (tem) a["grupos"] = g; })) return; } catch (Exception e) { N.Log("ERRO conta: não guardei: " + e); AvisaConta("O Windows não deixou guardar a conta neste PC.", false); return; }
-                    MostraConta(); AvisaConta(espera ? "Pronto, este PC está ligado à sua conta." : "", true); MexeGuardado(null, null);
+                    MostraConta(); AvisaConta(espera ? "Pronto, este PC está ligado à sua conta. Quer o chat no celular? É em Acesso remoto, aí no menu." : "", true); MexeGuardado(null, null);
                 }
                 else if (r == 401 || (espera && falta == 0 && r == 200)) { ContaPC.Esquece(); MostraConta(); AvisaConta(espera ? "O código venceu. Peça outro." : "Este PC foi desligado da conta pelo site.", false); }
                 else if (espera && falta == 0) { ContaPC.Esquece(); MostraConta(); AvisaConta("O código venceu sem resposta do site. Peça outro.", false); }

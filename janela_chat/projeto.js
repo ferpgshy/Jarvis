@@ -51,7 +51,7 @@ function poeProjCode(p) { C.proj = p; C.info = p ? p.code : null; C.pasta = p &&
 async function releProjCode() { const p = C.proj && await pede('projeto', { id: C.proj.id }); if (!p || !emProjCode() || C.proj.id !== p.id) return; guardaRascunho(); const n = p.agentes.length !== C.proj.agentes.length || p.agente !== C.proj.agente; poeProjCode(p); S.conv.pasta = C.pasta; if (n) S.agente = p.agente; telaProjCode(); }
 /** A pasta que ela escolheu vira um projeto (ou abre o que já é dela), e o que estava escrito vai junto. */
 const usaPasta = tenta(async (caminho) => { const x = S.v === 'code' && !C.proj ? $('#msg')?.value || '' : '', an = S.v === 'code' && !C.proj ? S.anexos : [], r = await manda('code/projeto', { pasta: caminho }); S.rascunho.code = ''; await atualiza(); await projetoCode(r.id, x.trim() ? x : '', an); });
-const pegaPasta = async () => { avisa('Abri a janela do Windows pra você escolher.'); return (await manda('code/escolhe')).pasta; };
+const pegaPasta = async () => { if (!window.PONTE) avisa('Abri a janela do Windows pra você escolher.'); return (await manda('code/escolhe')).pasta; };
 const escolhePasta = tenta(async () => { const p = await pegaPasta(); if (p) await usaPasta(p); });
 const mudaPasta = (p) => tenta(async () => { const n = await pegaPasta(); if (!n) return; await manda('code/projeto/pasta', { id: p.id, pasta: n }); if (dlg.open) fecha(); await atualiza(); await projetoCode(p.id); avisa('Agora ele trabalha em ' + n + '.'); });
 

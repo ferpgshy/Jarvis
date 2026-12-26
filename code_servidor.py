@@ -1,7 +1,7 @@
 """As rotas do Code na janela do chat: pasta, branch, escolhas, modelo, o que mudou, os arquivos e a página do lado. Quem trabalha é o codigo.py; a pasta é o pasta_code.py."""
 import json, os, pathlib, subprocess
-import chat, codigo, modelos_ia, pasta_code as pasta, placa, previa_viva, recomenda
-from chat_servidor import GETS, POSTS, Erro, rota
+import arquivos, chat, codigo, modelos_ia, pasta_code as pasta, placa, previa_longe, previa_viva, recomenda
+from chat_servidor import GETS, POSTS, Erro, de_longe, rota
 
 def _erro(f):
     """O que a pasta não deixa vira recado pra pessoa, e não "deu ruim"."""
@@ -73,6 +73,15 @@ def _escolhe(d):
     x = pasta.escolhe()
     if not x: return {"pasta": ""}
     p = pasta.valida(x); lembra(p); return {**_ficha(p), "git": pasta.branches(p), "vazia": not any(True for _ in pasta.arquivos(p, 1))}
+@rota(GETS, "code/pastas")
+@_erro
+def _pastas(q):
+    """As pastas deste PC, uma por uma, pra quem está no site escolher: a janela do Windows só abre aqui."""
+    casa = pathlib.Path.home(); p = pathlib.Path(q.get("onde") or casa)
+    if not p.is_absolute() or str(p).startswith("\\\\"): raise Erro("Essa pasta não existe.", 404)
+    xs = sorted((x.name for x in os.scandir(p) if x.is_dir() and not x.name.startswith((".", "$")) and not x.stat(follow_symlinks=False).st_file_attributes & 6), key=str.lower)[:600]  # 6: escondida ou do Windows
+    atalhos = [("Área de Trabalho", arquivos.pasta(arquivos.DESKTOP)), ("Documentos", arquivos.pasta(arquivos.DOCUMENTOS)), ("Downloads", arquivos.downloads()), *((f"Disco {d}", pathlib.Path(d + ":\\")) for d in "CDEFGH")]
+    return {"onde": str(p), "nome": p.name or str(p), "acima": str(p.parent) if p.parent != p else "", "pastas": [{"nome": n, "pasta": str(p / n)} for n in xs], "atalhos": [{"nome": n, "pasta": str(x)} for n, x in atalhos if x and x.is_dir()]}
 @rota(POSTS, "code/esquece")
 def _esquece(d): _guarda(recentes=[x for x in _guardado().get("recentes", []) if x != d["pasta"]])
 @rota(POSTS, "code/muda")
@@ -126,6 +135,12 @@ def _previa(d):
         if not n: return {"url": "", "nome": ""}
     if previa_viva.nasce(p, n): return {"url": "", "nome": n, "vem": True}  # ele está escrevendo esta página agora, e ela ainda não existe na pasta
     return {"url": pasta.previa(p, n), "nome": n}
+@rota(POSTS, "code/previa/ve")
+@_erro
+def _previa_ve(d): return previa_longe.ve(de_longe(), str(d["url"]), int(d.get("largura") or 1280), int(d.get("alto") or 800), d.get("nova") is True, str(d.get("tem") or "")[:40])
+@rota(POSTS, "code/previa/toca")
+@_erro
+def _previa_toca(d): return previa_longe.toca(de_longe(), d)
 @rota(POSTS, "code/para")
 def _para(d): b, c, _ = _conv(d["id"]); pasta.para(d.get("tarefa"), None if d.get("tarefa") else c["id"]); return {"rodando": pasta.rodando(c["id"])}
 @rota(POSTS, "code/abre")

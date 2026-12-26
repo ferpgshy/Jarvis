@@ -1,7 +1,7 @@
 """A pasta em que o Code trabalha: achar e ler arquivo sem sair dela, branch do Git, rodar comando, mostrar a página pronta e desfazer.
 Nada aqui decide sozinho: quem chama é a IA (com a permissão da pessoa, em codigo.py) ou um clique na janela."""
 import atexit, ctypes, difflib, html, http.server, json, os, pathlib, re, secrets, shutil, subprocess, threading, time, urllib.parse
-import previa_viva
+import caminhos, previa_viva
 
 IGNORA = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next", ".nuxt", ".cache", ".pytest_cache", ".mypy_cache", "target", ".idea", ".vs", "coverage", ".turbo", ".gradle"}
 SECRETO = re.compile(r"""(?ix)^(?: \.env(?:rc|\.(?!example$|sample$|exemplo$).*)?  |  .*\.(?:pem|key|pfx|p12|keystore|jks|ppk|kdbx)(?:\.(?:bak|old|txt))?  |  id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$)(?:[._-].*)?
@@ -19,12 +19,20 @@ def valida(caminho):
     """O caminho que a pessoa escolheu -> a pasta pronta pra usar."""
     t = str(caminho or "").strip().strip('"')
     if not t: raise Erro("Escolhe a pasta do projeto.")
+    if t.replace("/", "\\").startswith("\\\\"):  # só de olhar um caminho de rede, o Windows entrega a senha embaralhada pra máquina de lá
+        import chat_servidor
+        if chat_servidor.de_longe(): raise Erro("Pasta de rede só dá pra escolher na janela do Jarvis, no PC.")
     p = pathlib.Path(t)
     if not p.is_absolute() or not p.is_dir(): raise Erro("Não achei essa pasta. Copia o caminho inteiro, tipo C:\\Projetos\\meu-site.")
     p = p.resolve(); win = pathlib.Path(os.environ.get("SystemRoot", r"C:\Windows")).resolve()
     if p.parent == p: raise Erro("Isso é o disco inteiro. Escolhe a pasta de um projeto.")
     if p == win or win in p.parents: raise Erro("Essa é a pasta do Windows. Escolhe a pasta de um projeto.")
+    if _do_jarvis(p): raise Erro("Aí ficam as chaves e as conversas do Jarvis. Escolhe a pasta de um projeto.")
     return p
+
+def _do_jarvis(p):
+    """A pasta onde o Jarvis guarda chaves, conversas e o segredo da própria janela: nem a IA nem o site mexem nela pelo Code."""
+    d = os.path.normcase(str(caminhos.DADOS.resolve())); x = os.path.normcase(str(p)); return x == d or x.startswith(d + os.sep)
 
 def dentro(base, nome, existe=False):
     """O caminho que a IA pediu, só se ficar dentro da pasta. Confere antes de tocar no disco: um caminho de rede já entregaria a senha do Windows."""
@@ -37,6 +45,7 @@ def dentro(base, nome, existe=False):
     if any(":" in x or _RESERVADO.match(x) for x in q.parts[len(base.parts):]): raise Erro("esse nome de arquivo não vale no Windows")
     r = q.resolve()
     if r != base and base not in r.parents: raise Erro("esse atalho leva pra fora da pasta do projeto")
+    if _do_jarvis(r): raise Erro("aí ficam as chaves e as conversas do Jarvis: ali dentro eu não leio nem mudo nada")
     if any(x.lower() == ".git" for x in r.parts[len(base.parts):]): raise Erro("a pasta .git é do próprio Git: ali dentro eu não leio nem mudo nada")  # um arquivo de lá manda o Git rodar programa
     if existe and not r.exists():
         perto = difflib.get_close_matches(r.name.lower(), {x.name.lower(): 0 for x in arquivos(base, 3000)}, 1, 0.6)
@@ -52,7 +61,7 @@ def arquivos(base, limite=5000, de=None):
     """Todo arquivo que interessa, sem as pastas de coisa gerada nem atalho pra fora."""
     n = 0
     for raiz, ps, fs in os.walk(de or base, followlinks=False):
-        ps[:] = sorted((x for x in ps if x.lower() not in IGNORA and not _atalho(os.path.join(raiz, x))), key=str.lower)
+        ps[:] = sorted((x for x in ps if x.lower() not in IGNORA and not _atalho(os.path.join(raiz, x)) and not _do_jarvis(os.path.join(raiz, x))), key=str.lower)
         for f in sorted(fs, key=str.lower):
             if _atalho(os.path.join(raiz, f)): continue
             yield pathlib.Path(raiz) / f; n += 1
@@ -664,6 +673,10 @@ def local(url):
     m = re.fullmatch(r"(?i)(https?)://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(:\d{1,5})?([/?#]\S*)?", str(url).strip())
     if not m: raise Erro("só mostro página deste PC")
     return f"{m.group(1).lower()}://localhost{m.group(2) or ''}{m.group(3) or '/'}"
+
+def e_previa(url):
+    """É o endereço de uma prévia que este Jarvis mesmo abriu?"""
+    m = re.match(r"http://([0-9a-f]{32})\.localhost:(\d+)/", str(url)); return bool(m and _P["srv"] and m.group(1) in _P["pastas"] and int(m.group(2)) == _P["srv"].server_address[1])
 
 def pagina(base, mudou=()):
     """A página que mostra este projeto: a que ele acabou de mexer, ou o index.html mais perto da raiz. "" se não tem."""

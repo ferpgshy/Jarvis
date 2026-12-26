@@ -85,12 +85,15 @@ function abreLado(aba, alvo) {
 function pintaLado() {
   const t = (k, i, n) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(C.aba === k), onclick: () => { C.segue = false; C.aba = k; pintaLado(); atualizaLado(); } }, ic(i, 16), n), q = (i, n, f, on) => h('button.quadrado.p', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': on == null ? null : String(on), onclick: f }, ic(i, 17));
   larga(); cl.replaceChildren(...[h('.puxa', { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Largura do painel', onpointerdown: puxa }), h('.cabl', null, h('.tabs', { role: 'tablist' }, t('previa', 'pc', 'Prévia'), t('mudancas', 'ramo', 'Mudanças'), t('arquivos', 'pasta', 'Arquivos')), q('fechar', 'Fechar o painel', () => { C.segue = false; limpaLado(); })),
-    C.aba === 'previa' ? h('.barl', null, q('atualiza', 'Recarregar a página', () => carregaPrevia(true)), h('span.end', { id: 'endereco', title: C.nome }, C.nome || 'Nenhuma página aberta'), h('span.montando', { id: 'montando', hidden: true, title: 'A página aparece enquanto ele escreve' }, h('i.vivo'), 'Ao vivo'), q('pc', 'Tamanho de computador', () => { C.tam = 'pc'; pintaLado(); atualizaLado(); }, C.tam === 'pc'), q('cel', 'Tamanho de celular', () => { C.tam = 'cel'; pintaLado(); atualizaLado(); }, C.tam === 'cel'), q('fora', 'Abrir no navegador', tenta(() => C.url ? manda('link', { url: C.url }) : 0))) : null, C.aba === 'previa' ? h('.errol', { id: 'errol', role: 'status', hidden: true }) : null, h('.corpol', { id: 'corpol' })].filter(Boolean)); poeTira();
+    C.aba === 'previa' ? h('.barl', null, q('atualiza', 'Recarregar a página', () => carregaPrevia(true)), h('span.end', { id: 'endereco', title: C.nome }, C.nome || 'Nenhuma página aberta'), h('span.montando', { id: 'montando', hidden: true, title: 'A página aparece enquanto ele escreve' }, h('i.vivo'), 'Ao vivo'), q('pc', 'Tamanho de computador', () => { C.tam = 'pc'; pintaLado(); atualizaLado(); }, C.tam === 'pc'), q('cel', 'Tamanho de celular', () => { C.tam = 'cel'; pintaLado(); atualizaLado(); }, C.tam === 'cel'), window.PONTE ? null : q('fora', 'Abrir no navegador', tenta(() => C.url ? manda('link', { url: C.url }) : 0))) : null, C.aba === 'previa' ? h('.errol', { id: 'errol', role: 'status', hidden: true }) : null, h('.corpol', { id: 'corpol' })].filter(Boolean)); poeTira();
 }
 const atualizaLado = tenta(async () => { if (!C.lado || cl.hidden) return; if (C.aba === 'previa') await carregaPrevia(); else if (C.aba === 'mudancas') await carregaMudancas(); else await carregaArquivos(); });
 // a página conta sozinha se deu erro (janela_previa/olho.js). Só vale recado do quadro que está aberto aqui, e o texto dele nunca vira página nem ordem
 addEventListener('message', (e) => {
-  const d = e.data, f = d && [...document.querySelectorAll('#corpol iframe')].find((x) => x.contentWindow === e.source); if (!f || e.origin !== new URL(f.dataset.url).origin) return; const viva = 'viva' in f.dataset, chega = _q && _q.f === f;
+  const d = e.data, f = d && [...document.querySelectorAll('#corpol iframe')].find((x) => x.contentWindow === e.source); if (!f || e.origin !== new URL(f.dataset.url).origin) return; previaDiz(f, d, (x) => e.source.postMessage(x, e.origin));
+});
+function previaDiz(f, d, responde) {
+  const viva = 'viva' in f.dataset, chega = _q && _q.f === f;
   if (d.jarvis === 'rolou' && viva && !chega && Number.isFinite(d.y)) { C.rola = { y: d.y, segue: !!d.fim }; return; }
   if (d.jarvis === 'pronta' && viva && chega) { if (Array.isArray(d.partes)) C.partes = d.partes.slice(0, 3000).filter(Number.isInteger); if (Number.isFinite(d.y)) C.rola.y = d.y; chegou(true); return; }
   if (d.jarvis !== 'previa' || !Array.isArray(d.erros)) return; const erros = d.erros.map(String);
@@ -98,8 +101,8 @@ addEventListener('message', (e) => {
   if (!chega || _q.boa) return;
   if (erros.some((x) => !SO_ARQUIVO.test(x) && !C.jaTinha.includes(x))) { chegou(false); return; }  // esse pedaço ainda não abre: fica a última que abriu
   if (d.vazia === true) { _q.branca ||= Date.now(); cansa(); return; }
-  _q.boa = true; clearTimeout(_q.fim); _q.fim = setTimeout(() => chegou(true), 400); e.source.postMessage({ jarvis: 'rola', antes: C.partes, ...C.rola }, e.origin);
-});
+  _q.boa = true; clearTimeout(_q.fim); _q.fim = setTimeout(() => chegou(true), 400); responde({ jarvis: 'rola', antes: C.partes, ...C.rola });
+}
 const SO_ARQUIVO = /^Não abriu /;
 function mede(erros, vazia) {
   const branca = !erros.length && vazia; C.aberta = !vazia; if (branca && C.branco) return; clearTimeout(C.branco); C.branco = 0; C.erro = erros.length ? erros[0].slice(0, 300) : null; pintaErro();
@@ -111,15 +114,15 @@ function pintaErro() {
 }
 // ---------- a página se montando: a versão nova carrega escondida e só troca de lugar com a outra quando abriu, então nada pisca ----------
 let _q = null;  // a que está carregando escondida
-const quadro = () => $('#corpol iframe:not(.chega)');
-function novoQuadro(url, viva) { return h('iframe', { src: url, 'data-url': url, ...(viva ? { 'data-viva': '' } : {}), title: 'Prévia de ' + C.nome, sandbox: viva ? 'allow-scripts allow-same-origin' : 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads', referrerpolicy: 'no-referrer' }); }
+const quadro = () => $('#corpol .quadro:not(.chega)');
+function novoQuadro(url, viva) { if (window.PONTE) return PONTE.quadro(url, viva); return h('iframe.quadro', { src: url, 'data-url': url, ...(viva ? { 'data-viva': '' } : {}), title: 'Prévia de ' + C.nome, sandbox: viva ? 'allow-scripts allow-same-origin' : 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads', referrerpolicy: 'no-referrer' }); }
 function larga() { if (_q) { clearTimeout(_q.fim); _q.f.remove(); _q = null; } }
 function traz(url, viva) {
   larga(); const c = $('#corpol'); let t = $('.tela', c); if (!t || !t.classList.contains(C.tam)) { t = h('.tela.' + C.tam); c.replaceChildren(t); } const f = novoQuadro(url, viva); f.classList.add('chega'); _q = { f, viva, t0: Date.now(), fim: setTimeout(() => chegou(!viva), viva ? 7000 : 5000) }; t.append(f);
 }
 function chegou(vale) {
   const q = _q; if (!q) return; _q = null; clearTimeout(q.fim); if (vale) { quadro()?.remove(); q.f.classList.remove('chega'); if (q.viva) { C.calma = Math.max(700, (Date.now() - q.t0) * 1.2); clearTimeout(C.branco); C.branco = 0; C.erro = null; C.aberta = true; pintaErro(); } } else q.f.remove(); pintaSelo();
-  if (q.viva) { C.livre = Date.now() + Math.max(300, (Date.now() - q.t0) * 0.8); if (C.falta) montaVivo(); }  // PC lento: menos versões, e nunca duas ao mesmo tempo
+  if (q.viva) { C.livre = Date.now() + Math.max(window.PONTE ? 3500 : 300, (Date.now() - q.t0) * 0.8); if (C.falta) montaVivo(); }  // PC lento: menos versões, e nunca duas ao mesmo tempo
 }
 const vivaDaqui = () => !!C.viva && C.viva.id === S.id && saindoAqui();
 /** Em branco: espera mais um pouco. Se já tem pedaço novo pra mostrar espera menos, e cada vez mais se o PC estiver lento. */
@@ -140,7 +143,7 @@ async function carregaPrevia(forca) {
   if (!r.url) { if (vivaDaqui() && quadro()) return; larga(); c.replaceChildren(h('.nadal', null, h('b', null, r.vem ? 'Ele está escrevendo esta página' : 'Ainda não tem página pra mostrar'), h('p', null, r.vem ? 'Ela aparece aqui assim que tiver alguma coisa pra ver, e vai se montando.' : 'Quando ele criar um .html ou ligar um servidor, a página aparece aqui. Pede "mostra a página" se ela já existe.'))); if (vivaDaqui()) montaVivo(); return; }
   clearTimeout(C.branco); C.branco = 0; C.erro = null; pintaErro(); const v = quadro(), cabe = v && v.parentNode.classList.contains(C.tam);
   if (cabe && /^http:\/\/[0-9a-f]{32}\.localhost:/.test(r.url)) { traz(r.url, false); return; }
-  if (cabe && v.dataset.url === r.url) { v.src = r.url; return; }
+  if (cabe && v.dataset.url === r.url) { if (v.recarrega) v.recarrega(); else v.src = r.url; return; }
   larga(); c.replaceChildren(h('.tela.' + C.tam, null, novoQuadro(r.url, false))); if (vivaDaqui()) montaVivo();
 }
 function linhasDiff(ls) { return h('pre.diff', null, ls.filter((l, i) => i || !l.startsWith('@@')).map((l) => h('span.' + (l[0] === '+' ? 'mais' : l[0] === '-' ? 'menos' : l.startsWith('@@') ? 'pula' : 'igual'), null, l.startsWith('@@') ? '···' : l || ' '))); }
@@ -195,7 +198,7 @@ async function carregaArquivos() {
   const r = await pede('code/arquivos', { id: S.id }); if (C.aba !== 'arquivos' || C.vendo) return; const era = C.arv, viva = era && era.id === S.id && era.e.isConnected; C.arqs = r.arquivos;
   if (viva) { Object.assign(era, r); pintaArvore(); return; }  // já está na tela: só atualiza, sem perder a busca, o que está aberto nem o lugar da rolagem
   C.arv = { ...r, id: S.id, q: '', e: h('.arv', { role: 'tree', 'aria-label': 'Pastas e arquivos', onkeydown: teclaArvore }), t: h('.raizarv') };
-  c.replaceChildren(...[h('.buscal', null, h('input.campo', { placeholder: 'Achar arquivo ou pasta', 'aria-label': 'Achar arquivo ou pasta', oninput: (e) => { C.arv.q = e.target.value.trim().toLowerCase().replace(/\\/g, '/'); pintaArvore(); } }), h('button.cinza', { type: 'button', onclick: tenta(() => manda('code/abre', { id: S.id })) }, 'Abrir a pasta')), C.arv.t, C.arv.e, r.cortou ? h('small.resto', null, 'Mostrei os primeiros 3000.') : null].filter(Boolean)); pintaArvore();
+  c.replaceChildren(...[h('.buscal', null, h('input.campo', { placeholder: 'Achar arquivo ou pasta', 'aria-label': 'Achar arquivo ou pasta', oninput: (e) => { C.arv.q = e.target.value.trim().toLowerCase().replace(/\\/g, '/'); pintaArvore(); } }), window.PONTE ? null : h('button.cinza', { type: 'button', onclick: tenta(() => manda('code/abre', { id: S.id })) }, 'Abrir a pasta')), C.arv.t, C.arv.e, r.cortou ? h('small.resto', null, 'Mostrei os primeiros 3000.') : null].filter(Boolean)); pintaArvore();
 }
 function puxa(e) {
   e.preventDefault(); const x0 = e.clientX, l0 = cl.getBoundingClientRect().width, p = e.currentTarget; p.setPointerCapture(e.pointerId); document.body.classList.add('puxando');

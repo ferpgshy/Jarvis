@@ -11,7 +11,7 @@ class Ocupado(Exception): "Já está respondendo nesta conversa."
 
 
 class Palco:
-    def __init__(s, id): s.id, s.temp = str(id), str(id).startswith("t"); s.ja, s.fios, s.trava, s.acabou, s.t0, s._recados = {}, [], threading.Condition(), False, time.time(), []; s.pediu_em = 0  # tem pergunta na tela desde esta hora: o relógio fica parado até o clique
+    def __init__(s, id): s.id, s.temp = str(id), str(id).startswith("t"); s.ja, s.fios, s.trava, s.acabou, s.t0, s._recados = {}, [], threading.Condition(), False, time.time(), []; s.longe = ""; s.pediu_em = 0  # tem pergunta na tela desde esta hora: o relógio fica parado até o clique
     def emite(s, d):
         """Uma novidade. Nunca falha: não ter ninguém olhando não é motivo pra parar."""
         if d.get("t") == "vivo": return
@@ -39,9 +39,12 @@ class Palco:
         elif t not in ("mudou", "desde"): s.ja[t + str(k or d.get("i", "") or (d.get("id", "") if t == "pede" else ""))] = d
     def recado(s, x):
         """O que a pessoa falou enquanto ele trabalha. Quem trabalha pega no próximo passo."""
-        with s.trava: s._recados.append(str(x)[:4000])
+        with s.trava: s._recados.append(str(x)[:4000]); s.longe = s.longe or getattr(chat.LONGE, "id", "")
     def pega_recados(s):
-        with s.trava: r, s._recados = s._recados, []; return r
+        with s.trava:
+            r, s._recados = s._recados, []
+            if r and s.longe: chat.LONGE.id = s.longe  # o recado veio do site: daqui pra frente o trabalho vale como pedido de lá, com os mesmos limites
+            return r
     def termina(s):
         with s.trava: s.acabou = True; s.trava.notify_all()
     def alguem(s): return bool(s.fios)
@@ -66,12 +69,13 @@ def recados(id): p = agora(id); return p.pega_recados() if p else []
 def andando(): return [k for k, p in list(PALCOS.items()) if not p.acabou]
 def esperando(): return [k for k, p in list(PALCOS.items()) if not p.acabou and any(x.startswith("pede") for x in list(p.ja))]  # paradas numa pergunta que a pessoa precisa responder
 
-def comeca(id, faz):
+def comeca(id, faz, longe=None):
     """Põe um trabalho pra andar e devolve o palco dele. faz(palco) é quem responde."""
     with _T:
         if agora(id): raise Ocupado
-        p = PALCOS[str(id)] = Palco(id)
+        p = PALCOS[str(id)] = Palco(id); p.longe = getattr(chat.LONGE, "id", "") if longe is None else longe
     def vai():
+        chat.LONGE.id = p.longe  # fio novo não herda a marca de quem pediu: sem isto, um pedido do site virava pedido de quem está na frente do PC
         try: faz(p)
         except Exception as e: print("[chat] trabalho:", repr(e)); chat.GANCHO["erro"](chat.sem_conteudo(e), "chat: trabalho"); p.emite({"t": "erro", "x": "Deu ruim aqui dentro e eu não terminei. Tenta de novo."})
         finally:
@@ -91,12 +95,13 @@ def continua(conversa, sozinho=False, equipe=None):
     if not a: return None
     eu, c = b.mensagem(a["eu"]), b.conversa(conversa); depois = [m for m in b.mensagens(conversa) if m["id"] > a["eu"]] if eu else []
     if not eu or not c or any(m["papel"] == "eu" for m in depois) or (sozinho and depois): b.andando_tira(conversa); return None  # apagada, ou a resposta já tinha sido guardada
-    d = json.loads(a["dados"] or "{}"); diz = lambda t: (b.nova_mensagem(conversa, "jarvis", t, json.dumps({"parou": True, "volta": bool(c["pasta"])})), b.andando_para(conversa) if c["pasta"] else b.andando_tira(conversa))
+    d = json.loads(a["dados"] or "{}"); longe = getattr(chat.LONGE, "id", "") or str(d.get("longe") or "")  # começou no site: continua com os limites de lá
+    diz = lambda t: (b.nova_mensagem(conversa, "jarvis", t, json.dumps({"parou": True, "volta": bool(c["pasta"])})), b.andando_para(conversa) if c["pasta"] else b.andando_tira(conversa))
     if sozinho and a["agiu"] and not c["pasta"]: diz("O Jarvis fechou no meio disto, e eu já tinha mexido em alguma coisa. Não repeti sozinho pra não fazer duas vezes. Se ainda precisar, me pede de novo."); return None
     if sozinho and a["vezes"] >= VEZES: diz("Fui interrompido no meio deste pedido mais de uma vez, então parei de tentar sozinho." + (" Clica em Continuar que eu sigo de onde parei." if c["pasta"] else " Me pede de novo quando quiser.")); return None
     for m in depois: b.apaga_mensagem(m["id"])  # a resposta que dizia que parou dá lugar pra que continua
     estado = {**json.loads(a["estado"] or "{}"), "quando": a["quando"]}; ex = json.loads(eu["extra"] or "{}"); b.andando_volta(conversa, a["vezes"] + 1 if sozinho else 0)
-    return comeca(conversa, lambda p: chat.responde(b, conversa, eu["texto"], ex.get("arquivos", []), d.get("modo", "rapido"), p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=b.agente(d.get("agente") or 0), pode=bool(d.get("pode")), alguem=p.alguem, volta=estado, equipe=equipe))
+    return comeca(conversa, lambda p: chat.responde(b, conversa, eu["texto"], ex.get("arquivos", []), d.get("modo", "rapido"), p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=b.agente(d.get("agente") or 0), pode=bool(d.get("pode")), alguem=p.alguem, volta=estado, equipe=equipe), longe)
 
 def retoma_tudo():
     """Uma vez por Jarvis ligado, quando a janela do chat aparece: o que estava andando quando ele fechou volta a andar."""

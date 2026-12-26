@@ -16,6 +16,9 @@ tests/voz_sintetica_falhas.txt
 # site no Vercel (token e ligação local do projeto)
 site/.vercel/
 site/.env*
+# a janela do chat de cada versão, montada por ferramentas/app_site.py antes de publicar o site
+site/app/[0-9]*/
+site/app/versoes.json
 
 # testes do launcher
 ferramentas/github_falso.json

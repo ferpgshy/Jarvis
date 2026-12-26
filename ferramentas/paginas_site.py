@@ -24,7 +24,7 @@ PAGINAS = [
     ("conta", "conta", "Minha conta", "", "", "", "Minha conta · Jarvis", "A conta opcional do Jarvis: o que ela guarda, o que nunca vai pra ela e como ligar o seu PC com um código."),
     ("404", "404", "Página 404", "", "", "", "Página não encontrada · Jarvis", "Esse endereço não existe no site do Jarvis."),
 ]
-MENU = [("Recursos", "/recursos/"), ("Chat", "/chat/"), ("Code", "/code/"), ("Comandos", "/comandos/"), ("Desempenho", "/desempenho/"), ("Novidades", "/novidades/"), ("Ajuda", "/ajuda/")]
+MENU = [("Recursos", "/recursos/"), ("Chat", "/chat/"), ("Code", "/code/"), ("Acesso remoto", "/app/"), ("Comandos", "/comandos/"), ("Desempenho", "/desempenho/"), ("Novidades", "/novidades/"), ("Ajuda", "/ajuda/")]
 # a última prova do chat (ferramentas/medir_chat.py): só muda depois de rodar de novo e ler as respostas uma por uma
 FORA_DA_BUSCA = ("404", "conta")
 ACERTO = "A prova mais recente, em 22/12/2026, foi a primeira com a pesquisa aberta: 75 perguntas, com a IA leve na placa de vídeo, misturando coisa recente e pegadinha sem resposta. Foram 69 certas e 6 erradas. Uma das 6 era defeito do Jarvis, já corrigido. Ainda não são os 99% que a gente quer. Por isso a fonte fica sempre ali pra você abrir."
@@ -62,7 +62,7 @@ def rodape():
     col = lambda t, l: f'<div><h2>{t}</h2>' + "".join(f'<a href="{u}">{n}</a>' for n, u in l) + "</div>"
     return ('<footer class="rodape"><div class="wrap"><div class="rod-topo"><div class="rod-marca"><p class="frase">O SEU PC OBEDECE</p><a class="btn" href="/baixar/">Baixar para Windows</a></div><nav aria-label="Rodapé">'
             + col("Recursos", [(n, do_app(u)) for n, u, _ in APPS]) + col("Produto", [("Tudo que ele faz", "/recursos/"), ("Comandos", "/comandos/"), ("Como funciona", "/como-funciona/"), ("Desempenho", "/desempenho/"), ("Novidades", "/novidades/")])
-            + col("Suporte", [("Ajuda", "/ajuda/"), ("Contar um problema", "/ajuda/#contar"), ("Minha conta", "/conta/")]) + col("Projeto", [("Código no GitHub", "https://github.com/ferpgshy/Jarvis"), ("Privacidade", "/privacidade/"), ("Feito por ferpgshy", "https://github.com/ferpgshy")])
+            + col("Suporte", [("Acesso remoto", "/app/"), ("Ajuda", "/ajuda/"), ("Contar um problema", "/ajuda/#contar"), ("Minha conta", "/conta/")]) + col("Projeto", [("Código no GitHub", "https://github.com/ferpgshy/Jarvis"), ("Privacidade", "/privacidade/"), ("Feito por ferpgshy", "https://github.com/ferpgshy")])
             + '</nav></div><p class="legal">Projeto independente, sem ligação com Microsoft, Spotify, Discord, WhatsApp, Riot Games, LG, Marvel ou os outros programas citados aqui. As marcas são dos seus donos.</p></div></footer>')
 def outros(este):
     return '<nav class="wrap outros-apps" aria-label="Outros recursos"><h2>Ele também faz</h2><div>' + "".join(f'<a href="{do_app(u)}" style="--ac:{c}">{n}</a>' for n, u, c in APPS if u != este) + '<a href="/comandos/">Todos os comandos</a></div></nav>'

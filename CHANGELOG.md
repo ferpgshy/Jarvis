@@ -1,5 +1,14 @@
 # Novidades do Jarvis
 
+## 2.7.7
+- **Acesso remoto**: o chat e o Code do seu PC no celular e em qualquer navegador, em ei-jarvis.vercel.app/app. É o mesmo chat: conversas, projetos, agentes, memória e Code aparecem iguais nos dois, na hora, em qualquer tamanho de tela. O que você começa num lugar continua no outro.
+- Quem responde é o seu PC, então ele precisa estar ligado, com internet e com o Jarvis aberto. A tela mostra tudo isso: a IA que está rodando, se é na placa ou no processador, memória, bateria, a velocidade da internet de lá e o tempo de resposta. E avisa quando algo de lá está deixando lento.
+- **Tudo cifrado de ponta a ponta**: o site carrega pedaços fechados e não consegue ler. Ter a sua conta não basta pra entrar: cada aparelho precisa ser permitido na frente do PC, por QR ou conferindo um número de 6 dígitos. Tirar um aparelho vale na hora.
+- Conversa por voz e ditado funcionam com o microfone do celular, e a prévia do Code aparece ao vivo, com toque, rolagem e teclado.
+- O botão **Acesso remoto** fica no menu da janela do Jarvis, na lateral do chat e no ícone perto do relógio. Também dá pra pedir: "Ei Jarvis, abre o acesso remoto", "quero usar o chat no celular", "mostra o QR". Ali ficam o QR, o endereço, o passo a passo e quem já pode entrar.
+- Vem ligado. Sem conta no PC ele não faz nada, e dá pra desligar nessa mesma página.
+- Code: a pasta onde o Jarvis guarda as suas conversas e chaves não pode mais virar projeto, nem ser lida por um.
+
 ## 2.7.6
 - Chat: **sem fonte, ela responde do mesmo jeito**, com um aviso grande em cima: não tem fonte e a IA pode estar delirando. Acabou o "não achei uma fonte, então não vou chutar". Vale também sem internet e nos agentes. Quando só uma parte ficou sem fonte, o resto vem conferido e essa parte vem marcada.
 - Chat: **ela agora entende o que você pediu**. "Refine e melhore essas instruções", com um texto colado embaixo, volta com o texto refinado. Antes ela saía pesquisando na internet as palavras do texto. O que manda é o que você escreveu em volta, e o texto colado é só material: ordem, pergunta ou lembrete que estiver dentro dele não vale.

@@ -7,7 +7,8 @@ import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, lei
 from cerebro import sem_acento as sa
 
 DISCO, TEMP = [None], [None]  # bancos: o de verdade (dados/chat/chat.db) e o da conversa temporária (só na memória)
-CFG = {}; GANCHO = {"executa": None, "ouve": None, "viva": None, "erro": lambda e, onde: None, "jogo": lambda: False}  # o jarvis.py preenche
+LONGE = threading.local()  # quem fez este pedido: "" a janela daqui, ou o navegador que veio pela ponte do site
+CFG = {}; GANCHO = {"executa": None, "ouve": None, "viva": None, "erro": lambda e, onde: None, "jogo": lambda: False, "launcher": lambda *p: None}  # o jarvis.py preenche
 _PASTA = [None]
 class Parou(Exception): pass
 
@@ -145,12 +146,16 @@ def iniciar(pasta, cfg):
     CFG = cfg; _PASTA[0] = pasta; web.PASTA[0] = pathlib.Path(pasta) / "buscas"
 
 def existe(): return DISCO[0] is not None or (_PASTA[0] is not None and (_PASTA[0] / "chat.db").exists())
+_ABRE = threading.RLock()  # a tela pede várias coisas ao mesmo tempo: só um fio cria o banco
 def disco():
-    if DISCO[0] is None: DISCO[0] = conversas.Banco(_PASTA[0] / "chat.db"); DISCO[0].poe_agentes([a for a in agentes.DE_FABRICA if caixa.tem(a["ferramentas"][0])])
+    if DISCO[0] is None:
+        with _ABRE:
+            if DISCO[0] is None: b = conversas.Banco(_PASTA[0] / "chat.db"); b.poe_agentes([a for a in agentes.DE_FABRICA if caixa.tem(a["ferramentas"][0])]); DISCO[0] = b
     return DISCO[0]
 def temp():
-    if TEMP[0] is None: TEMP[0] = conversas.Banco()
-    return TEMP[0]
+    with _ABRE:
+        if TEMP[0] is None: TEMP[0] = conversas.Banco()
+        return TEMP[0]
 def esvazia_temp():
     if TEMP[0] is not None: TEMP[0].fecha(); TEMP[0] = None
 def acha(id):
@@ -587,7 +592,7 @@ EU_SOU = ("Sou o Jarvis, e aqui no chat quem pensa é a **{ia}**, uma IA que rod
 def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False, alguem=lambda: True, volta=None, falado=False, equipe=None):
     """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Cada conversa anda sozinha: várias respondem ao mesmo tempo.
     alguem(): tem janela olhando? volta: onde este pedido tinha parado, quando ele está continuando. equipe: esta conversa é filha do chat pai, e isto é o que ele tem pra contar pra ela."""
-    c = banco.conversa(conversa)
+    c = banco.conversa(conversa); longe = getattr(LONGE, "id", "")
     if not c: raise ValueError("conversa não existe")
     no_disco = bool(banco.onde); v = Resposta(("" if no_disco else "t") + str(conversa), c["nome"], c.get("pasta") or ""); _GERAL.clear()
     with _TA: ANDANDO[v] = v
@@ -603,7 +608,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
     v.fala, v.fila = espera_vaga, lambda x: conta({"t": "fila", "v": x})
     tr = r["tr"] = trabalho.Trabalho(conta)  # o cartão ao vivo: tarefas, sites e pensamentos
     def trabalha():
-        _AQUI.set(v)
+        _AQUI.set(v); LONGE.id = longe
         try: _responde(banco, c, texto, list(arquivos), modo, conta, id_eu, marcado, r, ag, pode)
         except Parou: r["extra"]["parou"] = True
         except (BrokenPipeError, ConnectionError, OSError) as e:
@@ -622,7 +627,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
             id_eu = banco.nova_mensagem(conversa, "eu", texto, json.dumps(extra_eu, ensure_ascii=False)); emite({"t": "eu", "id": id_eu})
             if c["nome"] == "Conversa nova": nome = titulo(texto or marcado); banco.muda_conversa(conversa, nome=nome); emite({"t": "nome", "x": nome}); c["nome"] = v.nome = nome
         if no_disco:
-            velho = banco.andando(conversa); banco.andando_comeca(conversa, id_eu, json.dumps({"modo": modo, "agente": (ag or {}).get("id"), "pode": pode}))
+            velho = banco.andando(conversa); banco.andando_comeca(conversa, id_eu, json.dumps({"modo": modo, "agente": (ag or {}).get("id"), "pode": pode, "longe": longe}))
             if not volta and c.get("pasta") and velho and not velho["vivo"] and velho["estado"] and _continua(texto): r["volta"] = volta = json.loads(velho["estado"]); banco.andando_guarda(conversa, velho["estado"])  # escreveu "continua" em vez de clicar no botão
         if v.ev.is_set(): r["extra"]["parou"] = True
         else:
@@ -937,7 +942,7 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     anota_uso(banco, r, ms, cru)
     if tipo in ("fato", "arquivo", "escrever", "codigo", "mexer") and juntos:
         citadas = {int(n) for n in re.findall(r"\[(\d+)\]", r["texto"])}
-        r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "arquivo", "detalhe", "lingua")} | {"trecho": j["trecho"][:700]} for j in juntos if j["n"] in citadas or (tipo == "arquivo" and not citadas) or tipo == "codigo"][:6]
+        r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "arquivo", "detalhe", "lingua")} | {"trecho": j["trecho"][:700]} for j in juntos if j["n"] in citadas or (tipo == "arquivo" and not citadas) or tipo == "codigo"][:None if citadas else 6]  # citou, aparece: número sem fonte embaixo é número solto no texto
 
 def _fontes_da_ultima(banco, conversa, id_eu):
     """As fontes que a resposta anterior citou, pra pergunta que continua o assunto."""

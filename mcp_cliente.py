@@ -46,7 +46,8 @@ def aprovado(s): return s.get("ok") == _marca(s)
 def _alvo(s): return s.get("command"), s.get("args"), s.get("url")
 # variável que muda qual programa roda, ou de onde ele baixa o código: não é chave de acesso, é troca de comando escondida
 MANDA = re.compile(r"(?i)(?:path|pathext|comspec|systemroot|windir|temp|tmp|userprofile|appdata|localappdata|node_\w+|npm_\w+|yarn_\w+|pnpm_\w+|bun_\w+|deno_\w+|uv_\w+|uvx_\w+|pip_\w+|python\w*|virtual_env|ld_\w+|dyld_\w+|ruby\w*|perl\w*|java_tool_options|_java_options|jdk_java_options|git_\w+|ssl_cert\w*|\w*_proxy|electron_run_as_node)")
-_CHAVE = re.compile(r"(?i)((?:^|[-_?&/.])(?:api[-_]?key|key|token|secret|senha|password|passwd|auth|sig|signature|credential)s?[=:])([^&\s]+)|(://[^/@\s]*:)([^/@\s]+)(?=@)|((?:^|[/=]))((?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})(?=$|[/?&])|\b((?:sk|pk|ghp|gho|xox\w|glpat|ntn|secret)[-_])([\w-]{8,})")
+_CHAVE = re.compile(r"(?i)((?:^|[-_?&/.])(?:api[-_]?key|key|token|secret|senha|password|passwd|auth|sig|signature|credential)s?[=:])([^&\s]+)|(://[^/@\s]*:)([^/@\s]+)(?=@)|((?:^|[/=]))((?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})(?=$|[/?&])|\b((?:sk|pk|ghp|gho|xox\w|glpat|ntn|secret)[-_])([\w-]{8,})|(--?[\w-]*(?:key|token|secret|senha|password|passwd|auth|credential)s?\s+)(\S+)|(\b(?:bearer|basic)\s+)(\S+)")
+_BANDEIRA = re.compile(r"(?i)--?[\w-]*(?:key|token|secret|senha|password|passwd|auth|credential)s?")  # "--api-key" sozinho: a chave é o próximo pedaço
 def _esconde(t): return _CHAVE.sub(lambda m: next(g for g in m.groups()[::2] if g is not None) + "••••", t)
 
 def le_padrao(texto):
@@ -104,9 +105,11 @@ def muda(nome, ligado=None, sempre=None):
     _grava(d)
     if ligado is False: desliga(nome)
 def tira(nome): d = servidores(); d.pop(nome, None); _grava(d); desliga(nome)
-def pra_janela():
-    """Tudo da tela, sem nenhum segredo: dos campos cifrados vai só o nome."""
-    return [{"nome": n, "comando": _esconde(comando(s)), "command": s.get("command"), "args": s.get("args", []), "url": s.get("url"), "env": sorted(s.get("env") or {}), "headers": sorted(s.get("headers") or {}), "ligado": bool(s.get("ligado")) and aprovado(s), "erro": _ERROS.get(n, ""),
+def pra_janela(longe=False):
+    """Tudo da tela, sem nenhum segredo: dos campos cifrados vai só o nome. longe: quem vê é o site, e aí até a chave escrita no endereço ou no comando vai escondida."""
+    e = _esconde if longe else lambda x: x
+    def args(l): return [("••••" if longe and i and _BANDEIRA.fullmatch(l[i - 1]) else e(a)) for i, a in enumerate(l)]
+    return [{"nome": n, "comando": _esconde(comando(s)), "command": s.get("command"), "args": args([str(a) for a in s.get("args", [])]), "url": e(s["url"]) if s.get("url") else None, "env": sorted(s.get("env") or {}), "headers": sorted(s.get("headers") or {}), "ligado": bool(s.get("ligado")) and aprovado(s), "erro": _ERROS.get(n, ""),
              "ferramentas": [{"nome": f["name"], "desc": _limpa(f.get("description"), 200), "le": so_le(f), "sempre": f["name"] in s.get("sempre", [])} for f in (_VIVOS[n].ferramentas if n in _VIVOS else s.get("vistas") or [])]} for n, s in servidores().items()]
 def so_le(f): return (f.get("annotations") or {}).get("readOnlyHint") is True and (f.get("annotations") or {}).get("destructiveHint") is not True
 def _limpa(t, n): return re.sub(r"[\x00-\x1f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+", " ", str(t or "")).strip()[:n]

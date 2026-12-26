@@ -420,7 +420,7 @@ partial class Janela : Form
     readonly float k; string maisNova; bool ocupado;
     Botao bProcurar; Label lVerDica; readonly System.Windows.Forms.Timer confere = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
     Orbe orbe; NucleoVivo nucleoHero, nucleoGrande; Label lTitulo, lSub, lVersoes, lVerSide, lStatus, lNovTitulo, lNovidades, lChecTitulo, lConta; Panel novidades; Barra barra; Botao principal, bDormir, bNucleo; Label lFale, lFaleSub; bool? acordado; bool dormindo;
-    NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg, navChat; readonly List<ItemChk> itens = new List<ItemChk>();
+    NavItem navInicio, navIA, navCon, navJogos, navDes, navCfg, navChat, navRemoto; readonly List<ItemChk> itens = new List<ItemChk>();
     class ItemChk { public Cartao C; public Marca M; public Label T, D; public Botao B; }
     Cartao cNome; TextBox tNome; Label lNomeDica;
     void MostraNome()
@@ -493,7 +493,7 @@ partial class Janela : Form
         if (pPrincipal != null && pPrincipal.Name.Length == 0) foreach (var par in new Dictionary<string, Panel> { { "Início", pPrincipal }, { "Calibrar", pCalibrar }, { "Spotify", pSpotify }, { "Discord", pDiscord }, { "IA local", pIA }, { "Configurações", pConfig }, { "Ar", pAr }, { "Atalhos", pAtalhos }, { "Mutar a call", pMudo }, { "Contar um problema", pRelato }, { "Conexões", pConexoes }, { "Núcleo", pNucleo }, { "Clipes", pClipes }, { "Jogos", pJogos }, { "Desempenho", pDes }, { "Conta", pConta } }) if (par.Value != null) par.Value.Name = par.Key;
         foreach (var x in new[] { pPrincipal, pCalibrar, pSpotify, pDiscord, pIA, pConfig, pAr, pAtalhos, pMudo, pRelato, pDesinstalar, pConexoes, pNucleo, pClipes, pJogos, pDes, pConta }) if (x != null) x.Visible = x == p;
         area.Visible = p != pChat; pChat.Visible = p == pChat; if (p != pChat) { area.AutoScrollPosition = Point.Empty; ArrumaPagina(); } if (navInicio == null) return;
-        navChat.Selecionado = p == pChat;
+        AcendeChat();
         navInicio.Selecionado = p == pPrincipal || p == pCalibrar || p == pNucleo || p == pRelato; navIA.Selecionado = p == pIA; navCon.Selecionado = p == pConexoes || p == pDiscord || p == pSpotify || p == pAr;
         navCfg.Selecionado = p == pConfig || p == pAtalhos || p == pMudo || p == pDesinstalar; navClipes.Selecionado = p == pClipes; navJogos.Selecionado = p == pJogos; navDes.Selecionado = p == pDes; navConta.Selecionado = p == pConta;
         foreach (var n in menu) n.Invalidate();
@@ -510,7 +510,8 @@ partial class Janela : Form
             n.Click += (s, e) => { if (!ocupado && !calObrigatoria) abre(); }; Controls.Add(n); return n;
         };
         navInicio = nav("Início", "", () => Mostra(pPrincipal));
-        navChat = nav("Chat", "\uE8F2", () => AbreChat());
+        navChat = nav("Chat", "\uE8F2", () => { if (noRemoto && pChat.Pronto) pChat.Diz("ir:volta"); noRemoto = false; AbreChat(); });
+        navRemoto = nav("Acesso remoto", "\uE8EA", () => AbreChat("remoto"));  // o mesmo chat no celular: o QR, o endereço e quem pode entrar
         navCon = nav("Conexões", "", () => AbreConexoes());
         navClipes = nav("Clipes", "\uE714", () => AbreClipes());
         navJogos = nav("Jogos", "\uE7FC", () => AbreJogos());
@@ -750,7 +751,7 @@ partial class Janela : Form
 
     void Extras(bool instalado)
     {
-        foreach (var n in new[] { navChat, navIA, navCon, navJogos, navDes, navConta, navCfg }) n.Enabled = instalado && !ocupado;
+        foreach (var n in new[] { navChat, navRemoto, navIA, navCon, navJogos, navDes, navConta, navCfg }) n.Enabled = instalado && !ocupado;
         bool lista = instalado && !ocupado; lChecTitulo.Visible = lConta.Visible = cNome.Visible = lista; foreach (var it in itens) it.C.Visible = lista;
         novidades.Location = new Point(0, lista ? S(452) : S(196)); novidades.Width = lista ? cFala.Left - S(12) : pPrincipal.Width; cFala.Visible = lista; novidades.Height = pPrincipal.Height - novidades.Top; lNovidades.Height = novidades.Height - S(48);
         if (lista) AtualizaChecklist();

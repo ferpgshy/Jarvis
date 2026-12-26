@@ -29,6 +29,16 @@ VIVO_CODE += "Quero conversar no Coach.|Bora acodar ao vivo.|Bora conversar no K
 NAO_VIVO = ("vamos tocar uma música|toca ideia|toca Ideias Trocadas|quer falar com a Ana|quer conversar com a Ana|quer uma pizza|quero falar com a Ana ao vivo|preciso falar com o João|procura um coach|boa noite|boa|bola|bola ao vivo|jogo ao vivo|coloca o jogo ao vivo|quero ver o jogo ao vivo|baixa o papo|modo avião|vai para o modo jogo|toca uma música ao vivo|toca Legião Urbana ao vivo|vamos conversar sobre futebol|vamos conversar amanhã|quero conversar com a Ana|quero conversar com a Ana no Discord|abre a conversa com o João|abre a conversa do João no Discord|manda mensagem pra Ana vamos conversar|manda no discord pro João bora conversar|toca vamos conversar|toca a música vamos conversar|quero falar com o João"
         "|quero falar com a minha mãe|fala comigo|liga pro João|liga a música|liga o microfone do discord|fala mais alto|fecha a conversa|quero ouvir música|abre o jogo|modo jogo|modo valorant|fala pro João que vamos conversar depois|me lembra de conversar com o chefe às 18 horas|anota que eu preciso conversar com a Ana"
         "|pesquisa como conversar melhor|a gente conversou ontem?|o que a gente conversou?|quem inventou a conversa ao vivo?|traduz vamos conversar|troca de música|troca a música|como conversar com cliente|tira do mudo|para de me ouvir|para de ouvir|quero programar um lembrete|vamos programar um despertador pras 7").split("|")
+REMOTO = ("abre o acesso remoto|acesso remoto|abre o acesso remoto do jarvis|abre aí o acesso remoto|mostra o acesso remoto|liga o acesso remoto|ativa o acesso remoto|desliga o acesso remoto|desativa o acesso remoto|quero ver o acesso remoto|quero abrir o acesso remoto|cadê o acesso remoto|entra no acesso remoto|vai pro acesso remoto"
+          "|abre a tela do acesso remoto|abre a página de acesso remoto|abre a parte do acesso remoto|como funciona o acesso remoto|como eu uso o acesso remoto|como ligo o acesso remoto|configura o acesso remoto|configurar acesso remoto|quero o acesso remoto|abre o acesso à distância|abre o acesso pelo celular|abre o controle remoto do chat|controle remoto do jarvis|abre o chat no celular"
+          "|abre o chat no meu celular|quero usar o chat no celular|quero usar o jarvis no celular|quero usar o chat pelo celular|quero te usar no celular|queria usar você no celular|como eu uso o chat no celular|como uso o jarvis pelo celular|como abro o chat no celular|como acesso o chat pelo celular|como que eu entro no chat pelo celular|como faço pra usar o jarvis no celular|dá pra usar o chat no celular|dá pra usar o jarvis de longe"
+          "|posso usar o chat de outro computador|tem como usar o chat no celular|quero acessar o jarvis de longe|quero acessar o chat fora de casa|quero falar com você pelo celular|quero entrar pelo celular|quero conversar com você de longe|quero usar o code no celular|quero acessar o chat pela internet|como acesso o chat pelo site|quero usar o chat em outro computador|conecta meu celular no jarvis|conecta o celular com você|conecta o celular no chat"
+          "|liga meu celular no chat|vincula meu celular ao jarvis|adiciona meu celular no jarvis|libera o celular pra usar o chat|permite outro aparelho no chat|mostra o QR code|mostra o QR|abre o QR code do celular|mostra o QR do acesso remoto|me mostra o QR code pra entrar no chat|quero ver o QR code|abre o QR code do chat|abre o jarvis no celular|abre o jarvis no meu tablet"
+          "|abre o acesso remoto por favor|agora abre o acesso remoto|pode abrir o acesso remoto|me mostra o acesso remoto aí|abre o acesso remoto pra mim").split("|")
+NAO_REMOTO = ("abre o chat|abre a área de trabalho remota|abre a conexão de área de trabalho remota|abre o AnyDesk|abre o TeamViewer|liga o controle remoto|cadê o controle remoto|liga pro meu celular|liga o celular|conecta o bluetooth|conecta meu fone no bluetooth|manda mensagem pelo celular|abre o WhatsApp no celular|abre o navegador"
+          "|abre o computador|abre o YouTube no celular|quero ver um vídeo no celular|quanto custa um celular|pesquisa acesso remoto no windows|o que é acesso remoto|procura um celular bom|me lembra de carregar o celular às 18 horas|quero usar o code|vamos conversar|fala comigo|abre o meu computador|desliga o computador|liga o computador"
+          "|quero falar com você|quero conversar com você|toca controle remoto|anota que preciso trocar de celular|abre o code|abre as configurações|abre a conta|quero ver o jogo no celular|abre o jogo|gera um QR code|faz um QR code do meu site|quero usar o computador|quero mexer no computador|abre o site"
+          "|abre o navegador no outro lugar|quero abrir o chrome no notebook").split("|")
 
 def _cmd(f): r = interpretar(f, None); return r[0][1].get("cmd") if r and r[0][0] == "chat" else None
 
@@ -51,6 +61,17 @@ class Falas(unittest.TestCase):
             for f in fs:
                 with self.subTest(f): self.assertEqual(_cmd(f), cmd, interpretar(f, None))
         self.assertGreater(len(ABRIR), 50)
+    def test_acesso_remoto_de_dezenas_de_jeitos(self):
+        for f in REMOTO:
+            with self.subTest(f): self.assertEqual(interpretar(f, None), [("chat", {"cmd": "remoto"})])
+        for f in NAO_REMOTO:
+            with self.subTest(f): self.assertNotEqual(_cmd(f), "remoto")
+        self.assertGreater(len(REMOTO), 70)
+    def test_acesso_remoto_abre_a_pagina_dele(self):
+        import chat_servidor as cs
+        with mock.patch.object(cs, "abrir", return_value="") as a: cj.comando("remoto"); a.assert_called_once_with("remoto")
+        self.assertIn("botão Acesso remoto", cj.executa("chat", {"cmd": "remoto"})["texto"])
+        with mock.patch.object(cs, "de_longe", return_value="a" * 8): self.assertIn("Você já está usando", cj.executa("chat", {"cmd": "remoto"})["texto"])
     def test_guardar_na_memoria(self):
         for f, tem in GUARDAR.items():
             with self.subTest(f): self.assertEqual(_cmd(f), "guardar", interpretar(f, None)); self.assertIn(tem.lower(), interpretar(f, None)[0][1]["texto"].lower())

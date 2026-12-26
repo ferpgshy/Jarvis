@@ -214,7 +214,7 @@ class Turno:
     def poe(s, ts, lote, depois=()):
         ids = []; n = max([t["n"] for t in s.todas() if t["lote"] == lote], default=0)
         for k, t in enumerate(ts):
-            ids.append(s.b.nova_tarefa(s.c["id"], lote, n + k + 1, t["titulo"], t["pedido"], (t["quem"] or {}).get("id"), [ids[d] for d in t["depois_de"] if d < len(ids)] + list(depois), t.get("tipo", "faz"), t.get("chat") or None))
+            ids.append(s.b.nova_tarefa(s.c["id"], lote, n + k + 1, t["titulo"], t["pedido"], (t["quem"] or {}).get("id"), [ids[d] for d in t["depois_de"] if d < len(ids)] + list(depois), t.get("tipo", "faz"), t.get("chat") or None, getattr(chat.LONGE, "id", "")))
         return ids
     # ---------- a tela ----------
     def mostra(s, ja=False, parado=False):
@@ -273,7 +273,9 @@ class Turno:
             else: return
             s.suja = True
             with s.sinal: s.sinal.notify_all()
+        longe = getattr(chat.LONGE, "id", "") or t["longe"]
         def acompanha():
+            chat.LONGE.id = longe  # tarefa pedida no site: o filho tem os mesmos limites de quem pediu
             try:
                 p = palco.agora(f)
                 if not p and retoma: p = palco.continua(f, equipe=ctx)

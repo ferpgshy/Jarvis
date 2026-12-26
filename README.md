@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`EFCAC25F22CE15AC2443517DE17F0E38CB8F9B747F4F311B46757A7ED9DE98ED` (versão 2.7.6)<!--/sha-->
+<!--sha-->`B0520C1D4155CC41A005DD219B25778F7CF2058E04D833C718150207C17748EC` (versão 2.7.7)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -33,6 +33,7 @@ Conversa por escrito com a IA que você escolher ([as opções e as notas de cad
 - **Memória que funciona sozinha**: contou algo de você no chat ou no Code, ele dá uma nota de importância de 1 a 5. De 3 pra cima guarda sozinho, com Desfazer; de 2 pra baixo, pergunta ou deixa passar. A nota sobe quando você repete ou quando ela ajuda, e dá pra mudar na mão. Assunto delicado ele sempre pergunta, e senha e documento ele nunca guarda. Na resposta entra só a memória que tem a ver com o que você pediu.
 - **Perguntas pra ele te conhecer**: 15 perguntas rápidas que já criam a base da memória. Dá pra pular qualquer uma, parar e mudar depois.
 - **Agentes**: Pesquisador, Professor, Ajudante do dia, **Navegador** (o seu Chrome ou Edge, por uma extensão que vem junto, [passo a passo](https://ei-jarvis.vercel.app/ajuda/#chrome)) e **Copiloto** (clica e escreve nos programas do Windows; o Esc para tudo). Eles mostram cada passo e pedem antes de mexer. Senha, cartão, documento, banco, terminal e segurança do Windows eles não tocam. E tem uma **loja com mais de 500 agentes** do [LobeHub](https://github.com/lobehub/lobe-chat-agents) (licença MIT), em português.
+- **Acesso remoto (celular e qualquer navegador)**: o mesmo chat em [ei-jarvis.vercel.app/app](https://ei-jarvis.vercel.app/app/). No PC, clique em **Acesso remoto** (no menu da janela, na lateral do chat ou no ícone perto do relógio), ou fale "abre o acesso remoto", e leia o QR. Conversas, projetos, agentes, memória e Code aparecem iguais nos dois, na hora. Quem responde é o seu PC, então ele precisa estar ligado, com internet e com o Jarvis aberto; a tela mostra a IA, a placa e a internet dele. Tudo passa cifrado de ponta a ponta, e cada aparelho só entra depois de você permitir na frente do PC, por QR ou conferindo um número ([passo a passo](https://ei-jarvis.vercel.app/ajuda/#celular), [o que o site vê e o que não vê](https://ei-jarvis.vercel.app/privacidade/#acesso-remoto)). Vem ligado e desliga na própria página do Acesso remoto (`acesso_remoto`).
 - **A skill certa pra tarefa**: enquanto você escreve, ele mostra a skill que ajuda naquilo, entre 41 atividades. Usa, lê antes ou dispensa. O texto não sai do PC.
 - **Skills** no formato `SKILL.md`, com uma loja ligada ao [skills.sh](https://www.skills.sh): você lê o que ela manda, quem fez e o resultado das auditorias antes de ligar, e programa que vem dentro nunca roda. E **servidores MCP** (no PC ou por endereço), com permissão por ferramenta.
 - **Fica no seu PC**: conversa, arquivo e memória não vão pra conta nem pros relatos de problema. Pra internet sai o assunto da pesquisa, a palavra que você procurar na loja de skills, e o que você liberar num site ou servidor MCP.

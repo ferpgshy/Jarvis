@@ -110,7 +110,7 @@ class PainelChat : Panel, WV.IAmbientePronto, WV.IControlePronto, WV.IRecado, WV
     void Falhou(Exception e) { N.Log("chat: " + e.GetType().Name + " " + e.Message); Solta(); Avisa("O chat não abriu aqui dentro.", "Abrir pelo Edge"); Mudou(); }
     public void Solta() { try { if (controle != null) controle.Fecha(); } catch (COMException) { } catch (InvalidComObjectException) { } controle = null; pagina = null; falou = criando = false; }
     /// Em que conversa a pessoa estava (o pedaço depois do #), pra voltar nela.
-    public string Onde() { try { var u = pagina == null ? "" : pagina.Endereco(); int i = u.IndexOf('#'); var r = i < 0 ? "" : u.Substring(i + 1); return System.Text.RegularExpressions.Regex.IsMatch(r, @"^(?:c\d+|p\d+|memoria|conhecer|ferramentas|code)$") ? r : ""; } catch (COMException) { return ""; } }
+    public string Onde() { try { var u = pagina == null ? "" : pagina.Endereco(); int i = u.IndexOf('#'); var r = i < 0 ? "" : u.Substring(i + 1); return System.Text.RegularExpressions.Regex.IsMatch(r, @"^(?:c\d+|p\d+|memoria|conhecer|ferramentas|remoto|code)$") ? r : ""; } catch (COMException) { return ""; } }
     public void Diz(string t) { if (Pronto) try { pagina.Fala(t); } catch (COMException) { } }
     public void Foco() { if (controle != null && Visible) try { controle.Foco(0); } catch (COMException) { } catch (ArgumentException) { } }
     public void Mexeu() { if (controle != null) try { controle.MaeMexeu(); } catch (COMException) { } }

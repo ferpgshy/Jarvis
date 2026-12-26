@@ -2,7 +2,7 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, arquivos, caixa, caminhos, catalogo, chat, chefe, conhecer, conversas, leitura, memoria, mcp_cliente as mcp, navegador, nome_usuario, palco, recomenda, skills, web
+import agentes_chat, arquivos, ponte, caixa, caminhos, catalogo, chat, chefe, conhecer, conversas, leitura, memoria, meu_pc, mcp_cliente as mcp, navegador, nome_usuario, palco, previa_longe, qr, recomenda, skills, voz_longe, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
@@ -10,7 +10,9 @@ _E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "vi
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src http://localhost:* http://*.localhost:*; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 AJUSTES = {"chat_recomenda_skill": bool, "chat_memoria": bool, "chat_memoria_sozinho": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
-POSTS, GETS = {}, {}; CRUS = ("/api/arquivo/novo", "/api/skill/importa")  # estes recebem o arquivo puro, não JSON
+POSTS, GETS = {}, {}; CRUS = tuple("/api/" + x for x in ponte.CRUS)  # estes recebem o arquivo puro, não JSON
+LONGE = chat.LONGE
+def de_longe(): return getattr(LONGE, "id", "")
 
 
 class Erro(Exception):
@@ -41,15 +43,21 @@ class Pedido(http.server.BaseHTTPRequestHandler):
         c = dict(x.strip().split("=", 1) for x in (self.headers.get("Cookie") or "").split(";") if "=" in x)
         return bool(_E["segredo"]) and secrets.compare_digest(c.get("jarvis_chat", "").encode(), _E["segredo"].encode())
 
+    def _pode_de_longe(self, u):
+        """O que veio pelo site só alcança o que está na lista dele. A ponte já confere; aqui é a segunda tranca."""
+        LONGE.id = self.headers.get("X-Jarvis-Longe") or ""
+        if LONGE.id and u.path[5:] not in (ponte.GET_LONGE if self.command == "GET" else ponte.POST_LONGE): raise Erro("Isso só dá pra fazer na janela do Jarvis, no PC.", 403)
+
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         try:
             if not self._e_daqui(): raise Erro("não", 403)
             if u.path == "/entrar":
                 if not usa_bilhete(q.get("b", "")): raise Erro("Esse convite já foi usado. Abre o chat pelo Jarvis de novo.", 403)
-                para = "/" + ("#" + q["ir"] if re.fullmatch(r"c\d+|memoria|conhecer|p\d+|ferramentas|code", q.get("ir", "")) else "")
+                para = "/" + ("#" + q["ir"] if re.fullmatch(r"c\d+|memoria|conhecer|p\d+|ferramentas|remoto|code", q.get("ir", "")) else "")
                 self._cabeca(303, "text/plain", 0, Location=para, Set_Cookie=f"jarvis_chat={_E['segredo']}; HttpOnly; SameSite=Strict; Path=/"); return
             if not self._entrou(): raise Erro("Abre o chat pelo Jarvis: ícone perto do relógio, launcher, ou fala \"Ei Jarvis, abre o chat\".", 403)
+            self._pode_de_longe(u)
             if u.path.startswith("/api/"):
                 f = GETS.get(u.path[5:])
                 if not f: raise Erro("não tem", 404)
@@ -77,7 +85,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
         try:
             if not self._e_daqui() or self.headers.get("X-Jarvis") != "1": raise Erro("não", 403)
             if not self._entrou(): raise Erro("Abre o chat pelo Jarvis de novo.", 403)
-            f = POSTS.get(u.path[5:]) if u.path.startswith("/api/") else None
+            self._pode_de_longe(u); f = POSTS.get(u.path[5:]) if u.path.startswith("/api/") else None
             if not f: raise Erro("não tem", 404)
             maximo = leitura.LIMITE + 1024 if u.path in CRUS else 2_000_000
             if not n.isdigit(): raise Erro("faltou o tamanho", 411)
@@ -90,7 +98,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             if u.path in ("/api/manda", "/api/refaz", "/api/assiste", "/api/continua", "/api/viva", "/api/code/modelo"): self._ao_vivo(f, d); return
             self._json(f(d) or {"ok": True})
         except Erro as e: self._erro(e)
-        except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu, catalogo.NaoDeu) as e: self._erro(Erro(str(e), 422))
+        except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu, catalogo.NaoDeu, previa_longe.NaoDeu) as e: self._erro(Erro(str(e), 422))
         except (BrokenPipeError, ConnectionError): pass
         except (KeyError, TypeError, ValueError) as e: print("[chat] pedido torto:", u.path, type(e).__name__); self._erro(Erro("pedido incompleto"))
         except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](chat.sem_conteudo(e) if u.path.startswith("/api/code/") else e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
@@ -216,13 +224,14 @@ def _proj(v): return int(v) if v not in (None, "", 0) else None
 @rota(GETS, "tudo")
 def _tudo(q):
     b = chat.disco(); palco.retoma_tudo()
-    return {"nome": chat.CFG.get("nome_usuario") or "", "andando": palco.andando(), "projetos": b.projetos(), "conversas": b.conversas(), "memorias": len(b.memorias()), "conhecer": conhecer.estado(b, chat.CFG.get("chat_memoria", True)), "cores": conversas.CORES, "ajustes": {k: chat.CFG.get(k, {"chat_modo": "rapido"}.get(k, True)) for k in AJUSTES}, "onde": _onde(), "mudou": b.mudou,
+    return {"nome": chat.CFG.get("nome_usuario") or "", "andando": palco.andando(), "projetos": b.projetos(), "conversas": b.conversas(), "memorias": len(b.memorias()), "remoto": ponte.resumo(), "conhecer": conhecer.estado(b, chat.CFG.get("chat_memoria", True)), "cores": conversas.CORES, "ajustes": {k: chat.CFG.get(k, {"chat_modo": "rapido"}.get(k, True)) for k in AJUSTES}, "onde": _onde(), "mudou": b.mudou,
             "agentes": [{k: a[k] for k in ("id", "nome", "descricao", "cor", "metodo", "chave", "avatar")} for a in b.agentes()], "skills": [{k: s[k] for k in ("id", "nome", "descricao")} for s in skills.lista() if s["ligada"]]}
 @rota(GETS, "pulso")
 def _pulso(q):
     _E["pulsos"] = time.time(); ir, _E["abrir"] = _E["abrir"], None; palco.retoma_tudo()
     v, _E["vivo"] = _E["vivo"], None  # "vamos conversar" por voz: vale por pouco tempo, pra não ligar o microfone de surpresa se a janela só abrir bem depois
-    return {"mudou": chat.disco().mudou, "abrir": ir, "vivo": v[0] if v and time.time() - v[1] < 40 else None, "onde": _onde(), "andando": palco.andando(), "esperando": palco.esperando()}
+    return {"mudou": chat.disco().mudou, "abrir": ir, "vivo": v[0] if v and time.time() - v[1] < 40 else None, "onde": _onde(), "andando": palco.andando(), "esperando": palco.esperando(), "ponte": ponte.AGORA[0].pedido() if ponte.AGORA[0] else None, "remoto": ponte.resumo()}
+def pulso_longe(): return {"mudou": chat.disco().mudou, "onde": _onde(), "andando": palco.andando(), "esperando": palco.esperando()}  # só olha: o que é da janela daqui (abrir numa conversa, ligar o microfone) continua sendo dela
 @rota(GETS, "conversa")
 def _conversa(q):
     b, i, t = _id(q["id"]); c = b.conversa(i)
@@ -281,9 +290,9 @@ def _i_salva(d):
 
 @rota(POSTS, "manda")
 def _manda(d, emite): _pedido(d)[1].assiste(emite)
-def _pedido(d, falado=False):
+def _pedido(d, falado=False, longe=None):
     """Uma mensagem da pessoa, digitada ou falada, vira um trabalho andando. -> (o endereço da conversa, o palco dele)"""
-    texto = str(d.get("texto") or "").strip()[:20_000]; arqs = d.get("arquivos") or []
+    longe = de_longe() if longe is None else longe; texto = str(d.get("texto") or "").strip()[:20_000]; arqs = d.get("arquivos") or []
     if not texto and not arqs: raise Erro("Escreve alguma coisa.")
     if d.get("conversa"): b, c, t = _id(d["conversa"])
     else:
@@ -300,7 +309,7 @@ def _pedido(d, falado=False):
             if m["id"] >= k: b.apaga_mensagem(m["id"])
     ag = chat.disco().agente(int(d["agente"])) if d.get("agente") else None; b.agente_da_conversa(c, ag["id"] if ag else None)
     pub = f"t{c}" if t else c
-    def faz(p): p.emite({"t": "conversa", "id": pub}); chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True, alguem=p.alguem, falado=falado)
+    def faz(p): LONGE.id = longe; p.emite({"t": "conversa", "id": pub}); chat.responde(b, c, texto, ids, "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, marcado=str(d.get("marcado") or ""), ag=ag, pode=d.get("janela") is True, alguem=p.alguem, falado=falado)
     return pub, _no_palco(pub, faz)
 def _no_palco(id, faz, emite=None):
     """O trabalho anda por conta própria, e esta ligação só assiste: a janela fechou, ele continua."""
@@ -329,8 +338,8 @@ def _refaz(d, emite):
     if any(json.loads(m["extra"]).get("fez") for m in ms if m["id"] > eu["id"]) or any(k.get("tipo") == "feito" or k.get("estado") in ("feito", "guardada") for m in ms if m["id"] > eu["id"] for k in json.loads(m["extra"]).get("cartoes", [])): raise Erro("Essa resposta já mexeu em alguma coisa. Manda o pedido de novo se quiser repetir.")
     for m in ms:
         if m["id"] > eu["id"]: b.apaga_mensagem(m["id"])
-    ex = json.loads(eu["extra"]); b.andando_tira(c)
-    _no_palco(d["conversa"], lambda p: chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True, alguem=p.alguem), emite)
+    ex = json.loads(eu["extra"]); b.andando_tira(c); longe = de_longe()
+    _no_palco(d["conversa"], lambda p: (setattr(LONGE, "id", longe), chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True, alguem=p.alguem)), emite)
 @rota(POSTS, "chefe/abre")
 def _chefe_abre(d):
     """O chat pai do projeto: abre o que tem, ou cria. Um só por projeto."""
@@ -357,7 +366,7 @@ def _decide(d):
 @rota(GETS, "ferramentas")
 def _ferramentas(q):
     b = chat.disco()
-    return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(), "buscadores": {**web.pra_janela(), "navegador": bool(chat.CFG.get("busca_navegador", True)), "cansou": web._PAUSA.get("navegador", 0) > time.time(), "abre": navegador.configurado() and not navegador.por_que_nao()}, "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
+    return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(bool(de_longe())), "buscadores": {**web.pra_janela(), "navegador": bool(chat.CFG.get("busca_navegador", True)), "cansou": web._PAUSA.get("navegador", 0) > time.time(), "abre": navegador.configurado() and not navegador.por_que_nao()}, "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
 def _falta(g):
     if g == "mcp": return "" if any(s["ligado"] for s in mcp.pra_janela()) else "Nenhum servidor MCP ligado ainda."  # não acorda os programas só pra desenhar a tela
     if g == "navegador": return "" if navegador.ligado() else "O Chrome está fechado ou desligado." if navegador.configurado() else "Falta ligar o Chrome, na aba Conexões."
@@ -431,6 +440,8 @@ def _mcp_le(d):
 def _mcp_poe(d):
     """O clique em Ligar, depois de ver o comando. O comando que a pessoa viu tem que ser o que vai rodar."""
     s = mcp.confere(str(d["nome"]), d["servidor"])
+    if de_longe() and not s.get("url"): raise Erro("Esse servidor é um programa que roda no PC. Por segurança, ele só entra pela janela do Jarvis, lá. De longe dá pra ligar os que funcionam por endereço.", 403)
+    if "••••" in json.dumps(s, ensure_ascii=False): raise Erro("A chave apareceu escondida. Escreve o endereço inteiro de novo.", 422)
     if mcp.comando(s) != d.get("visto"): raise Erro("O comando mudou no meio do caminho. Confere de novo.")
     mcp.poe(str(d["nome"]), s, era=str(d["velho"]) if d.get("velho") else None); return _mcp_liga(d)
 @rota(POSTS, "mcp/liga")
@@ -459,7 +470,7 @@ def _cartao(d):
         elif f == "nao" and c["estado"] == "pergunta": b.recusa(c["texto"]); c["estado"] = "recusada"
         elif f == "desfaz" and c["estado"] == "guardada" and c.get("antes"): b.muda_memoria(c["memoria"], texto=c["antes"]); c["estado"] = "voltou"
         elif f == "desfaz" and c["estado"] == "guardada": b.apaga_memoria(c["memoria"]); b.recusa(c["texto"]); c["estado"] = "recusada"
-    elif c["tipo"] == "google" and f == "sim": webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(c["detalhe"]))
+    elif c["tipo"] == "google" and f == "sim" and not de_longe(): webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(c["detalhe"]))
     b.muda_mensagem(m, json.dumps(ex, ensure_ascii=False)); return {"c": c}
 
 @rota(POSTS, "conversa/muda")
@@ -507,7 +518,7 @@ def _lugar_de(d):
     """Onde ela está escrevendo -> (banco, conversa ou None, projeto ou None, o que a pasta usa ou None no chat, as skills que já valem ali)"""
     b, c = chat.disco(), None
     if d.get("conversa"): b, i, _ = _id(d["conversa"]); c = b.conversa(i)
-    p = b.projeto((c["projeto"] if c else _proj(d.get("projeto"))) or 0); pasta = (c or {}).get("pasta") or (p or {}).get("pasta") or d.get("pasta") or ""
+    p = b.projeto((c["projeto"] if c else _proj(d.get("projeto"))) or 0); pasta = (c or {}).get("pasta") or (p or {}).get("pasta") or _pasta_de(d)
     if pasta and not p: p = chat.disco().acha_pasta(pasta)
     usa = set((p or {}).get("skills") or [])
     if c and c["skill"]: usa.add(c["skill"])
@@ -593,20 +604,37 @@ def _ouve(d):
     t = chat.GANCHO["ouve"]() or ""
     if t and d.get("ecode"): import conversa_voz; t = conversa_voz.do_code(t, _tem_shad(None, d))
     return {"texto": t}
-def _tem_shad(i, d): import codigo; return codigo.usa_shad(chat.disco(), str(i or d.get("conversa") or ""), str(d.get("pasta") or ""))
+def _tem_shad(i, d): import codigo; return codigo.usa_shad(chat.disco(), str(i or d.get("conversa") or ""), _pasta_de(d))
+def _pasta_de(d):
+    """A pasta que a tela mandou, só se for uma que vale. "" se não."""
+    import pasta_code
+    try: return str(pasta_code.valida(d["pasta"])) if d.get("pasta") else ""
+    except pasta_code.Erro: return ""
 @rota(POSTS, "viva")
 def _viva(d, emite):
     """A conversa ao vivo: esta ligação fica aberta enquanto o microfone estiver. Fechou a janela, ele para de ouvir."""
     if not chat.GANCHO["viva"]: raise Erro("A conversa ao vivo só funciona com o Jarvis aberto.")
     import conversa_voz
     base = {k: d.get(k) for k in ("projeto", "temp", "pasta", "code", "agente")}
-    def manda(texto, conversa): return _pedido({**({} if conversa else base), "agente": d.get("agente"), "conversa": conversa, "texto": texto, "modo": "rapido", "janela": True}, True)
-    conversa_voz.comeca(conversa_voz.Viva(chat.GANCHO["viva"], manda, chat.para, lambda i: palco.agora(i), emite, str(d["conversa"]) if d.get("conversa") else None, bool(d.get("ecode")), shad=lambda i: _tem_shad(i, d)))
+    def manda(texto, conversa): return _pedido({**({} if conversa else base), "agente": d.get("agente"), "conversa": conversa, "texto": texto, "modo": "rapido", "janela": True}, True, longe)
+    tranca = threading.Lock(); cru = emite
+    def emite(x):
+        with tranca: cru(x)  # a voz que vai pro site e as novidades da tela saem de fios diferentes, pela mesma ligação
+    longe = de_longe(); io = voz_longe.som(chat.GANCHO, emite, longe) if longe else chat.GANCHO["viva"]
+    v = conversa_voz.Viva(io, manda, chat.para, lambda i: palco.agora(i), emite, str(d["conversa"]) if d.get("conversa") else None, bool(d.get("ecode")), shad=lambda i: _tem_shad(i, d)); v.quem = longe; conversa_voz.comeca(v)
+@rota(POSTS, "ouve/som")
+def _ouve_som(q, dado):
+    """O botão de falar, no site: o microfone é o do celular, e quem entende continua sendo o ouvido deste PC."""
+    t = voz_longe.texto(chat.GANCHO, dado)
+    if t and q.get("ecode"): import conversa_voz; t = conversa_voz.do_code(t, _tem_shad(None, q))
+    return {"texto": t}
+@rota(POSTS, "viva/som")
+def _viva_som(q, dado): return {"ok": voz_longe.chegou(de_longe(), dado)}
 @rota(POSTS, "viva/faz")
 def _viva_faz(d):
     import conversa_voz
     v = conversa_voz.AGORA[0]
-    if not v or v.fim.is_set(): raise Erro("A conversa ao vivo já acabou.", 404)
+    if not v or v.fim.is_set() or de_longe() and getattr(v, "quem", "") != de_longe(): raise Erro("A conversa ao vivo já acabou.", 404)  # quem está de longe não mexe no microfone de quem está no PC
     if not v.botao(str(d.get("o")), d): raise Erro("não tem")
 @rota(POSTS, "ajuste")
 def _ajuste(d):
@@ -618,5 +646,29 @@ def _link(d):
     u = str(d["url"])
     if not re.match(r"https?://[^\s\"'<>\\]+$", u) or len(u) > 2000: raise Erro("Esse link eu não abro.")
     webbrowser.open(u)
+
+@rota(GETS, "pc")
+def _pc(q): return meu_pc.mostra(_ponte(), q.get("mede") == "1")
+# ---------- o acesso remoto: quem entra e quem sai, só pela janela daqui ----------
+def _ponte():
+    if not ponte.AGORA[0]: raise Erro("O acesso remoto só funciona com o Jarvis aberto.", 422)
+    return ponte.AGORA[0]
+@rota(GETS, "ponte/estado")
+def _po_estado(q): return _ponte().estado()
+@rota(POSTS, "ponte/liga")
+def _po_liga(d): v = d.get("valor") is True; chat.CFG["acesso_remoto"] = v; caminhos.salvar_config(acesso_remoto=v); _ponte().mexeu(); return _ponte().estado()
+@rota(POSTS, "ponte/conta")
+def _po_conta(d): chat.GANCHO["launcher"]("/conta"); return {"ok": True}
+@rota(POSTS, "ponte/decide")
+def _po_decide(d):
+    if not _ponte().decide(str(d["id"]), d.get("sim") is True): raise Erro("Esse pedido já venceu. Pede de novo no aparelho.", 404)
+    return _ponte().estado()
+@rota(POSTS, "ponte/tira")
+def _po_tira(d): _ponte().tira(str(d["id"])); return _ponte().estado()
+@rota(POSTS, "ponte/convite")
+def _po_convite(d):
+    if d.get("fim"): _ponte().convite_ = None; return {"ok": True}
+    try: c = _ponte().convite(); return {**c, "qr": qr.desenha(c["url"])}
+    except OSError: raise Erro("Não consegui falar com o site agora. Confere a internet e se este PC está ligado na sua conta.", 422)
 
 import code_servidor  # as rotas do Code (no fim: elas usam o que está em cima)

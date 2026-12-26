@@ -1,6 +1,6 @@
 """A ponte entre o Jarvis e o chat: abrir por voz, bandeja, launcher e atalho; o que o chat pede pra fazer no PC (sempre por regra, com desfazer);
 o microfone da janela; e o chat rápido com o texto marcado. As regras de fala são leves: o motor do chat só carrega quando alguém usa."""
-import ctypes, datetime, os, pathlib, re, subprocess, threading, time
+import ctypes, datetime, os, pathlib, re, subprocess, sys, threading, time
 
 # ---------- o que a pessoa fala ----------
 _ANTES = r"(?:(?:ai|agora|entao|por favor|pode|poderia|consegue|da pra|voce pode|me|por gentileza|ja)\s+)*"
@@ -34,8 +34,21 @@ VIVO = re.compile(rf"{_ANTES}(?:{_BORA}?{_PAPEAR}{_SOLTO}|{_PAPEIA}\s+(?:{_COMIG
                   rf"){_ONDE}{_SOLTO}")
 VIVO_CODE = re.compile(rf"{_ANTES}{_BORA}?(?:programar|a?codar|codificar|desenvolver|mexer|trabalhar)(?:\s+(?:n[oa]s?|em) (?:(?:meu|nosso|seu|esse|um) )?(?:{_CODE}|projeto|site|programa|app))?\s+{_FALANDO}{_SOLTO}{_ONDE}{_SOLTO}")
 
+# o acesso remoto: "abre o acesso remoto", "quero usar o chat no celular", "mostra o QR do celular"
+_NOCEL = r"(?:n[oa]|pel[oa]|com o|do|em|num|de) (?:(?:meu|minha|outro|outra|seu|um|uma) )?(?:celular|telefone|smartphone|iphone|android|tablet|ipad|note(?:book)?|laptop|pc|computador|aparelho|navegador|lugar)"
+_LONGE = rf"(?:de longe|a distancia|remot(?:o|amente)|(?:de )?fora de casa|na rua|{_NOCEL.replace('|pc|computador', '')}|(?:n|d|pel)?(?:o|um|em|e) outro (?:pc|computador|aparelho|lugar)|pelo site|pela (?:web|internet))"
+_ISTO = r"(?:o (?:meu |seu )?(?:chat|jarvis|code)(?: do jarvis)?|n?o (?:chat|jarvis|code)|voce|vc|te)"
+_FAZER = r"(?:us(?:o|ar)|abr(?:o|ir)|acess(?:o|ar)|entr(?:o|ar)|bot(?:o|ar)|coloc(?:o|ar)|ve(?:jo|r)|mex(?:o|er)|fal(?:o|ar)|convers(?:o|ar)|cham(?:o|ar)|control(?:o|ar)|conect(?:o|ar)|lig(?:o|ar))"
+REMOTO = re.compile(rf"{_ANTES}(?:(?:(?:{_ABRE}|{_LIGA}|(?:des)?(?:lig|ativ|habilit)\w*|config\w*|quero|queria|como (?:funciona|(?:eu )?(?:us|abr|lig|acess|ativ|config)\w*))\s+(?:ai\s+)?)?{_ART}(?:(?:pagina|tela|parte|aba|janela) d[oe] )?(?:acesso (?:remoto|a distancia|de longe|pelo celular|no celular)|controle remoto d[oe] (?:chat|jarvis|code))(?: d[oe] (?:jarvis|chat|code|celular))?"
+                    rf"|(?:(?:como (?:e que )?(?:eu |que eu |faco pra |faz pra |da pra )?|quero (?:te )?|queria (?:te )?|da pra (?:te )?|posso (?:te )?|preciso (?:te )?|tem como (?:te )?)){_FAZER}\s+(?:{_ISTO}\s+)?(?:com (?:voce|o jarvis|a ia) )?{_LONGE}"
+                    rf"|{_FAZER}\s+{_ISTO}\s+{_LONGE}"
+                    rf"|{_ABRE}\s+(?:ai\s+)?(?:o (?:meu |seu )?)?(?:chat|jarvis|code)(?: do jarvis)? {_LONGE}"
+                    rf"|(?:conect\w*|lig\w*|vincul\w*|pare\w*|adicion\w*|coloc\w*|permit\w*|libera?\w*) {_ART}(?:outro |novo )?(?:celular|telefone|iphone|tablet|aparelho|notebook)(?: novo)? (?:n?o (?:jarvis|chat)|a?o jarvis|com (?:voce|o jarvis)|pra (?:usar|entrar|acessar) (?:n?o |pelo )?(?:chat|jarvis))"
+                    rf"|{_ABRE}\s+(?:ai\s+)?{_ART}qr(?: ?code| ?cod)?(?: (?:d[oe]|pr[ao]|para o) (?:meu )?(?:celular|telefone|chat|jarvis|acesso remoto|entrar|entrar no chat))?){_DEPOIS}")
+
 def regra(t):
     t = t.strip(" .!?")
+    if REMOTO.fullmatch(t): return ("chat", {"cmd": "remoto"})
     if RAPIDO.fullmatch(t): return ("chat", {"cmd": "rapido"})
     if ABRIR.fullmatch(t) or ESCREVER.fullmatch(t): return ("chat", {"cmd": "abrir"})
     m = VIVO.fullmatch(t)
@@ -63,7 +76,7 @@ def comando(cmd="abrir", texto="", onde=""):
     if cmd == "rapido": return rapido()
     if cmd == "vivo": return ao_vivo(onde)
     import chat_servidor
-    return chat_servidor.abrir("memoria" if cmd == "memoria" else "")
+    return chat_servidor.abrir(cmd if cmd in ("memoria", "remoto") else "")
 
 def ao_vivo(onde="", abre=True):
     """"Vamos conversar": a janela abre (ou vem pra frente) e a página liga a conversa ao vivo sozinha, na conversa que estiver nela. O microfone só abre depois que ele acaba de falar."""
@@ -85,12 +98,14 @@ FEITO = {"pausar": "Pausei.", "tocar": "Tocando.", "proxima": "Passei pra próxi
 
 def executa(acao, args, confirmado=False):
     """Roda uma ação que a REGRA entendeu (nunca a IA). O que é perigoso volta como pergunta; só roda se a pessoa clicar em Confirmar."""
-    import acoes, notas, relogio, telemetria
+    import acoes, chat_servidor, notas, relogio, telemetria
+    if chat_servidor.de_longe() and (acao == "area" or acao == "chat" and args.get("cmd") == "vivo"):  # ouvir a sala e ler o que foi copiado é de quem está na frente do PC
+        return {"texto": "O que foi copiado no PC eu não mostro no acesso remoto. Isso só dá pra ver lá." if acao == "area" else "No acesso remoto, a conversa ao vivo começa no botão de onda, aqui embaixo. Assim quem ouve é o microfone deste aparelho, e não o do PC."}
     if acao == "_desfaz": return {"ok": _desfaz(args)}
     if acao == "chat" and args.get("cmd") == "vivo":
         import conversa_voz
         return {"texto": "Já estamos conversando. É só falar." if conversa_voz.AGORA[0] else ao_vivo(args.get("onde") or "", abre=False)}
-    if acao == "chat": return {"texto": "Você já tá nele." if args.get("cmd") in ("abrir", "rapido") else "Tá no botão Memória, aí do lado." if args.get("cmd") == "memoria" else "É só trocar de página no menu da esquerda, ou fechar a janela."}
+    if acao == "chat": return {"texto": "Você já tá nele." if args.get("cmd") in ("abrir", "rapido") else "Tá no botão Memória, aí do lado." if args.get("cmd") == "memoria" else ("Você já está usando ele agora. Quem entra e quem sai fica em Acesso remoto, na janela do Jarvis, no PC." if chat_servidor.de_longe() else "É no botão Acesso remoto, aí do lado: tem o QR pro celular, o endereço pra outro computador e quem já pode entrar.") if args.get("cmd") == "remoto" else "É só trocar de página no menu da esquerda, ou fechar a janela."}
     if acao == "responder": return {"texto": args.get("texto", "")}
     if acao == "hora": a = datetime.datetime.now(); return {"texto": f"{'É' if a.hour == 1 else 'São'} {a.hour}h{a.minute:02d}."}  # escrito, "17 e 06" fica estranho
     if acao not in acoes.FUNCOES: return {"texto": "Isso só dá pra pedir por voz."}
@@ -188,7 +203,7 @@ def _seguro(f):
 def erro_do_chat(t):
     import chat_servidor
     return chat_servidor.Erro(t, 409)
-def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None, viva=None):
+def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None, viva=None, transcreve=None, audio=None, launcher=None):
     """Chamado uma vez, na abertura. Não sobe servidor nem abre arquivo: isso só na primeira vez que o chat é usado."""
     import cerebro, chat, telemetria
     global CFG
@@ -196,7 +211,7 @@ def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None, viva=None):
     def faz(acao, args, confirmado=False):
         if acao == "nucleo" and nucleo: return {"texto": (nucleo.abrir() if args.get("abrir", True) else nucleo.fechar()) or "Feito."}
         return executa(acao, args, confirmado)
-    chat.GANCHO.update(executa=faz, ouve=ouve, viva=viva, erro=telemetria.erro, jogo=em_jogo); cerebro.AO_LEMBRAR[0] = chat.da_voz
+    chat.GANCHO.update(executa=faz, ouve=ouve, viva=viva, erro=telemetria.erro, jogo=em_jogo, transcreve=transcreve, audio=audio, launcher=launcher or (lambda *p: None)); cerebro.AO_LEMBRAR[0] = chat.da_voz
     if (dados / "chat" / "chrome.json").exists():  # a pessoa ligou o Chrome: a extensão reconecta sozinha
         import navegador
         threading.Thread(target=_seguro, args=(navegador.ligar,), daemon=True).start()
@@ -205,6 +220,20 @@ def ligar(cfg, dados, em_jogo, ouve, nucleo=None, avisa=None, viva=None):
         if chat_servidor.janela(): chat_servidor.ligar()
     if (dados / "chat" / "porta.json").exists(): threading.Thread(target=_seguro, args=(volta,), daemon=True).start()  # o Jarvis atualizou ou reiniciou com o chat aberto: a janela volta a responder sozinha
     if avisa: import copiloto; copiloto.AVISO[0] = avisa  # a ilha mostra quando ele está mexendo no PC
+
+def liga_a_ponte(cfg, dados, em_jogo, avisa):
+    """O acesso remoto: este PC passa a ouvir os navegadores que a pessoa permitiu. Precisa da conta ligada no launcher; sem ela, não faz nada."""
+    import ponte
+    def pede(p):
+        """Um navegador novo quer entrar. O número só pode ser conferido na janela do chat, então ela abre; com jogo na tela, só um aviso."""
+        if p.get("entrou"): avisa(p["entrou"] + " entrou pelo acesso remoto"); return
+        if em_jogo(): avisa("Tem um aparelho pedindo pra entrar pelo acesso remoto. Pra ver, abre o chat do Jarvis."); return
+        import chat_servidor
+        threading.Thread(target=_seguro, args=(chat_servidor.abrir,), daemon=True).start()
+    import atexit; atexit.register(ponte.ligar(dados, cfg, pede, em_jogo).para)  # fechou o Jarvis: quem está no site fica sabendo na hora
+
+def ponte_mudou():
+    p = sys.modules.get("ponte"); p and p.AGORA[0] and p.AGORA[0].mexeu()
 
 def ouve_o_launcher(evento):
     """O botão Chat do launcher avisa por um evento com nome."""

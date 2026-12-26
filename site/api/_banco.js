@@ -11,7 +11,13 @@ function upstash(url, token, fetcher) {
 }
 
 // true se passou do limite. A contagem some sozinha depois de "seg" segundos
-async function passou(db, chave, max, seg) { await db("SET", chave, 0, "EX", seg, "NX"); return await db("INCR", chave) > max; }
+// quem já passou fica lembrado aqui por meio minuto: insistir não gasta mais nada do banco, que é de todo mundo
+const barrados = new WeakMap();
+async function passou(db, chave, max, seg) {
+  let m = barrados.get(db); if (!m) barrados.set(db, (m = new Map())); const a = (db.agora || Date.now)(); if (m.get(chave) > a) return true;
+  await db("SET", chave, 0, "EX", seg, "NX"); if (await db("INCR", chave) <= max) return false;
+  if (m.size > 5000) m.clear(); m.set(chave, a + Math.min(30, seg) * 1000); return true;
+}
 
 // um provedor entrega bilhões de endereços IPv6 pra mesma casa: conta a rede (/64), não o endereço
 function rede(ip) {
