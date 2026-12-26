@@ -93,13 +93,13 @@ class Mexer(Base):
         with mock.patch.object(self.pc, "_tem_agora", lambda el, t: "x" * 5500): self.escrito.clear(); self.fila = [{"content": "ok"}]; self.faz("escreve no bloco de notas: fim", self.ag("copiloto")); self.assertEqual(self.escrito, [])  # não corta texto comprido
     def test_escreve_em_dois_passos(self):
         self.fila = [chama("pc_usar_janela", numero=1), chama("pc_escrever", numero=2, texto="oi"), {"content": "Pronto."}]
-        r, _ = self.faz("escreve um oi lá pra mim", self.ag("copiloto")); self.assertEqual(self.escrito, ["oi"]); self.assertIn("Pronto", r["texto"]); self.assertNotIn("não vou chutar", r["texto"]); self.assertNotIn("Parei antes", r["texto"]); self.assertEqual(r["extra"]["passos"][0]["x"], "Ver quais programas estão abertos")
+        r, _ = self.faz("escreve um oi lá pra mim", self.ag("copiloto")); self.assertEqual(self.escrito, ["oi"]); self.assertIn("Pronto", r["texto"]); self.assertNotIn("semfonte", r["extra"]); self.assertNotIn("Parei antes", r["texto"]); self.assertEqual(r["extra"]["passos"][0]["x"], "Ver quais programas estão abertos")
     def test_dois_pedidos_de_uma_vez(self):
         dois = {"tool_calls": chama("pc_clicar", numero=1)["tool_calls"] + chama("pc_escrever", numero=2, texto="oi")["tool_calls"]}
         self.fila = [dois, {"content": "ok"}]; self.faz("no bloco de notas escreve oi", self.ag("copiloto")); self.assertEqual(self.escrito, [])  # o segundo usava número da lista velha
     def test_nao_terminou_diz_que_nao_terminou(self):
         self.fila = [chama("pc_clicar", numero=1)] * 9
-        r, _ = self.faz("no bloco de notas escreve oi", self.ag("copiloto")); self.assertIn("Parei antes de terminar", r["texto"]); self.assertNotIn("não vou chutar", r["texto"])
+        r, _ = self.faz("no bloco de notas escreve oi", self.ag("copiloto")); self.assertIn("Parei antes de terminar", r["texto"]); self.assertNotIn("semfonte", r["extra"])
 
 class Agentes(Base):
     def test_react_pesquisa_e_responde_com_fonte(self):
@@ -119,7 +119,7 @@ class Agentes(Base):
         r, _ = self.faz("explica o everest", self.ag("estudos")); self.assertEqual(r["extra"]["passos"][-1]["x"], "Revisando a resposta"); self.assertIn("8849", r["texto"]); self.assertTrue(any("faltou: Faltou o país" in p["messages"][0]["content"] for p in self.q.pedidos))
     def test_o_que_a_fonte_nao_diz_nao_sai(self):
         self.fila = [chama("pesquisar", pergunta="everest"), {"content": "O Everest tem 9999 metros."}]; self.q.fala = "O Everest tem 9999 metros [1]."
-        r, _ = self.faz("altura do everest", {**self.ag("pesquisador"), "metodo": "agir"}); self.assertNotIn("9999", r["texto"]); self.assertIn("não vou chutar", r["texto"])
+        r, _ = self.faz("altura do everest", {**self.ag("pesquisador"), "metodo": "agir"}); self.assertNotIn("9999", r["texto"]); self.assertTrue(r["extra"]["semfonte"]); self.assertIn("Acho", r["texto"])
     def test_acao_pede_permissao(self):
         f = lambda: [chama("pedir_ao_jarvis", comando="me lembra amanhã às 9 de ligar pro banco"), {"content": "Marquei o lembrete."}]
         self.fila = f(); r, v = self.faz("resolve minhas coisas de amanhã por favor", self.ag("ajudante")); self.assertEqual(len(self.acoes), 1); self.assertIn("Marquei", r["texto"]); self.assertEqual(r["extra"]["fez"], 1); self.assertNotIn("aviso", r["extra"]); self.assertEqual(sum(x["t"] == "pede" for x in v), 1)

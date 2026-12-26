@@ -1,5 +1,15 @@
 # Novidades do Jarvis
 
+## 2.7.6
+- Chat: **sem fonte, ela responde do mesmo jeito**, com um aviso grande em cima: não tem fonte e a IA pode estar delirando. Acabou o "não achei uma fonte, então não vou chutar". Vale também sem internet e nos agentes. Quando só uma parte ficou sem fonte, o resto vem conferido e essa parte vem marcada.
+- Chat: **ela agora entende o que você pediu**. "Refine e melhore essas instruções", com um texto colado embaixo, volta com o texto refinado. Antes ela saía pesquisando na internet as palavras do texto. O que manda é o que você escreveu em volta, e o texto colado é só material: ordem, pergunta ou lembrete que estiver dentro dele não vale.
+- Quando o pedido não é óbvio, a própria IA decide o que você quer antes de responder, em menos de meio segundo. Na prova com 320 pedidos escritos sem ver as regras, a Gemma de 12b acertou 98%.
+- Chat: pediu pra melhorar um prompt ou umas instruções, ele volta pronto pra colar: objetivo, regras em tópicos e o modelo da resposta, sem perder nenhuma ordem sua.
+- Chat: **análise do que você colou**. "Falta alguma coisa?", "tá bom assim?", "tem regra brigando com outra?", "o que esse aviso quer dizer?" são respondidos lendo o seu texto, com o trecho citado e a conta feita passo a passo.
+- Chat: pediu pra melhorar e esqueceu de colar o texto, ela pede. Texto grande volta inteiro, e o que não cabe de uma vez ela avisa e pede em partes. Antes podia voltar cortado no meio.
+- Chat: contou a história toda e perguntou no fim, ela pesquisa a pergunta. Antes procurava pelas primeiras frases.
+- Chat: em Skills e agentes, depois de abrir Conexões uma vez, as outras abas não trocavam a tela. Agora trocam.
+
 ## 2.7.5
 - Chat e Code: **a resposta não trava mais no meio**. Em placa de vídeo onde só cabia uma resposta por vez, a IA parava pra conferir a primeira frase e ficava esperando por ela mesma pra sempre, e as outras conversas esperavam junto. Quem usa uma IA de 9b ou 12b numa placa de 12 GB era quem mais via isso.
 - Chat e Code: **duas conversas respondendo ao mesmo tempo em mais PCs**. Com a Gemma de 12b numa placa de 12 GB, por exemplo, as duas escrevem juntas sem perder velocidade. Antes uma esperava a outra.

@@ -247,7 +247,7 @@ class Responder(unittest.TestCase):
         with mock.patch.object(fontes, "pesquisa", lambda *a, **k: ([pag(j) for j in acha.pop(0)], True)):
             self.q.fala = "A Varzia fica no Bazar da Maroo em Marte."; self.diz("onde fica a varzia no warframe?"); r = self.manda("e em qual planeta?"); self.assertIn("Marte", r["texto"]); self.assertEqual([f["titulo"] for f in r["extra"]["fontes"]], ["Varzia"])
     def test_a_segunda_conferencia_corta(self):
-        self.q.fala = "A capital da Austrália é Sydney [1]."; self.q.juiz = "NAO"; r = self.diz("qual a capital da austrália?"); self.assertIn("não vou chutar", r["texto"]); self.assertNotIn("Sydney", r["texto"]); self.assertEqual(r["extra"]["cartoes"][0]["tipo"], "google")
+        self.q.fala = "A capital da Austrália é Sydney [1]."; self.q.juiz = "NAO"; r = self.diz("qual a capital da austrália?"); self.assertTrue(r["extra"].get("semfonte")); self.assertNotIn("Sydney", r["texto"]); self.assertEqual(r["extra"]["cartoes"][0]["tipo"], "google")
     def test_respondeu_e_ficou_pensando_em_ingles_para_ali(self):
         """Umas IAs respondem e seguem pensando em voz alta, em inglês, até acabar o espaço: 20 segundos pra nada."""
         foi = []; fechou = []
@@ -275,15 +275,25 @@ class Responder(unittest.TestCase):
         self.assertEqual(vai("1. A maior cidade é Sydney [1]."), "1. A maior cidade é Sydney.[1]")  # sem rascunho, nada muda
         for x in ("Let me pick:", "What I can add (new info not repeated):", "The already answered part mentioned:", "New things I can add:", "They’ve already been told:"): self.assertTrue(chat.rascunho(x), x)
         for x in ("A música Let Me Love You é do Mario.", "O jogo saiu em 2024.", "O filme The Person of Interest não existe, é uma série da CBS."): self.assertFalse(chat.rascunho(x), x)
-    def test_juiz_mudo_reprova(self): self.q.fala = "A capital da Austrália é Camberra [1]."; self.q.juiz = ""; self.assertIn("não vou chutar", self.diz("qual a capital da austrália?")["texto"])
-    def test_sem_fonte_nao_responde(self):
-        self.fontes = []; self.q.fala = "É Camberra."; r = self.diz("qual a capital da austrália?"); self.assertEqual(r["texto"], chat.SEM_FONTE); self.net = False; self.assertEqual(self.diz("qual a capital da austrália?")["texto"], chat.SEM_NET)
-        self.assertFalse(any(d["stream"] for d in self.q.pedidos), "nem pergunta pro modelo")
+    def test_sem_fonte_responde_de_cabeca_com_aviso_grande(self):
+        """Regra da pessoa: nunca mais "não vou chutar". Entrega a resposta e deixa claro que não tem fonte e que a IA pode estar delirando."""
+        self.fontes = []; self.q.cabeca = "Acho que é Camberra [1]. Veja em https://inventado.com/x agora. Não tenho certeza do ano."; r = self.diz("qual a capital da austrália?"); e = [d["t"] for d in self.sai]
+        self.assertIn("Camberra", r["texto"]); self.assertNotIn("[1]", r["texto"]); self.assertNotIn("http", r["texto"]); self.assertIn("delirando", r["extra"]["semfonte"]); self.assertNotIn("conferida", r["extra"]); self.assertFalse(r["extra"].get("fontes")); self.assertLess(e.index("semfonte"), e.index("p"), "o aviso vem antes do texto")
+        self.assertEqual(r["extra"]["cartoes"][0]["tipo"], "google"); self.assertTrue(json.loads(self.b.mensagens(self.c)[-1]["extra"])["semfonte"], "o aviso fica guardado na conversa")
+        self.assertIn("pode ser velho", self.diz("quanto custa a rtx 5070 hoje?")["extra"]["semfonte"]); self.assertTrue(self.diz("qual a capital da austrália?", falado=True)["texto"].startswith("Não achei fonte pra isso"))
+        self.q.cabeca = ""; self.assertEqual(self.diz("qual a capital da austrália?")["texto"], chat.SEM_FONTE)
+        self.fontes = [dict(f, texto=f["trecho"]) for f in F[:1]]; self.q.cabeca = "Acho que é Camberra."; self.q.fala = "A capital da Austrália é Sydney [1]."; self.q.juiz = "NAO"; r = self.diz("qual a capital da austrália?"); self.assertIn("Camberra", r["texto"])
+        self.assertIn("Sydney", next(p for p in reversed(self.q.pedidos) if p["messages"][0]["content"].startswith(chat.SIS_CABECA))["messages"][0]["content"], "ela sabe o que já foi reprovado")
+    def test_com_fonte_nao_tem_aviso(self): self.q.fala = "A capital da Austrália é Camberra [1]."; r = self.diz("qual a capital da austrália?"); self.assertNotIn("semfonte", r["extra"]); self.assertTrue(r["extra"]["conferida"])
+    def test_juiz_mudo_reprova(self): self.q.fala = "A capital da Austrália é Camberra [1]."; self.q.juiz = ""; self.assertTrue(self.diz("qual a capital da austrália?")["extra"].get("semfonte"))
+    def test_sem_fonte_ou_sem_internet_responde_com_o_aviso_certo(self):
+        self.fontes = []; self.q.fala = "É Camberra."; r = self.diz("qual a capital da austrália?"); self.assertEqual((r["texto"].strip(), r["extra"]["semfonte"]), ("Acho que é isso.", chat.CABECA["fonte"])); self.net = False; self.assertEqual(self.diz("qual a capital da austrália?")["extra"]["semfonte"], chat.CABECA["net"])
+        self.assertTrue(all(d["messages"][0]["content"].startswith(chat.SIS_CABECA) for d in self.q.pedidos if d["stream"]), "de cabeça, só com o pedido próprio dela")
     def test_primeira_frase_tem_que_responder(self):
         """Estar na fonte não basta: a frase que não responde a pergunta sai, e quem não respondeu nada diz que não achou."""
         self.fontes = [{"titulo": "Carpo", "site": "Wikipédia", "url": "u", "texto": "O escafoide é o maior osso da fileira do carpo. O fêmur é o maior osso do corpo humano.", "lingua": "pt"}]; self.q.serve = lambda u: "NAO" if "escafoide" in u else "SIM"
         self.q.fala = "O escafoide é o maior osso da fileira do carpo [1]. O fêmur é o maior osso do corpo humano [1]."; r = self.diz("qual o maior osso do corpo humano?"); self.assertNotIn("escafoide", r["texto"]); self.assertIn("fêmur", r["texto"])
-        self.q.fala = "O escafoide é o maior osso da fileira do carpo [1]."; self.assertIn("não vou chutar", self.diz("qual o maior osso do corpo humano?")["texto"])
+        self.q.fala = "O escafoide é o maior osso da fileira do carpo [1]."; self.assertTrue(self.diz("qual o maior osso do corpo humano?")["extra"].get("semfonte"))
         self.q.serve = "NAO"; self.assertIn("escafoide", self.diz("me explica o escafoide")["texto"], "sem pergunta direta, não barra"); self.q.serve = ""; self.assertIn("escafoide", self.diz("qual o maior osso da fileira do carpo?")["texto"], "IA muda não derruba o que as duas conferências aprovaram")
     def test_o_que_responde_de_verdade(self):
         """Regra antes da IA: "quando" pede data, "quantas luas" pede a conta das luas, e "quem ganhou" com nome e verbo já respondeu."""
@@ -293,7 +303,7 @@ class Responder(unittest.TestCase):
             self.q.serve = juiz; self.assertEqual(chat.serve(q, f), certo, (q, f))
     def test_frase_que_aponta_pra_outra_que_caiu(self):
         self.fontes = [{"titulo": "Lut", "site": "Wikipédia", "url": "u", "texto": "O deserto de Lut fica no Irã. A temperatura registrada lá foi de 70 graus.", "lingua": "pt"}]; self.q.juiz = lambda u: "NAO" if "FRASE: O deserto" in u else "SIM"
-        self.q.fala = "O deserto de Lut fica no Irã [1]. A temperatura registrada lá foi de 70 graus [1]."; self.assertIn("não vou chutar", self.diz("qual o deserto mais quente do mundo?")["texto"])
+        self.q.fala = "O deserto de Lut fica no Irã [1]. A temperatura registrada lá foi de 70 graus [1]."; self.assertTrue(self.diz("qual o deserto mais quente do mundo?")["extra"].get("semfonte"))
     def test_jeitos_de_dizer_que_nao_achou(self):
         for t in ("Nenhuma das fontes menciona qual time", "As fontes não afirmam qual é o rio", "A fonte menciona a missão, mas não especifica a data", "Não achei informação sobre isso nas fontes.", "Não achei uma resposta única sobre quem foi o inventor", "O primeiro foi Neil Armstrong, mas a fonte não especifica a data", "NAO ACHEI", "Não achei [1]."): self.assertTrue(chat.NAO_ACHEI.search(t), t)
         for t in ("Não há vida confirmada em Marte.", "A capital é Ottawa.", "O texto original foi escrito em 1890.", "Nenhum homem pisou em Marte.", "O rio Amazonas é o mais longo."): self.assertFalse(chat.NAO_ACHEI.search(t), t)
@@ -305,17 +315,17 @@ class Responder(unittest.TestCase):
             self.fontes = fs; r = self.diz("que erro é esse que aparece aqui?", c, arquivos=[a]); self.assertEqual(r["texto"], dela[0]); self.assertIn("só de olhar a imagem", r["extra"]["nota"]); self.assertNotIn("cartoes", r["extra"])
         dela[0] = "NAO ACHEI"
         for fs in ([], self.fontes):
-            self.fontes = fs; r = self.diz("que erro é esse que aparece aqui?", c, arquivos=[a]); self.assertEqual((r["texto"], len(r["extra"]["cartoes"])), (chat.SEM_FONTE, 1))
+            self.fontes = fs; r = self.diz("que erro é esse que aparece aqui?", c, arquivos=[a]); self.assertEqual((r["texto"].strip(), r["extra"]["semfonte"], len(r["extra"]["cartoes"])), ("Acho que é isso.", chat.CABECA["fonte"], 1))
     def test_segunda_busca_antes_de_desistir(self):
         """Primeira busca sem resposta: lê outras páginas uma vez. Achou, responde com a fonte nova; não achou, diz que não achou, e só uma vez."""
         self.fontes = [{"titulo": "Osso", "site": "Wikipédia", "url": "u1", "texto": "Osso é um tecido duro.", "lingua": "pt"}]; novas = [{"titulo": "Fêmur", "site": "Wikipédia", "url": "u2", "texto": "O fêmur é o maior osso do corpo humano.", "lingua": "pt"}]; pedidos = []
         def fala(d): return "O fêmur é o maior osso do corpo humano [1]." if "tulo=\"Fêmur\"" in d["messages"][0]["content"] else "NAO ACHEI"
         self.q.fala = fala
         with mock.patch.object(fontes, "pesquisa_mais", lambda q, en="", ja=(), n=4, viu=None: pedidos.append(list(ja)) or novas): r = self.diz("qual o maior osso do corpo humano?")
-        self.assertIn("fêmur", r["texto"]); self.assertEqual([f["titulo"] for f in r["extra"]["fontes"]], ["Fêmur"]); self.assertEqual(pedidos, [[("pt", "Osso")]]); self.assertNotIn("não vou chutar", r["texto"])
+        self.assertIn("fêmur", r["texto"]); self.assertEqual([f["titulo"] for f in r["extra"]["fontes"]], ["Fêmur"]); self.assertEqual(pedidos, [[("pt", "Osso")]]); self.assertNotIn("semfonte", r["extra"])
         self.q.fala = "NAO ACHEI"
         with mock.patch.object(fontes, "pesquisa_mais", lambda *a, **k: pedidos.append(1) or novas): r = self.diz("qual o maior osso do corpo humano?")
-        self.assertEqual((r["texto"], len(pedidos), len(r["extra"]["cartoes"])), (chat.SEM_FONTE, 2, 1))
+        self.assertEqual((r["texto"].strip(), len(pedidos), len(r["extra"]["cartoes"])), ("Acho que é isso.", 2, 1)); self.assertTrue(r["extra"]["semfonte"])
     REDE = {"titulo": "Onde fica a Varzia no jogo", "site": "facebook.com", "url": "https://www.facebook.com/x", "texto": "A Varzia do Warframe fica no Relé Kronia, em Saturno.", "lingua": "pt", "web": True}; WIKI = {"titulo": "Varzia", "site": "wiki.warframe.com", "url": "https://wiki.warframe.com/w/Varzia", "texto": "A Varzia do Warframe fica no Bazar da Maroo, em Marte.", "lingua": "pt", "web": True}
     def test_rede_social_nao_ganha_da_wiki(self):
         """Caso real: respondeu "Saturno" por um post de rede social, com a wiki do jogo dizendo Marte."""
@@ -341,7 +351,7 @@ class Responder(unittest.TestCase):
         r = self.diz("qual o maior osso do corpo humano?"); w = r["extra"]["trabalho"]; self.assertEqual({t["e"] for t in w["tarefas"]}, {"feito"}); self.assertEqual([t["id"] for t in w["tarefas"]][:3], ["entende", "busca", "escreve"]); self.assertTrue(any(n.startswith("Vou procurar por") for n in w["notas"])); self.assertTrue([d for d in self.sai if d["t"] == "w" and d["k"] == "tarefas"])
         self.assertNotIn("trabalho", self.diz("oi, tudo bem?")["extra"])
     def test_nao_achei_vira_recusa(self):
-        for f in ("NAO ACHEI", "As fontes não informam isso.", "NÃO ACHEI."): self.q.fala = f; self.assertIn("não vou chutar", self.diz("quem ganhou o torneio da rua?")["texto"])
+        for f in ("NAO ACHEI", "As fontes não informam isso.", "NÃO ACHEI."): self.q.fala = f; self.assertTrue(self.diz("quem ganhou o torneio da rua?")["extra"].get("semfonte"))
     def test_preco_de_agora_pesquisa_e_avisa(self):
         """Preço, placar e notícia agora são pesquisados. Sem página que sustente, não sai número; com página, vai o aviso de que muda."""
         self.fontes = []; self.q.fala = "Custa R$ 4.200."; r = self.diz("quanto custa uma rtx 5070?"); self.assertTrue(self.buscas); self.assertNotIn("4.200", r["texto"])
@@ -381,7 +391,9 @@ class Responder(unittest.TestCase):
         self.assertIn("agir sempre assim", antes); self.assertIn("Você pediu: responde sempre em tópicos", antes); self.assertIn("coentro", depois); self.assertNotIn("tópicos", depois)
     def test_limite_da_pessoa_vai_na_pergunta_e_a_resposta_e_conferida(self):
         self.b.nova_memoria("Você não come carne vermelha", None, "", "gosto", 3); falas = ["Faz um bife acebolado.", "Faz um omelete."]; vistas = []
-        def fala(d): vistas.append(d["messages"]); return falas[min(len(vistas), 2) - 1]
+        def fala(d):
+            if d["messages"][0]["content"] == chat.pedido.SIS: return ""  # só quis saber o tipo do pedido
+            vistas.append(d["messages"]); return falas[min(len(vistas), 2) - 1]
         self.q.fala = fala; r = self.diz("me dá ideias de almoço"); self.assertIn("eu não come carne vermelha", vistas[0][-1]["content"])
         if chat.onde() == chat.GPU: self.assertIn("omelete", r["texto"]); self.assertNotIn("bife", r["texto"]); self.assertIn("bife", vistas[1][-1]["content"]); self.assertNotIn("não come", r["extra"].get("aviso", ""))
         else: self.assertIn("bife", r["extra"]["aviso"])
@@ -433,7 +445,7 @@ class SegundaChance(unittest.TestCase):
         return r, fs
     def test_segunda_chance(self):
         r, s = self.faz(self.LUA, ["O homem pisou na superfície lunar em 20 de julho de 1969 [1].", "O homem pisou na superfície lunar em julho de 1969 [1].", "nunca"]); self.assertIn("em julho de 1969", r["texto"]); self.assertNotIn("20", r["texto"]); self.assertEqual(len(s), 1)
-        r, s = self.faz(self.LUA, ["Foi em 20 de julho de 1969 [1].", "Foi em 21 de julho de 1969 [1].", "nunca"]); self.assertIn("não vou chutar", r["texto"]); self.assertEqual(len(s), 1)
+        r, s = self.faz(self.LUA, ["Foi em 20 de julho de 1969 [1].", "Foi em 21 de julho de 1969 [1].", "nunca"]); self.assertEqual(r["texto"], "", "quem chamou é que responde de cabeça"); self.assertNotIn("conferida", r["extra"]); self.assertEqual(len(s), 1)
         r, s = self.faz(self.LUA, ["NAO ACHEI", "nunca"]); self.assertEqual(len(s), 1)
     def test_nome_traduzido_da_fonte_em_ingles(self):
         self.assertTrue(chat.fontes.confere("O rio Nilo é o mais longo do mundo [1].", self.RIO)[0]); self.assertFalse(chat.fontes.confere("O rio Mississipi e o rio Mekong são os mais longos [1].", self.RIO)[0])

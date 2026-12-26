@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`2A9FFEEF40C04389ACE5364886CE1948E8760A03615EB15EF5356B32A2930531` (versão 2.7.5)<!--/sha-->
+<!--sha-->`EFCAC25F22CE15AC2443517DE17F0E38CB8F9B747F4F311B46757A7ED9DE98ED` (versão 2.7.6)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -25,7 +25,7 @@ Conversa por escrito com a IA que você escolher ([as opções e as notas de cad
 - **Várias conversas ao mesmo tempo**: uma está respondendo, abre outra e manda. O botão de parar vale só pra que está na tela. Elas dividem a mesma IA: duas andam juntas no processador ou na placa de vídeo, a partir de 8 GB com uma IA de 4b, 10 GB com uma de 9b e 12 GB com a Gemma de 12b. Passou disso, tem fila: um aviso grande diz quem está na frente e por quê, e a vez chega sozinha. O navegador, o mouse e o teclado são de uma conversa por vez.
 - **Imagem que abre grande**: clica nela pra ver com zoom e passar pra próxima. Em cada uma dá pra copiar, salvar em Downloads ou perguntar de novo.
 - **Resposta inteira no chat, curta na ilha**: por escrito ele responde primeiro e explica depois, com o que as fontes trazem. Na ilha e na conversa por voz ele fala curto. Quer curto no chat também? Pede ("em uma frase", "sem enrolar") ou manda guardar na memória.
-- **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa na internet inteira, sem lista de sites (pela sua chave, pelo seu navegador ou pelos buscadores sem conta, mais Wikipédia, Wikidata, Stack Overflow e MDN), lê as páginas, confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
+- **Fonte em cada frase, ou um aviso grande**: pergunta de fato ele pesquisa na internet inteira, sem lista de sites (pela sua chave, pelo seu navegador ou pelos buscadores sem conta, mais Wikipédia, Wikidata, Stack Overflow e MDN), lê as páginas, confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele responde com o que a IA lembra, embaixo de um aviso grande de que não tem fonte e ela pode estar delirando. Não existe chave pra desligar o aviso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
 - **Você vê ele trabalhando**: um cartão ao vivo mostra a lista de tarefas, os sites que ele abriu e o que ele pensou. Quando acaba, vira uma linha que abre de novo.
 - **Sua mensagem tem botões**: passa o mouse pra copiar, voltar pra ela e editar, ou seguir dali em outra conversa sem mexer na original.
 - **Por onde ele pesquisa**: primeiro a sua chave grátis (Exa, Tavily, You.com, Firecrawl ou Serper, cifrada pelo Windows, em Skills e agentes → Conexões). Sem chave, ou com a cota no fim, vai direto pelo seu navegador, com a extensão: uma janela só do Jarvis, minimizada, que abre, pesquisa e fecha sozinha. Os buscadores sem conta correm junto, pra não esperar uma página lenta. Sem nenhum dos dois, ele avisa no chat e usa os buscadores sem conta ([Exa](https://exa.ai/mcp), [Parallel](https://docs.parallel.ai/integrations/mcp/search-mcp.md) e [Tavily](https://docs.tavily.com)), que têm limite. O que já foi pesquisado fica guardado no PC. Se o buscador pedir pra provar que não é robô, o Jarvis não burla: passa pro próximo.

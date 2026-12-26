@@ -3,7 +3,7 @@ import http.server, json, re, threading
 
 class Falso:
     def __init__(s, fala=None):
-        s.fala, s.pedidos, s.juiz, s.serve, s.pausa = fala, [], "SIM", "SIM", 0; s.ferramenta = None; s.parte = "SIM"; s.pontas = "{}"; s.plano = s.critica = ""; eu = s
+        s.fala, s.pedidos, s.juiz, s.serve, s.pausa = fala, [], "SIM", "SIM", 0; s.ferramenta = None; s.parte = "SIM"; s.pontas = "{}"; s.plano = s.critica = ""; s.cabeca = "Acho que é isso."; eu = s
         class H(http.server.BaseHTTPRequestHandler):
             def log_message(self, *a): pass
             def do_GET(self): b = b'{"models": []}'; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
@@ -23,6 +23,7 @@ class Falso:
         import chat
         sis = d["messages"][0]["content"]; ult = d["messages"][-1]["content"]
         if sis == chat.JUIZ: return s.juiz(ult) if callable(s.juiz) else s.juiz
+        if sis.startswith(chat.SIS_CABECA): return s.cabeca(d) if callable(s.cabeca) else s.cabeca
         if sis == chat.RESPONDEU: return s.parte(ult) if callable(s.parte) else s.parte
         if sis == chat.PONTAS: return s.pontas
         if sis == chat.RESPONDE: return s.serve(ult) if callable(s.serve) else s.serve

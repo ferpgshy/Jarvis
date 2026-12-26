@@ -1,5 +1,19 @@
 [
  {
+  "versao": "2.7.6",
+  "contado": "26/12/2026",
+  "resolvido": "26/12/2026",
+  "era": "Sem fonte ela não responde nada, só diz que não vai chutar",
+  "agora": "Ela responde com o que lembra, embaixo de um aviso grande de que não tem fonte e pode estar errada."
+ },
+ {
+  "versao": "2.7.6",
+  "contado": "26/12/2026",
+  "resolvido": "26/12/2026",
+  "era": "Pedi pra refinar um texto e ela foi pesquisar outra coisa",
+  "agora": "Ela separa o que você pediu do que você colou. Melhorar, corrigir, resumir ou analisar um texto não vira mais pesquisa."
+ },
+ {
   "versao": "2.7.5",
   "contado": "26/12/2026",
   "resolvido": "26/12/2026",

@@ -28,6 +28,8 @@ function tarefasDe(x) { const t = x.trabalho || {}, ps = (x.passos || []).filter
 const temTrabalho = (x) => !!(tarefasDe(x).length || (x.trabalho && (x.trabalho.sites || []).length));
 
 /** A IA do PC está ocupada com outra conversa: quem está na frente, por que tem fila, e que a vez chega sozinha. */
+/** Ninguém confirmou o que vem embaixo: aviso grande, antes do texto. */
+const cartaoSemFonte = (v) => h('.filaw.semfonte', { role: 'note' }, h('.filat', null, ic('alerta', 34), h('div', null, h('b', null, 'Sem fonte: a IA pode estar delirando'), h('span', null, v))));
 function cartaoFila(v, desde) {
   const n = v.quem.length, ha = h('span.ha'), e = h('.filaw.entra', { role: 'status' });
   const linha = (q) => { const c = S.d.conversas.find((x) => String(x.id) === q.id), p = c && c.projeto && S.d.projetos.find((x) => x.id === c.projeto), onde = q.pasta ? 'Code, ' + q.pasta : p ? 'projeto ' + p.nome : ''; return h('li', null, h(q.agora ? 'i.gira' : 'i.vez'), h('span', null, h('b', null, (c && c.nome) || q.nome || 'Conversa temporária'), h('small', null, (q.agora ? 'A IA está respondendo esta agora' : 'Também está esperando, e chegou antes') + (onde ? ' · ' + onde : ''))), c && S.id !== c.id ? h('button.cinza', { type: 'button', onclick: () => abre('c' + c.id) }, 'Abrir') : null); };

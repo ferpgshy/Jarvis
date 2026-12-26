@@ -187,7 +187,8 @@ def roda(ag, pedido, ctx, r, emite, base="", hist=(), lugar="cpu", modo="rapido"
                 antes, extra = r["texto"], dict(r["extra"]); r["texto"] = ""; r["extra"].pop("cortadas", None); emite({"t": "limpa"}); emite({"t": "etapa", "x": "Corrigindo"}); escreve(" Na primeira versão faltou: " + falta)
                 if not r["extra"].get("conferida") or len(r["texto"]) < len(antes) * 0.4: r["extra"].update(extra); r["texto"] = ""; emite({"t": "limpa"}); chat._diz(r, emite, antes)
         if not ctx.feitos and any(p["x"].startswith("Pesquisar") for p in t.passos): chat.completa(pedido, ctx.juntos, livre, emite, r, lugar)
-        if (feitos or nao) and r["texto"].strip() == chat.SEM_FONTE: r["texto"] = ""; emite({"t": "limpa"})  # "não achei fonte" não responde quem pediu pra mexer num programa
+        if r["texto"].strip() == chat.SEM_FONTE and not (feitos or nao): chat.de_cabeca(r, emite, [{"role": "user", "content": pedido}], modo)
+        elif r["texto"].strip() == chat.SEM_FONTE: r["texto"] = ""; emite({"t": "limpa"})  # "não achei fonte" não responde quem pediu pra mexer num programa
         citadas = {int(n) for n in re.findall(r"\[(\d+)\]", r["texto"])}
         r["extra"]["fontes"] = [{k: j.get(k) for k in ("n", "titulo", "site", "url", "arquivo", "detalhe")} | {"trecho": j["trecho"][:700]} for j in ctx.juntos if j["n"] in citadas][:12]
         if ctx.feitos or any(p["e"] == "recusado" for p in nao) or not r["texto"].strip(): chat._diz(r, emite, ("\n\n" if r["texto"].strip() else "") + _relato(feitos, nao, t.acabou))
