@@ -169,9 +169,9 @@ class Caminho(unittest.TestCase):
         r, l = chat.lembrete_no_meio("monta um roteiro pra sábado, e me lembra amanhã às 9 de comprar a passagem"); self.assertEqual(r, "monta um roteiro pra sábado"); self.assertEqual(l[0][0], "relogio"); self.assertIsNone(chat.lembrete_no_meio("monta um roteiro e me lembra os documentos")[1])
     def test_o_que_vale_guardar(self):
         for f in ("eu prefiro andar a pé e detesto fila", "meu orçamento é 1500 reais", "minha namorada se chama Bia", "trabalho com design em casa", "não gosto de coentro", "oi! eu moro em Curitiba"):
-            with self.subTest(f): self.assertTrue(chat.fato_da_pessoa(f))
+            with self.subTest(f): self.assertTrue(chat.memoria.por_regra(f)[0])
         for f in ("minha senha é gato123", "como eu instalo o git no windows", "gosto disso", "tenho uma dúvida sobre redes", "meu cpf é 123.456.789-00", "qual o meu orçamento?", "abre o spotify"):
-            with self.subTest(f): self.assertEqual(chat.fato_da_pessoa(f), "")
+            with self.subTest(f): self.assertFalse(chat.memoria.fala_dela(f))
 
 
 class Responder(unittest.TestCase):
@@ -364,9 +364,41 @@ class Responder(unittest.TestCase):
     def test_perigoso_vira_botao(self):
         r = self.diz("desliga o pc"); self.assertEqual(self.feito, [("desligar", False)]); self.assertEqual(r["extra"]["cartoes"][0]["estado"], "aberto"); self.assertEqual(self.q.pedidos, [])
     def test_pede_pra_guardar(self):
-        self.q.fala = "Boa."; r = self.diz("eu prefiro andar a pé"); self.assertEqual(r["extra"]["cartoes"][0]["estado"], "pergunta"); self.assertEqual(self.b.memorias(), [], "não guarda sozinho")
+        chat.CFG["chat_memoria_sozinho"] = False; self.q.fala = "Boa."; r = self.diz("eu prefiro andar a pé"); self.assertEqual(r["extra"]["cartoes"][0]["estado"], "pergunta"); self.assertEqual(self.b.memorias(), [], "desligado, não guarda sozinho")
         r = self.diz("guarda na memória que eu detesto fila"); self.assertEqual(r["extra"]["cartoes"][0]["estado"], "guardada"); self.assertIn("fila", self.b.memorias()[0]["texto"]); self.assertEqual(self.feito, [])
         self.assertIn("Não guardo", self.diz("lembra que minha senha é abacate")["texto"]); self.assertEqual(len(self.b.memorias()), 1)
+    def test_guarda_sozinho_o_que_importa(self):
+        self.q.fala = "Boa."; n = len(self.q.pedidos); r = self.diz("eu moro em Curitiba"); k = r["extra"]["cartoes"][0]; self.assertEqual((k["estado"], k["texto"], k["nivel"]), ("guardada", "Você mora em Curitiba", "Alta")); self.assertLessEqual(len(self.q.pedidos) - n, 1, "a frase simples não gasta a IA")
+        self.assertNotIn("cartoes", self.diz("eu moro em Curitiba")["extra"]); m = self.b.memorias()[0]; self.assertEqual((m["vezes"], m["tipo"], m["peso"]), (2, "pessoa", 4)); self.assertEqual(chat.memoria.nota(m), 5)
+        k = self.diz("agora eu mudei, eu moro em Recife")["extra"]["cartoes"][0]; self.assertEqual((k["texto"], k["antes"]), ("Você mora em Recife", "Você mora em Curitiba")); self.assertEqual([m["texto"] for m in self.b.memorias()], ["Você mora em Recife"])
+        for f in ("meu site quebrou", "prefiro o azul", "minha senha é abacate123", "faz um site de tênis"): self.diz(f)
+        self.assertEqual(len(self.b.memorias()), 1)
+    def test_delicado_e_recusado(self):
+        self.q.fala = "Boa."; k = self.diz("eu tomo remédio e sou diabético")["extra"].get("cartoes") or self.diz("sou diabético")["extra"]["cartoes"]; self.assertEqual(k[0]["estado"], "pergunta"); self.assertEqual(self.b.memorias(), [])
+        self.b.recusa("Você detesta fila"); self.assertNotIn("cartoes", self.diz("eu detesto fila")["extra"])
+    def test_como_agir_vale_como_pedido(self):
+        self.q.fala = "Boa."; self.diz("responde sempre em tópicos"); self.b.nova_memoria("Você detesta coentro", None, "", "gosto", 4); s = self.sistema("me dá ideias de almoço"); antes, depois = s.rsplit("\n<memoria>\n", 1)
+        self.assertIn("agir sempre assim", antes); self.assertIn("Você pediu: responde sempre em tópicos", antes); self.assertIn("coentro", depois); self.assertNotIn("tópicos", depois)
+    def test_limite_da_pessoa_vai_na_pergunta_e_a_resposta_e_conferida(self):
+        self.b.nova_memoria("Você não come carne vermelha", None, "", "gosto", 3); falas = ["Faz um bife acebolado.", "Faz um omelete."]; vistas = []
+        def fala(d): vistas.append(d["messages"]); return falas[min(len(vistas), 2) - 1]
+        self.q.fala = fala; r = self.diz("me dá ideias de almoço"); self.assertIn("eu não come carne vermelha", vistas[0][-1]["content"])
+        if chat.onde() == chat.GPU: self.assertIn("omelete", r["texto"]); self.assertNotIn("bife", r["texto"]); self.assertIn("bife", vistas[1][-1]["content"]); self.assertNotIn("não come", r["extra"].get("aviso", ""))
+        else: self.assertIn("bife", r["extra"]["aviso"])
+        vistas.clear(); self.diz("bom dia"); self.assertNotIn("carne", str(vistas[0]))
+    def test_nao_diz_que_a_pessoa_disse_o_que_ela_nao_disse(self):
+        sabe = chat.fontes.raizes("Você gosta de cozinhar. A sua meta: passar na prova. meu gato sumiu")
+        for f, e in {"Você já disse que gosta de desabafar.": True, "Você costuma pegar folhas na feira.": True, "Como você falou, a sua prova é o que importa.": False, "Você me contou que o gato sumiu.": False, "Você sempre faz aquele suco de limão.": True, "Você costuma cozinhar, então vai ser fácil.": False,
+                     "Você pode fazer um suco.": False, "Se você costuma acordar cedo, melhor.": True, "Na conversa anterior você pediu isso.": True, "Tenta dormir mais cedo.": False}.items():
+            with self.subTest(f): self.assertEqual(chat.inventou_dela(f, sabe, False), e)
+        self.assertFalse(chat.inventou_dela("Na conversa anterior a gente viu isso.", sabe, True))
+    def test_a_importancia_sobe_com_o_uso(self):
+        i = self.b.nova_memoria("Você detesta fila", None, "", "gosto", 3); self.q.fala = "Você detesta fila."
+        for _ in range(3): self.diz("do que eu não gosto?")
+        m = self.b.memorias()[0]; self.assertEqual((m["id"], m["usos"], chat.memoria.nota(m)), (i, 3, 4))
+    def test_banco_velho_ganha_as_colunas(self):
+        import sqlite3, tempfile, os; p = os.path.join(tempfile.mkdtemp(), "v.db"); c = sqlite3.connect(p); c.execute("create table memorias(id integer primary key, texto text not null, projeto integer, origem text not null default '', quando real not null)"); c.execute("insert into memorias(texto,quando) values('Você detesta fila',1)"); c.commit(); c.close()
+        b = chat.conversas.Banco(p); m = b.memorias()[0]; b.fecha(); self.assertEqual((m["texto"], m["peso"], m["vezes"], m["usos"], m["fixo"], m["tipo"]), ("Você detesta fila", 3, 1, 0, 0, "")); self.assertEqual(chat.memoria.nota(m), 3)
     def test_memoria_entra_e_aparece(self):
         self.b.nova_memoria("Você detesta fila"); self.q.fala = "Você detesta fila."; r = self.diz("do que eu não gosto?"); self.assertIn("detesta fila", self.q.pedidos[-1]["messages"][0]["content"]); self.assertTrue(r["extra"]["memorias"])
         chat.CFG["chat_memoria"] = False; self.diz("do que eu não gosto?"); self.assertNotIn("detesta fila", self.q.pedidos[-1]["messages"][0]["content"])

@@ -166,11 +166,12 @@ partial class Janela
     protected override bool ProcessCmdKey(ref Message m, Keys t) { return m.Msg == 0x100 && pChat != null && pChat.Visible && pChat.Tecla(t) || base.ProcessCmdKey(ref m, t); }
     string EstadoDoChat() { int v = Vivo(); return v == 2 ? "acordado" : v == 1 ? "acordando" : "dormindo"; }
 
-    void AbreChat()
+    /// ir: a página que é pra abrir nele ("conhecer"). Vazio: onde ele estava.
+    void AbreChat(string ir = "")
     {
         if (ocupado || !N.Instalado()) return;
         if (!WV.Tem()) { if (!N.Sinaliza("Local\\JarvisChatEdge")) lStatus.Text = "Acorda o Jarvis primeiro, e aí o chat abre."; return; }  // PC sem WebView2: o Jarvis abre numa janela do Edge
-        Mostra(pChat); if (pChat.Pronto) pChat.Foco(); else PedeChat(true);
+        Mostra(pChat); if (pChat.Pronto) { pChat.Foco(); if (ir.Length > 0) pChat.Diz("ir:" + ir); } else { if (ir.Length > 0) irChat = ir; PedeChat(true); }
     }
     /// Pede ao Jarvis um convite pro chat. Dormindo, ele acorda primeiro. A resposta chega em RecebeChat. baixinho: a pessoa não pediu agora, então a janela não pula na frente.
     void PedeChat(bool acorda, bool baixinho = false)

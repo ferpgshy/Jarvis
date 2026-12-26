@@ -2,14 +2,14 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, arquivos, caixa, caminhos, chat, conversas, leitura, mcp_cliente as mcp, navegador, palco, skills, web
+import agentes_chat, arquivos, caixa, caminhos, catalogo, chat, conhecer, conversas, leitura, memoria, mcp_cliente as mcp, navegador, nome_usuario, palco, skills, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
 _E = {"srv": None, "porta": 0, "segredo": "", "bilhetes": {}, "abrir": None, "vivo": None, "pulsos": 0.0, "marcado": ""}; _T = threading.Lock()
 TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src http://localhost:* http://*.localhost:*; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
-AJUSTES = {"chat_memoria": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
+AJUSTES = {"chat_memoria": bool, "chat_memoria_sozinho": bool, "chat_voz": bool, "busca_navegador": bool, "chat_modo": lambda v: v if v in ("rapido", "pensar") else "rapido"}
 POSTS, GETS = {}, {}; CRUS = ("/api/arquivo/novo", "/api/skill/importa")  # estes recebem o arquivo puro, não JSON
 
 
@@ -47,7 +47,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             if not self._e_daqui(): raise Erro("não", 403)
             if u.path == "/entrar":
                 if not usa_bilhete(q.get("b", "")): raise Erro("Esse convite já foi usado. Abre o chat pelo Jarvis de novo.", 403)
-                para = "/" + ("#" + q["ir"] if re.fullmatch(r"c\d+|memoria|p\d+|ferramentas|code", q.get("ir", "")) else "")
+                para = "/" + ("#" + q["ir"] if re.fullmatch(r"c\d+|memoria|conhecer|p\d+|ferramentas|code", q.get("ir", "")) else "")
                 self._cabeca(303, "text/plain", 0, Location=para, Set_Cookie=f"jarvis_chat={_E['segredo']}; HttpOnly; SameSite=Strict; Path=/"); return
             if not self._entrou(): raise Erro("Abre o chat pelo Jarvis: ícone perto do relógio, launcher, ou fala \"Ei Jarvis, abre o chat\".", 403)
             if u.path.startswith("/api/"):
@@ -90,7 +90,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             if u.path in ("/api/manda", "/api/refaz", "/api/assiste", "/api/continua", "/api/viva", "/api/code/modelo"): self._ao_vivo(f, d); return
             self._json(f(d) or {"ok": True})
         except Erro as e: self._erro(e)
-        except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu) as e: self._erro(Erro(str(e), 422))
+        except (leitura.NaoDeu, skills.NaoDeu, mcp.NaoDeu, navegador.NaoDeu, catalogo.NaoDeu) as e: self._erro(Erro(str(e), 422))
         except (BrokenPipeError, ConnectionError): pass
         except (KeyError, TypeError, ValueError) as e: print("[chat] pedido torto:", u.path, type(e).__name__); self._erro(Erro("pedido incompleto"))
         except Exception as e: print("[chat] pedido:", repr(e)); chat.GANCHO["erro"](chat.sem_conteudo(e) if u.path.startswith("/api/code/") else e, "chat: " + u.path); self._erro(Erro("Deu ruim aqui dentro.", 500))
@@ -216,8 +216,8 @@ def _proj(v): return int(v) if v not in (None, "", 0) else None
 @rota(GETS, "tudo")
 def _tudo(q):
     b = chat.disco(); palco.retoma_tudo()
-    return {"nome": chat.CFG.get("nome_usuario") or "", "andando": palco.andando(), "projetos": b.projetos(), "conversas": b.conversas(), "memorias": len(b.memorias()), "cores": conversas.CORES, "ajustes": {k: chat.CFG.get(k, {"chat_modo": "rapido"}.get(k, True)) for k in AJUSTES}, "onde": _onde(), "mudou": b.mudou,
-            "agentes": [{k: a[k] for k in ("id", "nome", "descricao", "cor", "metodo", "chave")} for a in b.agentes()], "skills": [{k: s[k] for k in ("id", "nome", "descricao")} for s in skills.lista() if s["ligada"]]}
+    return {"nome": chat.CFG.get("nome_usuario") or "", "andando": palco.andando(), "projetos": b.projetos(), "conversas": b.conversas(), "memorias": len(b.memorias()), "conhecer": conhecer.estado(b, chat.CFG.get("chat_memoria", True)), "cores": conversas.CORES, "ajustes": {k: chat.CFG.get(k, {"chat_modo": "rapido"}.get(k, True)) for k in AJUSTES}, "onde": _onde(), "mudou": b.mudou,
+            "agentes": [{k: a[k] for k in ("id", "nome", "descricao", "cor", "metodo", "chave", "avatar")} for a in b.agentes()], "skills": [{k: s[k] for k in ("id", "nome", "descricao")} for s in skills.lista() if s["ligada"]]}
 @rota(GETS, "pulso")
 def _pulso(q):
     _E["pulsos"] = time.time(); ir, _E["abrir"] = _E["abrir"], None; palco.retoma_tudo()
@@ -232,7 +232,7 @@ def _conversa(q):
 def _projeto(q):
     b = chat.disco(); p = b.projeto(int(q["id"]))
     if not p: raise Erro("Esse projeto não existe mais.", 404)
-    return {**p, "conversas": b.conversas(p["id"]), "arquivos": b.arquivos(p["id"]), "memorias": [m for m in b.memorias(p["id"]) if m["projeto"] == p["id"]]}
+    return {**p, "conversas": b.conversas(p["id"]), "arquivos": b.arquivos(p["id"]), "memorias": [memoria.pra_tela(m) for m in b.memorias(p["id"]) if m["projeto"] == p["id"]]}
 @rota(GETS, "rapido")
 def _rapido(q):
     """O texto que a pessoa marcou antes de chamar o chat rápido. Entrega uma vez só."""
@@ -246,7 +246,7 @@ def _guarda(d):
 @rota(POSTS, "abre")
 def _abre(d): abrir(f"c{int(d['conversa'])}" if d.get("conversa") else "")
 @rota(GETS, "memorias")
-def _memorias(q): return {"memorias": chat.disco().memorias()}
+def _memorias(q): return {"memorias": sorted((memoria.pra_tela(m) for m in chat.disco().memorias()), key=lambda m: (-m["nota"], -m["quando"]))}
 @rota(GETS, "busca")
 def _busca(q): return {"achados": chat.disco().procura(q.get("q", "")[:200])}
 @rota(GETS, "imagem")
@@ -335,7 +335,7 @@ def _ferramentas(q):
     return {"agentes": b.agentes(), "skills": skills.lista(), "grupos": [{"id": k, "nome": v, "falta": _falta(k)} for k, v in caixa.GRUPOS.items() if caixa.tem(k)], "metodos": agentes_chat.METODOS, "cores": conversas.CORES, "mcp": mcp.pra_janela(), "buscadores": {**web.pra_janela(), "navegador": bool(chat.CFG.get("busca_navegador", True)), "cansou": web._PAUSA.get("navegador", 0) > time.time(), "abre": navegador.configurado() and not navegador.por_que_nao()}, "chrome": {"configurado": navegador.configurado(), "ligado": navegador.ligado()}}
 def _falta(g):
     if g == "mcp": return "" if any(s["ligado"] for s in mcp.pra_janela()) else "Nenhum servidor MCP ligado ainda."  # não acorda os programas só pra desenhar a tela
-    if g == "navegador": return "" if navegador.ligado() else "O Chrome está fechado ou desligado." if navegador.configurado() else "Falta ligar o Chrome, aqui embaixo."
+    if g == "navegador": return "" if navegador.ligado() else "O Chrome está fechado ou desligado." if navegador.configurado() else "Falta ligar o Chrome, na aba Conexões."
     m = [f.pronta() for f in caixa.todas([g]).values()]; return "" if m and not all(m) else (m[0] if m else "Ainda não configurado.")
 @rota(POSTS, "agente/grava")
 def _ag_grava(d):
@@ -343,10 +343,32 @@ def _ag_grava(d):
     if not str(d.get("nome") or "").strip(): raise Erro("Dá um nome pro agente.")
     if not str(d.get("instrucoes") or "").strip(): raise Erro("Escreve como ele deve trabalhar.")
     if not fs: raise Erro("Escolhe pelo menos uma ferramenta.")
-    return {"id": chat.disco().grava_agente(int(d["id"]) if d.get("id") else None, str(d["nome"]), str(d.get("descricao") or ""), str(d["instrucoes"]), d.get("metodo") if d.get("metodo") in agentes_chat.METODOS else "agir", fs, str(d.get("cor") or ""))}
+    return {"id": chat.disco().grava_agente(int(d["id"]) if d.get("id") else None, str(d["nome"]), str(d.get("descricao") or ""), str(d["instrucoes"]), d.get("metodo") if d.get("metodo") in agentes_chat.METODOS else "agir", fs, str(d.get("cor") or ""), str(d.get("avatar") or ""))}
 @rota(POSTS, "agente/apaga")
 def _ag_apaga(d):
     if not chat.disco().apaga_agente(int(d["id"])): raise Erro("Esse vem com o Jarvis e não dá pra apagar.")
+# ---------- a loja: agentes e skills de fora ----------
+def _pergunta(*a):
+    """A IA local, só se ela já dá conta agora: com ela desligada a loja funciona igual, só sem traduzir."""
+    return chat._curta(*a) if chat.CFG.get("cerebro") == "local" and chat.cerebro._subir_ollama(chat.CFG) else ""
+@rota(GETS, "loja/agentes")
+def _lj_agentes(q):
+    r = catalogo.agentes(str(q.get("q") or "")[:80], q.get("c") or "", max(0, min(99, int(q.get("p") or 0)))); tem = {json.loads(a.get("origem") or "{}").get("id"): a["id"] for a in chat.disco().agentes()}
+    for a in r["itens"]: a["ja"] = tem.get(a["id"], 0)
+    return r
+@rota(GETS, "loja/agente")
+def _lj_agente(q): return catalogo.agente(str(q.get("id") or ""))
+@rota(POSTS, "loja/agente/poe")
+def _lj_agente_poe(d): return {"id": catalogo.poe_agente(chat.disco(), str(d.get("id") or ""))}
+@rota(GETS, "loja/skills")
+def _lj_skills(q): return catalogo.skills_da_loja(str(q.get("q") or "")[:80], _pergunta)
+@rota(GETS, "loja/skill")
+def _lj_skill(q): return catalogo.skill(str(q.get("id") or ""))
+@rota(POSTS, "loja/skill/explica")
+def _lj_explica(d): return {"pt": catalogo.explica(str(d.get("id") or ""), _pergunta)}
+@rota(POSTS, "loja/skill/poe")
+def _lj_skill_poe(d): return {"id": catalogo.poe_skill(str(d.get("id") or ""), bool(d.get("liga")))}
+
 @rota(POSTS, "skill/grava")
 def _sk_grava(d): return {"id": skills.grava(str(d.get("nome") or ""), str(d.get("descricao") or ""), str(d.get("texto") or ""), d.get("id"))}
 @rota(POSTS, "skill/importa")
@@ -408,9 +430,10 @@ def _cartao(d):
     elif c["tipo"] == "feito" and c.get("desfaz") and f == "desfaz" and c.get("estado") != "desfeito":
         x = chat.GANCHO["executa"]("_desfaz", c["desfaz"], True); c["estado"] = "desfeito" if x.get("ok") else "nao_deu"
     elif c["tipo"] == "memoria" and not t:
-        if f == "sim" and c["estado"] == "pergunta": c["projeto"] = _proj(d.get("projeto")) if "projeto" in d else c.get("projeto"); c["memoria"] = b.nova_memoria(c["texto"], c["projeto"], "Da conversa " + (b.conversa(msg["conversa"]) or {}).get("nome", "")); c["estado"] = "guardada"
+        if f == "sim" and c["estado"] == "pergunta": c["projeto"] = _proj(d.get("projeto")) if "projeto" in d else c.get("projeto"); c["memoria"] = b.nova_memoria(c["texto"], c["projeto"], "Da conversa " + (b.conversa(msg["conversa"]) or {}).get("nome", ""), c.get("assunto") or "", c.get("nota") or 3); c["estado"] = "guardada"
         elif f == "nao" and c["estado"] == "pergunta": b.recusa(c["texto"]); c["estado"] = "recusada"
-        elif f == "desfaz" and c["estado"] == "guardada": b.apaga_memoria(c["memoria"]); c["estado"] = "recusada"
+        elif f == "desfaz" and c["estado"] == "guardada" and c.get("antes"): b.muda_memoria(c["memoria"], texto=c["antes"]); c["estado"] = "voltou"
+        elif f == "desfaz" and c["estado"] == "guardada": b.apaga_memoria(c["memoria"]); b.recusa(c["texto"]); c["estado"] = "recusada"
     elif c["tipo"] == "google" and f == "sim": webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(c["detalhe"]))
     b.muda_mensagem(m, json.dumps(ex, ensure_ascii=False)); return {"c": c}
 
@@ -448,11 +471,25 @@ def _p_apaga(d): chat.disco().apaga_projeto(int(d["id"]), bool(d.get("com_conver
 def _m_nova(d):
     x = str(d.get("texto") or "")
     if chat.SEGREDO.search(x): raise Erro("Isso parece senha, documento ou cartão. Não guardo esse tipo de coisa.")
-    return {"id": chat.disco().nova_memoria(x, _proj(d.get("projeto")), "Você escreveu aqui")}
+    return {"id": chat.disco().nova_memoria(x, _proj(d.get("projeto")), "Você escreveu aqui", memoria.quem_e_o_assunto(x), 5)}
+@rota(GETS, "conhecer")
+def _conhecer(q): b = chat.disco(); return {"perguntas": conhecer.pra_tela(b, {"nome": chat.CFG.get("nome_usuario"), "cidade": chat.CFG.get("cidade")}), "memorias": _do_conhecer(b), **conhecer.estado(b, chat.CFG.get("chat_memoria", True))}
+def _do_conhecer(b): ids = {i for r in b.respostas().values() for i in r["memorias"]}; return [memoria.pra_tela(m) for m in b.memorias(None) if m["id"] in ids]
+@rota(POSTS, "conhecer/responde")
+def _conhecer_responde(d):
+    b, id = chat.disco(), str(d.get("id"))
+    try: conhecer.responde(b, id, d.get("valor"), d.get("pula") is True)
+    except conhecer.Erro as e: raise Erro(str(e))
+    if id == "nome" and d.get("pula") is not True:
+        n = nome_usuario.nome({"nome_usuario": conhecer.nome(b)})  # o mesmo "Seu nome" das Configurações: vale por voz também
+        if n: chat.CFG["nome_usuario"] = n; caminhos.salvar_config(nome_usuario=n)
+    return {"memorias": _do_conhecer(b), **conhecer.estado(b)}
+@rota(POSTS, "conhecer/depois")
+def _conhecer_depois(d): conhecer.depois(chat.disco())
 @rota(POSTS, "memoria/muda")
 def _m_muda(d):
     if chat.SEGREDO.search(str(d.get("texto") or "")): raise Erro("Isso parece senha, documento ou cartão. Não guardo esse tipo de coisa.")
-    chat.disco().muda_memoria(int(d["id"]), texto=d.get("texto"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual")
+    chat.disco().muda_memoria(int(d["id"]), texto=d.get("texto"), projeto=_proj(d["projeto"]) if "projeto" in d else "igual", fixo=int(d["fixo"]) if "fixo" in d else None)
 @rota(POSTS, "memoria/apaga")
 def _m_apaga(d): chat.disco().apaga_memoria(int(d["id"]))
 @rota(POSTS, "arquivo/novo")

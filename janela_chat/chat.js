@@ -71,7 +71,7 @@ function desenhaLado() {
       velhas.length ? h('button.item.velhas', { type: 'button', 'aria-expanded': String(!!S.verVelhas), onclick: () => { S.verVelhas = !S.verVelhas; desenhaLado(); } }, ic('caixa', 17), h('span', null, 'Arquivadas'), h('small', null, velhas.length)) : '', ...(S.verVelhas ? velhas.map(linhaConversa) : []));
   }
   l.scrollTop = rola;
-  if (!$('.puxal', lado)) lado.append(alcaLado()); $('.pe', lado).replaceChildren(h('button.item.pasta', { type: 'button', 'aria-current': String(S.v === 'memoria'), onclick: () => abre('memoria') }, ic('livro', 20, '#22d3ee'), h('span', null, 'Memória'), h('small', null, d.memorias)),
+  if (!$('.puxal', lado)) lado.append(alcaLado()); $('.pe', lado).replaceChildren(h('button.item.pasta', { type: 'button', 'aria-current': String(S.v === 'memoria' || S.v === 'conhecer'), onclick: () => abre('memoria') }, ic('livro', 20, '#22d3ee'), h('span', null, 'Memória'), d.conhecer.aviso && !d.conhecer.feitas ? h('small.novo', null, 'Comece aqui') : h('small', null, d.memorias)),
     h('button.item.pasta', { type: 'button', 'aria-current': String(S.v === 'ferramentas'), onclick: () => abre('ferramentas') }, ic('pecas', 20, '#22d3ee'), h('span', null, 'Skills e agentes'), h('small', null, d.skills.length + d.agentes.length)));
 }
 let _pr; function procura() { clearTimeout(_pr); if (!S.busca) { S.achados = null; desenhaLado(); return; } _pr = setTimeout(tenta(async () => { S.achados = (await pede('busca', { q: S.busca })).achados; desenhaLado(); }), 160); }
@@ -81,7 +81,7 @@ async function atualiza() { S.d = await pede('tudo'); S.mudou = S.d.mudou; if (!
 const abre = tenta(async (ir) => {
   if (ir === 'code') { lado.classList.remove('aberta'); await novaCode(); return; }
   guardaRascunho(); lado.classList.remove('aberta'); S.on = null;
-  if (ir === 'memoria' || ir === 'ferramentas') { S.v = ir; S.id = null; } else if (/^p\d+$/.test(ir)) { S.v = 'projeto'; S.temp = false; S.id = +ir.slice(1); S.abertas.add(S.id); }
+  if (ir === 'memoria' || ir === 'ferramentas' || ir === 'conhecer') { S.v = ir; S.id = null; } else if (/^p\d+$/.test(ir)) { S.v = 'projeto'; S.temp = false; S.id = +ir.slice(1); S.abertas.add(S.id); }
   else if (/^c\d+$/.test(ir)) { S.v = 'conversa'; S.temp = false; S.id = +ir.slice(1); S.conv = await pede('conversa', { id: S.id }); S.agente = S.conv.agente || null; if (emCode()) await entraCode(); if (S.conv.projeto) S.abertas.add(S.conv.projeto); if (S.conv.nao_lida) { const l = S.d.conversas.find((c) => c.id === S.id); if (l) l.nao_lida = 0; manda('conversa/muda', { id: S.id, nao_lida: false }).catch(() => 0); } }
   history.replaceState(null, '', '#' + ir); await desenha(); assiste();
 });
@@ -90,7 +90,7 @@ const chaveR = () => (S.v === 'code' || emCode() && !S.id ? 'code' : S.v === 'co
 // o que você estava escrevendo também não se perde se a janela fechar ou a luz cair (menos na conversa temporária)
 let _ra; function anotaRascunho() { clearTimeout(_ra); _ra = setTimeout(() => { if (S.temp) return; const g = Object.entries(S.rascunho).filter(([k, v]) => v && v.trim() && !/^t\d/.test(k)).slice(-40).map(([k, v]) => [k, v.slice(0, 20000)]); try { localStorage.setItem('rascunhos', JSON.stringify(Object.fromEntries(g))); } catch { /* sem espaço: segue sem guardar */ } }, 250); }
 try { S.rascunho = JSON.parse(localStorage.getItem('rascunhos')) || {}; } catch { S.rascunho = {}; }
-async function desenha() { solta(); desenhaLado(); painel.hidden = true; if (!emCode() || C.lado !== S.id) limpaLado(); if (S.v === 'code') telaNovaCode(); else if (S.v === 'conversa') telaConversa(); else if (S.v === 'projeto') await telaProjeto(); else if (S.v === 'ferramentas') await telaFerramentas(); else await telaMemoria(); }
+async function desenha() { solta(); desenhaLado(); painel.hidden = true; if (!emCode() || C.lado !== S.id) limpaLado(); if (S.v === 'code') telaNovaCode(); else if (S.v === 'conversa') telaConversa(); else if (S.v === 'projeto') await telaProjeto(); else if (S.v === 'ferramentas') await telaFerramentas(); else if (S.v === 'conhecer') await telaConhecer(); else await telaMemoria(); }
 
 // ---------- conversa ----------
 const fontesDe = (m) => (m.extra && m.extra.fontes) || [];
@@ -112,13 +112,13 @@ function telaConversa() {
   const c = S.conv, corpo = h('div', { id: 'msgs' });
   meio.replaceChildren(topo(), h('.papo', { id: 'papo' }, corpo), compositor());
   const viva = saindoAqui() ? S.saindo : null; for (const m of c.mensagens) if (!viva || m !== viva.m) corpo.append(mensagem(m)); if (viva) corpo.append(viva.e); else if (!c.mensagens.length && !emCode()) corpo.append(vazio());
-  ajeitaFontes(); desce(true); $('#msg').focus();
+  ajeitaFontes(); if ($('.vazio')) $('#papo').scrollTop = 0; else desce(true); $('#msg').focus();
 }
 function vazio() {
   const n = S.d.nome, p = S.novaNo && S.d.projetos.find((x) => x.id === S.novaNo);
   const ds = S.temp ? ['O que falar aqui, some.'] : p ? ['O que vamos fazer em ' + p.nome + '?'] : ['Fala' + (n ? ', ' + n : '') + '. O que vai ser?'];
   const usa = (t) => () => { const x = $('#msg'); x.value = t; cresce(x); x.focus(); };
-  return h('.vazio.entra', null, h('h1', null, ds[0]), h('.ideias', null, ['Explica por que o céu é azul, com as fontes', 'Resume esse PDF e me faz 5 perguntas', 'O que tem de errado nesse print?', 'Me ajuda a escrever um e-mail pedindo folga'].map((t) => h('button', { type: 'button', onclick: usa(t) }, t))),
+  return h('.vazio.entra', null, h('h1', null, ds[0]), S.temp || p ? null : avisoConhecer(), h('.ideias', null, ['Explica por que o céu é azul, com as fontes', 'Resume esse PDF e me faz 5 perguntas', 'O que tem de errado nesse print?', 'Me ajuda a escrever um e-mail pedindo folga'].map((t) => h('button', { type: 'button', onclick: usa(t) }, t))),
     h('p.regra', null, 'Pergunta de fato eu sempre pesquiso e mostro a fonte. Não achei, eu falo que não achei.'));
 }
 function mensagem(m) {
@@ -148,8 +148,10 @@ function cartao(c, i, m, e) {
   const b = (cl, t, f, mais) => h('button.' + cl, { type: 'button', disabled: !m.id, onclick: faz(f, mais) }, t);
   if (c.tipo === 'memoria') {
     if (c.estado === 'recusada') return h('.selo', null, 'Não guardei.');
-    if (c.estado === 'guardada') return h('.cartao.mem', null, h('div', null, 'Guardado na memória: ', h('b', null, c.texto)), b('cinza', 'Desfazer', 'desfaz'));
-    const p = c.projeto && S.d.projetos.find((x) => x.id === c.projeto); return h('.cartao.mem', null, h('div', null, p ? 'Guardo na memória deste projeto? ' : 'Guardo na memória? ', h('b', null, c.texto)), b('forte', 'Guardar', 'sim'), p ? b('cinza', 'Vale em tudo', 'sim', { projeto: null }) : null, b('cinza', 'Agora não', 'nao'));
+    if (c.estado === 'voltou') return h('.selo', null, 'Voltei pro que estava: ' + c.antes);
+    const peso = c.nota ? medidor({ nota: c.nota, nivel: c.nivel }) : null;
+    if (c.estado === 'guardada') return h('.cartao.mem', null, ic('livro', 20), h('div', null, c.antes ? 'Atualizei na memória: ' : 'Guardei na memória: ', h('b', null, c.texto), c.antes ? h('small', null, 'Antes era: ' + c.antes) : null), peso, b('cinza', 'Desfazer', 'desfaz'));
+    const p = c.projeto && S.d.projetos.find((x) => x.id === c.projeto); return h('.cartao.mem', null, ic('livro', 20), h('div', null, p ? 'Guardo na memória deste projeto? ' : 'Guardo na memória? ', h('b', null, c.texto)), peso, b('forte', 'Guardar', 'sim'), p ? b('cinza', 'Vale em tudo', 'sim', { projeto: null }) : null, b('cinza', 'Agora não', 'nao'));
   }
   if (c.tipo === 'google') return h('.cartao', null, ic('lupa', 24, '#7fe3ff'), h('div', null, h('b', null, 'Procurar no Google'), h('small', null, c.detalhe)), b('cinza', 'Abrir a busca', 'sim'));
   if (c.tipo === 'confirma') return h('.cartao', null, h('div', null, h('b', null, c.titulo), c.estado === 'aberto' ? null : h('small', null, c.estado === 'feito' ? c.resultado : 'Não fiz nada.')), c.estado === 'aberto' ? [b('forte', 'Confirmar', 'sim'), b('cinza', 'Não', 'nao')] : null);
@@ -174,18 +176,14 @@ function compositor() {
   const arq = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { [...e.target.files].forEach((x) => anexa(x)); e.target.value = ''; } });
   const f = h('form', { onsubmit: (e) => { e.preventDefault(); envia(); } }, h('.anexos', { id: 'anexos', hidden: true }), t, h('.barra', null, arq,
     h('button.quadrado', { type: 'button', 'aria-label': 'Anexar arquivo ou imagem', title: 'Anexar arquivo ou imagem', onclick: () => arq.click() }, ic('clipe', 21)),
-    naAba() ? h('.cbarra', { id: 'cbarra' }, barraCode()) : [h('button.cinza', { type: 'button', id: 'modo', 'aria-expanded': 'false', onclick: abreModos }, S.modo === 'pensar' ? 'Pensar mais' : 'Rápido'), h('button.cinza', { type: 'button', id: 'agente', 'aria-expanded': 'false', onclick: abreAgentes }), botaoModelo(S.d.onde.modelo)], h('span.onde', { id: 'onde' }),
+    naAba() ? h('.cbarra', { id: 'cbarra' }, barraCode()) : h('.cbarra', null, h('button.cinza.cb', { type: 'button', id: 'agente', title: 'Quem responde', 'aria-expanded': 'false', onclick: abreAgentes }), h('button.cinza.cb', { type: 'button', id: 'modo', title: 'Como eu respondo', 'aria-expanded': 'false', onclick: abreModos }), botaoModelo(S.d.onde.modelo), h('span.vao')), h('span.onde', { id: 'onde' }),
     h('button.quadrado', { type: 'button', id: 'mic', 'aria-label': 'Falar em vez de digitar', title: 'Falar em vez de digitar', onclick: fala }, ic('mic', 21)), botaoViva(),
-    h('button.quadrado.manda', { id: 'vai', type: 'submit', 'aria-label': 'Mandar' }, ic('manda', 22))), h('.modos', { id: 'modos', hidden: true }));
-  const r = h('.escreve', null, h('.sembusca', { id: 'sembusca', role: 'status', hidden: true }), f); setTimeout(() => { cresce(t); pintaAnexos(); pintaOnde(); pintaVai(); pintaAgente(); pintaVolta(); vivaPoe(); }, 0); return r;
+    h('button.quadrado.manda', { id: 'vai', type: 'submit', 'aria-label': 'Mandar' }, ic('manda', 22))), h('.escolhas', { id: 'modos', hidden: true, role: 'menu' }));
+  const r = h('.escreve', null, h('.sembusca', { id: 'sembusca', role: 'status', hidden: true }), f); setTimeout(() => { cresce(t); pintaAnexos(); pintaOnde(); pintaVai(); pintaModo(); pintaAgente(); pintaVolta(); vivaPoe(); }, 0); return r;
 }
 function cresce(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.38) + 'px'; }
-function pintaOnde(o = S.d.onde) { const s = $('#sembusca'), falta = o.busca === '' && !naAba(); if (s && s.hidden === falta) { s.hidden = !falta; s.replaceChildren(...(s.hidden ? [] : semBusca())); } const e = $('#onde'); if (!e) return; e.hidden = naAba() && !o.jogo && o.ia; e.classList.toggle('jogo', o.jogo || !o.ia); const m = $('#cmodelo span'); if (m && o.modelo) m.textContent = o.modelo; e.textContent = !o.ia ? 'A IA local está desligada: liga no launcher, em IA local' : o.jogo ? 'Jogo aberto: penso no processador, mais devagar' : o.lugar === 'gpu' ? 'Na placa de vídeo' : 'No processador'; }
+function pintaOnde(o = S.d.onde) { const s = $('#sembusca'), falta = o.busca === '' && !naAba(); if (s && s.hidden === falta) { s.hidden = !falta; s.replaceChildren(...(s.hidden ? [] : semBusca())); } const e = $('#onde'); if (!e) return; e.hidden = !o.jogo && o.ia; e.classList.toggle('jogo', o.jogo || !o.ia); const m = $('#cmodelo span'); if (m && o.modelo) m.textContent = o.modelo; e.textContent = !o.ia ? 'A IA local está desligada: liga no launcher, em IA local' : o.jogo ? 'Jogo aberto: penso no processador, mais devagar' : o.lugar === 'gpu' ? 'Na placa de vídeo' : 'No processador'; }
 function pintaVai() { const b = $('#vai'); if (!b) return; const para = S.ocupado && !(V.on && vivaAqui() && $('#msg')?.value.trim()); b.disabled = false; b.classList.toggle('para', para); b.setAttribute('aria-label', para ? 'Parar' : 'Mandar'); b.replaceChildren(ic(para ? 'para' : 'manda', 22)); setTimeout(pintaErro); }
-function abreModos() {
-  const d = $('#modos'), b = $('#modo'); if (!abrePainel('modo')) return;
-  d.replaceChildren(...[['rapido', 'Rápido', 'resposta quase na hora', 'erra mais em conta e em pergunta difícil'], ['pensar', 'Pensar mais', 'acerta mais em conta, código e plano', 'demora mais pra começar a responder']].map(([k, n, g, p]) => h('button', { type: 'button', 'aria-pressed': String(S.modo === k), onclick: () => { S.modo = k; b.textContent = n; d.hidden = true; b.setAttribute('aria-expanded', 'false'); manda('ajuste', { chave: 'chat_modo', valor: k }).catch(() => 0); } }, h('b', null, n), h('span.ganha', null, h('b', null, 'Ganha '), g), h('span.perde', null, h('b', null, 'Perde '), p))));
-}
 async function encolhe(f) { const b = await createImageBitmap(f), k = Math.min(1, 1344 / Math.max(b.width, b.height)), c = h('canvas'); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92)); }
 async function anexa(f, projeto) {
   const a = { nome: f.name || 'imagem colada.png', lendo: true }; if (!projeto) { S.anexos.push(a); pintaAnexos(); }
@@ -255,20 +253,12 @@ async function telaProjeto() {
     h('aside.painel', { 'aria-label': 'Sobre o projeto' },
       parte('Como ele deve agir aqui', 'Vale pra toda conversa deste projeto.', salva, regra),
       parte('Arquivos que ele leu', p.arquivos.length ? null : 'Solte aqui PDF, Word, Excel, texto ou código. Nada sai do PC.', h('button.cinza', { type: 'button', onclick: () => ent.click() }, 'Escolher'), ent, ...p.arquivos.map((a) => h('.linha', null, h('b.tipo.' + a.tipo, null, a.tipo), h('span', null, a.nome, h('small', null, a.detalhe)), h('button.perigo', { type: 'button', 'aria-label': 'Tirar ' + a.nome, onclick: tenta(async () => { await manda('arquivo/apaga', { id: a.id }); telaProjeto(); }) }, 'Tirar')))),
-      parte('Memória só daqui', p.memorias.length ? null : 'Quando você contar algo que vale guardar, eu pergunto.', null, ...p.memorias.map((m) => linhaMemoria(m, telaProjeto)))))); cresce(t); pintaAnexos();
+      parte('Memória só daqui', p.memorias.length ? null : 'Quando você contar algo que importa numa conversa daqui, eu guardo e aviso.', null, ...p.memorias.map((m) => linhaMemoria(m, telaProjeto)))))); cresce(t); pintaAnexos();
 }
 const soltaNoProjeto = tenta(async (fs) => { for (const f of fs) { avisa('Lendo ' + f.name); await anexa(f, S.id); } await telaProjeto(); });
 
 // ---------- memória ----------
-function linhaMemoria(m, volta) { return h('.linha', null, h('div', null, h('b', null, m.texto), h('small', null, m.origem + ', em ' + new Date(m.quando * 1000).toLocaleDateString('pt-BR'))), h('span.vale' + (m.projeto ? '' : '.tudo'), null, m.projeto ? 'Só em ' + (m.projeto_nome || 'um projeto') : 'Vale em tudo'), h('button.cinza', { type: 'button', onclick: () => editaMemoria(m, volta) }, 'Corrigir'), h('button.perigo', { type: 'button', onclick: tenta(async () => { await manda('memoria/apaga', { id: m.id }); avisa('Esqueci.'); await atualiza(); volta(); }) }, 'Esquecer')); }
 function chave(k, nome, g, p) { const on = S.d.ajustes[k]; return h('button.chave', { type: 'button', role: 'switch', 'aria-checked': String(on), onclick: tenta(async () => { await manda('ajuste', { chave: k, valor: !on }); await atualiza(); telaMemoria(); }) }, h('span', null, h('strong', null, nome), h('span.ganha', null, h('b', null, 'Ganha '), g), h('span.perde', null, h('b', null, 'Perde '), p)), h('span.pino')); }
-async function telaMemoria() {
-  const { memorias } = await pede('memorias');
-  meio.replaceChildren(h('.pagina.entra', null, h('.cab', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver conversas', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), h('h1', null, 'O que eu sei de você'), h('button.claro', { type: 'button', onclick: () => editaMemoria(null, telaMemoria) }, 'Contar uma coisa')), h('p.sub', null, 'Fica só neste PC. Você vê de onde veio, corrige e apaga. Se apagar, eu esqueço na hora.'),
-    h('.chaves', null, chave('chat_memoria', 'Usar memória', 'ele não pergunta de novo o que você já contou', 'o que você guardar fica escrito num arquivo deste PC'), chave('chat_voz', 'Guardar os papos por voz', 'a conversa do “Ei Jarvis” aparece aqui e você continua digitando', 'o que você conversou por voz fica escrito num arquivo deste PC')),
-    memorias.length ? memorias.map((m) => linhaMemoria(m, telaMemoria)) : h('p.sub', null, 'Nada guardado ainda. Me conta algo numa conversa que eu pergunto se guardo.')));
-}
-
 // ---------- janelinhas ----------
 function janelinha(...f) { dlg.replaceChildren(...f.filter(Boolean)); if (!dlg.open) dlg.showModal(); }
 const fecha = () => dlg.close(); const escolheProjeto = (v) => { const s = h('select.campo', { 'aria-label': 'Projeto' }, h('option', { value: '' }, 'Nenhum, conversa solta'), S.d.projetos.map((p) => h('option', { value: String(p.id) }, p.nome))); s.value = v ? String(v) : ''; return s; };
@@ -295,4 +285,4 @@ async function pulso() {
 (async () => {
   if (document.readyState === 'loading') await new Promise((ok) => document.addEventListener('DOMContentLoaded', ok));  // os outros arquivos da tela chegam depois deste: sem esperar, às vezes ela abria pela metade
   if (typeof naAba !== 'function' && !sessionStorage.getItem('denovo')) { sessionStorage.setItem('denovo', '1'); location.reload(); return; }  // um deles não veio: tenta mais uma vez
-  try { sessionStorage.removeItem('denovo'); await atualiza(); const viva = (S.d.andando || []).find((x) => /^\d+$/.test(x)), ir = viva ? 'c' + viva : location.hash.slice(1); if (/^(?:c\d+|p\d+|memoria|ferramentas|code)$/.test(ir)) await abre(ir); if (!meio.childNodes.length) nova(); setInterval(pulso, 2500); pulso(); } catch (e) { meio.replaceChildren(h('.pagina', null, h('h1', null, 'Não consegui abrir o chat'), h('p.sub', null, e.message))); } })();
+  try { sessionStorage.removeItem('denovo'); await atualiza(); const viva = (S.d.andando || []).find((x) => /^\d+$/.test(x)), ir = viva ? 'c' + viva : location.hash.slice(1); if (/^(?:c\d+|p\d+|memoria|ferramentas|conhecer|code)$/.test(ir)) await abre(ir); if (!meio.childNodes.length) nova(); setInterval(pulso, 2500); pulso(); } catch (e) { meio.replaceChildren(h('.pagina', null, h('h1', null, 'Não consegui abrir o chat'), h('p.sub', null, e.message))); } })();

@@ -13,6 +13,7 @@ create table if not exists arquivos(id integer primary key, projeto integer, con
 create table if not exists code_antes(id integer primary key, conversa integer not null, mensagem integer not null, caminho text not null, antes blob, depois text not null default '', quando real not null, unique(mensagem, caminho));
 create table if not exists andando(conversa integer primary key, eu integer not null, dados text not null default '{}', estado text not null default '', agiu integer not null default 0, vezes integer not null default 0, vivo integer not null default 1, quando real not null);
 create table if not exists recusadas(texto text primary key, quando real not null);
+create table if not exists respostas(id text primary key, valor text, memorias text not null default '[]', quando real not null);
 create table if not exists agentes(id integer primary key, chave text unique, nome text not null, descricao text not null default '', instrucoes text not null default '', metodo text not null default 'agir', ferramentas text not null default '[]', cor text not null, criado real not null);
 create index if not exists i_msg on mensagens(conversa, id);
 create virtual table if not exists busca using fts5(texto, conversa unindexed, mensagem unindexed, tokenize="unicode61 remove_diacritics 2");
@@ -63,6 +64,12 @@ class Banco:
         tem = {x[1] for x in self.c.execute("pragma table_info(conversas)")}  # banco de uma versão mais velha: ganha as colunas que faltam
         for col, tipo in (("agente", "integer"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0"), ("pasta", "text not null default ''"), ("code", "text not null default ''")):
             if col not in tem: self.c.execute(f"alter table conversas add column {col} {tipo}")
+        tem = {x[1] for x in self.c.execute("pragma table_info(memorias)")}
+        for col, tipo in (("tipo", "text not null default ''"), ("peso", "integer not null default 3"), ("vezes", "integer not null default 1"), ("usos", "integer not null default 0"), ("fixo", "integer not null default 0")):
+            if col not in tem: self.c.execute(f"alter table memorias add column {col} {tipo}")
+        tem = {x[1] for x in self.c.execute("pragma table_info(agentes)")}
+        for col in ("avatar", "origem"):
+            if col not in tem: self.c.execute(f"alter table agentes add column {col} text not null default ''")
         for t in ("busca", "pedacos"):
             try: self.c.execute(f"insert into {t}({t}, rank) values('secure-delete', 1)")
             except sqlite3.Error: pass  # SQLite antigo
@@ -174,11 +181,11 @@ class Banco:
         """Os de fábrica entram uma vez, e acompanham a versão nova enquanto a pessoa não mexer neles (mexeu: viram dela, sem a chave)."""
         for a in prontos: self._faz("insert into agentes(chave,nome,descricao,instrucoes,metodo,ferramentas,cor,criado) values(?,?,?,?,?,?,?,?) on conflict(chave) do update set nome=excluded.nome, descricao=excluded.descricao, instrucoes=excluded.instrucoes, metodo=excluded.metodo, ferramentas=excluded.ferramentas, cor=excluded.cor",
                                     a["chave"], a["nome"], a["descricao"], a["instrucoes"], a["metodo"], json.dumps(a["ferramentas"]), a["cor"], time.time())
-    def grava_agente(self, id=None, nome="", descricao="", instrucoes="", metodo="agir", ferramentas=(), cor=""):
-        v = (nome.strip()[:60] or "Agente sem nome", descricao.strip()[:240], instrucoes.strip()[:4000], metodo, json.dumps(list(ferramentas)[:40]), cor if cor in CORES else CORES[0])
+    def grava_agente(self, id=None, nome="", descricao="", instrucoes="", metodo="agir", ferramentas=(), cor="", avatar="", origem=""):
+        v = (nome.strip()[:60] or "Agente sem nome", descricao.strip()[:240], instrucoes.strip()[:12000], metodo, json.dumps(list(ferramentas)[:40]), cor if cor in CORES else CORES[0], avatar.strip()[:16])
         velho = self.agente(id) if id else None
-        if velho and not velho["chave"]: self._faz("update agentes set nome=?, descricao=?, instrucoes=?, metodo=?, ferramentas=?, cor=? where id=?", *v, id); return id
-        return self._faz("insert into agentes(nome,descricao,instrucoes,metodo,ferramentas,cor,criado) values(?,?,?,?,?,?,?)", *v, time.time()).lastrowid
+        if velho and not velho["chave"]: self._faz("update agentes set nome=?, descricao=?, instrucoes=?, metodo=?, ferramentas=?, cor=?, avatar=? where id=?", *v, id); return id
+        return self._faz("insert into agentes(nome,descricao,instrucoes,metodo,ferramentas,cor,avatar,origem,criado) values(?,?,?,?,?,?,?,?,?)", *v, origem[:300], time.time()).lastrowid
     def apaga_agente(self, id):
         if self._faz("delete from agentes where id=? and chave is null", id).rowcount: self._faz("update conversas set agente=null where agente=?", id); return True
         return False
@@ -218,16 +225,25 @@ class Banco:
     def memorias(self, projeto="todas"):
         if projeto == "todas": return self._le("select m.*, p.nome projeto_nome from memorias m left join projetos p on p.id=m.projeto order by m.quando desc")
         return self._le("select m.*, p.nome projeto_nome from memorias m left join projetos p on p.id=m.projeto where m.projeto is null or m.projeto is ? order by m.quando desc", projeto)
-    def nova_memoria(self, texto, projeto=None, origem=""):
+    def nova_memoria(self, texto, projeto=None, origem="", tipo="", peso=3):
         texto = re.sub(r"\s+", " ", texto or "").strip()[:300]
         if not texto: return None
-        return self._faz("insert into memorias(texto,projeto,origem,quando) values(?,?,?,?)", texto, projeto if projeto and self.projeto(projeto) else None, origem[:160], time.time()).lastrowid
-    def muda_memoria(self, id, texto=None, projeto="igual"):
+        return self._faz("insert into memorias(texto,projeto,origem,quando,tipo,peso) values(?,?,?,?,?,?)", texto, projeto if projeto and self.projeto(projeto) else None, origem[:160], time.time(), tipo, max(1, min(5, int(peso)))).lastrowid
+    def muda_memoria(self, id, texto=None, projeto="igual", fixo=None):
+        if fixo is not None: self._faz("update memorias set fixo=? where id=?", max(0, min(5, int(fixo))), id)
         if texto is not None and texto.strip(): self._faz("update memorias set texto=? where id=?", re.sub(r"\s+", " ", texto).strip()[:300], id)
         if projeto != "igual": self._faz("update memorias set projeto=? where id=?", projeto if projeto and self.projeto(projeto) else None, id)
     def apaga_memoria(self, id): self._faz("delete from memorias where id=?", id); self._limpa()
+    def falou_de_novo(self, id): self._faz("update memorias set vezes=vezes+1, quando=? where id=?", time.time(), id)
+    def usou_memorias(self, ids):
+        for i in ids: self._faz("update memorias set usos=usos+1 where id=?", i)
     def recusa(self, texto): self._faz("insert or replace into recusadas values(?,?)", texto, time.time())
     def recusou(self): return [x["texto"] for x in self._le("select texto from recusadas order by quando desc limit 200")]
+
+    def respostas(self):
+        """O que a pessoa respondeu nas perguntas pra IA conhecer ela: {pergunta: {"valor" (None = pulou), "memorias", "quando"}}."""
+        return {x["id"]: {"valor": json.loads(x["valor"]) if x["valor"] else None, "memorias": json.loads(x["memorias"]), "quando": x["quando"]} for x in self._le("select * from respostas")}
+    def responde(self, id, valor, memorias): self._faz("insert or replace into respostas values(?,?,?,?)", id, json.dumps(valor, ensure_ascii=False) if valor else None, json.dumps(memorias), time.time())
 
     # ---------- arquivos ----------
     COLUNAS = "id, projeto, conversa, nome, tipo, detalhe, length(texto) letras, quando"

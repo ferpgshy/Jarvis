@@ -39,7 +39,7 @@ def _le(d, fabrica):
     for x in [] if fabrica else [x for x in extras if pathlib.Path(x).suffix.lower() in LE_JUNTO]:
         try: junto.append({"nome": x, "texto": (d / x).read_text("utf-8", errors="replace")[:5000]})
         except OSError: pass
-    return {"id": d.name, "junto": junto, "nome": cab.get("title") or cab.get("name") or d.name, "descricao": cab.get("description", "")[:600], "texto": corpo, "fabrica": fabrica, "ligada": e.get("ligada", True), "sozinha": e.get("sozinha", True), "arquivos": extras,
+    return {"id": d.name, "junto": junto, "nome": cab.get("title") or cab.get("name") or d.name, "descricao": cab.get("description", "")[:600], "texto": corpo, "fabrica": fabrica, "loja": e.get("loja", ""), "autor": e.get("autor", ""), "ligada": e.get("ligada", True), "sozinha": e.get("sozinha", True), "arquivos": extras,
             "programas": [x for x in extras if pathlib.Path(x).suffix.lower() in (".py", ".js", ".ts", ".sh", ".ps1", ".bat", ".cmd", ".exe", ".vbs", ".dll")]}
 
 def lista():
@@ -105,6 +105,9 @@ def apaga(id):
     if d.parent == _pasta().resolve(): shutil.rmtree(d, ignore_errors=True)
     e = _estado()
     if e.pop(id, None) is not None: _grava_estado(e)
+def marca(id, **k):
+    """De onde ela veio (loja, autor, licença): aparece na tela, e serve pra não trazer duas vezes."""
+    d = _estado(); d.setdefault(id, {}).update({c: str(v)[:300] for c, v in k.items() if c in ("loja", "autor", "licenca")}); _grava_estado(d)
 def muda(id, **k):
     d = _estado(); e = d.setdefault(id, {}); e.update({c: bool(v) for c, v in k.items() if c in ("ligada", "sozinha")}); _grava_estado(d)
 

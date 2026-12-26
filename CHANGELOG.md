@@ -1,5 +1,17 @@
 # Novidades do Jarvis
 
+## 2.7.2
+- Chat: **a memória funciona sozinha**. Contou algo de você numa conversa ou no Code, ele dá uma nota de importância de 1 a 5 e guarda o que vale, com o botão Desfazer. A nota aparece em cada memória, sobe quando você repete ou quando ela ajuda numa resposta, e dá pra mudar na mão. Saúde, religião, política, dinheiro e intimidade ele sempre pergunta antes. Senha e documento ele nunca guarda.
+- Chat: **perguntas pra ele te conhecer**. São 15, levam uns 3 minutos, e cada resposta vira memória na hora. Um aviso aparece na conversa nova até você responder ou dispensar. Dá pra pular, parar no meio, continuar e mudar depois, em Memória.
+- Chat: ele só usa a memória que tem a ver com a pergunta. "Bom dia" não vira mais conversa sobre o seu trabalho. E o que você não come é conferido na resposta: se escapar, ele refaz ou avisa.
+- Chat: **loja de agentes**, com mais de 500 do [LobeHub](https://github.com/lobehub/lobe-chat-agents), um catálogo aberto (licença MIT), em português.
+- Chat: **loja de skills**, ligada ao [skills.sh](https://www.skills.sh), o catálogo aberto do padrão SKILL.md. Antes de ligar você lê o que a skill manda, quem fez, quantas pessoas instalaram e o resultado das auditorias. Programa que vem dentro de skill nunca roda.
+- Chat: a conversa ocupa a tela toda, sem as faixas vazias dos lados.
+- Chat e Code: escolher a IA ficou simples. Cada uma tem uma frase, barras de rapidez, conversa, Code e voz, e a que combina com o seu PC vem marcada. Os outros botões embaixo da mensagem (anexo, agente, jeito de responder, permissão) abrem painéis no mesmo desenho, que dá pra usar pelo teclado.
+- Chat: em Skills e agentes, os buscadores, o Chrome e os servidores MCP agora ficam na aba Conexões.
+- Jarvis na janela: a página IA local mostra as notas em barras, e em Configurações tem o interruptor "Guardar sozinho o que importa".
+- PrintScreen: com o PC muito ocupado, o Jarvis podia segurar a área de transferência por um instante, e o print não era copiado. Agora ele não encosta nela quando o que tem lá é imagem, e quando é texto tenta de novo em vez de insistir.
+
 ## 2.7.1
 - Você escolhe a IA, entre sete: Qwen 3.5 de 4b e de 9b, Gemma 4 do Google, Ornith 1.5, Bonsai 2 e duas sem trava. São abertas, de graça e rodam no seu PC. Todas fizeram a mesma prova: 30 perguntas no chat, 8 pedidos no Code e 32 por voz. Cada cartão diz o que ganha, o que perde, a nota e se cabe na sua placa.
 - Página nova na janela do Jarvis: **IA local**. No chat e no Code, o botão com o nome da IA, embaixo da mensagem, faz a mesma troca.

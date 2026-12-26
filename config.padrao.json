@@ -159,6 +159,7 @@
   "ilha_musica": false,
   "ilha_em_jogo": true,
   "chat_memoria": true,
+  "chat_memoria_sozinho": true,
   "chat_voz": true,
   "chat_modo": "rapido",
   "chat_atalho": "ctrl+alt+j"

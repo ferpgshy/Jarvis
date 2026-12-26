@@ -613,7 +613,11 @@ def colado():
     """Texto que está na área de transferência (None se não for texto)."""
     k32.GlobalLock.restype = ctypes.c_void_p; k32.GlobalLock.argtypes = [ctypes.c_void_p]; k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
     u32.GetClipboardData.restype = ctypes.c_void_p; u32.OpenClipboard.argtypes = [wintypes.HWND]
-    if not u32.OpenClipboard(None): return None
+    for _ in range(10):  # outro programa pode estar com ela aberta: tenta de novo, igual ao copiar()
+        if not u32.IsClipboardFormatAvailable(13): return None  # imagem, arquivo ou nada: nem abre, pra não atrapalhar quem está copiando (o PrintScreen abre duas vezes seguidas)
+        if u32.OpenClipboard(None): break
+        time.sleep(0.05)
+    else: return None
     try:
         h = u32.GetClipboardData(13)
         if not h: return None

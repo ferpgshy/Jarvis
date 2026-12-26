@@ -83,6 +83,6 @@ function tresPontos(nome, itens) { return h('button.tres', { type: 'button', 'ar
     if (ok) { falhas = 0; if (!capa.hidden && estado === 'acordado') { capa.hidden = true; tudo.inert = false; document.querySelector('#msg')?.focus(); } return; }
     if (estado === 'acordado' && ++falhas >= 2) { pinta('acordando'); if (falhas % 2 === 0) casa.postMessage('perdido'); }
   };
-  casa.addEventListener('message', (e) => { if (e.data === estado) return; estado = e.data; falhas = 0; if (estado === 'acordado') pulso(); else pinta(estado); });
+  casa.addEventListener('message', (e) => { if (String(e.data).startsWith('ir:')) { abre(String(e.data).slice(3)); return; } if (e.data === estado) return; estado = e.data; falhas = 0; if (estado === 'acordado') pulso(); else pinta(estado); });
   casa.postMessage('oi');
 })();

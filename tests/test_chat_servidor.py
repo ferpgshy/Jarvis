@@ -119,6 +119,7 @@ class Porta(unittest.TestCase):
         js = "".join(a.read_text("utf-8") for a in cs.AQUI.glob("*.js"))
         for ruim in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"): self.assertNotIn(ruim, js)
         self.assertNotRegex((cs.AQUI / "index.html").read_text("utf-8"), r"https?://|style=|onclick=")
+        for a in cs.AQUI.glob("*.js"): self.assertIn(f'<script src="/{a.name}"></script>', (cs.AQUI / "index.html").read_text("utf-8"), "arquivo da tela que ninguém carrega")
     def test_pedido_torto_nao_derruba(self):
         for rota, corpo in (("manda", b"{"), ("manda", b"[]"), ("manda", {"texto": ""}), ("manda", {"texto": "oi", "conversa": 999}), ("manda", {"texto": "oi", "conversa": "abc"}), ("cartao", {}), ("cartao", {"mensagem": 9, "i": 0, "faz": "sim"}), ("projeto/muda", {}), ("ajuste", {"chave": "acoes_perigosas", "valor": True}), ("link", {"url": "file:///c:/windows/system32/calc.exe"}), ("link", {"url": "javascript:alert(1)"}), ("memoria/nova", {"texto": "minha senha é 123"})):
             self.assertIn(self.pede("POST", "/api/" + rota, corpo)[0].status, (400, 404), (rota, corpo))
@@ -160,7 +161,12 @@ class Porta(unittest.TestCase):
         self.assertEqual(self.pede("POST", "/api/refaz", {"conversa": i})[0].status, 400)
     def test_desfazer_e_memoria(self):
         _, m = self.manda(texto="me lembra amanhã às 9 de pagar a luz"); self.assertEqual(self.api("cartao", {"mensagem": m["id"], "i": 0, "faz": "desfaz"})["c"]["estado"], "desfeito"); self.assertEqual(self.feito[-1][:2], ("_desfaz", {"relogio": [7]}))
-        _, m = self.manda(texto="eu detesto fila"); self.assertEqual(self.api("memorias")["memorias"], []); c = {"mensagem": m["id"], "i": 0}; self.api("cartao", {**c, "faz": "sim"}); self.assertEqual(len(self.api("memorias")["memorias"]), 1); self.api("cartao", {**c, "faz": "desfaz"}); self.assertEqual(self.api("memorias")["memorias"], [])
+        _, m = self.manda(texto="sou diabético"); self.assertEqual(self.api("memorias")["memorias"], []); c = {"mensagem": m["id"], "i": 0}; self.api("cartao", {**c, "faz": "sim"}); self.assertEqual(len(self.api("memorias")["memorias"]), 1); self.api("cartao", {**c, "faz": "desfaz"}); self.assertEqual(self.api("memorias")["memorias"], [])
+    def test_importancia_na_tela(self):
+        _, m = self.manda(texto="eu moro em Curitiba"); l = self.api("memorias")["memorias"]; self.assertEqual((l[0]["nota"], l[0]["nivel"], l[0]["assunto"]), (4, "Alta", "Quem você é")); self.assertIn("ainda não usei", l[0]["porque"])
+        self.api("memoria/muda", {"id": l[0]["id"], "fixo": 2}); l = self.api("memorias")["memorias"]; self.assertEqual((l[0]["nota"], l[0]["texto"]), (2, "Você mora em Curitiba")); self.api("memoria/muda", {"id": l[0]["id"], "fixo": 99}); self.assertEqual(self.api("memorias")["memorias"][0]["nota"], 5)
+        _, m = self.manda(texto="eu moro em Recife"); self.api("cartao", {"mensagem": m["id"], "i": 0, "faz": "desfaz"}); self.assertEqual([x["texto"] for x in self.api("memorias")["memorias"]], ["Você mora em Curitiba"])
+        i = self.api("memoria/nova", {"texto": "Você detesta fila"})["id"]; self.assertEqual(next(x["nota"] for x in self.api("memorias")["memorias"] if x["id"] == i), 5)
     def test_temporaria_nao_deixa_rastro(self):
         i, m = self.manda(texto="eu detesto abobrinhasecreta", temp=True); self.assertTrue(str(i).startswith("t")); self.assertEqual(m["extra"].get("cartoes"), None); self.assertEqual(self.api("tudo")["conversas"], []); self.assertEqual(self.api(f"conversa?id={i}")["mensagens"][0]["papel"], "eu"); self.api("temp/some", {}); self.assertEqual(self.pede("GET", f"/api/conversa?id={i}")[0].status, 404)
         for f in self.p.iterdir(): self.assertNotIn(b"abobrinhasecreta", f.read_bytes()) if f.is_file() else None

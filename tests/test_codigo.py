@@ -189,6 +189,15 @@ class Pecas(unittest.TestCase):
             s.assertTrue(m["quem"] and m["feita"] and 0 < m["gb"] < 12 and 0 < m["mem"] < 12); s.assertEqual(modelos_ia.ficha(m["id"]), m)
         f = modelos_ia.ficha("outra:9b"); s.assertEqual((f["nome"], f["mem"], f["chatml"]), ("outra:9b", 6.5, False))
 
+    def test_a_escolha_ja_vem_mastigada(s):
+        """A tela mostra barras e uma recomendação, e a conta é a mesma do launcher: o que a IA ocupa mais 1,5 GB do Windows."""
+        for v, nome, cabe in ((0, "Rápida (4b)", "sem"), (4, "Rápida (4b)", "aperta"), (6, "Rápida (4b)", "sim"), (8, "Rápida (4b)", "sim"), (10, "Ornith 1.5 (9b)", "sim"), (12, "Gemma 4 (12b)", "sim"), (24, "Gemma 4 (12b)", "sim")):
+            with s.subTest(v):
+                l = modelos_ia.pra_tela({"modelo_local": "qwen3.5:4b"}, v); r = [m for m in l if m["recomendada"]]; s.assertEqual([m["nome"] for m in r], [nome]); s.assertEqual(r[0]["cabe"], cabe)
+        for m in modelos_ia.MODELOS:
+            x = modelos_ia.medidas(m); s.assertTrue(all(0 < x[k] <= 100 for k in ("chat", "code", "voz", "rapidez")), m["nome"]); s.assertTrue(8 < len(m["lema"]) <= 40)
+        s.assertIn("m.Mem + 1.5 <=", (pathlib.Path(modelos_ia.__file__).parent / "launcher" / "Modelos.cs").read_text("utf-8")); s.assertEqual(modelos_ia._FOLGA, 1.5)
+
     def test_conversa_ganha_pasta_sem_perder_nada(s):
         p = pathlib.Path(tempfile.mkdtemp())
         try:

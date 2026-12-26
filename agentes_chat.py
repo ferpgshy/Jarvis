@@ -52,10 +52,14 @@ def _corta(ms, letras):
         if len(m["content"]) > 260: total -= len(m["content"]) - 240; m["content"] = m["content"][:230] + " (cortado)"
     return ms
 
+def persona(t, lugar):
+    """Agente da loja pode ter instrução comprida. No processador vai o começo (o que ele é), senão a primeira palavra demora minutos."""
+    n = 4000 if lugar == "cpu" else 12000; return t if len(t) <= n else t[:n].rsplit("\n", 1)[0]
+
 class Tarefa:
     def __init__(s, ag, pedido, ctx, base="", hist=(), lugar="cpu"):
         s.ag, s.pedido, s.ctx, s.lugar = ag, pedido, ctx, lugar; s.fs = caixa.escolhe(caixa.todas(ag["ferramentas"]), pedido); s.passos, s.usadas = [], {}; s.acabou = False; s.resta = PASSOS.get(lugar, 7)
-        s.ms = [{"role": "system", "content": SIS.format(nome=ag["nome"], instrucoes=ag["instrucoes"]) + base}, *hist, {"role": "user", "content": pedido}]
+        s.ms = [{"role": "system", "content": SIS.format(nome=ag["nome"], instrucoes=persona(ag["instrucoes"], lugar)) + base}, *hist, {"role": "user", "content": pedido}]
         s.letras = 9000 if lugar == "cpu" else 20000
     def passo(s, titulo, estado="fazendo", det=""):
         s.passos.append({"x": titulo[:200], "e": estado, "d": det[:400]}); s.ctx.emite({"t": "passo", "i": len(s.passos) - 1, "p": s.passos[-1]}); return len(s.passos) - 1
@@ -157,7 +161,7 @@ def roda(ag, pedido, ctx, r, emite, base="", hist=(), lugar="cpu", modo="rapido"
             for j in sorted(ctx.juntos, key=lambda j: -len(fontes.raizes(j["trecho"]) & fontes.raizes(pedido))):
                 if soma + len(j["trecho"]) <= cabe: js.append(j); soma += len(j["trecho"])
             js.sort(key=lambda j: j["n"]); feito = ("\nO que você já fez: " + "; ".join(ctx.feitos) + ".") if ctx.feitos else ""
-            sis = chat.JEITO + chat.REGRA + ag["instrucoes"] + " Escreva a resposta final usando SÓ as fontes abaixo. Uma informação por frase, com os números exatamente como estão na fonte, sem somar nem arredondar. No fim de CADA frase ou item ponha o número da fonte, assim [1]. O que as fontes não dizem, deixe de fora. Se elas não respondem nada do pedido, escreva só NAO ACHEI." + mais + feito + base + "\n\n" + fontes.para_ia(js)
+            sis = chat.JEITO + chat.REGRA + persona(ag["instrucoes"], lugar) + " Escreva a resposta final usando SÓ as fontes abaixo. Uma informação por frase, com os números exatamente como estão na fonte, sem somar nem arredondar. No fim de CADA frase ou item ponha o número da fonte, assim [1]. O que as fontes não dizem, deixe de fora. Se elas não respondem nada do pedido, escreva só NAO ACHEI." + mais + feito + base + "\n\n" + fontes.para_ia(js)
             ms = [{"role": "system", "content": sis}, {"role": "user", "content": pedido}]
             if rascunho.strip(): ms += [{"role": "assistant", "content": rascunho[:1200]}, {"role": "user", "content": "Agora escreva a resposta final do pedido, só com o que as fontes confirmam. No fim de cada frase, o número da fonte, assim [1]."}]
             chat._com_fonte(pedido, ms, js, livre, "agente", modo, emite, lambda: None, r, lugar)

@@ -10,8 +10,33 @@ using System.Windows.Forms;
 
 class ModeloIA
 {
-    public string Id, Nome, Feita, Ganha, Perde, Notas = ""; public double GB, Mem;  // GB: o que baixa. Mem: quanto ocupa na memória trabalhando
+    public string Id, Nome, Feita, Lema = "", Ganha, Perde, Notas = ""; public double GB, Mem;  // GB: o que baixa. Mem: quanto ocupa na memória trabalhando
     public string[] Testada = null;  // feita por terceiros: o SHA-256 de cada parte da que foi testada. Só entra se for exatamente ela
+}
+
+// quatro barrinhas em vez de um monte de número: rapidez, conversa, Code e voz. O número exato fica no balãozinho
+class Medidores : Control
+{
+    readonly KeyValuePair<string, int>[] v;
+    public Medidores(ModeloIA m)
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true); TabStop = false;
+        var n = Regex.Matches(m.Notas, @"\d+").Cast<Match>().Select(x => int.Parse(x.Value)).ToArray(); Func<string, int, KeyValuePair<string, int>> p = (k, x) => new KeyValuePair<string, int>(k, Math.Min(100, x));
+        v = n.Length < 7 ? new KeyValuePair<string, int>[0] : new[] { p("Rapidez", n[6] * 100 / 110), p("Conversa", n[0] * 100 / n[1]), p("Code", n[2] * 100 / n[3]), p("Voz", n[4] * 100 / n[5]) };
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; if (v.Length == 0) return;
+        float vao = Height * 0.8f, alt = Math.Max(3, Height * 0.2f), y = (Height - alt) / 2;
+        var ts = v.Select(q => TextRenderer.MeasureText(g, q.Key, Font, Size, TextFormatFlags.NoPadding).Width + Height * 0.4f).ToArray(); float b = Math.Max(10, (Width - vao * 3 - ts.Sum()) / 4), x = 0;  // as quatro do mesmo tamanho: dá pra comparar uma com a outra
+        for (int i = 0; i < 4; x += ts[i] + b + vao, i++)
+        {
+            float t = ts[i];
+            TextRenderer.DrawText(g, v[i].Key, Font, new Rectangle((int)x, 0, (int)t + 2, Height), Cor.Sub, TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            using (var f = new SolidBrush(Color.FromArgb(44, 44, 52))) g.FillRectangle(f, x + t, y, b, alt);
+            using (var f = new SolidBrush(Cor.Ciano)) g.FillRectangle(f, x + t, y, b * v[i].Value / 100, alt);
+        }
+    }
 }
 
 static partial class IAs  // a lista fica em ListaIAs.cs
@@ -52,11 +77,12 @@ partial class Janela
         {
             var m = IAs.Todas[i]; var c = new Cartao { Location = new Point(i % 2 * (col + S(16)), S(160) + i / 2 * (alt + S(14))), Size = new Size(col, alt), Tag = m.Id }; pIA.Controls.Add(c);
             var k = new CartaoIA { M = m, C = c }; cartoesIA.Add(k); int bw = S(132), dentro = col - S(36);
-            Rotulo(c, m.Nome, 12, true, Cor.Texto, S(18), S(14), dentro - bw - S(10), S(24)); Rotulo(c, m.Feita, 8.5f, false, Cor.Sub, S(18), S(39), dentro - bw - S(10), S(17));
+            Rotulo(c, m.Nome, 12, true, Cor.Texto, S(18), S(14), dentro - bw - S(10), S(24)); Rotulo(c, m.Lema, 9, false, Cor.Sub, S(18), S(38), dentro - bw - S(10), S(18));
             k.Usar = NovoBotao(c, "", Botao.Estilo.Normal, col - S(18) - bw, S(15), bw, S(34), 9.5f); k.Usar.Click += (s, e) => EscolheIA(m); k.Usar.AccessibleDescription = "Usar a IA " + m.Nome;
             GanhaPerde(c, m.Ganha, m.Perde, S(18), S(68), dentro);
-            Rotulo(c, m.Notas, 8.5f, false, Cor.Texto, S(18), S(112), dentro, S(17));
-            k.Cabe = Rotulo(c, "", 8.5f, false, Cor.Sub, S(18), S(134), dentro, S(17));
+            var med = new Medidores(m) { Location = new Point(S(18), S(110)), Size = new Size(dentro, S(20)), Font = Desenho.Fonte(8.5f, false), BackColor = c.BackColor, AccessibleName = m.Notas }; c.Controls.Add(med); new ToolTip().SetToolTip(med, m.Notas);
+            var feita = Rotulo(c, "por " + m.Feita, 8.5f, false, Cor.Sub, S(18), S(134), dentro, S(17)); int lf = TextRenderer.MeasureText(feita.Text, feita.Font).Width + S(4); feita.Width = lf; feita.Left = S(18) + dentro - lf; feita.TextAlign = ContentAlignment.MiddleRight;
+            k.Cabe = Rotulo(c, "", 8.5f, false, Cor.Sub, S(18), S(134), dentro - lf - S(8), S(17));
         }
         int pe = S(160) + (IAs.Todas.Length + 1) / 2 * (alt + S(14));
         Rotulo(pIA, "As notas são da mesma prova pra todas, feita com o Jarvis numa RTX 5070: perguntas no chat, pedidos no Code e pedidos por voz.\nA nota de voz é só da IA. No dia a dia, a maioria dos comandos é resolvida por regra, antes dela, e sai igual com qualquer uma.", 8.5f, false, Cor.Sub, S(2), pe, W, S(38));

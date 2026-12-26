@@ -97,7 +97,7 @@ class Fazer(unittest.TestCase):
     def test_guardar_por_voz(self):
         d = pathlib.Path(tempfile.mkdtemp())
         with mock.patch.object(chat, "_PASTA", [d]), mock.patch.object(chat, "DISCO", [None]), mock.patch.object(cj, "CFG", {}):
-            self.assertIn("Guardei", cj.comando("guardar", "eu detesto fila")); self.assertIn("Não guardo", cj.comando("guardar", "minha senha é abc")); self.assertIn("Guardar o quê", cj.comando("guardar", "")); self.assertEqual([m["texto"] for m in chat.disco().memorias()], ["Você disse: eu detesto fila"]); chat.disco().fecha()
+            self.assertIn("Guardei", cj.comando("guardar", "eu detesto fila")); self.assertIn("Não guardo", cj.comando("guardar", "minha senha é abc")); self.assertIn("Guardar o quê", cj.comando("guardar", "")); self.assertEqual([m["texto"] for m in chat.disco().memorias()], ["Você detesta fila"]); chat.disco().fecha()
     def test_papo_por_voz_avisa_o_chat_e_nunca_quebra_a_voz(self):
         with mock.patch.object(cerebro, "AO_LEMBRAR", [mock.Mock(side_effect=OSError)]), mock.patch.object(cerebro, "PAPO", []): cerebro.lembra("oi", "opa"); cerebro.AO_LEMBRAR[0].assert_called_once_with("oi", "opa"); self.assertEqual(cerebro.PAPO, [("oi", "opa")])
     def test_teclas_do_atalho(self):

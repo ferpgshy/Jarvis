@@ -16,7 +16,7 @@ def lista_de_ias():
     for n in ast.parse((RAIZ / "modelos_ia.py").read_text(encoding="utf-8")).body:
         if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("MODELOS", "TESTADAS", "LISTAS"): v[n.targets[0].id] = ast.literal_eval(n.value)
     q = lambda x: json.dumps(x, ensure_ascii=False); partes = lambda xs: "new string[] { " + ", ".join(q(x) for x in sorted(xs)) + " }"
-    ias = ",\n".join(f'        new ModeloIA {{ Id = {q(m["id"])}, Nome = {q(m["nome"])}, Feita = {q(m["feita"])}, GB = {m["gb"]}, Mem = {m["mem"]}, Notas = {q(m["notas"])}, Ganha = {q(m["ganha"])}, Perde = {q(m["perde"])}'
+    ias = ",\n".join(f'        new ModeloIA {{ Id = {q(m["id"])}, Nome = {q(m["nome"])}, Feita = {q(m["feita"])}, Lema = {q(m["lema"])}, GB = {m["gb"]}, Mem = {m["mem"]}, Notas = {q(m["notas"])}, Ganha = {q(m["ganha"])}, Perde = {q(m["perde"])}'
                      + (f', Testada = {partes(v["TESTADAS"][m["id"]])}' if m["id"] in v["TESTADAS"] else "") + " }" for m in v["MODELOS"])
     return f"""// gerado pelo compilar.py a partir do modelos_ia.py: não edite à mão
 static partial class IAs

@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`3636D1040BF49A632D08543E107FA7546B6F05F08EE8BB344E888C3E42D88568` (versão 2.7.1)<!--/sha-->
+<!--sha-->`5A731AE54874A49C8F42FAD8FF6FC4AF81EB91710547F5838974E0F6153D2E68` (versão 2.7.2)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -28,11 +28,13 @@ Conversa por escrito com a IA que você escolher ([as opções e as notas de cad
 - **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa na internet inteira, sem lista de sites (pela sua chave, pelo seu navegador ou pelos buscadores sem conta, mais Wikipédia, Wikidata, Stack Overflow e MDN), lê as páginas, confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
 - **Você vê ele trabalhando**: um cartão ao vivo mostra a lista de tarefas, os sites que ele abriu e o que ele pensou. Quando acaba, vira uma linha que abre de novo.
 - **Sua mensagem tem botões**: passa o mouse pra copiar, voltar pra ela e editar, ou seguir dali em outra conversa sem mexer na original.
-- **Por onde ele pesquisa**: primeiro a sua chave grátis (Exa, Tavily, You.com, Firecrawl ou Serper, cifrada pelo Windows, em Skills e agentes → Buscadores). Sem chave, ou com a cota no fim, vai direto pelo seu navegador, com a extensão: uma janela só do Jarvis, minimizada, que abre, pesquisa e fecha sozinha. Os buscadores sem conta correm junto, pra não esperar uma página lenta. Sem nenhum dos dois, ele avisa no chat e usa os buscadores sem conta ([Exa](https://exa.ai/mcp), [Parallel](https://docs.parallel.ai/integrations/mcp/search-mcp.md) e [Tavily](https://docs.tavily.com)), que têm limite. O que já foi pesquisado fica guardado no PC. Se o buscador pedir pra provar que não é robô, o Jarvis não burla: passa pro próximo.
-- **Conversas, projetos, arquivos e memória**: PDF, Word, Excel, texto, código e imagem. A memória só guarda o que você mandar ou confirmar, e dá pra ler, mudar e apagar.
-- **Agentes**: Pesquisador, Professor, Ajudante do dia, **Navegador** (o seu Chrome ou Edge, por uma extensão que vem junto, [passo a passo](https://ei-jarvis.vercel.app/ajuda/#chrome)) e **Copiloto** (clica e escreve nos programas do Windows; o Esc para tudo). Eles mostram cada passo e pedem antes de mexer. Senha, cartão, documento, banco, terminal e segurança do Windows eles não tocam.
-- **Skills** no formato `SKILL.md` e **servidores MCP** (no PC ou por endereço), com permissão por ferramenta.
-- **Fica no seu PC**: conversa, arquivo e memória não vão pra conta nem pros relatos de problema. Pra internet sai o assunto da pesquisa, e o que você liberar num site ou servidor MCP.
+- **Por onde ele pesquisa**: primeiro a sua chave grátis (Exa, Tavily, You.com, Firecrawl ou Serper, cifrada pelo Windows, em Skills e agentes → Conexões). Sem chave, ou com a cota no fim, vai direto pelo seu navegador, com a extensão: uma janela só do Jarvis, minimizada, que abre, pesquisa e fecha sozinha. Os buscadores sem conta correm junto, pra não esperar uma página lenta. Sem nenhum dos dois, ele avisa no chat e usa os buscadores sem conta ([Exa](https://exa.ai/mcp), [Parallel](https://docs.parallel.ai/integrations/mcp/search-mcp.md) e [Tavily](https://docs.tavily.com)), que têm limite. O que já foi pesquisado fica guardado no PC. Se o buscador pedir pra provar que não é robô, o Jarvis não burla: passa pro próximo.
+- **Conversas, projetos e arquivos**: PDF, Word, Excel, texto, código e imagem.
+- **Memória que funciona sozinha**: contou algo de você no chat ou no Code, ele dá uma nota de importância de 1 a 5. De 3 pra cima guarda sozinho, com Desfazer; de 2 pra baixo, pergunta ou deixa passar. A nota sobe quando você repete ou quando ela ajuda, e dá pra mudar na mão. Assunto delicado ele sempre pergunta, e senha e documento ele nunca guarda. Na resposta entra só a memória que tem a ver com o que você pediu.
+- **Perguntas pra ele te conhecer**: 15 perguntas rápidas que já criam a base da memória. Dá pra pular qualquer uma, parar e mudar depois.
+- **Agentes**: Pesquisador, Professor, Ajudante do dia, **Navegador** (o seu Chrome ou Edge, por uma extensão que vem junto, [passo a passo](https://ei-jarvis.vercel.app/ajuda/#chrome)) e **Copiloto** (clica e escreve nos programas do Windows; o Esc para tudo). Eles mostram cada passo e pedem antes de mexer. Senha, cartão, documento, banco, terminal e segurança do Windows eles não tocam. E tem uma **loja com mais de 500 agentes** do [LobeHub](https://github.com/lobehub/lobe-chat-agents) (licença MIT), em português.
+- **Skills** no formato `SKILL.md`, com uma loja ligada ao [skills.sh](https://www.skills.sh): você lê o que ela manda, quem fez e o resultado das auditorias antes de ligar, e programa que vem dentro nunca roda. E **servidores MCP** (no PC ou por endereço), com permissão por ferramenta.
+- **Fica no seu PC**: conversa, arquivo e memória não vão pra conta nem pros relatos de problema. Pra internet sai o assunto da pesquisa, a palavra que você procurar na loja de skills, e o que você liberar num site ou servidor MCP.
 
 ## Code: um programador no seu PC
 
@@ -143,3 +145,5 @@ Instala em `%LOCALAPPDATA%\Jarvis`, com Python embutido (você não instala nada
 ## Créditos
 
 Criado por [ferpgshy](https://github.com/ferpgshy). Projeto independente, sem ligação com Microsoft, Spotify, Discord, WhatsApp, Riot Games, LG, Marvel ou os outros programas citados aqui. As marcas são dos seus donos.
+
+Os agentes da loja vêm do [LobeHub](https://github.com/lobehub/lobe-chat-agents) (MIT), e as skills, do [skills.sh](https://www.skills.sh). Cada um mostra quem fez.

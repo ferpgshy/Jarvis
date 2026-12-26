@@ -1354,25 +1354,28 @@ partial class Janela : Form
         atualizaConfig.Add(() => { var c = TeclaMudo(); bTeclaMudo.Text = c.Length == 0 ? "Escolher…" : c.Length <= 10 ? c.ToUpper() : "Mudar…"; bTeclaMudo.Invalidate(); });
 
         int y3 = y2 + S(48) + 6 * hg + S(16);
-        grupo("Chat", 0, y3, W, 2 * hg); int meio = y;  // duas colunas dentro do mesmo cartão
+        grupo("Chat", 0, y3, W, 3 * hg); int meio = y;  // duas colunas dentro do mesmo cartão
         Rotulo(card, "Atalho do chat rápido", 10, false, Cor.Texto, S(18), y + S(4), col - S(220), S(20)); GanhaPerde(card, "Pergunta sobre o texto marcado, sem trocar de janela", "Outro programa que use a mesma tecla não recebe ela", S(18), y + S(27), col - S(36));
         var tChat = new CapturaTecla { Location = new Point(col - S(18) - S(160), y - S(2)), Size = new Size(S(160), S(28)), Font = Desenho.Fonte(10, true), BackColor = Color.FromArgb(15, 15, 18), ForeColor = Cor.Texto, BorderStyle = BorderStyle.FixedSingle, AccessibleDescription = "Atalho do chat rápido" }; card.Controls.Add(tChat);
         new ToolTip().SetToolTip(tChat, "Clica e aperta a combinação. Backspace desliga o atalho.");
         tChat.Mudou += () => { if (tChat.Combo != "" && !System.Text.RegularExpressions.Regex.IsMatch(tChat.Combo, "ctrl|alt|win")) { tChat.Combo = Convert.ToString(N.ConfigEfetiva("chat_atalho") ?? ""); return; } N.SalvarConfig("chat_atalho", tChat.Combo); pConfig.Focus(); };  // letra sozinha não vira atalho: você não conseguiria mais digitar ela
         atualizaConfig.Add(() => tChat.Combo = Convert.ToString(N.ConfigEfetiva("chat_atalho") ?? "")); y += hg;
-        cw = col; chave("Lembrar de você no chat", "Ele não pergunta de novo o que você já contou", "O que você mandar guardar fica num arquivo deste PC", () => liga("chat_memoria"), v => N.SalvarConfig("chat_memoria", v));
+        cw = col; chave("Lembrar de você no chat", "Ele guarda sozinho o que importa e não pergunta de novo", "Fica escrito num arquivo deste PC. Você vê e apaga em Memória, no chat", () => liga("chat_memoria"), v => N.SalvarConfig("chat_memoria", v));
+        chave("Guardar sozinho o que importa", "Você não confirma: aparece na conversa o que entrou, com Desfazer", "De vez em quando entra algo que você não queria", () => liga("chat_memoria_sozinho"), v => N.SalvarConfig("chat_memoria_sozinho", v));
         int dir = col + S(16); y = meio;
         {   // à direita: guardar os papos por voz, e abrir a janela
             Rotulo(card, "Guardar os papos por voz", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(90), S(20)); GanhaPerde(card, "A conversa do \"Ei Jarvis\" aparece no chat e continua lá", "O que você falou com ele fica escrito neste PC", dir + S(18), y + S(27), col - S(36));
             var c = new Chave { Location = new Point(W - S(18) - S(42), y + S(1)), Size = new Size(S(42), S(24)), AccessibleDescription = "Guardar os papos por voz" }; card.Controls.Add(c);
             c.Click += (s, e) => { N.SalvarConfig("chat_voz", !liga("chat_voz")); c.Ligado = liga("chat_voz"); }; atualizaConfig.Add(() => c.Ligado = liga("chat_voz")); y += hg;
             Rotulo(card, "Chat", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(180), S(20)); Rotulo(card, "Ou fala \"Ei Jarvis, abre o chat\". Nada do que você escreve sai do PC, só o assunto da pesquisa.", 8.5f, false, Cor.Sub, dir + S(18), y + S(27), col - S(36), S(36));
-            var ab = NovoBotao(card, "Abrir", Botao.Estilo.Normal, W - S(18) - S(100), y - S(3), S(100), S(28), 9); ab.Click += (s, e) => { pConfig.Focus(); AbreChat(); };
+            var ab = NovoBotao(card, "Abrir", Botao.Estilo.Normal, W - S(18) - S(100), y - S(3), S(100), S(28), 9); ab.Click += (s, e) => { pConfig.Focus(); AbreChat(); }; y += hg;
+            Rotulo(card, "Perguntas pra ele te conhecer", 10, false, Cor.Texto, dir + S(18), y + S(4), col - S(150), S(20)); Rotulo(card, "São 15, rápidas, e dá pra pular qualquer uma. Cada resposta vira memória na hora, e fica só neste PC.", 8.5f, false, Cor.Sub, dir + S(18), y + S(27), col - S(36), S(36));
+            var re = NovoBotao(card, "Responder", Botao.Estilo.Normal, W - S(18) - S(100), y - S(3), S(100), S(28), 9); re.Click += (s, e) => { pConfig.Focus(); AbreChat("conhecer"); };
         }
 
     }
 
-    void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); }
+    void AbreConfig() { mics = null; foreach (var a in atualizaConfig) a(); Mostra(pConfig); int rola; if (SoPrint && int.TryParse(Environment.GetEnvironmentVariable("JARVIS_LAUNCHER_ROLA"), out rola)) pConfig.AutoScrollPosition = new Point(0, S(rola)); }
 
     // ---------- ar-condicionado LG (API oficial ThinQ: a pessoa gera o token no site da LG e cola aqui) ----------
     Panel pAr; TextBox tToken; Label lAr; Botao bSalvarAr;

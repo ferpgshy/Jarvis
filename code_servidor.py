@@ -1,6 +1,6 @@
 """As rotas do Code na janela do chat: pasta, branch, escolhas, modelo, o que mudou, os arquivos e a página do lado. Quem trabalha é o codigo.py; a pasta é o pasta_code.py."""
 import json, os, pathlib, subprocess
-import chat, codigo, modelos_ia, pasta_code as pasta, previa_viva
+import chat, codigo, modelos_ia, pasta_code as pasta, placa, previa_viva
 from chat_servidor import GETS, POSTS, Erro, rota
 
 def _erro(f):
@@ -31,8 +31,13 @@ def prepara(d):
     """Uma sessão nova: a pasta e as escolhas que vieram da tela. -> (pasta, escolhas em JSON)"""
     p = _erro(pasta.valida)(d.get("pasta")); lembra(p); return str(p), json.dumps(codigo.arruma(d.get("code")))
 
+def _vram():
+    """GB da placa que a IA pode usar. No modo só processador, nenhum."""
+    try: return 0 if placa.modo(chat.CFG) == "cpu" else placa.tamanho()
+    except Exception: return 0
+
 @rota(GETS, "code/tudo")
-def _tudo(q): return {"forcas": codigo.FORCAS, "permissoes": codigo.PERMISSOES, "agil": codigo.AGIL, "ultra": codigo.ULTRA, "padrao": padrao(), "recentes": [_ficha(x) for x in _guardado().get("recentes", [])[:12]], "modelos": modelos_ia.lista(chat.CFG)}
+def _tudo(q): return {"forcas": codigo.FORCAS, "permissoes": codigo.PERMISSOES, "agil": codigo.AGIL, "ultra": codigo.ULTRA, "padrao": padrao(), "recentes": [_ficha(x) for x in _guardado().get("recentes", [])[:12]], "modelos": modelos_ia.pra_tela(chat.CFG, _vram())}
 @rota(GETS, "code/pasta")
 @_erro
 def _pasta(q): p = pasta.valida(q.get("pasta")); return {**_ficha(p), "git": pasta.branches(p), "vazia": not any(True for _ in pasta.arquivos(p, 1))}

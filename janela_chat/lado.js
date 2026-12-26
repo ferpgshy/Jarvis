@@ -24,7 +24,7 @@ function pintaFino(d, code) {
   lado.dataset.aba = 'fino'; lado.replaceChildren(b('barra', 'Abrir o painel (Ctrl+B)', () => dobraLado(false), null, null, '.abrel'), h('hr'), b('balao', 'Chat', () => { if (code) nova(); }, !code), b('codigo', 'Code', () => { if (!code) abre('code'); }, code), h('hr'),
     b('mais', code ? 'Sessão nova' : 'Conversa nova', () => (code ? novaCode(C.pasta) : nova()), null, null, '.novo'), b('lupa', 'Procurar (Ctrl+K)', () => { dobraLado(false); $('#busca')?.focus(); }),
     h('.lista', null, chama.map((c) => h('button.fi.ses', { type: 'button', 'aria-label': c.nome + ', ' + diz(c), title: c.nome + '\n' + diz(c), 'aria-current': String(S.v === 'conversa' && S.id === c.id), 'data-conv': c.id, onclick: () => abre('c' + c.id) }, h('b', null, (c.nome.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase()), diz(c) === 'trabalhando agora' ? h('i.gira.mini') : h('i.ponto' + (diz(c) === 'esperando você' ? '.pede' : ''))))),
-    h('hr'), b('livro', 'Memória', () => abre('memoria'), S.v === 'memoria', '#22d3ee'), b('pecas', 'Skills e agentes', () => abre('ferramentas'), S.v === 'ferramentas', '#22d3ee'), alcaLado());
+    h('hr'), b('livro', 'Memória', () => abre('memoria'), S.v === 'memoria' || S.v === 'conhecer', '#22d3ee'), b('pecas', 'Skills e agentes', () => abre('ferramentas'), S.v === 'ferramentas', '#22d3ee'), alcaLado());
   if (foco) [...lado.querySelectorAll('.fi')].find((x) => x.getAttribute('aria-label') === foco)?.focus({ preventScroll: true });
 }
 medeLado(); let _estreita = estreita(); addEventListener('resize', () => { if (estreita() !== _estreita) { _estreita = estreita(); if (S.d) refazLado(); else medeLado(); } });

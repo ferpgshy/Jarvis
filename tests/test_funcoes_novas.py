@@ -103,6 +103,25 @@ class Transferencia(unittest.TestCase):
         transferencia.ULTIMA_FALA[0] = "Dá 42."; transferencia.copiar_fala(); s.assertEqual(s.mem[0], "Dá 42.")
         apertou = []; s.assertIn("anti-cheat", transferencia.copiar_selecao(lambda: True, lambda: apertou.append(1))); s.assertEqual(apertou, [])
 
+class AreaDeTransferencia(unittest.TestCase):
+    """colado() com um Windows de mentira: a área de transferência de verdade não é tocada."""
+    def roda(s, texto=True, ocupada=0):
+        import ctypes, acoes; from unittest import mock
+        b = ctypes.create_unicode_buffer("oi, tudo bem?"); s.visto = visto = []
+        u, k = mock.MagicMock(), mock.MagicMock()
+        u.IsClipboardFormatAvailable.side_effect = lambda f: visto.append("pergunta") or texto
+        def abre(h): visto.append("abre"); return visto.count("abre") > ocupada
+        u.OpenClipboard.side_effect = abre; u.CloseClipboard.side_effect = lambda: visto.append("fecha"); u.GetClipboardData.return_value = 1; k.GlobalLock.return_value = ctypes.addressof(b)
+        with mock.patch.object(acoes, "u32", u), mock.patch.object(acoes, "k32", k), mock.patch.object(acoes.time, "sleep", lambda t: visto.append(t)): return acoes.colado()
+    def test_imagem_nem_abre(s):
+        """O PrintScreen abre a área duas vezes seguidas: com imagem, o Jarvis não pode estar segurando ela."""
+        s.assertIsNone(s.roda(texto=False)); s.assertEqual(s.visto, ["pergunta"])
+    def test_texto_abre_e_fecha_uma_vez(s): s.assertEqual(s.roda(), "oi, tudo bem?"); s.assertEqual((s.visto.count("abre"), s.visto.count("fecha")), (1, 1))
+    def test_ocupada_tenta_de_novo_e_nao_perde_o_texto(s):
+        for n in (1, 3, 9):
+            with s.subTest(n): s.assertEqual(s.roda(ocupada=n), "oi, tudo bem?"); s.assertEqual((s.visto.count("abre"), s.visto.count("fecha")), (n + 1, 1))
+    def test_ocupada_sempre_desiste_em_meio_segundo(s): s.assertIsNone(s.roda(ocupada=99)); s.assertEqual((s.visto.count("abre"), s.visto.count("fecha")), (10, 0)); s.assertAlmostEqual(sum(x for x in s.visto if isinstance(x, float)), .5)
+
 class Sensores(unittest.TestCase):
     def test_fps_escolhe_o_jogo(s):
         velho_apps, velho_frente = sensores.fps_apps, sensores._pid_da_frente

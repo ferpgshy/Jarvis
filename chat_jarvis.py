@@ -56,8 +56,8 @@ def comando(cmd="abrir", texto="", onde=""):
         import chat
         if not texto: return "Guardar o quê? Fala assim: guarda na memória que eu prefiro andar a pé."
         if chat.SEGREDO.search(texto): return "Isso parece senha ou documento. Não guardo esse tipo de coisa."
-        f = chat.como_fato(texto) if CFG.get("cerebro") == "local" else f"Você disse: {texto}"
-        chat.disco().nova_memoria(f, None, "Você pediu por voz"); return "Guardei na memória. " + f
+        f = chat.como_fato(texto)
+        import memoria; chat.disco().nova_memoria(f, None, "Você pediu por voz", memoria.quem_e_o_assunto(f), 5); return "Guardei na memória. " + f
     if cmd == "fechar": return "" if fechar_janela() else "O chat não tá aberto."
     if _E["em_jogo"](): return JOGO
     if cmd == "rapido": return rapido()
