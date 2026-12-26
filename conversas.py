@@ -12,6 +12,7 @@ create table if not exists memorias(id integer primary key, texto text not null,
 create table if not exists arquivos(id integer primary key, projeto integer, conversa integer, nome text not null, tipo text not null, detalhe text not null default '', texto text not null default '', imagem blob, quando real not null);
 create table if not exists code_antes(id integer primary key, conversa integer not null, mensagem integer not null, caminho text not null, antes blob, depois text not null default '', quando real not null, unique(mensagem, caminho));
 create table if not exists andando(conversa integer primary key, eu integer not null, dados text not null default '{}', estado text not null default '', agiu integer not null default 0, vezes integer not null default 0, vivo integer not null default 1, quando real not null);
+create table if not exists tarefas(id integer primary key, chefe integer not null, lote integer not null, n integer not null, titulo text not null, pedido text not null, agente integer, depende text not null default '[]', tipo text not null default 'faz', estado text not null default 'espera', filho integer, resumo text not null default '', mudou text not null default '[]', vezes integer not null default 0, seg integer not null default 0, criado real not null, mexida real not null);
 create table if not exists recusadas(texto text primary key, quando real not null);
 create table if not exists respostas(id text primary key, valor text, memorias text not null default '[]', quando real not null);
 create table if not exists agentes(id integer primary key, chave text unique, nome text not null, descricao text not null default '', instrucoes text not null default '', metodo text not null default 'agir', ferramentas text not null default '[]', cor text not null, criado real not null);
@@ -70,7 +71,7 @@ class Banco:
         if self.onde: self.c.execute("pragma journal_mode=wal")
         self.c.executescript(TABELAS)
         tem = {x[1] for x in self.c.execute("pragma table_info(conversas)")}  # banco de uma versão mais velha: ganha as colunas que faltam
-        for col, tipo in (("agente", "integer"), ("skill", "text not null default ''"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0"), ("pasta", "text not null default ''"), ("code", "text not null default ''")):
+        for col, tipo in (("agente", "integer"), ("skill", "text not null default ''"), ("fixada", "integer not null default 0"), ("arquivada", "integer not null default 0"), ("nao_lida", "integer not null default 0"), ("pasta", "text not null default ''"), ("code", "text not null default ''"), ("chefe", "integer not null default 0"), ("pai", "integer")):  # chefe: é o chat pai do projeto. pai: o chat pai de quem esta conversa recebeu a tarefa
             if col not in tem: self.c.execute(f"alter table conversas add column {col} {tipo}")
         tem = {x[1] for x in self.c.execute("pragma table_info(memorias)")}
         for col, tipo in (("tipo", "text not null default ''"), ("peso", "integer not null default 3"), ("vezes", "integer not null default 1"), ("usos", "integer not null default 0"), ("fixo", "integer not null default 0")):
@@ -137,7 +138,7 @@ class Banco:
             com_conversas = com_conversas or bool((self.projeto(id) or {}).get("pasta"))  # sessão do Code não existe sem o projeto dela
             for c in self._le("select id from conversas where projeto=?", id):
                 if com_conversas: self.apaga_conversa(c["id"])
-                else: self._faz("update conversas set projeto=null where id=?", c["id"])
+                else: self._faz("update conversas set projeto=null, chefe=0, pai=null where id=?", c["id"]); self._faz("delete from tarefas where chefe=?", c["id"])
             for a in self._le("select id from arquivos where projeto=?", id): self.apaga_arquivo(a["id"])
             self._faz("delete from memorias where projeto=?", id); self._faz("delete from projetos where id=?", id)
         self._limpa()
@@ -153,7 +154,7 @@ class Banco:
         if skill is not None: self._faz("update conversas set skill=? where id=?", str(skill)[:48], id)
         if code is not None: self._faz("update conversas set code=? where id=?", code, id)
         if nome is not None and nome.strip(): self._faz("update conversas set nome=? where id=?", nome.strip()[:90], id)
-        if projeto != "igual": self._faz("update conversas set projeto=? where id=?", projeto if projeto and self.projeto(projeto) else None, id)
+        if projeto != "igual": self._faz("update conversas set pai=case when projeto is ? then pai else null end, projeto=? where id=?", *[projeto if projeto and self.projeto(projeto) else None] * 2, id)
         if batizada is not None: self._faz("update conversas set batizada=? where id=?", int(batizada), id)
         if fixada is not None: self._faz("update conversas set fixada=? where id=?", int(bool(fixada)), id)
         if arquivada is not None: self._faz("update conversas set arquivada=?, fixada=case when ? then 0 else fixada end where id=?", int(bool(arquivada)), int(bool(arquivada)), id)
@@ -185,6 +186,7 @@ class Banco:
         with self.trava:
             for a in self._le("select id from arquivos where conversa=? and projeto is null", id): self.apaga_arquivo(a["id"])
             self._faz("delete from busca where conversa=?", id); self._faz("delete from mensagens where conversa=?", id); self._faz("delete from code_antes where conversa=?", id); self._faz("delete from andando where conversa=?", id); self._faz("delete from conversas where id=?", id)
+            self._faz("delete from tarefas where chefe=?", id); self._faz("update conversas set pai=null where pai=?", id); self._faz("update tarefas set filho=null where filho=?", id)
         self._limpa()
 
     # ---------- Code: como cada arquivo era antes de ele mexer ----------
@@ -203,6 +205,23 @@ class Banco:
     def andando_volta(self, conversa, vezes): self._faz("update andando set vezes=?, vivo=1 where conversa=?", vezes, conversa)
     def andando_para(self, conversa): self._faz("update andando set vivo=0 where conversa=?", conversa)
     def andando_tira(self, conversa): self._faz("delete from andando where conversa=?", conversa)
+
+    # ---------- o chat pai e as tarefas dele ----------
+    def chefe(self, projeto): r = self._le("select * from conversas where projeto=? and chefe=1 order by id limit 1", projeto); return r[0] if r else None
+    def novo_chefe(self, projeto, code=""):
+        """Um por projeto: acha o que tem, ou cria."""
+        with self.trava:
+            c, p = self.chefe(projeto), self.projeto(projeto)
+            if c or not p: return c["id"] if c else None
+            id = self.nova_conversa("Chat pai", projeto, pasta=p["pasta"], code=code); self._faz("update conversas set chefe=1, batizada=1 where id=?", id); return id
+    def filhos(self, chefe): return self._le("select * from conversas where pai=? order by id desc limit 60", chefe)
+    def poe_filho(self, id, chefe): self._faz("update conversas set pai=? where id=? and chefe=0", chefe, id)
+    def nova_tarefa(self, chefe, lote, n, titulo, pedido, agente=None, depende=(), tipo="faz", filho=None):
+        t = time.time(); return self._faz("insert into tarefas(chefe,lote,n,titulo,pedido,agente,depende,tipo,filho,criado,mexida) values(?,?,?,?,?,?,?,?,?,?,?)", chefe, lote, n, titulo[:90], pedido[:20_000], agente, json.dumps(list(depende)), tipo, filho, t, t).lastrowid
+    def tarefas(self, chefe): return self._le("select * from tarefas where chefe=? order by lote, n", chefe)
+    def tarefa(self, id): r = self._le("select * from tarefas where id=?", id); return r[0] if r else None
+    def muda_tarefa(self, id, **k): self._faz(f"update tarefas set {', '.join(x + '=?' for x in k)}, mexida=? where id=?", *k.values(), time.time(), id)
+    def tira_lote(self, chefe, lote): self._faz("delete from tarefas where chefe=? and lote=?", chefe, lote)
 
     # ---------- agentes ----------
     def _agente(self, a): return {**a, "ferramentas": json.loads(a["ferramentas"] or "[]")}
@@ -237,7 +256,7 @@ class Banco:
             self._faz("update conversas set mexida=?, arquivada=0 where id=?", t, conversa); return m  # falou numa arquivada: ela volta pra lista
     def muda_mensagem(self, id, extra): self._faz("update mensagens set extra=? where id=?", extra, id)
     def apaga_mensagem(self, id):
-        self._faz("delete from busca where mensagem=?", id); self._faz("delete from mensagens where id=?", id)
+        self._faz("delete from busca where mensagem=?", id); self._faz("delete from mensagens where id=?", id); self._faz("delete from tarefas where lote=?", id)  # o pedido saiu: as tarefas dele também
 
     def procura(self, q, limite=40):
         """Procura nos nomes e no que foi dito, sem ligar pra acento nem pra palavra pela metade. Uma linha por conversa."""

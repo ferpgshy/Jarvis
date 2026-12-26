@@ -85,7 +85,7 @@ def comeca(id, faz):
 # ---------- o que ficou pela metade ----------
 VEZES = 2  # quantas vezes ele continua sozinho o mesmo pedido. Se cair de novo, quem decide é a pessoa
 _JA = [False]
-def continua(conversa, sozinho=False):
+def continua(conversa, sozinho=False, equipe=None):
     """Segue de onde parou. sozinho: voltou de um reinício; senão foi o botão. -> o palco, ou None se não tem o que continuar."""
     b = chat.disco(); a = b.andando(conversa)
     if not a: return None
@@ -96,13 +96,15 @@ def continua(conversa, sozinho=False):
     if sozinho and a["vezes"] >= VEZES: diz("Fui interrompido no meio deste pedido mais de uma vez, então parei de tentar sozinho." + (" Clica em Continuar que eu sigo de onde parei." if c["pasta"] else " Me pede de novo quando quiser.")); return None
     for m in depois: b.apaga_mensagem(m["id"])  # a resposta que dizia que parou dá lugar pra que continua
     estado = {**json.loads(a["estado"] or "{}"), "quando": a["quando"]}; ex = json.loads(eu["extra"] or "{}"); b.andando_volta(conversa, a["vezes"] + 1 if sozinho else 0)
-    return comeca(conversa, lambda p: chat.responde(b, conversa, eu["texto"], ex.get("arquivos", []), d.get("modo", "rapido"), p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=b.agente(d.get("agente") or 0), pode=bool(d.get("pode")), alguem=p.alguem, volta=estado))
+    return comeca(conversa, lambda p: chat.responde(b, conversa, eu["texto"], ex.get("arquivos", []), d.get("modo", "rapido"), p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=b.agente(d.get("agente") or 0), pode=bool(d.get("pode")), alguem=p.alguem, volta=estado, equipe=equipe))
 
 def retoma_tudo():
     """Uma vez por Jarvis ligado, quando a janela do chat aparece: o que estava andando quando ele fechou volta a andar."""
     with _T:
         if _JA[0]: return
         _JA[0] = True
-    for a in chat.disco().andandos():
+    b = chat.disco(); quais = b.andandos(); pais = {a["conversa"] for a in quais}
+    for a in quais:
+        if (b.conversa(a["conversa"]) or {}).get("pai") in pais: continue  # o chat pai dele também estava andando: é ele que chama os filhos de volta
         try: continua(a["conversa"], True)
         except Ocupado: pass

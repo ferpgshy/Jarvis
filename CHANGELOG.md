@@ -1,5 +1,15 @@
 # Novidades do Jarvis
 
+## 2.7.4
+- Chat e Code: **chat pai**. Cada projeto ganhou um chat que administra os outros. Você pede tudo de uma vez, do seu jeito ou em lista, e ele divide em até 6 tarefas, abre um chat filho pra cada uma, com o agente certo, acompanha, confere tudo junto no fim e conta o que ficou pronto de verdade.
+- Dá pra falar com ele enquanto os outros trabalham: "como tá?", "tira a 3", "fala pro checkout aceitar boleto", "também cria o rodapé", "para tudo". Ninguém para por causa disso, e a resposta vem na hora.
+- Quer ver antes de começar? "Me mostra o plano primeiro" traz as tarefas paradas, pra você mudar e mandar começar.
+- Se um filho dá errado ou precisa de uma resposta sua, os outros seguem. E se a luz cair, todos continuam de onde estavam.
+- No fim ele sugere o próximo passo só quando tem motivo, e diz qual é: um arquivo grande demais, um projeto sem teste, uma skill que combina.
+- Na lateral, o chat pai fica no topo do projeto, com os filhos dentro dele. Escreveu três pedidos ou mais numa sessão comum, ele oferece dividir.
+- Chat: pediu lista de compras, treino, cronograma ou checklist, já vem preenchido, com itens e quantidades. Antes às vezes vinha um modelo com [item 1], [item 2] pra você completar.
+- Sete agentes novos que já vêm prontos: Front-end, Back-end, Designer, Testes, Consertos, Segurança e Redator.
+
 ## 2.7.3
 - Code: **cada pasta agora é um projeto**. Na lateral fica o nome da pasta e, embaixo, as sessões dela. A página do projeto tem instruções, agentes, skills, arquivos e memória só dali, igual aos projetos do chat. As sessões que você já tinha entraram sozinhas no projeto da pasta delas.
 - Code: "Sessão nova" começa vazia. Antes ela já abria com a última pasta escolhida e com um texto escrito.

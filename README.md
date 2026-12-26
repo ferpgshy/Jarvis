@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`1D87A8DCA1237DEAEF7FD789E22A87319A9B514F5E3C09A05EF159EDA519FD84` (versão 2.7.3)<!--/sha-->
+<!--sha-->`1C8DF26EA875E6BA8B37B01D735BDF07D040458792C0EC138C462DB32DBFA579` (versão 2.7.4)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -41,6 +41,7 @@ Conversa por escrito com a IA que você escolher ([as opções e as notas de cad
 
 Do lado do Chat, na janela do Jarvis, clique em **Code** e escolha uma pasta. Ela vira um projeto, com as sessões embaixo e com instruções, agentes, skills e memória só dela. Ele lê o projeto, muda os arquivos, roda e mostra o resultado, com a IA do seu computador ([ver no site](https://ei-jarvis.vercel.app/code/)).
 
+- **Chat pai**: cada projeto tem um chat que administra os outros. Você pede tudo de uma vez, ele divide em tarefas, abre um chat pra cada uma com o agente certo, acompanha e confere no fim. Enquanto eles trabalham, dá pra perguntar como está, tirar uma tarefa ou mandar um recado pra uma delas. Vale também nos projetos do Chat.
 - **Ao vivo**: o arquivo aparece sendo escrito, linha por linha, com a porcentagem e as tarefas na ordem em que acontecem, cada passo dentro da sua.
 - **A página se monta na sua frente**: a prévia vai mostrando a página enquanto ele escreve, com o pedaço novo aceso em azul e o código embaixo. Vale pra HTML, CSS e React, e nada muda na sua pasta por causa dela.
 - **Pastas de verdade**: a aba Arquivos mostra a árvore do projeto crescendo ao vivo, e "separa em pastas" divide um arquivo gigante em componentes, com os imports certos. Se a página parar de abrir, ele desfaz sozinho.

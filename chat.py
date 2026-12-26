@@ -295,7 +295,7 @@ SIS = {"papo": JEITO + REGRA_PAPO + "Isto é bate-papo: converse natural, como u
                "Só diga que ela contou, disse ou sente alguma coisa se está escrito na conversa. Não traga número, data, pesquisa nem nome novo.",
        "pessoal": JEITO + REGRA + "A pergunta é sobre a própria pessoa. Responda só com o que está na conversa e em <memoria>. Se não está lá, diga que ela ainda não contou isso.",
        "criar": JEITO + "Isto é criação (ficção, humor, nomes, títulos): pode inventar à vontade, mas nunca apresente como fato real. Entregue logo o que foi pedido, sem introdução.",
-       "escrever": JEITO + REGRA + "A pessoa quer um texto, uma lista ou um plano. Entregue pronto pra usar, em markdown simples. Fato, lugar, nome e número só se vierem das fontes, da conversa ou da memória; o que faltar, deixe entre colchetes pra ela preencher, assim [data]. Quando usar uma fonte, ponha o número dela, assim (1), escrito [1].",
+       "escrever": JEITO + REGRA + "A pessoa quer um texto, uma lista ou um plano. Entregue pronto pra usar, em markdown simples. Lista, treino, cardápio, cronograma e plano já saem preenchidos: escolha você os itens, as quantidades e os passos, do jeito mais comum. Fato, lugar, nome e número sobre o mundo ou sobre ela, só se vierem das fontes, da conversa ou da memória. Colchete é só pro dado que só ela sabe, assim [data]; nunca entregue modelo vazio. E-mail e mensagem formal têm saudação e despedida com [seu nome]. Quando usar uma fonte, ponha o número dela, assim (1), escrito [1].",
        "mexer": JEITO + REGRA + "Faça exatamente a mudança pedida no texto e devolva só o resultado, sem comentar. Não acrescente fato, nome nem número que não esteja no original.",
        "codigo": JEITO + REGRA + "A pessoa quer código. Entregue em bloco de código com a linguagem indicada, completo e simples, e depois explique como usar e o que as partes principais fazem. Só use biblioteca que existe de verdade e função de que você tem certeza.",
        "arquivo": JEITO + REGRA + "Responda usando SÓ o conteúdo dos arquivos abaixo. No fim de cada frase ponha o número do trecho entre colchetes, assim [1]. Se a resposta não está neles, escreva só NAO ACHEI.",
@@ -523,15 +523,15 @@ EU_SOU = ("Sou o Jarvis, e aqui no chat quem pensa é a **{ia}**, uma IA que rod
 
 
 # ---------- a resposta ----------
-def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False, alguem=lambda: True, volta=None, falado=False):
+def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d: None, id_eu=None, marcado="", ag=None, pode=False, alguem=lambda: True, volta=None, falado=False, equipe=None):
     """Uma mensagem da pessoa -> a resposta inteira, contada por emite(): {"t": "etapa"|"p"|"cartao"|"fim"...}. Cada conversa anda sozinha: várias respondem ao mesmo tempo.
-    alguem(): tem janela olhando? volta: onde este pedido tinha parado, quando ele está continuando."""
+    alguem(): tem janela olhando? volta: onde este pedido tinha parado, quando ele está continuando. equipe: esta conversa é filha do chat pai, e isto é o que ele tem pra contar pra ela."""
     c = banco.conversa(conversa)
     if not c: raise ValueError("conversa não existe")
     no_disco = bool(banco.onde); v = Resposta(("" if no_disco else "t") + str(conversa), c["nome"], c.get("pasta") or ""); _GERAL.clear()
     with _TA: ANDANDO[v] = v
     minha = True  # quem tira ela da lista: eu, ou o trabalho quando acabar de verdade
-    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}, "alguem": alguem, "desiste": v.ev.set, "volta": volta, "falado": falado, "agiu": lambda: banco.andando_agiu(conversa) if no_disco else None}
+    acabou = threading.Event(); trava = threading.Lock(); calado = [False]; r = {"texto": "", "extra": {}, "alguem": alguem, "desiste": v.ev.set, "volta": volta, "falado": falado, "equipe": equipe or "", "filho": equipe is not None, "agiu": lambda: banco.andando_agiu(conversa) if no_disco else None}
     def conta(x):
         with trava:
             if calado[0]: raise Parou  # a pessoa já parou esta resposta: nada mais dela aparece
@@ -638,14 +638,20 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
         if SEGREDO.search(frase): _diz(r, emite, "Isso parece senha, documento ou cartão. Não guardo esse tipo de coisa: use um gerenciador de senhas."); return
         cerebro._subir_ollama(CFG); f = como_fato(frase); tp = memoria.quem_e_o_assunto(f); i = banco.nova_memoria(f, projeto, f"Da conversa {c['nome']}, porque você pediu", tp, 5)
         _cartao(r, emite, tipo="memoria", estado="guardada", texto=f, memoria=i, projeto=projeto, assunto=tp, nota=5, nivel=memoria.NIVEIS[5]); return
+    if c.get("chefe") and not temporaria:  # o chat pai: divide, acompanha e confere. Pergunta e conversa seguem o caminho de sempre
+        import chefe
+        if chefe.responde(banco, c, texto, arquivos, emite, id_eu, r, pode, modo):
+            if usa_mem: lembra(banco, c, texto, projeto, r, emite)
+            return
+    usa_mem_dela = usa_mem and not r["filho"]  # o que o chat pai escreveu não é a pessoa falando dela
     # 2) mexer no PC: só por regra ("/skill" não é comando)
     skill, resto = skills.pedida(texto)
     if skill: texto = resto or "Faz o que essa skill manda com o que está nesta conversa."
     pj = (banco.projeto(projeto) if projeto else None) or {"id": None, "nome": "", "regra": "", "skills": []}
     if c.get("pasta"):
         ms = memoria.pro_code(memorias_pro_pedido(banco, projeto, texto), texto) if usa_mem else []; gpu = onde() == GPU; ss = recomenda.entram(texto, skill, "", pj["skills"], recomenda.pilha(pathlib.Path(c["pasta"])), 2 if gpu else 1)
-        _code(banco, c, texto, arquivos, emite, id_eu, r, pode, ss, _do_projeto(banco, pj, ag, texto, gpu) + memoria.instrucao(ms, 900), ag); anota_uso(banco, r, ms, texto)
-        if usa_mem: lembra(banco, c, texto, projeto, r, emite)
+        _code(banco, c, texto, arquivos, emite, id_eu, r, pode, ss, _do_projeto(banco, pj, ag, texto, gpu) + memoria.instrucao(ms, 900) + r["equipe"], ag); anota_uso(banco, r, ms, texto)
+        if usa_mem_dela: lembra(banco, c, texto, projeto, r, emite)
         return
     # agente que sabe mexer nas coisas recebe o pedido inteiro: "me lembra X e quanto é Y" são duas tarefas, e a regra pegaria tudo como uma
     faz_sozinho = ag and any(g in ("jarvis", "navegador", "pc") or g.startswith("mcp") for g in ag["ferramentas"])
@@ -670,7 +676,7 @@ def _responde(banco, c, texto, arquivos, modo, emite, id_eu, marcado, r, ag=None
     if any(c.get("tipo") == "google" for c in r["extra"].get("cartoes", [])) and web.no_limite(): r["extra"]["nota"] = "Os buscadores abertos chegaram no limite de uso agora, então só olhei a Wikipédia e parecidos. Pergunta de novo daqui a uns minutos, ou vai em Skills e agentes, Buscadores: dá pra ligar o seu navegador ou colocar uma chave grátis sua."
     if lembrete: _faz_acao(r, emite, lembrete)
     # 4) ela contou algo de si que vale lembrar?
-    if usa_mem and not temporaria and not marcado: lembra(banco, c, texto, projeto, r, emite)
+    if usa_mem_dela and not temporaria and not marcado: lembra(banco, c, texto, projeto, r, emite)
 
 def _voz(): import conversa_voz; return conversa_voz.VOZ
 def _do_projeto(banco, p, ag, texto, gpu):
@@ -695,7 +701,7 @@ def _code(banco, c, texto, arquivos, emite, id_eu, r, pode, ss, sabe="", ag=None
 def _agente(banco, c, ag, texto, emite, id_eu, r, usa_mem, skill, modo, pode):
     """Um agente trabalhando: a mesma memória, o mesmo projeto e a mesma conferência do chat, com ferramentas no meio."""
     lugar = onde(); projeto = banco.projeto(c["projeto"]) if c["projeto"] else None; ms = memorias_pro_pedido(banco, c["projeto"], texto) if usa_mem else []
-    base = "\n" + _hoje() + (f"\nComo agir neste projeto ({projeto['nome']}): {projeto['regra']}" if projeto and projeto["regra"] else "") + memoria.instrucao(ms, 1200) + (skills.instrucao(skill) if skill else "") + (_voz() if r.get("falado") else "")
+    base = "\n" + _hoje() + (f"\nComo agir neste projeto ({projeto['nome']}): {projeto['regra']}" if projeto and projeto["regra"] else "") + memoria.instrucao(ms, 1200) + (skills.instrucao(skill) if skill else "") + r.get("equipe", "") + (_voz() if r.get("falado") else "")
     hist, _ = _historico(banco, c["id"], id_eu, 900 if lugar == CPU else 3000); docs = [a["id"] for a in banco.arquivos(c["projeto"], c["id"]) if a["tipo"] != "IMG"]
     ctx = caixa.Ctx(emite, PARAR.is_set, pode, lambda q: [{**{k: v for k, v in f.items() if k != "partes"}, "trecho": "\n".join(t for _, t in f["partes"])} for f in _fontes_dos_arquivos(banco, docs, q, 3) if any(fontes.raizes(q) & fontes.raizes(t) for _, t in f["partes"])], 1700 if lugar == CPU else 3200, GANCHO["executa"], texto)
     tr = r.get("tr") or trabalho.Trabalho(); ctx.viu, ctx.parado = tr.site, tr.esperou  # os sites que o agente abre entram no cartão
@@ -745,7 +751,7 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
     ms = memorias_pro_pedido(banco, c["projeto"], f"{texto} {antes_dela}".strip(), tipo == "pessoal") if usa_mem else []
     base = _hoje() + (nome_usuario.instrucao(CFG) + " " if nome_usuario.nome(CFG) and not hist else "")
     if projeto and projeto["regra"]: base += f"\nComo agir neste projeto ({projeto['nome']}), pedido pela pessoa: {projeto['regra']}\n"
-    base += memoria.instrucao(ms, 2500)
+    base += memoria.instrucao(ms, 2500) + r.get("equipe", "")
     if cortou:
         velhas = banco.trechos_da_conversa(c["id"], cru, id_eu - 2 * len(hist))
         if velhas: base += "\n<trecho>\nDe antes nesta conversa:\n" + "\n".join(("Pessoa: " if v["papel"] == "eu" else "Você: ") + v["texto"][:400] for v in velhas) + "\n</trecho>\n"
@@ -840,6 +846,9 @@ def _pensa(banco, c, texto, cru, arquivos, modo, emite, id_eu, marcado, r, usa_m
         for p in pedacos if tipo != "papo" else (f if f.endswith("\n") else f + " " for f in frases(pedacos) if not inventou_dela(f, sabe, bool(hist))):  # "você já disse que...", sem ela ter dito, não sai
             _diz(r, emite, p); i = _repetiu(r["texto"]) if tipo != "codigo" else 0
             if i: t = r["texto"][:i].rstrip(); r["texto"] = ""; emite({"t": "limpa"}); _diz(r, emite, t); break
+        if tipo == "escrever" and vazia(cru, r["texto"]) and not PARAR.is_set():  # entregou "[item 1] [item 2]": isso é trabalho dela, não da pessoa
+            emite({"t": "limpa"}); emite({"t": "etapa", "x": "Preenchendo"}); velho, r["texto"] = r["texto"], ""
+            for p in _escreve([*mensagens, {"role": "assistant", "content": velho}, {"role": "user", "content": "Isso veio vazio, com colchetes. Escreva de novo, inteiro, com os itens e as quantidades já escolhidos por você, sem nenhum colchete e sem comentar a troca."}], "rapido", pensa): _diz(r, emite, p)
         fura = memoria.fura_limite(ms, r["texto"]) if tipo in ("papo", "escrever") else []
         if fura and lugar == GPU and not PARAR.is_set():  # sugeriu o que ela não come: faz de novo uma vez, dizendo o que foi
             emite({"t": "limpa"}); emite({"t": "etapa", "x": "Tirando o que você não come"}); velho, r["texto"] = r["texto"], ""
@@ -856,6 +865,10 @@ def _fontes_da_ultima(banco, conversa, id_eu):
     """As fontes que a resposta anterior citou, pra pergunta que continua o assunto."""
     ult = next((m for m in reversed(banco.mensagens(conversa)) if m["papel"] == "jarvis" and m["id"] < id_eu), None)
     return [{**f, "lingua": f.get("lingua") or "pt", "fe": fontes.peso_do_site(f.get("url"), f["titulo"])} for f in (json.loads(ult["extra"] or "{}").get("fontes", []) if ult else []) if not f.get("arquivo")][:4]
+def vazia(pedido, t):
+    """Um modelo pra preencher no lugar da coisa pronta. Quem pediu um modelo recebe o modelo."""
+    if re.search(r"\b(?:modelo|template|esqueleto|estrutura|em branco|formulario|pra (?:eu )?preencher)\b", sa(pedido)): return False
+    ls = [l for l in t.splitlines() if re.match(r"\s*(?:[-*•]|\d+[.)]|\|)", l)]; n = sum(bool(re.search(r"\[[^\]\d][^\]]{1,60}\](?!\()", l)) for l in ls); return n >= 3 and n / len(ls) >= .4
 def _quer_fato(t):
     """Texto sobre coisa do mundo ("escreve um resumo da Revolução Francesa", "monta um sábado em Curitiba") pesquisa; recado e e-mail, não."""
     s = sa(t)

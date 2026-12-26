@@ -2,7 +2,7 @@
 Quem protege: código de entrada que vale uma vez e 60 s, cookie que o JavaScript não lê, conferência de Host e Origin (site nenhum aberto no
 navegador consegue falar com ele) e uma política que não deixa a página carregar nem mandar nada pra fora."""
 import http.server, json, os, pathlib, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, webbrowser
-import agentes_chat, arquivos, caixa, caminhos, catalogo, chat, conhecer, conversas, leitura, memoria, mcp_cliente as mcp, navegador, nome_usuario, palco, recomenda, skills, web
+import agentes_chat, arquivos, caixa, caminhos, catalogo, chat, chefe, conhecer, conversas, leitura, memoria, mcp_cliente as mcp, navegador, nome_usuario, palco, recomenda, skills, web
 from cerebro import sem_acento as sa
 
 AQUI = pathlib.Path(__file__).resolve().parent / "janela_chat"
@@ -227,7 +227,7 @@ def _pulso(q):
 def _conversa(q):
     b, i, t = _id(q["id"]); c = b.conversa(i)
     if not c: raise Erro("Essa conversa não existe mais.", 404)
-    return {**c, "id": q["id"] if t else i, "temp": t, "andando": bool(palco.agora(f"t{i}" if t else i)), "mensagens": [_msg(m) for m in b.mensagens(i)], "arquivos": b.arquivos(None, i)}
+    return {**c, "id": q["id"] if t else i, "temp": t, "andando": bool(palco.agora(f"t{i}" if t else i)), "mensagens": [_msg(m) for m in b.mensagens(i)], "arquivos": b.arquivos(None, i), **({"equipe": [chefe.ficha(b, x) for x in b.tarefas(i) if x["estado"] != "tirada"]} if c["chefe"] else {})}
 @rota(GETS, "projeto")
 def _projeto(q):
     b = chat.disco(); p = b.projeto(int(q["id"]))
@@ -249,6 +249,7 @@ def _pode_mover(b, i, p):
     """Conversa do chat vai pra projeto do chat. A sessão do Code é da pasta dela, e o projeto da pasta só tem sessão do Code."""
     x = b.projeto(p) if p else None
     if p and not x: raise Erro("Esse projeto não existe mais.", 404)
+    if (b.conversa(i) or {}).get("chefe"): raise Erro("O chat pai fica no projeto dele.", 422)
     if (b.conversa(i) or {}).get("pasta"): raise Erro("Essa sessão do Code fica no projeto da pasta dela.", 422)
     if x and x["pasta"]: raise Erro("Esse projeto é de uma pasta do Code. Começa uma sessão nova nele.", 422)
 @rota(POSTS, "abre")
@@ -330,6 +331,20 @@ def _refaz(d, emite):
         if m["id"] > eu["id"]: b.apaga_mensagem(m["id"])
     ex = json.loads(eu["extra"]); b.andando_tira(c)
     _no_palco(d["conversa"], lambda p: chat.responde(b, c, eu["texto"], ex.get("arquivos", []), "pensar" if d.get("modo") == "pensar" else "rapido", p.emite, id_eu=eu["id"], marcado=ex.get("marcado", ""), ag=chat.disco().agente(b.conversa(c)["agente"] or 0), pode=d.get("janela") is True, alguem=p.alguem), emite)
+@rota(POSTS, "chefe/abre")
+def _chefe_abre(d):
+    """O chat pai do projeto: abre o que tem, ou cria. Um só por projeto."""
+    b = chat.disco(); p = b.projeto(int(d["projeto"]))
+    if not p: raise Erro("Esse projeto não existe mais.", 404)
+    return {"id": b.novo_chefe(p["id"], json.dumps(code_servidor.padrao()) if p["pasta"] else "")}
+@rota(POSTS, "recado")
+def _recado(d):
+    """O que ela escreveu enquanto o chat pai trabalha: ele pega no próximo passo, sem parar ninguém."""
+    b, i, t = _id(d["conversa"]); x = str(d.get("texto") or "").strip()[:4000]; p = palco.agora(d["conversa"])
+    if t or not (b.conversa(i) or {}).get("chefe"): raise Erro("Aqui não dá pra mandar enquanto eu respondo.", 422)
+    if not x: raise Erro("Escreve alguma coisa.")
+    if not p: raise Erro("Já acabou.", 404)
+    p.recado(x)
 @rota(POSTS, "para")
 def _para(d): chat.para(str(d["conversa"]) if d.get("conversa") else None)  # só a conversa que a pessoa está vendo: as outras seguem
 
@@ -505,10 +520,11 @@ def _rec(d):
     if not chat.CFG.get("chat_recomenda_skill", True): return {"r": None}
     x = str(d.get("texto") or "")[:2000]; _, c, p, pilha, usa = _lugar_de(d)
     if x.lstrip().startswith("/"): return {"r": None}
+    n = len(chefe.partes(x)) if p and not (c or {}).get("chefe") and chefe.vale_dividir(x) else 0  # três coisas ou mais: a janela oferece o chat pai
     r = recomenda.pra(x, pilha, usa); conhece = bool(r or recomenda.atividades(x, pilha))
     if not conhece and d.get("ia") is True and chat.onde() == chat.GPU and not chat.GANCHO["jogo"]():
         a = recomenda.pela_ia(x, _pergunta, pilha is not None); r = recomenda.pra(x, pilha, usa, a) if a else None
-    return {"r": r, "onde": "projeto" if p or pilha is not None else "conversa", "nome": (p or {}).get("nome", ""), "conhece": conhece}
+    return {"r": r, "onde": "projeto" if p or pilha is not None else "conversa", "nome": (p or {}).get("nome", ""), "conhece": conhece, "partes": n}
 @rota(POSTS, "recomenda/nao")
 def _rec_nao(d): recomenda.dispensa(str(d.get("id") or ""))
 @rota(POSTS, "skill/vincula")

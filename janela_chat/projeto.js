@@ -26,14 +26,14 @@ const listaP = (l) => h('.papos', null, l.map((c) => { const x = linhaConversa(c
 
 // ---------- projeto do chat ----------
 async function telaProjeto() {
-  const p = await pede('projeto', { id: S.id }), vivas = p.conversas.filter((c) => !c.arquivada);
+  const p = await pede('projeto', { id: S.id }), vivas = p.conversas.filter((c) => !c.arquivada && !c.chefe);
   const comeca = async () => { const x = t.value.trim(); S.rascunho['p' + p.id] = ''; const an = S.anexos; nova(p.id); S.anexos = an; pintaAnexos(); $('#msg').value = x; cresce($('#msg')); if (x || an.length) await envia(); else $('#msg').focus(); };
   const t = h('textarea', { rows: '1', 'aria-label': 'Mensagem pra conversa nova', placeholder: 'Começar uma conversa em ' + p.nome, oninput: () => { S.rascunho['p' + p.id] = t.value; anotaRascunho(); cresce(t); recomenda(t); }, onpaste: (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); f.forEach((x) => anexa(x)); } }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); comeca(); } } }); t.value = S.rascunho['p' + p.id] || '';
   const arq = h('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { [...e.target.files].forEach((x) => anexa(x)); e.target.value = ''; } }), rola = $('.projeto .painel')?.scrollTop || 0;
   meio.replaceChildren(h('.projeto.entra', null,
     h('.dentro', null, h('.cab', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver conversas', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), pasta(p.cor, 52), h('h1', null, p.nome), h('button.cinza', { type: 'button', onclick: () => editaProjeto(p) }, 'Editar')),
       h('.recom', { id: 'recom', role: 'status', hidden: true }), h('form.comeca', { onsubmit: (e) => { e.preventDefault(); comeca(); } }, h('.anexos', { id: 'anexos', hidden: true }), t, h('.barra', null, arq, h('button.quadrado', { type: 'button', 'aria-label': 'Anexar arquivo ou imagem', title: 'Anexar só nesta conversa', onclick: () => arq.click() }, ic('clipe', 21)), h('span.onde', null, p.arquivos.length ? 'Ele já leu ' + p.arquivos.length + (p.arquivos.length === 1 ? ' arquivo' : ' arquivos') + ' deste projeto.' : 'Ele segue as instruções e a memória deste projeto.'), h('button.quadrado.manda', { type: 'submit', 'aria-label': 'Mandar' }, ic('manda')))),
-      h('h2', null, vivas.length ? 'Conversas (' + vivas.length + ')' : 'Conversas'), vivas.length ? listaP(vivas) : h('p.sub', null, 'Nenhuma ainda. Escreve aí em cima que a primeira nasce aqui dentro.')),
+      cartaPai(p), h('h2', null, vivas.length ? 'Conversas (' + vivas.length + ')' : 'Conversas'), vivas.length ? listaP(vivas) : h('p.sub', null, 'Nenhuma ainda. Escreve aí em cima que a primeira nasce aqui dentro.')),
     ladoDoProjeto(p, telaProjeto))); cresce(t); pintaAnexos(); limpaRec(); $('.projeto .painel').scrollTop = rola;
 }
 const soltaNoProjeto = tenta(async (fs) => { const id = emProjCode() ? C.proj.id : S.id; for (const f of fs) { avisa('Lendo ' + f.name); await anexa(f, id); } await (emProjCode() ? releProjCode() : telaProjeto()); });
@@ -68,11 +68,11 @@ function telaNovaCode() {
 const IDEIAS = { vazia: ['Cria um site de uma página, com html, css e js', 'Faz um programa em Python que organiza fotos por data', 'Monta um joguinho da cobrinha que roda no navegador'], cheia: ['Explica o que esse projeto faz e como roda', 'Acha um erro aqui e conserta', 'Escreve os testes que faltam', 'Deixa a tela inicial mais bonita'] };
 const ehIdeia = (t) => IDEIAS.vazia.includes(t) || IDEIAS.cheia.includes(t);
 function telaProjCode() {
-  const p = C.proj, i = p.code, vivas = p.conversas.filter((c) => !c.arquivada), rola = $('.projeto .painel')?.scrollTop || 0, usa = (t) => () => { const x = $('#msg'); x.value = t; cresce(x); x.focus(); recomenda(x); };
+  const p = C.proj, i = p.code, vivas = p.conversas.filter((c) => !c.arquivada && !c.chefe), rola = $('.projeto .painel')?.scrollTop || 0, usa = (t) => () => { const x = $('#msg'); x.value = t; cresce(x); x.focus(); recomenda(x); };
   meio.replaceChildren(h('.projeto.pcode.entra', null, h('.colp', null,
     h('.dentro', { id: 'papo' }, h('.cab', null, h('button.quadrado.abre-lado', { type: 'button', 'aria-label': 'Ver sessões', onclick: () => lado.classList.toggle('aberta') }, ic('menu')), pasta(p.cor, 52), h('div', null, h('h1', null, p.nome), h('small', { title: p.pasta }, p.pasta, i.git.git ? '  ·  branch ' + i.git.atual : i.existe ? '  ·  ' + (i.git.aviso || 'sem Git') : '')), h('button.cinza', { type: 'button', onclick: () => editaProjeto(p) }, 'Editar')),
       i.existe ? null : h('.pastaatual.ruim', null, h('div', null, h('b', null, 'Não achei mais essa pasta'), h('small', null, 'Ela mudou de lugar, de nome ou foi apagada. As sessões e a memória continuam guardadas.')), h('button.forte', { type: 'button', onclick: mudaPasta(p) }, 'Mostrar onde ela está')),
-      i.existe ? h('.ideias', null, IDEIAS[i.vazia ? 'vazia' : 'cheia'].map((t) => h('button', { type: 'button', onclick: usa(t) }, t))) : null,
+      i.existe ? cartaPai(p) : null, i.existe ? h('.ideias', null, IDEIAS[i.vazia ? 'vazia' : 'cheia'].map((t) => h('button', { type: 'button', onclick: usa(t) }, t))) : null,
       h('h2', null, vivas.length ? 'Sessões (' + vivas.length + ')' : 'Sessões'), vivas.length ? listaP(vivas) : h('p.sub', null, i.vazia ? 'Nenhuma ainda, e a pasta está vazia. Diz aí embaixo o que criar.' : 'Nenhuma ainda. Diz aí embaixo o que você quer.')),
     h('div', { id: 'msgs', hidden: true }), compositor()), ladoDoProjeto(p, releProjCode)));
   const t = $('#msg'); cresce(t); if (C.pasta) t.focus({ preventScroll: true }); if (t.value) recomenda(t); $('.projeto .painel').scrollTop = rola;
@@ -81,7 +81,7 @@ function telaProjCode() {
 function listaCode(d) {
   const ps = d.projetos.filter((p) => p.pasta), todas = d.conversas.filter((c) => c.pasta), vivas = todas.filter((c) => !c.arquivada), fix = vivas.filter((c) => c.fixada), velhas = todas.filter((c) => c.arquivada), dele = (p) => vivas.filter((c) => c.projeto === p.id && !c.fixada), uso = (p) => Math.max(p.criado, ...vivas.filter((c) => c.projeto === p.id).map((c) => c.mexida));
   return [...(fix.length ? [h('.grupo', null, 'Fixadas'), ...fix.map(linhaConversa)] : []), h('.grupo', null, 'Projetos', h('button', { type: 'button', 'aria-label': 'Vincular uma pasta', title: 'Vincular uma pasta', onclick: escolhePasta }, '+')),
-    ...ps.sort((a, b) => uso(b) - uso(a)).map((p) => { const k = 'p:' + p.id, ab = !L.fechados.has(k), l = dele(p), aqui = emProjCode() && C.proj.id === p.id; return h('div', null, h('.lin', { 'data-proj': p.id }, h('button.item.pasta', { type: 'button', title: p.pasta, 'aria-expanded': String(ab), 'aria-current': String(aqui), onclick: () => { if (aqui && ab) { L.fechados.add(k); guardaLado(); desenhaLado(); } else { L.fechados.delete(k); guardaLado(); abre('p' + p.id); } } }, pasta(p.cor), h('span', null, p.nome), h('small', null, p.n)), tresPontos(p.nome, () => itensProjeto(p))), h('.dentro', null, (ab ? l : l.filter((c) => S.v === 'conversa' && S.id === c.id)).map(linhaConversa))); }),
+    ...ps.sort((a, b) => uso(b) - uso(a)).map((p) => { const k = 'p:' + p.id, ab = !L.fechados.has(k), l = dele(p), aqui = emProjCode() && C.proj.id === p.id; return h('div', null, h('.lin', { 'data-proj': p.id }, h('button.item.pasta', { type: 'button', title: p.pasta, 'aria-expanded': String(ab), 'aria-current': String(aqui), onclick: () => { if (aqui && ab) { L.fechados.add(k); guardaLado(); desenhaLado(); } else { L.fechados.delete(k); guardaLado(); abre('p' + p.id); } } }, pasta(p.cor), h('span', null, p.nome), h('small', null, p.n)), tresPontos(p.nome, () => itensProjeto(p))), h('.dentro', null, ab ? dentroDoProj(p, l) : l.filter((c) => S.v === 'conversa' && S.id === c.id).map(linhaConversa))); }),
     ps.length ? '' : h('p.grupo', null, 'Cada pasta que você vincular aparece aqui, com as sessões dentro.'),
     velhas.length ? h('button.item.velhas', { type: 'button', 'aria-expanded': String(!!S.verVelhas), onclick: () => { S.verVelhas = !S.verVelhas; desenhaLado(); } }, ic('caixa', 17), h('span', null, 'Arquivadas'), h('small', null, velhas.length)) : '', ...(S.verVelhas ? velhas.map(linhaConversa) : [])];
 }
@@ -112,7 +112,7 @@ function limpaRec() { clearTimeout(R.t); R.vez++; R.d = null; const e = $('#reco
 /** A cada letra: quando ela para de escrever, vê se tem uma skill boa pra isso. */
 function recomenda(t) {
   const x = t.value.trim(); clearTimeout(R.t); if (!temRec() || x.length < 8 || x[0] === '/' || S.v === 'code' && !C.proj) { limpaRec(); return; }
-  R.t = setTimeout(async () => { const n = ++R.vez, d = await manda('recomenda', { ...lugarRec(), texto: x }).catch(() => null); if (n !== R.vez || !t.isConnected) return; if (d && d.r && !R.foram.has(chaveRec(d.r.atividade))) poeRec(d); else limpaRec(); }, 380);
+  R.t = setTimeout(async () => { const n = ++R.vez, d = await manda('recomenda', { ...lugarRec(), texto: x }).catch(() => null); if (n !== R.vez || !t.isConnected) return; if (d && d.partes > 2 && ofereceDividir(d, t)) return; if (d && d.r && !R.foram.has(chaveRec(d.r.atividade))) poeRec(d); else limpaRec(); }, 380);
 }
 const ondeRec = (d) => (d.onde === 'projeto' ? 'neste projeto' : 'nesta conversa');
 function botoesRec(d, usar, faz, sai) {
