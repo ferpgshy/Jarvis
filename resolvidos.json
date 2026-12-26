@@ -1,5 +1,19 @@
 [
  {
+  "versao": "2.7.5",
+  "contado": "26/12/2026",
+  "resolvido": "26/12/2026",
+  "era": "A conversa fica travada esperando a IA terminar outra, e nenhuma das duas anda",
+  "agora": "Consertado: a resposta esperava por ela mesma e segurava a fila inteira. Agora as duas respondem juntas quando cabe na placa."
+ },
+ {
+  "versao": "2.7.5",
+  "contado": "26/12/2026",
+  "resolvido": "26/12/2026",
+  "era": "Não dá pra saber que tem fila, nem por quê",
+  "agora": "Um aviso grande diz quem está na frente, há quanto tempo você espera e por que tem fila no seu PC."
+ },
+ {
   "versao": "2.7.3",
   "contado": "25/12/2026",
   "resolvido": "25/12/2026",

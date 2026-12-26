@@ -1,5 +1,12 @@
 # Novidades do Jarvis
 
+## 2.7.5
+- Chat e Code: **a resposta não trava mais no meio**. Em placa de vídeo onde só cabia uma resposta por vez, a IA parava pra conferir a primeira frase e ficava esperando por ela mesma pra sempre, e as outras conversas esperavam junto. Quem usa uma IA de 9b ou 12b numa placa de 12 GB era quem mais via isso.
+- Chat e Code: **duas conversas respondendo ao mesmo tempo em mais PCs**. Com a Gemma de 12b numa placa de 12 GB, por exemplo, as duas escrevem juntas sem perder velocidade. Antes uma esperava a outra.
+- Chat e Code: **aviso grande de fila**. Quando não cabe mais uma, a conversa mostra que está na fila, quem está na frente (com botão pra abrir), há quanto tempo espera e por que existe fila, com os números do seu PC. A vez chega sozinha, mesmo com a janela fechada.
+- Chat e Code: trocou pra uma IA mais leve, o Jarvis passa a aceitar duas juntas sem precisar reiniciar.
+- Clicou em Parar, a IA para mesmo. Antes, em alguns casos, ela continuava escrevendo pra ninguém e ocupando a placa.
+
 ## 2.7.4
 - Chat e Code: **chat pai**. Cada projeto ganhou um chat que administra os outros. Você pede tudo de uma vez, do seu jeito ou em lista, e ele divide em até 6 tarefas, abre um chat filho pra cada uma, com o agente certo, acompanha, confere tudo junto no fim e conta o que ficou pronto de verdade.
 - Dá pra falar com ele enquanto os outros trabalham: "como tá?", "tira a 3", "fala pro checkout aceitar boleto", "também cria o rodapé", "para tudo". Ninguém para por causa disso, e a resposta vem na hora.

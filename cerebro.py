@@ -190,9 +190,10 @@ def prepara(sistema, cfg):
     except Exception as e: print("[cérebro] preparo:", type(e).__name__)  # sem o ponto guardado, a pergunta funciona igual, só mais devagar
 
 def vagas(cfg, gpu):
-    """Quantas respostas ao mesmo tempo cabem. A segunda só entra se não empurrar um pedaço da IA pra fora da placa: aí as duas ficariam lentas."""
+    """Quantas respostas ao mesmo tempo cabem. A segunda só entra se não empurrar um pedaço da IA pra fora da placa: aí as duas ficariam lentas.
+    Ela pesa no máximo o que a primeira pesa além da própria IA. Medido em 26/12/2026 na Gemma 12b, placa de 12 GB: 0,8 GB a mais, e as duas juntas a 98 palavras por segundo cada, a mesma velocidade de uma sozinha."""
     if not gpu: return 2
-    g, m = placa.tamanho(), ficha(cfg)["mem"]; return 2 if not g or g >= (7.5 if m < 4.5 else 15 if m < 7 else 20) else 1
+    g, f = placa.tamanho(), ficha(cfg); return 2 if not g or g >= f["mem"] + max(1, f["mem"] - f["gb"]) + 1.5 else 1  # 1,5: o que o Windows e os programas abertos já ocupam
 
 GUARDA_RAM = "512"  # MB de conversas antigas que o Ollama deixa guardadas na RAM. O normal dele é 8192: a cada conversa a RAM subia e não descia (medido: +0,13 a +0,33 GB por conversa)
 def _subir_ollama(cfg=None):
@@ -201,7 +202,8 @@ def _subir_ollama(cfg=None):
     global _srv
     gpu = _quer_gpu(cfg)
     if _ollama_no_ar():
-        if _srv is None or _SRV_GPU[0] == gpu or _srv.poll() is not None: return True
+        coube = JUNTAS[0] == vagas(cfg, gpu) or CTX_VIVO[0]  # trocou de IA e agora cabe mais (ou menos) gente: o servidor só muda isso reiniciando, e nunca no meio de uma resposta
+        if _srv is None or _SRV_GPU[0] == gpu and coube or _srv.poll() is not None: return True
         try:  # só o servidor que o próprio Jarvis abriu (e o llama-server filho dele)
             import psutil
             for c in psutil.Process(_srv.pid).children(recursive=True): c.kill()

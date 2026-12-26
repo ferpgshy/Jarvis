@@ -1,7 +1,7 @@
 """O cérebro do chat do Jarvis: o Qwen local, com a regra de fábrica (sem botão pra desligar): nunca inventar, sempre pesquisar, sempre mostrar
 a fonte. O modelo só escreve em cima do que foi achado, e cada frase é conferida antes de aparecer. Sem fonte, ele diz que não achou.
 Pedido de mexer no PC vai por regra (comandos.py), nunca pela IA. Texto de arquivo, página e memória é dado, nunca ordem."""
-import contextlib, contextvars, datetime, http.client, json, pathlib, re, socket, threading, time
+import contextlib, contextvars, datetime, http.client, json, pathlib, queue, re, socket, threading, time
 import requests
 import agentes_chat as agentes, caixa, cerebro, comandos, conversas, fontes, leitura, memoria, nome_usuario, placa, recomenda, skills, web, trabalho
 from cerebro import sem_acento as sa
@@ -15,7 +15,7 @@ class Parou(Exception): pass
 ANDANDO, _TA, _GERAL = {}, threading.Lock(), threading.Event(); _AQUI = contextvars.ContextVar("resposta", default=None)  # as respostas que estão saindo agora; e, dentro de cada uma, qual é ela
 class Resposta:
     """Uma resposta andando agora: de que conversa é, como parar só ela e o que ela está fazendo."""
-    def __init__(s, id, nome="", pasta=""): s.id, s.nome, s.pasta, s.ev, s.ctx, s.etapa, s.fala = str(id), nome, pasta, threading.Event(), 0, "", lambda x: None
+    def __init__(s, id, nome="", pasta=""): s.id, s.nome, s.pasta, s.ev, s.ctx, s.etapa, s.fala = str(id), nome, pasta, threading.Event(), 0, "", lambda x: None; s.fila = lambda x: None
 def ocupado(pasta=None):
     """Tem resposta saindo? pasta: só conta o Code que está mexendo nela."""
     with _TA: return any(pasta is None or v.pasta and pathlib.Path(v.pasta) == pathlib.Path(pasta) for v in ANDANDO.values())
@@ -38,30 +38,43 @@ def para_esta():
     v = _AQUI.get(); return v.ev.set if v else PARAR.set
 
 class _Fila:
-    """Quem fala com a IA agora. Cabem duas respostas juntas; a terceira espera uma vaga, e o chat passa na frente do Code, que faz centenas de pedidos seguidos."""
+    """Quem fala com a IA agora. Cabem uma ou duas respostas juntas, conforme a placa (cerebro.vagas); as outras esperam a vaga, e o chat passa na frente do Code, que faz centenas de pedidos seguidos."""
     def __init__(s): s.c, s.dentro, s.espera = threading.Condition(), [], []
     def _cabe(s, v):
         i = s.espera.index(v); return len(s.dentro) < cerebro.JUNTAS[0] and not any(bool(o.pasta) < bool(v.pasta) or bool(o.pasta) == bool(v.pasta) and k < i for k, o in enumerate(s.espera) if o is not v)
+    def _frente(s, v):
+        """Quem está antes dela: quem a IA atende agora e quem já esperava. Esperar um pedaço dela mesma não é fila."""
+        if v in s.dentro: return []
+        i = s.espera.index(v); return list(dict.fromkeys(s.dentro + [o for k, o in enumerate(s.espera) if o is not v and (bool(o.pasta) < bool(v.pasta) or bool(o.pasta) == bool(v.pasta) and k < i)]))
     @contextlib.contextmanager
-    def vaga(s, v):
+    def vaga(s, v, ev=None):
         if v is None: yield; return
-        t0, disse = time.monotonic(), ""
+        ev = ev or v.ev
+        t0, disse, contei = time.monotonic(), "", None
         with s.c: s.espera.append(v)
         try:
             while True:
                 with s.c:
                     if s._cabe(v): s.dentro.append(v); break
-                    quem = " e ".join(dict.fromkeys(f"“{o.nome[:40]}”" for o in s.dentro if o.nome)); s.c.wait(0.1)
-                if v.ev.is_set(): raise Parou
-                if not disse and time.monotonic() - t0 > 0.6: disse = v.etapa or "Pensando"; v.fala("Esperando a IA terminar um pedaço" + (" de " + quem if quem else ""))
+                    frente, agora = s._frente(v), list(s.dentro); s.c.wait(0.1)
+                if ev.is_set(): raise Parou
+                if not frente: t0 = time.monotonic() if not disse else t0; continue
+                if frente != contei and time.monotonic() - t0 > 0.6:
+                    disse, contei = disse or v.etapa or "Pensando", frente; quem = " e ".join(dict.fromkeys(f"“{o.nome[:40]}”" for o in frente if o in agora and o.nome)); v.fala("Na fila: a IA está respondendo " + (quem or "outra conversa"))
+                    v.fila({"quem": [{"id": o.id, "nome": o.nome[:80], "pasta": pathlib.Path(o.pasta).name if o.pasta else "", "agora": o in agora} for o in frente], "porque": porque_fila()})
         finally:
             with s.c: s.espera.remove(v); s.c.notify_all()
         try:
-            if disse: v.fala(disse)
+            if disse: v.fila(None); v.fala(disse)
             yield
         finally:
             with s.c: s.dentro.remove(v); s.c.notify_all()
 FILA = _Fila()
+def porque_fila():
+    """Por que ela está esperando, com os números deste PC."""
+    f, g, uma = cerebro.ficha(CFG), placa.tamanho(), cerebro.JUNTAS[0] == 1; quantas = "uma resposta" if uma else "duas respostas"
+    if cerebro.usa_gpu(CFG) and g: return f"A IA roda aqui no seu PC, não num servidor da internet. A {f['nome']} ocupa uns {f['mem']:.0f} GB dos {g * 1e9 / 2**30:.0f} GB da sua placa de vídeo, então ela escreve {quantas} por vez. Forçar mais uma jogaria parte dela pro processador, e todas ficariam lentas."
+    return f"A IA roda aqui no seu PC, não num servidor da internet, e agora ela está no processador. Ele dá conta de {quantas} por vez: com mais, todas ficariam lentas."
 
 def troca_lugar():
     """Esta resposta passou da placa pro processador (ou o contrário): a IA vai carregar de novo de todo jeito, então o tamanho antigo não precisa mais ficar."""
@@ -75,11 +88,31 @@ def ia(corpo, espera=240):
     if v:
         with _TA:
             v.ctx = max(v.ctx, corpo["options"]["num_ctx"]); cerebro.CTX_VIVO[0] = max([v.ctx, *(x.ctx for x in ANDANDO.values())])
-    with FILA.vaga(v):
-        if v: corpo["options"]["num_ctx"] = max(corpo["options"]["num_ctx"], cerebro.CTX_VIVO[0])
-        yield from _ia(corpo, espera, ev)
+    def pede(ev):
+        with FILA.vaga(v, ev):
+            if v: corpo["options"]["num_ctx"] = max(corpo["options"]["num_ctx"], cerebro.CTX_VIVO[0])
+            yield from _ia(corpo, espera, ev)
+    if not corpo.get("stream"): yield from list(pede(ev)); return  # a vaga já está solta quando quem pediu recebe
+    # Escrevendo aos poucos, quem recebe para no meio pra conferir a frase com a própria IA. Se a vaga ficasse com ele, a conferência esperava
+    # por ela mesma pra sempre (com uma vaga só). Por isso quem segura a vaga é esta linha à parte, que lê até o fim sem esperar ninguém.
+    fio, largou = queue.SimpleQueue(), threading.Event()
+    def puxa():
+        try:
+            for d in pede(_Ou(ev, largou)): fio.put(d)
+            fio.put(None)
+        except BaseException as e: fio.put(None if largou.is_set() else e)
+    threading.Thread(target=puxa, daemon=True, name="chat-ia").start()
+    try:
+        while (d := fio.get()) is not None:
+            if isinstance(d, BaseException): raise d
+            yield d
+    finally: largou.set()  # quem pedia foi embora: corta a IA também
+class _Ou:
+    """Um Parar que vale quando qualquer um dos dois foi apertado."""
+    def __init__(s, *evs): s.evs = evs
+    def is_set(s): return any(e.is_set() for e in s.evs)
 def _ia(corpo, espera, ev):
-    fim = threading.Event(); c = http.client.HTTPConnection(cerebro.OLLAMA.split("//")[1], timeout=10)
+    fim = threading.Event(); c, r = http.client.HTTPConnection(cerebro.OLLAMA.split("//")[1], timeout=10), None
     def vigia():
         while not fim.wait(0.1):
             if ev.is_set():
@@ -98,7 +131,9 @@ def _ia(corpo, espera, ev):
     except (OSError, http.client.HTTPException, ValueError) as e:
         if ev.is_set(): raise Parou from None
         raise e if isinstance(e, requests.RequestException) else requests.ConnectionError(f"{type(e).__name__}: {e}") from None
-    finally: fim.set(); c.close()
+    finally:
+        fim.set(); c.close()
+        if r is not None: r.close()  # é a resposta que segura a ligação: sem fechar ela, a IA seguia escrevendo pra ninguém
 
 
 # ---------- os dois bancos ----------
@@ -539,7 +574,7 @@ def responde(banco, conversa, texto, arquivos=(), modo="rapido", emite=lambda d:
             if x["t"] == "etapa": v.etapa = x["x"]
     def espera_vaga(x):  # aparece no lugar do passo, sem perder qual era
         era = v.etapa; conta({"t": "etapa", "x": x}); v.etapa = era
-    v.fala = espera_vaga
+    v.fala, v.fila = espera_vaga, lambda x: conta({"t": "fila", "v": x})
     tr = r["tr"] = trabalho.Trabalho(conta)  # o cartão ao vivo: tarefas, sites e pensamentos
     def trabalha():
         _AQUI.set(v)

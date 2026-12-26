@@ -27,6 +27,13 @@ function aoVivo(grande) {
 function tarefasDe(x) { const t = x.trabalho || {}, ps = (x.passos || []).filter(Boolean).map((p) => ({ x: p.x, d: p.d, e: p.e === 'erro' || p.e === 'recusado' ? 'parou' : p.e })); return [...(t.tarefas || []), ...ps]; }
 const temTrabalho = (x) => !!(tarefasDe(x).length || (x.trabalho && (x.trabalho.sites || []).length));
 
+/** A IA do PC está ocupada com outra conversa: quem está na frente, por que tem fila, e que a vez chega sozinha. */
+function cartaoFila(v, desde) {
+  const n = v.quem.length, ha = h('span.ha'), e = h('.filaw.entra', { role: 'status' });
+  const linha = (q) => { const c = S.d.conversas.find((x) => String(x.id) === q.id), p = c && c.projeto && S.d.projetos.find((x) => x.id === c.projeto), onde = q.pasta ? 'Code, ' + q.pasta : p ? 'projeto ' + p.nome : ''; return h('li', null, h(q.agora ? 'i.gira' : 'i.vez'), h('span', null, h('b', null, (c && c.nome) || q.nome || 'Conversa temporária'), h('small', null, (q.agora ? 'A IA está respondendo esta agora' : 'Também está esperando, e chegou antes') + (onde ? ' · ' + onde : ''))), c && S.id !== c.id ? h('button.cinza', { type: 'button', onclick: () => abre('c' + c.id) }, 'Abrir') : null); };
+  e.append(h('.filat', null, ic('relogio', 30), h('div', null, h('b', null, 'Você está na fila'), h('span', null, (n === 1 ? 'Tem 1 conversa na sua frente' : 'Tem ' + n + ' conversas na sua frente') + '. ', ha))), h('ul', null, v.quem.map(linha)), h('p', null, h('b', null, 'Por que tem fila? '), v.porque), h('p', null, h('b', null, 'Não precisa fazer nada. '), 'A sua resposta começa sozinha quando chegar a vez, mesmo se você fechar esta janela.'));
+  const tique = () => { ha.textContent = 'Esperando há ' + tempoDe(Math.max(1, Math.round((Date.now() - desde) / 1000))) + '.'; }; tique(); return { e, tique, desde };
+}
 function cartaoTrabalho(x, vivo) {
   let aberto = vivo, mexeu = false, vistos = 0, sitesVistos = 0, notasVistas = 0, t0 = Date.now(), rot = '';
   const gira = h('span.gira', { 'aria-hidden': 'true' }), nome = h('b'), sub = h('small'), conta = h('span.conta'), seta = ic('desce', 18), barra = h('i'), trilho = h('.trilho', { 'aria-hidden': 'true' }, barra);

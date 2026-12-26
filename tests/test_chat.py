@@ -578,6 +578,72 @@ class AoMesmoTempo(unittest.TestCase):
             roda("code1", "C:/a"); self.espera(lambda: len(ordem) == 1); roda("code2", "C:/b"); self.espera(lambda: len(ordem) == 2); roda("code3", "C:/c"); self.espera(lambda: len(chat.FILA.espera) == 1); roda("papo"); self.espera(lambda: len(chat.FILA.espera) == 2); time.sleep(0.2); self.assertEqual(len(ordem), 2)
             solta.release(); self.espera(lambda: len(ordem) == 3); self.assertEqual(ordem[2], "papo"); [solta.release() for _ in range(5)]; self.junta()
         self.assertEqual(ordem[3], "code3"); self.assertEqual(maximo[0], 2); self.assertEqual((chat.FILA.dentro, chat.FILA.espera), ([], [])); cerebro.CTX_VIVO[0] = 0
+    def _ollama(self, vagas, pedacos=30, passo=0.01):
+        """Um Ollama de mentira que se comporta como o de verdade: atende `vagas` pedidos por vez, e quem não cabe espera calado."""
+        import http.server; lugar, viu = threading.Semaphore(vagas), {"agora": 0, "max": 0, "ordem": []}
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(h):
+                c = json.loads(h.rfile.read(int(h.headers["Content-Length"]))); lugar.acquire(); viu["agora"] += 1; viu["max"] = max(viu["max"], viu["agora"]); viu["ordem"].append(c["quem"])
+                try:
+                    h.send_response(200); h.end_headers()
+                    if not c["stream"]: h.wfile.write(json.dumps({"message": {"content": "sim"}, "done": True}).encode() + b"\n"); return
+                    for i in range(pedacos): h.wfile.write(json.dumps({"message": {"content": f"Frase {i}. " + "x" * c.get("peso", 0)}, "done": i == pedacos - 1}).encode() + b"\n"); h.wfile.flush(); time.sleep(passo)
+                except OSError: viu["cortou"] = True
+                finally: viu["agora"] -= 1; lugar.release()
+            def log_message(h, *a): pass
+        s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); s.daemon_threads = True; threading.Thread(target=s.serve_forever, daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown); p = mock.patch.object(cerebro, "OLLAMA", f"http://127.0.0.1:{s.server_port}"); p.start(); self.addCleanup(p.stop); q = mock.patch.object(cerebro, "JUNTAS", [vagas]); q.start(); self.addCleanup(q.stop); self.addCleanup(cerebro.CTX_VIVO.__setitem__, 0, 0); return viu
+    def _confere_enquanto_escreve(self, nome, fez, peso=0, v=None):
+        """O que toda resposta com fonte faz: escreve e, a cada frase, para e pergunta pra própria IA se está certo."""
+        v = v or chat.Resposta(nome, nome); o = {"options": {"num_ctx": 8192}, "quem": nome}
+        def f():
+            chat._AQUI.set(v); fez[nome] = []
+            try:
+                for d in chat.ia({**o, "stream": True, "peso": peso}): fez[nome].append(next(chat.ia({**o, "stream": False}))["message"]["content"])
+                fez[nome].append("fim")
+            except chat.Parou: fez[nome].append("parou")
+        t = threading.Thread(target=f, daemon=True); t.start(); self.ts.append(t); self.addCleanup(t.join, 5); self.addCleanup(v.ev.set); return v
+    def test_com_uma_vaga_so_a_resposta_nao_trava_esperando_ela_mesma(self):
+        """26/12/2026: numa placa de 12 GB a Gemma 12b tem uma vaga. A escrita segurava ela, a conferência da frase esperava a escrita, e as duas ficavam paradas pra sempre."""
+        fez = {}; viu = self._ollama(1); self._confere_enquanto_escreve("A", fez); self.espera(lambda: fez.get("A", [""])[-1:] == ["fim"], 8); self.assertEqual(fez["A"], ["sim"] * 30 + ["fim"]); self.assertEqual((chat.FILA.dentro, chat.FILA.espera), ([], []))
+    def test_duas_conversas_com_uma_vaga_e_com_duas(self):
+        for vagas in (1, 2):
+            with self.subTest(vagas=vagas):
+                fez = {}; viu = self._ollama(vagas, 12); [self._confere_enquanto_escreve(n, fez) for n in ("A", "B", "C")]; self.espera(lambda: len(fez) == 3 and all(x[-1:] == ["fim"] for x in fez.values()), 10)
+                self.assertTrue(all(x == ["sim"] * 12 + ["fim"] for x in fez.values())); self.assertLessEqual(viu["max"], vagas); self.assertEqual((chat.FILA.dentro, chat.FILA.espera), ([], []))
+    def test_resposta_grande_nao_entope_enquanto_a_frase_e_conferida(self):
+        fez = {}; self._ollama(1, 40, 0); self._confere_enquanto_escreve("A", fez, 40_000); self.espera(lambda: fez.get("A", [""])[-1:] == ["fim"], 8); self.assertEqual(len(fez["A"]), 41)
+    def test_uma_nao_espera_a_outra_acabar_inteira(self):
+        """A segunda conversa entra entre um pedaço e outro da primeira, em vez de ficar por último."""
+        fez = {}; viu = self._ollama(1, 10); self._confere_enquanto_escreve("A", fez); self.espera(lambda: viu["ordem"]); self._confere_enquanto_escreve("B", fez); self.espera(lambda: len(fez) == 2 and all(x[-1:] == ["fim"] for x in fez.values()), 8); self.assertLess(viu["ordem"].index("B"), 4, viu["ordem"])
+    def test_o_aviso_de_fila_aparece_e_some_e_esperar_por_si_nao_e_fila(self):
+        fez, a, b = {}, chat.Resposta("1", "Receita"), chat.Resposta("2", "Viagem"); viu = self._ollama(1, 90); av = {"1": [], "2": []}
+        for v in (a, b): v.fila = av[v.id].append
+        self._confere_enquanto_escreve("A", fez, v=a); self.espera(lambda: viu["ordem"]); self._confere_enquanto_escreve("B", fez, v=b); self.espera(lambda: av["2"]); self.assertEqual([(q["id"], q["nome"], q["agora"]) for q in av["2"][0]["quem"]], [("1", "Receita", True)]); self.assertIn("uma resposta por vez", av["2"][0]["porque"]); self.espera(lambda: av["2"][-1] is None, 5)
+        self.espera(lambda: len(av["1"]) == 1, 5); self.assertEqual(av["1"][0]["quem"][0]["nome"], "Viagem")  # agora é a primeira que espera a segunda escrever; enquanto era ela mesma escrevendo, nada de aviso
+    def test_quantas_cabem_na_placa(self):
+        ids = [m["id"] for m in __import__("modelos_ia").MODELOS]
+        def n(gb): return [cerebro.vagas({"modelo_local": i}, True) for i in ids]
+        for gb, certo in ((6.4, [1] * 7), (8.6, [2, 1, 1, 1, 1, 2, 1]), (12.8, [2] * 7), (0, [2] * 7)):
+            with self.subTest(gb=gb), mock.patch.object(cerebro.placa, "tamanho", lambda: gb): self.assertEqual(n(gb), certo)
+        self.assertEqual(cerebro.vagas({"modelo_local": "gemma4:12b"}, False), 2)
+    def test_trocou_de_ia_o_servidor_so_reinicia_se_ninguem_esta_respondendo(self):
+        srv = mock.Mock(pid=-1); srv.poll.return_value = None; abriu = []; no_ar = iter([True, False, True])
+        with mock.patch("psutil.Process", lambda pid: mock.Mock(children=lambda recursive: [])), mock.patch.object(cerebro, "_srv", srv), mock.patch.object(cerebro, "_SRV_GPU", [True]), mock.patch.object(cerebro, "_quer_gpu", lambda c: True), mock.patch.object(cerebro, "JUNTAS", [1]), mock.patch.object(cerebro, "vagas", lambda c, g: 2), mock.patch.object(cerebro, "_ollama_no_ar", lambda: True), mock.patch.object(cerebro, "CTX_VIVO", [8192]), mock.patch.object(cerebro.subprocess, "Popen", lambda *a, **k: abriu.append(k["env"]["OLLAMA_NUM_PARALLEL"])), mock.patch.object(cerebro, "_morre_junto", lambda p: None), mock.patch.object(cerebro.shutil, "which", lambda x: sys.executable):
+            self.assertTrue(cerebro._subir_ollama({})); self.assertFalse(srv.kill.called); self.assertEqual(abriu, [])
+            cerebro.CTX_VIVO[0] = 0
+            with mock.patch.object(cerebro, "_ollama_no_ar", lambda: next(no_ar)): self.assertTrue(cerebro._subir_ollama({}))
+            self.assertTrue(srv.kill.called); self.assertEqual((abriu, cerebro.JUNTAS), (["2"], [2]))
+    def test_largou_no_meio_solta_a_vaga_e_corta_a_ia(self):
+        viu = self._ollama(1, 500); chat._AQUI.set(None); v = chat.Resposta("A", "A"); fez = []
+        def f():
+            chat._AQUI.set(v); g = chat.ia({"options": {"num_ctx": 8192}, "quem": "A", "stream": True}); next(g); g.close(); fez.append(1)
+        t = threading.Thread(target=f, daemon=True); t.start(); t.join(5); self.assertEqual(fez, [1]); self.espera(lambda: not chat.FILA.dentro, 2); self.espera(lambda: viu.get("cortou"), 3)
+        fez = {}; w = self._confere_enquanto_escreve("B", fez); self.espera(lambda: chat.FILA.dentro == [w] and chat.FILA.espera == [w]); w.ev.set(); self.espera(lambda: fez["B"][-1:] == ["parou"], 2); self.espera(lambda: not chat.FILA.dentro and not chat.FILA.espera, 2)
+    def test_erro_da_ia_no_meio_chega_em_quem_pediu(self):
+        def ia(corpo, espera, ev): yield {"message": {"content": "oi"}}; raise chat.requests.ConnectionError("caiu")
+        with mock.patch.object(chat, "_ia", ia):
+            g = chat.ia({"options": {"num_ctx": 1}, "stream": True}); self.assertEqual(next(g)["message"]["content"], "oi")
+            with self.assertRaises(chat.requests.ConnectionError): next(g)
     def test_o_contexto_maior_vale_pra_todas(self):
         """Pedir contexto menor faz o Ollama descarregar e carregar a IA de novo: com o Code aberto, o chat usa o dele."""
         v = chat.Resposta("1", "Code", "C:/a"); chat.ANDANDO[v] = v; v.ctx = cerebro.CTX_VIVO[0] = 16384
@@ -635,6 +701,7 @@ class Parar(unittest.TestCase):
         outras = [chat.Resposta("x1", "Site da loja", "C:/loja"), chat.Resposta("x2", "Receita")]; chat.FILA.dentro.extend(outras); c = self.b.nova_conversa()
         try: threading.Timer(1.2, chat.para, [self.c]).start(); t = time.time(); r = self.manda(); self.assertLess(time.time() - t, 3); self.assertTrue(r["extra"]["parou"]); self.assertTrue(any("“Site da loja” e “Receita”" in d.get("x", "") for d in self.sai if d["t"] == "etapa"), self.sai)
         finally: chat.FILA.dentro.clear()
+        f = next(d["v"] for d in self.sai if d["t"] == "fila"); self.assertEqual([(q["id"], q["nome"], q["pasta"], q["agora"]) for q in f["quem"]], [("x1", "Site da loja", "loja", True), ("x2", "Receita", "", True)]); self.assertIn("A IA roda aqui no seu PC", f["porque"]); self.assertIn("duas respostas por vez", f["porque"])
         self.assertEqual(chat.FILA.espera, []); self.assertFalse(self.chegou.is_set())
     def test_parar_parado_nao_estraga_a_proxima(self):
         chat.para(); self.assertFalse(chat.PARAR.is_set())

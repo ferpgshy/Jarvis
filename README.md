@@ -12,7 +12,7 @@ O launcher ainda não tem assinatura digital paga, então o SmartScreen avisa na
 
 Para conferir que o arquivo é o original, compare o SHA-256 (no PowerShell: `Get-FileHash .\Jarvis-Launcher.exe`):
 
-<!--sha-->`1C8DF26EA875E6BA8B37B01D735BDF07D040458792C0EC138C462DB32DBFA579` (versão 2.7.4)<!--/sha-->
+<!--sha-->`2A9FFEEF40C04389ACE5364886CE1948E8760A03615EB15EF5356B32A2930531` (versão 2.7.5)<!--/sha-->
 
 ## Chat com IA no seu PC
 
@@ -22,7 +22,7 @@ Conversa por escrito com a IA que você escolher ([as opções e as notas de cad
 - **Janela própria**: sem barra do Windows, com o menu do Jarvis no botão direito (fixar, mudar o nome, mover, duplicar, arquivar, apagar). Ctrl + e Ctrl - mudam o tamanho da tela, e Ctrl 0 volta ao normal. Usa o WebView2 que já vem com o Windows; sem ele, abre pelo Edge.
 - **Uma janela só**: o chat é uma página da janela do Jarvis, junto de Conexões, Clipes, Jogos e Configurações. Se o Jarvis dorme ou reinicia, o chat mostra na hora e volta sozinho na mesma conversa.
 - **Pergunta com print**: cola a imagem e pergunta "como pego isso?". Ele lê o nome que está nela, pesquisa e responde com a fonte. A imagem não sai do PC, só o nome vira pesquisa.
-- **Várias conversas ao mesmo tempo**: uma está respondendo, abre outra e manda. O botão de parar vale só pra que está na tela. Elas dividem a mesma IA: duas andam juntas no processador ou com uma IA de 4b numa placa a partir de 8 GB (as de 9b, a partir de 16 GB); no resto elas se revezam, e a que espera avisa. O navegador, o mouse e o teclado são de uma conversa por vez.
+- **Várias conversas ao mesmo tempo**: uma está respondendo, abre outra e manda. O botão de parar vale só pra que está na tela. Elas dividem a mesma IA: duas andam juntas no processador ou na placa de vídeo, a partir de 8 GB com uma IA de 4b, 10 GB com uma de 9b e 12 GB com a Gemma de 12b. Passou disso, tem fila: um aviso grande diz quem está na frente e por quê, e a vez chega sozinha. O navegador, o mouse e o teclado são de uma conversa por vez.
 - **Imagem que abre grande**: clica nela pra ver com zoom e passar pra próxima. Em cada uma dá pra copiar, salvar em Downloads ou perguntar de novo.
 - **Resposta inteira no chat, curta na ilha**: por escrito ele responde primeiro e explica depois, com o que as fontes trazem. Na ilha e na conversa por voz ele fala curto. Quer curto no chat também? Pede ("em uma frase", "sem enrolar") ou manda guardar na memória.
 - **Sem fonte, ele não afirma**: pergunta de fato ele pesquisa na internet inteira, sem lista de sites (pela sua chave, pelo seu navegador ou pelos buscadores sem conta, mais Wikipédia, Wikidata, Stack Overflow e MDN), lê as páginas, confere número, data e nome frase por frase e mostra de onde tirou. O que não passa é cortado; se não sobra nada, ele diz que não achou. Não existe chave pra desligar isso. `ferramentas/medir_chat.py` mede o acerto com perguntas de verdade.
